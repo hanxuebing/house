@@ -1,31 +1,46 @@
 <script setup lang="ts">
-// Static DOM island: the survival runtime owns descendants after mount.
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+import TerminalHeader from '../survival/ui/TerminalHeader.vue';
+import SceneViewport from '../survival/ui/SceneViewport.vue';
+import TerminalPanel from '../survival/ui/TerminalPanel.vue';
+import FieldReadout from '../survival/ui/FieldReadout.vue';
+import NativeWorkspace from '../survival/ui/NativeWorkspace.vue';
+import SettingsDialog from '../survival/ui/SettingsDialog.vue';
+import KeyDialog from '../survival/ui/KeyDialog.vue';
+import ResidentDialog from '../survival/ui/ResidentDialog.vue';
+import IntelDialog from '../survival/ui/IntelDialog.vue';
+import type { SurvivalUiController } from '../survival/ui/types';
+
+defineProps<{ bridge: SurvivalUiController }>();
+// Keep native 700px slider measurements and scale the entire design uniformly.
+const scale = ref(1);
+const fitViewport = () => {
+  scale.value = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+};
+onMounted(() => {
+  fitViewport();
+  window.addEventListener('resize', fitViewport);
+});
+onBeforeUnmount(() => window.removeEventListener('resize', fitViewport));
 </script>
 
 <template>
-<main class="port-shell field-shell">
-  <header class="port-top field-header"><div class="terminal-heading"><span class="terminal-kicker">CIVIL DEFENCE / SURVIVAL 1.4 · FIELD CONSOLE</span><h1 class="port-title">第17街区<small>DISTRICT 17</small></h1><p>核战之后。废弃都市。再撑过一天。</p></div><nav aria-label="终端工具"><button id="field-open-full">完整操作台</button><button id="port-intel" hidden>情报记录</button><button id="port-settings">显示</button><button id="port-key">Jev · 可选</button></nav></header>
-  <div class="play-layout study-layout">
-    <section class="scene-card study-viewport" aria-label="避难所与街道"><div class="scene-top"><span id="camp-caption">第17街区 / 灾后记录</span><span class="plate-index">PLATE A / FIELD VIEW</span></div><div id="port-scene"></div><p id="resident-hover">风穿过空楼。今晚，我需要一处能挡风的地方。</p></section>
-    <aside class="study-console" id="field-console" aria-label="街区终端与常用行动">
-      <div class="console-title"><span class="console-kicker">PLATE B / PERSONAL TERMINAL</span><h2>DISTRICT 17</h2><div class="console-subline"><span id="field-mode">SIGNAL / SHELTER</span><span id="camp-count">居民 0</span></div></div>
-      <div class="console-diagnostics"><figure class="field-portrait"><canvas id="field-portrait" width="160" height="184" aria-label="幸存者扫描轮廓"></canvas><figcaption>SUBJECT 01 / LOCAL</figcaption></figure><section class="thermal-instrument" id="thermal-instrument" aria-label="炉火状态仪表" data-level="0"><div class="instrument-heading"><span>CH.01 / THERMAL</span><output id="thermal-level">待采样</output></div><div class="instrument-signal"><svg viewBox="0 0 240 32" preserveAspectRatio="none" aria-hidden="true"><path class="scope-grid" d="M0 0H240M0 8H240M0 16H240M0 24H240M0 32H240M0 0V32M40 0V32M80 0V32M120 0V32M160 0V32M200 0V32M240 0V32"/><polyline id="thermal-trace" points=""/></svg><div class="thermal-segments" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div><div class="instrument-foot"><span id="thermal-value">— / 4 档</span><span>近期火力 · 32次采样</span></div></section></div>
-      <div class="field-stocks" aria-label="常用物资"><div><span>燃材</span><output id="field-wood">—</output></div><div><span>口粮</span><output id="field-food">—</output></div></div>
-      <p class="port-status field-status" id="port-status">值班室里还有一座炉子。先试着点火。</p>
-      <div class="scene-log field-log"><h2>FIELD LOG <span>街区记录</span></h2><div id="scene-log-slot"></div></div>
-      <div class="field-actions" aria-label="常用行动"><button id="field-fire" class="field-action primary" disabled><span class="field-action-label">点火</span><small class="field-action-state">等待终端</small><i class="field-progress" aria-hidden="true"></i></button><button id="field-gather" class="field-action" disabled><span class="field-action-label">搜集</span><small class="field-action-state">未解锁</small><i class="field-progress" aria-hidden="true"></i></button><button id="field-traps" class="field-action" disabled><span class="field-action-label">感应陷阱</span><small class="field-action-state">未解锁</small><i class="field-progress" aria-hidden="true"></i></button><button id="field-pack" class="field-action" disabled><span class="field-action-label">背包 / 出发</span><small class="field-action-state">未解锁</small></button></div>
-      <div class="field-links"><button id="field-build" disabled>建设</button><button id="field-workers" disabled>街区 / 分工</button><button id="field-open-workspace">展开操作台 →</button></div>
-    </aside>
-  </div>
-  <div class="field-context"><details class="opening-record" id="survival-intro"><summary>灾后记录 / 那一天</summary><p>SI的发展脱离了控制。它秘密夺取主要核大国的核武器，同时发射。人类没能及时关闭它。</p><p>世界陷入混乱，人口锐减。幸存者沿着废弃公路流散，消息越来越少。</p><p>我独自留在这座都市，翻找还能用的东西。先让今天过去，再想明天。</p></details></div>
-  <details class="native-workspace" id="native-workspace"><summary><span>完整操作台 <small>建设 / 分工 / 背包 / 地图</small></span><span class="workspace-state" id="workspace-state">点击展开</span></summary></details><section id="native-workspace-body" class="native-workspace-body" aria-label="完整生存操作台" aria-hidden="true" inert><p class="workspace-note">这里保留全部行动、工种、装备和探索。方向键 / WASD使用原地图；窄窗口可横向滚动。</p><div class="workspace-scroll"><section class="legacy-card" aria-label="生存行动与城市地图"><div class="control-index" aria-hidden="true"><span>02 / SURVIVAL CONTROL</span><span>LOCAL TERMINAL</span></div>
-      
-      <div id="wrapper"><div id="saveNotify" role="status">已保存</div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>
-    </section></div></section>
-  <p id="port-error" role="status"></p><footer class="port-credit"><span>LOCAL RECORD / 幸存日记</span></footer>
-</main>
-<dialog id="display-dialog" aria-labelledby="display-title"><form method="dialog" class="dialog-heading"><h2 id="display-title">终端显示</h2><button aria-label="关闭">×</button></form><label class="port-setting">原色 ASCII<input id="port-ascii" type="checkbox" checked></label><label class="port-setting">场景动态<input id="port-motion" type="checkbox" checked></label><label class="port-setting">信号底色<input id="port-background" type="range" min="0" max="0.18" step=".01" value=".05"></label><p class="small">字符画保留冷青与琥珀色。信号底色默认5%，可调0–18%；关闭字符显示可查看像素场景，动态跟随系统减少动态设置。</p><form method="dialog"><button>返回街区</button></form></dialog>
-<dialog id="key-dialog" aria-labelledby="key-title"><form method="dialog" class="dialog-heading"><h2 id="key-title">可选 Jev</h2><button aria-label="关闭">×</button></form><p>不填Key也能完整通关。Jev让交涉、情报和关系后续更贴合你的处境。</p><label for="port-api-key">360智脑 API Key</label><input id="port-api-key" type="password" autocomplete="off" spellcheck="false"><p class="small">Key只在本页内存中，经同源服务短暂转发至360，不写存档。主动交涉会产生模型调用和对应账户费用；连接失败使用本地回应。</p><p id="key-status" role="status">当前使用本地回应。</p><div class="actions"><button id="key-apply">本页启用</button><button id="key-clear">清除Key</button><form method="dialog"><button>关闭</button></form></div></dialog>
-<dialog id="resident-dialog" aria-labelledby="resident-title"><form method="dialog" class="dialog-heading"><h2 id="resident-title">路过的人</h2><button aria-label="关闭">×</button></form><p id="resident-description"></p><p id="resident-memory" class="resident-memory"></p><label for="resident-proposal">我的提议（可选）</label><textarea id="resident-proposal" maxlength="240" placeholder="例如：我带来一份口粮，能告诉我附近哪条路还走得通吗？"></textarea><div class="resident-actions"><button data-resident-action="offer">分出一份口粮</button><button data-resident-action="explain">谈谈眼下的处境</button><button data-resident-action="scout">打听城市线索</button><button data-resident-action="followup">问问上次的约定</button></div><p id="resident-result" role="status"></p><button id="resident-leave" class="quiet-button">先到这里</button><p class="small">物资与线索会实际结算。打听到的传闻可以留待探索时核实。</p></dialog>
-<dialog id="intel-dialog" aria-labelledby="intel-title"><form method="dialog" class="dialog-heading"><h2 id="intel-title">城市情报</h2><button aria-label="关闭">×</button></form><p id="intel-status">还没有记录。可以向熟悉街道的人打听。</p><ol id="intel-list"></ol><form method="dialog"><button>收起记录</button></form></dialog>
+  <main class="port-shell field-shell game-stage min-w-0" :style="{ transform: `translate(-50%, -50%) scale(${scale})` }">
+    <TerminalHeader :bridge="bridge" />
+    <div class="play-layout study-layout">
+      <SceneViewport :bridge="bridge" />
+      <TerminalPanel :bridge="bridge" />
+    </div>
+    <FieldReadout :bridge="bridge" />
+    <div class="field-context">
+      <details id="survival-intro" class="opening-record"><summary>灾后记录 / 那一天</summary><p>SI的发展脱离了控制。它秘密夺取主要核大国的核武器，同时发射。人类没能及时关闭它。</p><p>世界陷入混乱，人口锐减。幸存者沿着废弃公路流散，消息越来越少。</p><p>我独自留在这座都市，翻找还能用的东西。先让今天过去，再想明天。</p></details>
+    </div>
+    <NativeWorkspace :bridge="bridge" />
+    <p v-show="bridge.state.error" id="port-error" role="status">{{ bridge.state.error }}</p>
+    <footer class="port-credit"><span>LOCAL RECORD / 幸存日记</span></footer>
+  </main>
+  <SettingsDialog :bridge="bridge" />
+  <KeyDialog :bridge="bridge" />
+  <ResidentDialog :bridge="bridge" />
+  <IntelDialog :bridge="bridge" />
 </template>

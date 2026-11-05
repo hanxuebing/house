@@ -1,0 +1,211 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Window } from 'happy-dom';
+import { parse, compileScript } from 'vue/compiler-sfc';
+import ts from 'typescript';
+import type { Component } from 'vue';
+import type { ButtonHelpResolver } from '../src/survival/hints/types';
+import { placeButtonHint } from '../src/survival/hints/overlay';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+type VueApi = typeof import('vue');
+function componentLoader(Vue: VueApi) {
+  const cache = new Map<string, Record<string, unknown>>();
+  const load = (filename: string): Record<string, unknown> => {
+    if (cache.has(filename)) return cache.get(filename)!;
+    const source = fs.readFileSync(filename, 'utf8');
+    const parsed = filename.endsWith('.vue') ? parse(source, { filename }) : null;
+    if (parsed) assert.deepEqual(parsed.errors, []);
+    const code = parsed ? compileScript(parsed.descriptor, { id: filename, inlineTemplate: true }).content : source;
+    const compiled = ts.transpileModule(code, { fileName: filename + '.ts', compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true }, reportDiagnostics: true });
+    assert.deepEqual(compiled.diagnostics, []);
+    const exports: Record<string, unknown> = {}; cache.set(filename, exports);
+    const requireLocal = (request: string): unknown => {
+      if (request === 'vue') return Vue;
+      if (!request.startsWith('.')) throw Error('Unexpected local test dependency ' + request);
+      const target = path.resolve(path.dirname(filename), request);
+      assert.ok(target.startsWith(path.join(root, 'src') + path.sep));
+      return load(path.extname(target) ? target : target + '.ts');
+    };
+    new Function('require', 'module', 'exports', compiled.outputText)(requireLocal, { exports }, exports);
+    return exports;
+  };
+  return (file: string) => load(path.join(root, file)).default as Component;
+}
+
+test('hint placement flips, clamps and remains inside narrow viewports', () => {
+  assert.deepEqual(placeButtonHint({ left: 30, right: 90, top: 30, bottom: 50 }, { width: 100, height: 60 }, { width: 400, height: 240 }),
+    { left: 30, top: 58, maxWidth: 310, maxHeight: 220, placement: 'below' });
+  assert.equal(placeButtonHint({ left: 600, right: 700, top: 80, bottom: 110 }, { width: 700, height: 60 }, { width: 1600, height: 900 }).maxWidth, 310);
+  const bottom = placeButtonHint({ left: 370, right: 399, top: 210, bottom: 235 }, { width: 160, height: 70 }, { width: 400, height: 240 });
+  assert.equal(bottom.placement, 'above'); assert.equal(bottom.left, 230); assert.equal(bottom.top, 132);
+  const narrow = placeButtonHint({ left: -4, right: 2, top: -8, bottom: 5 }, { width: 900, height: 600 }, { width: 180, height: 100 });
+  assert.ok(narrow.left >= 0 && narrow.top >= 0);
+  assert.ok(narrow.left + narrow.maxWidth <= 180 && narrow.top + narrow.maxHeight <= 100);
+});
+
+// Real Vue component, local Node DOM only. No browser or network page is opened.
+test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls without altering input actions', async t => {
+  const window = new Window({ width: 400, height: 240, url: 'http://localhost:5173/', settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true, disableIframePageLoading: true } });
+  const previous = new Map<string, PropertyDescriptor | undefined>();
+  const globals = { window, document: window.document, Element: window.Element, HTMLElement: window.HTMLElement, SVGElement: window.SVGElement, Node: window.Node, MutationObserver: window.MutationObserver, navigator: window.navigator };
+  for (const [name, value] of Object.entries(globals)) {
+    previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  }
+  const doc = window.document;
+  let app: { unmount(): void } | undefined;
+  const resolved: Array<{ id: string; title?: string }> = [];
+  const networkAttempts: string[] = [];
+  window.fetch = (url: unknown): never => { networkAttempts.push(String(url)); throw Error('No network allowed'); };
+  const wait = (milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds));
+  const rect = (element: object, left = 30, top = 30, width = 90, height = 25) => {
+    Object.defineProperty(element, 'getBoundingClientRect', { configurable: true, value: () => ({ x: left, y: top, left, top, width, height, right: left + width, bottom: top + height, toJSON: () => ({}) }) });
+  };
+  try {
+    doc.body.innerHTML = '<div id="app"></div><div id="controls"><button id="first" title="燃材 1" aria-describedby="existing  help">添柴<span class="inner">+</span><span class="tooltip">燃材 1</span></button></div>';
+    const Vue = await import('vue');
+    const resolve: ButtonHelpResolver = (target, originalTitle) => {
+      resolved.push({ id: target.id, title: originalTitle });
+      return {
+        title: target.id || 'button', description: '<img src=x onerror=alert(1)>',
+        details: [originalTitle || '无旧title', target.hasAttribute('disabled') ? '暂不可用' : '可以操作', 'cost:' + (target.dataset.cost || '1')],
+      };
+    };
+    const layer = componentLoader(Vue)('src/survival/ui/ButtonHintLayer.vue');
+    const mounted = Vue.createApp({ setup: () => () => Vue.h(layer, { resolve }) });
+    app = mounted; mounted.mount('#app');
+    const settle = async () => { await Vue.nextTick(); await wait(0); await Vue.nextTick(); };
+    const hint = () => doc.querySelector<HTMLElement>('.game-button-hint');
+    const first = doc.getElementById('first')!;
+    rect(first);
+    const over = (target: EventTarget, type = 'pointerover') => target.dispatchEvent(new window.MouseEvent(type, { bubbles: true, clientX: 40, clientY: 40 }));
+    const leave = (target: EventTarget) => target.dispatchEvent(new window.MouseEvent('pointerout', { bubbles: true, relatedTarget: doc.body }));
+
+    await t.test('mouse delay avoids flashing, preserves title/ARIA, renders escaped text and cannot eat clicks', async () => {
+      over(first);
+      assert.equal(first.getAttribute('title'), null);
+      assert.equal(first.getAttribute('data-game-hint-managed'), 'true');
+      await wait(100); await settle(); assert.equal(hint(), null);
+      await wait(180); await settle();
+      assert.ok(hint());
+      assert.equal(hint()!.parentElement, doc.body);
+      assert.equal(hint()!.getAttribute('role'), 'tooltip');
+      assert.equal(hint()!.style.pointerEvents, 'none');
+      assert.equal(hint()!.querySelector('img'), null);
+      assert.match(hint()!.textContent!, /<img src=x/);
+      const hintId = hint()!.id;
+      assert.equal(first.getAttribute('aria-describedby'), 'existing  help'.trim() + ' ' + hintId);
+      let clicked = 0;
+      first.addEventListener('click', () => clicked++);
+      const click = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+      first.dispatchEvent(click); await settle();
+      assert.equal(clicked, 1); assert.equal(click.defaultPrevented, false);
+      assert.equal(hint(), null);
+      assert.equal(first.getAttribute('title'), '燃材 1');
+      assert.equal(first.getAttribute('aria-describedby'), 'existing  help');
+      assert.equal(first.hasAttribute('data-game-hint-managed'), false);
+    });
+
+    await t.test('moving between children does not reset hover, quick leave cancels pending timers', async () => {
+      over(first); await wait(70);
+      const inner = first.querySelector('.inner')!;
+      inner.dispatchEvent(new window.MouseEvent('pointerout', { bubbles: true, relatedTarget: first }));
+      over(inner); await wait(200); await settle(); assert.ok(hint());
+      leave(first); await settle(); assert.equal(hint(), null);
+      over(first); leave(first); await wait(280); await settle();
+      assert.equal(hint(), null);
+      assert.equal(first.getAttribute('title'), '燃材 1');
+    });
+
+    await t.test('keyboard focus is immediate, Escape/blur clean up and refresh occurs only while visible', async () => {
+      first.focus(); await settle(); assert.ok(hint());
+      first.dataset.cost = '7'; first.setAttribute('disabled', ''); first.setAttribute('title', '燃材 7');
+      await settle();
+      assert.equal(first.hasAttribute('title'), false);
+      assert.match(hint()!.textContent!, /燃材 7/); assert.match(hint()!.textContent!, /暂不可用/);
+      first.setAttribute('aria-describedby', first.getAttribute('aria-describedby')! + ' external-reference');
+      doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await settle();
+      assert.equal(hint(), null);
+      assert.equal(first.getAttribute('title'), '燃材 7');
+      assert.equal(first.getAttribute('aria-describedby'), 'existing help external-reference');
+      const count = resolved.length;
+      first.dataset.cost = '9'; await wait(240);
+      assert.equal(resolved.length, count, 'idle state must have no refresh polling or target observer');
+      first.removeAttribute('disabled'); first.focus();
+      first.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true })); await settle(); assert.ok(hint());
+      first.dispatchEvent(new window.FocusEvent('focusout', { bubbles: true, relatedTarget: doc.body })); await settle(); assert.equal(hint(), null);
+    });
+
+    await t.test('new disabled buttons use pointermove/elementFromPoint fallback and disappear on scroll/removal', async () => {
+      const disabled = doc.createElement('button'); disabled.id = 'dynamic-disabled'; disabled.disabled = true;
+      disabled.setAttribute('title', '仍需燃材'); doc.getElementById('controls')!.append(disabled); rect(disabled, 370, 210, 25, 25);
+      Object.defineProperty(doc, 'elementFromPoint', { configurable: true, value: () => disabled });
+      over(doc.body, 'pointermove'); await wait(270); await settle();
+      assert.equal(hint()!.querySelector('.game-button-hint__title')!.textContent, 'dynamic-disabled');
+      assert.equal(hint()!.dataset.placement, 'above');
+      assert.ok(parseFloat(hint()!.style.left) >= 0 && parseFloat(hint()!.style.top) >= 0);
+      doc.dispatchEvent(new window.Event('scroll')); await settle(); assert.equal(hint(), null);
+      over(doc.body, 'pointermove'); await wait(270); await settle(); assert.ok(hint());
+      disabled.remove(); await wait(230); await settle();
+      assert.equal(hint(), null); assert.equal(disabled.getAttribute('title'), '仍需燃材');
+      assert.equal(disabled.hasAttribute('aria-describedby'), false);
+      Object.defineProperty(doc, 'elementFromPoint', { configurable: true, value: () => null });
+    });
+
+    await t.test('open-dialog hints teleport into the top layer and close without residue', async () => {
+      const dialog = doc.createElement('dialog'); dialog.innerHTML = '<button id="modal-button" title="设置说明">返回</button>'; doc.body.append(dialog);
+      const button = dialog.querySelector('button')!; rect(button, 200, 80, 80, 25);
+      dialog.showModal(); button.focus(); button.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true })); await settle();
+      assert.ok(hint()); assert.equal(hint()!.parentElement, dialog);
+      assert.ok(button.getAttribute('aria-describedby')?.includes(hint()!.id));
+      dialog.close(); await settle();
+      assert.equal(hint(), null);
+      assert.equal(button.getAttribute('title'), '设置说明');
+      assert.equal(button.hasAttribute('aria-describedby'), false);
+      assert.equal(dialog.querySelector('.game-button-hint'), null);
+      dialog.remove();
+    });
+
+    await t.test('endgame/drop rows and checkbox/range controls match, private inputs never become targets', async () => {
+      const container = doc.createElement('div'); container.className = 'button';
+      container.innerHTML = '<div id="dropMenu"><div id="drop_wood">燃材</div><div id="no_drop">放弃</div></div><span class="endGameOption" id="ending">重开</span><input id="setting-check" type="checkbox"><input id="setting-range" type="range"><input id="secret" type="password">';
+      doc.body.append(container); rect(container);
+      for (const id of ['drop_wood', 'no_drop', 'ending', 'setting-check', 'setting-range']) {
+        const target = doc.getElementById(id)!; rect(target);
+        target.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true })); await settle();
+        assert.equal(hint()!.querySelector('.game-button-hint__title')!.textContent, id);
+      }
+      const secret = doc.getElementById('secret')!; rect(secret);
+      (secret as HTMLInputElement).value = 'do-not-read-this-key';
+      // Even a private field inside a native .button must not resolve its ancestor.
+      const count = resolved.length;
+      secret.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true })); await settle();
+      assert.equal(hint(), null); assert.equal(resolved.length, count);
+      assert.equal(doc.body.textContent!.includes('do-not-read-this-key'), false);
+      container.remove(); secret.remove();
+    });
+
+    await t.test('unmount restores managed attributes and cancels all delayed/visible callbacks', async () => {
+      over(first); await wait(270); await settle(); assert.ok(hint());
+      const count = resolved.length;
+      mounted.unmount(); app = undefined; await settle();
+      assert.equal(hint(), null);
+      assert.equal(first.hasAttribute('title'), true);
+      assert.equal(first.getAttribute('aria-describedby'), 'existing help external-reference');
+      assert.equal(first.hasAttribute('data-game-hint-managed'), false);
+      over(first); first.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }));
+      await wait(280); assert.equal(resolved.length, count);
+    });
+    assert.deepEqual(networkAttempts, []);
+  } finally {
+    app?.unmount(); await window.happyDOM.abort(); window.close();
+    for (const [name, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+  }
+});

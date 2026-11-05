@@ -1,0 +1,214 @@
+import type { ButtonHelp, ButtonHelpResolver } from './types';
+import { HELP_TARGET_SELECTOR } from './types';
+
+export interface HintPlacement {
+  left: number;
+  top: number;
+  maxWidth: number;
+  maxHeight: number;
+  placement: 'below' | 'above';
+}
+export interface ButtonHintView extends HintPlacement {
+  id: string;
+  help: ButtonHelp;
+  portal: HTMLElement;
+}
+interface Rect { left: number; right: number; top: number; bottom: number }
+interface Size { width: number; height: number }
+
+/** Viewport coordinates; the popup flips above when there is more room there. */
+export function placeButtonHint(anchor: Rect, popup: Size, viewport: Size): HintPlacement {
+  const margin = Math.min(10, viewport.width / 2, viewport.height / 2), gap = 8;
+  const maxWidth = Math.max(0, Math.min(310, viewport.width - margin * 2));
+  const maxHeight = Math.max(0, viewport.height - margin * 2);
+  const width = Math.min(popup.width || 320, maxWidth), height = Math.min(popup.height || 96, maxHeight);
+  const below = viewport.height - anchor.bottom - gap - margin;
+  const above = anchor.top - gap - margin;
+  const placement = below >= height || below >= above ? 'below' : 'above';
+  return {
+    left: Math.max(margin, Math.min(anchor.left, viewport.width - width - margin)),
+    top: Math.max(margin, Math.min(placement === 'below' ? anchor.bottom + gap : anchor.top - height - gap, viewport.height - height - margin)),
+    maxWidth, maxHeight, placement,
+  };
+}
+
+interface ManagedTarget {
+  element: HTMLElement;
+  title: string | null;
+  marker: string | null;
+  describedBy: string | null;
+  describedWithHint: string | null;
+}
+export interface ButtonHintOverlay {
+  setPopupElement(element: HTMLElement | null): void;
+  dismiss(): void;
+  dispose(): void;
+}
+export interface ButtonHintOptions {
+  resolve: ButtonHelpResolver;
+  onChange(view: ButtonHintView | null): void;
+  document?: Document;
+  window?: Window & Pick<typeof globalThis, 'HTMLElement' | 'Node' | 'MutationObserver'> & { ResizeObserver?: typeof ResizeObserver };
+  delay?: number;
+}
+let sequence = 0;
+
+/** Event delegation also handles controls generated later by the native engine. */
+export function installButtonHints({
+  resolve, onChange, document: doc = globalThis.document, window: win = globalThis.window, delay = 250,
+}: ButtonHintOptions): ButtonHintOverlay {
+  const id = 'game-button-hint-' + (++sequence);
+  let candidate: ManagedTarget | null = null, view: ButtonHintView | null = null, popup: HTMLElement | null = null;
+  let pending: ReturnType<typeof setTimeout> | undefined, polling: ReturnType<typeof setInterval> | undefined;
+  let observer: MutationObserver | undefined, resize: ResizeObserver | undefined, disposed = false;
+  const removers: Array<() => void> = [];
+  const listen = (target: EventTarget, type: string, callback: EventListener, capture = false) => {
+    target.addEventListener(type, callback, { capture, passive: true });
+    removers.push(() => target.removeEventListener(type, callback, capture));
+  };
+  const viewport = (): Size => ({ width: win.innerWidth, height: win.innerHeight });
+  const readHelp = (managed: ManagedTarget): ButtonHelp | null => {
+    try { return resolve(managed.element, managed.title ?? undefined); } catch { return null; }
+  };
+  const eligible = (target: HTMLElement): boolean => {
+    if (!target.isConnected || target.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+    const dialog = target.closest('dialog');
+    if (dialog && !dialog.open) return false;
+    if (!dialog && doc.querySelector('dialog[open]')) return false;
+    const rect = target.getBoundingClientRect();
+    const style = win.getComputedStyle(target);
+    return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
+  };
+  const locate = (source: EventTarget | null): HTMLElement | null => {
+    if (!source || !('closest' in source) || typeof source.closest !== 'function') return null;
+    const input = source.closest('input, textarea');
+    if (input && !input.matches('input[type="checkbox"], input[type="range"]')) return null;
+    const element = source.closest(HELP_TARGET_SELECTOR);
+    return element && element instanceof win.HTMLElement ? element : null;
+  };
+  const restore = (managed: ManagedTarget): void => {
+    const target = managed.element;
+    // Preserve external ARIA references added while the hint was visible.
+    const current = target.getAttribute('aria-describedby');
+    if (managed.describedWithHint !== null && current === managed.describedWithHint) {
+      if (managed.describedBy === null) target.removeAttribute('aria-describedby');
+      else target.setAttribute('aria-describedby', managed.describedBy);
+    } else if (current?.split(/\s+/).includes(id)) {
+      const retained = current.split(/\s+/).filter(value => value && value !== id).join(' ');
+      if (retained) target.setAttribute('aria-describedby', retained);
+      else if (managed.describedBy === '') target.setAttribute('aria-describedby', '');
+      else target.removeAttribute('aria-describedby');
+    }
+    if (!target.hasAttribute('title') && managed.title !== null) target.setAttribute('title', managed.title);
+    if (target.getAttribute('data-game-hint-managed') === 'true') {
+      if (managed.marker === null) target.removeAttribute('data-game-hint-managed');
+      else target.setAttribute('data-game-hint-managed', managed.marker);
+    }
+  };
+  const publish = (next: ButtonHintView): void => {
+    if (JSON.stringify(view?.help) === JSON.stringify(next.help) && view?.portal === next.portal &&
+      view?.left === next.left && view?.top === next.top && view?.placement === next.placement &&
+      view?.maxWidth === next.maxWidth && view?.maxHeight === next.maxHeight) return;
+    view = next; onChange(next);
+  };
+  function dismiss(): void {
+    clearTimeout(pending); clearInterval(polling); pending = undefined; polling = undefined;
+    observer?.disconnect(); observer = undefined; resize?.disconnect(); resize = undefined;
+    const prior = candidate; candidate = null; popup = null;
+    if (prior) restore(prior);
+    if (view) { view = null; onChange(null); }
+  }
+  function refresh(): void {
+    const managed = candidate;
+    if (!managed || !view || disposed) return;
+    if (!eligible(managed.element)) { dismiss(); return; }
+    // Vue/native code may update the original title as costs change.
+    const changedTitle = managed.element.getAttribute('title');
+    if (changedTitle !== null) { managed.title = changedTitle; managed.element.removeAttribute('title'); }
+    const help = readHelp(managed);
+    if (!help) { dismiss(); return; }
+    const portal = managed.element.closest<HTMLElement>('dialog[open]') ?? doc.body;
+    const bounds = popup?.getBoundingClientRect();
+    const width = bounds?.width || Math.min(320, win.innerWidth - 20);
+    const height = bounds?.height || 96;
+    publish({ id, help, portal, ...placeButtonHint(managed.element.getBoundingClientRect(), { width, height }, viewport()) });
+  }
+  function show(): void {
+    pending = undefined;
+    if (!candidate || disposed || !eligible(candidate.element)) { dismiss(); return; }
+    const latestTitle = candidate.element.getAttribute('title');
+    if (latestTitle !== null) { candidate.title = latestTitle; candidate.element.removeAttribute('title'); }
+    const help = readHelp(candidate);
+    if (!help) { dismiss(); return; }
+    const target = candidate.element, portal = target.closest<HTMLElement>('dialog[open]') ?? doc.body;
+    const oldReferences = (candidate.describedBy ?? '').trim();
+    candidate.describedWithHint = oldReferences ? oldReferences + ' ' + id : id;
+    target.setAttribute('aria-describedby', candidate.describedWithHint);
+    publish({ id, help, portal, ...placeButtonHint(target.getBoundingClientRect(), { width: 320, height: 96 }, viewport()) });
+    // Observe only this control; cooldown style interpolation and Phaser are ignored.
+    const targetObserver = new win.MutationObserver(() => refresh());
+    observer = targetObserver;
+    targetObserver.observe(target, { attributes: true, attributeFilter: ['disabled', 'aria-disabled', 'title', 'hidden'], childList: true, characterData: true, subtree: true });
+    polling = setInterval(refresh, 200);
+  }
+  const begin = (target: HTMLElement | null, immediate: boolean): void => {
+    // Pointer moves within one control must not force layout on every event.
+    if (target && candidate?.element === target) {
+      if (immediate && !view) { clearTimeout(pending); show(); }
+      return;
+    }
+    if (!target || !eligible(target)) { dismiss(); return; }
+    dismiss();
+    const managed: ManagedTarget = {
+      element: target, title: target.getAttribute('title'), marker: target.getAttribute('data-game-hint-managed'),
+      describedBy: target.getAttribute('aria-describedby'), describedWithHint: null,
+    };
+    if (!readHelp(managed)) return;
+    candidate = managed;
+    target.removeAttribute('title'); target.setAttribute('data-game-hint-managed', 'true');
+    if (immediate) show(); else pending = setTimeout(show, delay);
+  };
+  const pointer = (event: Event) => {
+    const mouse = event as PointerEvent;
+    let target = locate(event.target);
+    if (!target && typeof doc.elementFromPoint === 'function') {
+      target = locate(doc.elementFromPoint(mouse.clientX, mouse.clientY));
+    }
+    begin(target, false);
+  };
+  const leave = (event: Event) => {
+    const related = (event as PointerEvent).relatedTarget;
+    if (candidate && related instanceof win.Node && candidate.element.contains(related)) return;
+    dismiss();
+  };
+  listen(doc, 'pointerover', pointer, true);
+  listen(doc, 'pointermove', pointer, true);
+  listen(doc, 'pointerout', leave, true);
+  listen(doc, 'focusin', event => begin(locate(event.target), true), true);
+  listen(doc, 'focusout', leave, true);
+  listen(doc, 'click', () => dismiss(), true);
+  listen(doc, 'keydown', event => { if ((event as KeyboardEvent).key === 'Escape') dismiss(); }, true);
+  listen(doc, 'scroll', () => dismiss(), true);
+  listen(win, 'resize', () => refresh());
+  listen(win, 'blur', () => dismiss());
+  listen(doc, 'visibilitychange', () => { if (doc.hidden) dismiss(); });
+  // Closing a top-layer dialog hides its tooltip even if no pointer event follows.
+  listen(doc, 'close', () => { if (view && candidate?.element.closest('dialog')?.open === false) dismiss(); }, true);
+  return {
+    dismiss,
+    setPopupElement(element) {
+      if (popup !== element) { resize?.disconnect(); resize = undefined; popup = element; }
+      if (element && view) {
+        if (!resize && typeof win.ResizeObserver === 'function') {
+          const popupResize = new win.ResizeObserver(() => refresh());
+          resize = popupResize; popupResize.observe(element);
+        }
+        refresh();
+      }
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true; dismiss(); for (const remove of removers.splice(0)) remove();
+    },
+  };
+}

@@ -1,0 +1,29 @@
+{
+  "version": "base-clean-v1",
+  "tool": "built-in image_gen.imagegen",
+  "mode": "precise-object-edit / localized background cleanup",
+  "input": "public/survival/assets/study-live-v1/base.png",
+  "inputDimensions": {
+    "width": 967,
+    "height": 665
+  },
+  "outputDimensions": {
+    "width": 1512,
+    "height": 1040
+  },
+  "sourceRepairRect": {
+    "x": 418,
+    "y": 400,
+    "width": 140,
+    "height": 238
+  },
+  "suggestedTextureCrop": {
+    "x": 653.5842812823164,
+    "y": 625.5639097744361,
+    "width": 218.90382626680454,
+    "height": 372.2105263157895
+  },
+  "prompt": "Use case: precise-object-edit / localized background cleanup.\nEdit target: supplied 967×665 existing ASCII-art game background plate. Keep the SAME canvas aspect ratio, framing, camera perspective and exact scale; do not crop, zoom, reframe or globally relight.\nPrimary request: remove the ugly baked residual dark brown/gray human-shaped smear and old barrel/fire ghost in the lower middle, ONLY within original-pixel rectangle x=418..558, y=400..638. This is an empty-background plate: the real animated person, barrel and fire will be composited later by the game.\nInside that rectangle reconstruct clean, very dark navy/cyan ASCII architectural shadow and sparse pavement/rubble consistent with the directly adjacent source. Remove every diffuse warm brown glow, dirty charcoal blob, human silhouette, barrel silhouette and old fire impression. Continue existing wall edges or scattered ground glyphs subtly and naturally across the cleaned area. Make it look like undisturbed empty background when no live sprite is present. In particular the background around the barrel location x=441..557,y=427..635 must no longer have a blurry dark human-shaped hole or flat brown patch.\nStyle invariants: EXACT same tiny cyan/blue ASCII numerals and punctuation, nearly black navy negative space, understated phosphor glow and thin horizontal CRT scanlines. Preserve the surrounding ruined building, window grid, rubble, source glyph size/spacing, source brightness and contrast.\nPreserve everything outside the edit rectangle as exactly as possible. Do not change architecture, roofline, windows, the rest of the sky, horizon or overall composition. Do not insert ANY person, figure, silhouette, animal, barrel, stove, flame, campfire, star, drone, spotlight, orange/yellow lighting, UI, labels, words, borders or watermark. Return a full opaque PNG of the cleaned background plate.",
+  "integration": "Use only normalized source rectangle x418..558,y400..638 as a patch over the exact original base. Original person/stove/flame remain independently animated and must not be replaced by generated center imagery.",
+  "visualInspection": "Brown/gray residual human-shaped smear and old stove/fire impression are removed. Clean dark cyan ASCII architectural shadow and ground continues through the edited region. Model drift elsewhere is visible, so only the localized repair rectangle should be consumed."
+}

@@ -1,0 +1,21 @@
+{
+  "version": "wide-extension-v2",
+  "tool": "built-in image_gen.imagegen",
+  "mode": "targeted outer-strip seam repair",
+  "input": ".planning/survival-vue-ts/panorama-v1-composite.png",
+  "inputDimensions": {
+    "width": 1148,
+    "height": 488
+  },
+  "outputDimensions": {
+    "width": 1923,
+    "height": 818
+  },
+  "preservedSourceAreaNormalized": {
+    "left": 0.19076655052264807,
+    "right": 0.8092334494773519
+  },
+  "prompt": "Use case: precise-object-edit / targeted outpainting seam repair.\nEdit target: supplied WIDE 1148×488 ASCII-art panorama. KEEP this same wide composition and aspect ratio (2.352459:1); do not zoom, crop, stretch or reframe.\nTask: correct ONLY the two outer side extensions so that they blend seamlessly into the existing CENTRAL source artwork. In the input, the original preserved central source rectangle is x=219..929 across the full height (middle61.8% of image). Preserve this central rectangle's contents, geometry, brightness, character size, person and barrel stove EXACTLY. The repair regions are ONLY x=0..219 andx=929..1148.\nAt left seam x219, remove the vertical color/brightness step: match the central near-black navy sky precisely and continue ground rubble levels naturally. At right seam x929, continue the CENTRAL ruined building's broken roof edge, wall contours, horizontal floor beam, window rhythm and rubble naturally into the outerright; remove the mismatching second roofline and doubled wall edge at the join. Use the center source's cyan glyph brightness and density as the truth. Seam lines must disappear.\nStyle invariants: tiny cold cyan/blue ASCII letters, numerals, punctuation forming actual architecture, nearly black/navy negative space, subtle CRT glow and thin horizontal scanlines. Same microglyph scale and spacing on both sides. It must read as one continuous original scan, not adjacent images. Preserve the center source's existing light level and texture, change the outer strips to meet it.\nDo not alter the original center, person, stove, composition, perspective, horizon or intended meaning. No new people, campfires, flames, stoves, lights, UI, labels, readable words, borders, watermarks, decorative framing or black pillar bars. Do not brighten the scene globally. Output a full wide PNG of the improved panorama, opaque background.",
+  "integration": "Only new outer strips should be drawn. The generated central character/stove are not authoritative; retain original layer assets.",
+  "visualInspection": "Outer strip sky no longer has an obvious sharp tone line in model output; outer right roof and facade transition follows input central roof more closely. Some model drift in original central glyphs/person remains, to be excluded by existing side-strip-only integration."
+}

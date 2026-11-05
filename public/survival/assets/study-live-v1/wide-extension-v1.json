@@ -1,0 +1,18 @@
+{
+  "version": "wide-extension-v1",
+  "tool": "built-in image_gen.imagegen",
+  "mode": "edit / horizontal outpainting",
+  "input": "public/survival/assets/study-live-v1/base.png",
+  "inputDimensions": {
+    "width": 967,
+    "height": 665
+  },
+  "requestedAspectRatio": 2.35,
+  "outputDimensions": {
+    "width": 1915,
+    "height": 821
+  },
+  "prompt": "Use case: precise-object-edit / horizontal outpainting.\nAsset type: wide background plate for an existing ASCII-art browser game, not a screenshot or UI mockup.\nEdit target: the supplied 967×665 image. Expand its canvas LEFT AND RIGHT into a wide panorama. Output approximately 1568×672 pixels, aspect ratio 2.35:1. The existing image must remain centered, at its original proportions, occupying the middle 61.8% of final width and essentially the full final height. Do not stretch, zoom, crop, redesign, or move its composition.\nContinue the same abandoned urban street naturally beyond both edges. At left, extend sparse distant ruined walls, street debris, broken low structures and dark sky. At right, continue the existing large ruined building and surrounding rubble, matching its perspective, window rhythm and damaged edges. The ground remains close to the bottom edge, with uninterrupted dark sky above.\nStyle: EXACT MATCH to the supplied artwork: very small cold cyan and blue ASCII glyphs, numerals and punctuation forming architecture and rubble, black/navy negative space, subtle phosphor CRT glow and thin horizontal scanlines. Match the original glyph size, character spacing, density, contrast, sparse atmospheric returns and restrained lighting. It must look like one continuous scan of the same scene, not a new illustration.\nInvariants: retain the central image's architecture and dark open areas unchanged as far as possible. Generated extensions should meet the source edges seamlessly, with the same brightness and color. Keep all added content cold blue/cyan. No new people, silhouettes of people, animals, campfires, flames, barrel stoves, orange/yellow lights, logos, captions, typography overlays, UI borders, interface panels, black pillar bars or decorative framing. No photorealistic detail, smooth painted surfaces, or large readable words.\nThe intended result fills a 2.35:1 landscape scene viewport while the original center scene and animated subject/fire layers can remain intact.",
+  "integration": "Use as a new background extension; preserve original base/person/stove/flame layers over the centered original image area.",
+  "visualInspection": "Cold cyan-blue ASCII glyph ruins, nearly black navy sky, thin CRT scanlines, natural sparse left street and ruined right building extension; original scene approximately centered; no added UI or new people outside the central source composition."
+}

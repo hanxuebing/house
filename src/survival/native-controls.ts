@@ -1,0 +1,72 @@
+import type { NativeRuntime, NativeLocation } from '@district17/survival-engine';
+import type { ActionView, QuickActionId } from './ui/types';
+
+export const clampProgress = (value: number): number => Math.max(0, Math.min(1, value));
+
+export function hasLocation(module: NativeLocation): boolean {
+  return !!(module.tab && module.panel);
+}
+
+export function nativeRequired(core: NativeRuntime): boolean {
+  return !!core.Events.activeEvent() || [core.World, core.Path, core.Ship, core.Space, core.Fabricator]
+    .some(module => core.Engine.activeModule === module);
+}
+
+export function nativeAway(core: NativeRuntime): boolean {
+  return core.Engine.activeModule === core.World || core.Engine.activeModule === core.Space;
+}
+
+export function fireControlId(core: NativeRuntime): string {
+  return Number(core.State.game?.fire?.value) > 0 ? 'stokeButton' : 'lightButton';
+}
+
+export function controlNode(doc: Document, id: QuickActionId, core: NativeRuntime): HTMLElement | null {
+  return doc.getElementById(id === 'fire' ? fireControlId(core) : id === 'gather' ? 'gatherButton' : 'trapsButton');
+}
+
+export function actionView(node: HTMLElement | null, core: NativeRuntime, jquery: JQueryStatic, label: string, blocked: boolean): ActionView {
+  const unlocked = !!node && !node.hidden && node.style.display !== 'none';
+  const target = node ? jquery(node) : undefined;
+  const remaining = node ? Number(core.$SM.get('cooldown.' + node.id, true)) || 0 : 0;
+  const cooldown = Number(target?.data('cooldown')) || 0;
+  const cooling = unlocked && (target?.data('onCooldown') === true || remaining > 0);
+  const locked = unlocked && (target?.data('disabled') === true || node.classList.contains('disabled'));
+  const width = node?.querySelector<HTMLElement>('div.cooldown')?.style.width || '';
+  const progress = !unlocked ? 0 : /^\s*[\d.]+%\s*$/.test(width)
+    ? clampProgress(parseFloat(width) / 100) : cooldown > 0 ? clampProgress(remaining / cooldown) : 0;
+  const cost = nativeCosts(node, core);
+  const enabled = unlocked && !cooling && !locked;
+  return {
+    label, disabled: blocked || !enabled || cost.shortage, progress, cooling, title: cost.label,
+    state: !unlocked ? '未解锁' : blocked ? '当前行动中' : cooling ? '冷却中' : cost.shortage ? '物资不足'
+      : enabled ? cost.label || (node?.id === 'trapsButton' ? '检查 / 就绪' : '就绪') : '暂不可用',
+  };
+}
+
+export function nativeCosts(node: HTMLElement | null, core: NativeRuntime): { label: string; shortage: boolean } {
+  if (!node) return { label: '', shortage: false };
+  const stores = core.State.stores || {};
+  if (['lightButton', 'stokeButton'].includes(node.id) && !Number.isFinite(Number(stores.wood))) {
+    return { label: '屋内余材', shortage: false };
+  }
+  const labels = [...node.querySelectorAll<HTMLElement>('.tooltip .row_key')];
+  const values = [...node.querySelectorAll<HTMLElement>('.tooltip .row_val')];
+  let shortage = false;
+  const caption: string[] = [];
+  labels.forEach((element, index) => {
+    const label = element.textContent?.trim() || '', cost = Number(values[index]?.textContent);
+    if (!Number.isFinite(cost) || cost < 0) return;
+    caption.push(label + ' ' + cost);
+    const key = Object.keys(stores).find(candidate => core.translate(candidate) === label);
+    if (key !== undefined && Number.isFinite(Number(stores[key])) && Number(stores[key]) < cost) shortage = true;
+  });
+  return { label: caption.join(' / '), shortage };
+}
+
+export function dispatchNative(node: HTMLElement | null, core: NativeRuntime, jquery: JQueryStatic, travel: () => void): boolean {
+  if (!node || actionView(node, core, jquery, '', !!core.Events.activeEvent() || nativeAway(core)).disabled) return false;
+  travel();
+  if (actionView(node, core, jquery, '', !!core.Events.activeEvent() || nativeAway(core)).disabled) return false;
+  jquery(node).trigger('click');
+  return true;
+}

@@ -2,3 +2,5 @@ allowBuilds:
   esbuild: true
 storeDir: .cache/pnpm-store
 cacheDir: .cache/pnpm
+packages:
+  - src/survival/engine

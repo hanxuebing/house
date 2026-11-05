@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import tailwindcss from '@tailwindcss/vite';
 
 // The original simulation installs global callbacks once per document. Reload on
 // integration edits instead of creating another simulation through component HMR.
@@ -16,8 +17,9 @@ function gameReload(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [vue(), gameReload()],
+  plugins: [vue(), tailwindcss(), gameReload()],
   base: '/',
+  optimizeDeps: { exclude: ['@district17/survival-engine'] },
   server: {
     host: '127.0.0.1',
     port: 5173,

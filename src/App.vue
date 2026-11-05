@@ -1,22 +1,30 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted } from 'vue';
 import GameShell from './components/GameShell.vue';
 import { mountSurvival, type SurvivalRuntime } from './game/runtime';
+import { createSurvivalController } from './survival/controller';
+import ButtonHintLayer from './survival/ui/ButtonHintLayer.vue';
+import { createButtonHelpResolver } from './survival/hints/button-help';
 
-const error = ref('');
+const controller = createSurvivalController();
 let runtime: SurvivalRuntime | undefined;
+const resolveButtonHelp = createButtonHelpResolver(() => ({
+  native: runtime?.getNative(),
+  ui: controller.state,
+  jquery: typeof window === 'undefined' ? undefined : (window as Window & { jQuery?: JQueryStatic }).jQuery,
+}));
 onMounted(() => {
-  runtime = mountSurvival();
+  runtime = mountSurvival(controller);
   void runtime.ready.catch(() => {
-    error.value = '终端启动未完成，请刷新重试。你的存档会保留。';
+    controller.state.error = '终端启动未完成，请刷新重试。你的存档会保留。';
   });
 });
 onBeforeUnmount(() => runtime?.dispose());
 </script>
 
 <template>
-  <GameShell />
-  <p v-if="error" class="startup-error" role="alert">{{ error }}</p>
+  <GameShell :bridge="controller" />
+  <ButtonHintLayer :resolve="resolveButtonHelp" />
 </template>
 
 <style>

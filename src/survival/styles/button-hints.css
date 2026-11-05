@@ -1,0 +1,50 @@
+.game-button-hint {
+  position: fixed;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(310px, calc(100vw - 20px));
+  padding: 11px 13px;
+  color: #bfe0cd;
+  background: #030d12;
+  border: 1px solid #639c83;
+  border-left: 3px solid #eabb72;
+  box-shadow: 0 6px 22px #0009, 0 0 12px #6fb3a01a;
+  font-family: "Courier New", monospace;
+  font-size: 12px;
+  font-weight: normal;
+  line-height: 1.65;
+  letter-spacing: .2px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  pointer-events: none;
+}
+.game-button-hint__title {
+  display: block;
+  margin: 0 0 5px;
+  color: #ffd08b;
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 1.45;
+}
+.game-button-hint__description { margin: 0; }
+.game-button-hint__details {
+  margin: 7px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px solid #315146;
+  color: #9fc6ba;
+  list-style: none;
+}
+.game-button-hint__details > li { margin: 2px 0 0; padding: 0; }
+/* Suppress only this managed button's original cost popup while our complete
+   explanation is active. Other inventory and map tooltips keep their behavior. */
+[data-game-hint-managed] > .tooltip { display: none !important; }
+@media (max-width: 640px) {
+  .game-button-hint { max-width: calc(100vw - 20px); padding: 9px 11px; }
+}
+@media (forced-colors: active) {
+  .game-button-hint { border: 1px solid CanvasText; color: CanvasText; background: Canvas; box-shadow: none; }
+  .game-button-hint__title, .game-button-hint__details { color: CanvasText; }
+}

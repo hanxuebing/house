@@ -1,0 +1,15 @@
+import type { NativeRuntime } from '@district17/survival-engine';
+import type { SurvivalUiState } from '../ui/types';
+
+export interface ButtonHelp {
+  title: string;
+  description: string;
+  details?: string[];
+}
+export type ButtonHelpResolver = (target: HTMLElement, originalTitle?: string) => ButtonHelp | null;
+export interface ButtonHelpContext {
+  native?: NativeRuntime;
+  ui?: SurvivalUiState;
+  jquery?: JQueryStatic;
+}
+export const HELP_TARGET_SELECTOR = 'button, .button, .menuBtn, .headerButton, .upBtn, .dnBtn, .upManyBtn, .dnManyBtn, .take-all-button, summary, [role="button"], .endGameOption, #dropMenu>div[id^="drop_"], #no_drop, input[type="checkbox"], input[type="range"]';

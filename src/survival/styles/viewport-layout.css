@@ -1,0 +1,112 @@
+/* A single 1600 × 900 design surface. Only its outer transform responds to resize. */
+html:has(#survival-terminal), body#survival-terminal {
+  width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0;
+  overflow: hidden; overscroll-behavior: none; background: #010503;
+}
+body#survival-terminal #app { width: 100%; height: 100%; overflow: hidden; }
+.port-shell.field-shell.game-stage {
+  position: fixed; left: 50%; top: 50%; transform-origin: center;
+  width: 1600px; height: 900px; max-width: none; margin: 0; padding: 24px;
+  display: grid; grid-template-rows: 64px minmax(0, 1fr) 164px 22px; gap: 14px;
+  background: radial-gradient(ellipse at 12% 0, #12231955, transparent 65%), #010603;
+  border: 1px solid #294b31; isolation: isolate;
+}
+.game-stage .field-header { display: flex; align-items: center; margin: 0; padding: 0 0 12px; gap: 18px; }
+.game-stage .terminal-heading { display: grid; grid-template-columns: auto 1fr; align-items: end; gap: 5px 22px; }
+.game-stage .terminal-kicker { grid-column: 1 / -1; font-size: 9px; letter-spacing: 1.8px; margin: 0; }
+.game-stage .port-title { font-size: 27px; line-height: 1.2; margin: 0; letter-spacing: 4px; }
+.game-stage .port-title small { display: inline; margin-left: 12px; font-size: 10px; letter-spacing: 2px; }
+.game-stage .terminal-heading p { font-size: 11px; margin: 0 0 2px; }
+.game-stage .viewport-format { margin-right: 402px; font-size: 10px; color: #7f9d7a; letter-spacing: 2px; white-space: nowrap; }
+.viewport-format span { color: #e7bc78; margin-left: 10px; }
+.field-shell.game-stage .play-layout.study-layout { display: grid; grid-template-columns: minmax(0, 1fr) 384px; gap: 16px; min-height: 0; align-items: stretch; }
+.game-stage .study-layout .scene-card.study-viewport {
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 32px minmax(0, 1fr) 36px; min-height: 0;
+  width: 100%; max-width: none; height: 100%; margin: 0; top: auto; position: relative;
+}
+.game-stage .study-viewport .scene-top { grid-column: 1; grid-row: 1; padding: 7px 12px; font-size: 10px; align-items: center; }
+.game-stage .study-viewport #port-scene { grid-column: 1; grid-row: 2; width: 100%; height: 100%; min-height: 0; max-height: none; aspect-ratio: auto; }
+.game-stage .study-viewport #port-scene canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; max-height: none; margin: 0 !important; object-fit: fill; }
+.game-stage .study-viewport #resident-hover { grid-column: 1; grid-row: 3; min-height: 0; padding: 8px 12px; font-size: 11px; line-height: 1.6; }
+.game-stage .study-console { display: flex; flex-direction: column; max-width: none; width: auto; min-height: 0; padding: 20px; }
+.game-stage .console-title { padding: 0 0 12px; margin-bottom: 10px; }
+.game-stage .console-title h2 { font-size: 32px; letter-spacing: 3px; margin-bottom: 10px; }
+.game-stage .console-kicker { font-size: 9px; }
+.game-stage .console-subline { font-size: 10px; }
+.console-section-label { font-size: 10px; color: #82a77b; letter-spacing: 1.5px; margin: 0 0 8px; }
+.game-stage .field-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.game-stage .field-action { min-height: 60px; padding: 9px 6px; }
+.game-stage .field-action-label { font-size: 14px; }
+.game-stage .field-action-state { font-size: 10px; margin-top: 6px; }
+.game-stage .field-links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0; margin-top: 10px; }
+.game-stage .field-links button { font-size: 12px; padding: 6px; border: 1px solid #365834; text-align: center; }
+.game-stage .field-links #field-open-workspace { grid-column: 1 / -1; text-align: left; color: #e3c18c; }
+.console-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #315534; }
+.console-tools .console-section-label, .console-tool-pair { grid-column: 1 / -1; }
+.console-tools .console-section-label { margin: 0; }
+.console-tools > button { width: 100%; margin: 0; }
+.console-tools #field-open-full { grid-column: 1 / -1; }
+.console-tools:has(#port-intel:not([hidden])) #field-open-full { grid-column: auto; }
+.console-tools button { font-size: 11px; padding: 6px 10px; }
+.console-tool-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.console-system { margin-top: auto; padding-top: 8px; }
+.console-system .console-section-label { margin-bottom: 5px; }
+.game-stage .menu { position: static !important; display: flex; justify-content: flex-start; flex-wrap: wrap; gap: 5px 14px; margin: 0; max-width: none; font-size: 11px; line-height: 1.8; }
+.game-stage .menu .menuBtn:focus-visible { outline: 1px solid #efbd72; }
+
+/* Passive readouts form one horizontal band below the view and action panel. */
+.game-stage .field-readout {
+  display: grid; grid-template-columns: 88px 240px minmax(0, 1fr) 560px; gap: 20px;
+  min-height: 0; padding: 14px 18px; border: 1px solid #416f45; background: #020905;
+}
+.game-stage .field-readout .field-portrait { width: 88px; height: 134px; max-width: none; padding: 0 9px 0 0; border: 0; border-right: 1px solid #315438; }
+.game-stage .field-portrait canvas { height: 114px; width: auto; max-width: 100%; margin: auto; }
+.game-stage .field-portrait figcaption { font-size: 7px; letter-spacing: 0; margin-top: 5px; }
+.game-stage .field-readout .thermal-instrument { grid-column: auto; margin: 0; padding: 7px 10px; min-width: 0; border: 0; border-right: 1px solid #315438; }
+.game-stage .instrument-heading { font-size: 10px; letter-spacing: 1px; }
+.game-stage .instrument-heading output { font-size: 13px; }
+.game-stage .instrument-signal { padding: 12px 0; }
+.game-stage .instrument-signal svg { height: 42px; }
+.game-stage .instrument-foot { font-size: 9px; }
+.readout-supplies { min-width: 0; overflow: auto; }
+.game-stage .field-readout .field-stocks { margin: 0 0 8px; padding: 5px 0 10px; gap: 25px; }
+.game-stage .field-stocks output { font-size: 22px; }
+.game-stage .field-readout .field-status { padding: 0; margin: 0; border: 0; font-size: 12px; line-height: 1.8; color: #abc69f; }
+.game-stage .field-readout .scene-log.field-log { grid-row: auto; grid-column: auto; min-height: 0; height: 134px; margin: 0; padding: 0; border: 0; background: transparent; }
+.game-stage .field-log h2 { margin: 0 0 7px; padding-bottom: 5px; font-size: 11px; }
+.game-stage #scene-log-slot { height: 105px; overflow: auto; }
+.game-stage .field-readout div#notifications { height: auto !important; max-height: none !important; overflow: visible !important; font-size: 12px; line-height: 1.7; }
+.game-stage .notification { margin-bottom: 7px !important; }
+
+/* Retain every native panel in the same measured DOM island. */
+.game-stage .native-workspace { position: absolute; top: 28px; right: 24px; width: 384px; margin: 0; z-index: 120; }
+.game-stage .native-workspace > summary { padding: 7px 12px; min-height: 36px; font-size: 12px; letter-spacing: 0; }
+.game-stage .native-workspace > summary small { display: inline; margin-left: 8px; font-size: 9px; }
+.game-stage .workspace-state { font-size: 9px; }
+.game-stage #native-workspace[open] + #native-workspace-body {
+  position: absolute; top: 102px; left: 24px; width: 1148px; height: 744px;
+  z-index: 120; border: 1px solid #74a467; box-shadow: 0 12px 50px #000d;
+}
+.game-stage .workspace-heading { display: flex; height: 54px; padding: 0 16px; align-items: center; justify-content: space-between; border-bottom: 1px solid #315438; }
+.game-stage #native-workspace-body:focus { outline: 1px solid #74a467; outline-offset: 0; }
+.game-stage .workspace-note { padding: 0; font-size: 12px; line-height: 1.6; }
+.game-stage .workspace-note small { font-size: 10px; color: #7e9b76; }
+.game-stage .workspace-heading button { font-size: 11px; padding: 6px 10px; }
+.game-stage .workspace-scroll { height: 688px; overflow: auto; padding: 0; }
+.game-stage .native-workspace-body .legacy-card { width: 706px; min-width: 706px; max-width: none; margin: 0 auto; overflow: visible; }
+.game-stage .native-workspace-body .control-index { padding: 5px 12px; }
+.game-stage .native-workspace-body .legacy-card #wrapper { padding-top: 6px; }
+.game-stage .eventPanel { top: 450px !important; left: 800px !important; width: 560px !important; max-height: 800px; transform: translate(-50%, -50%); z-index: 300; }
+
+.game-stage .field-context { grid-row: 4; grid-column: 1; margin: 0; width: max-content; max-width: 800px; z-index: 130; }
+.game-stage .opening-record { position: relative; padding: 0; border: 0; font-size: 11px; }
+.game-stage .opening-record summary { padding: 0; font-size: 10px; }
+.game-stage .opening-record[open] { position: absolute; bottom: 24px; left: 24px; width: 740px; padding: 18px; border: 1px solid #568e59; background: #030c06; box-shadow: 0 0 40px #000; }
+.game-stage .opening-record p { font-size: 13px; line-height: 1.8; }
+.game-stage .port-credit { grid-row: 4; grid-column: 1; justify-self: end; align-self: center; margin: 0; pointer-events: none; font-size: 9px; }
+.game-stage #port-error { position: absolute; bottom: 220px; left: 44px; z-index: 350; max-width: 1040px; padding: 12px; background: #160d07; border: 1px solid #ad8856; }
+
+/* Lists still accept wheel/touch/keyboard input, without visible scrollbars. */
+body#survival-terminal * { scrollbar-width: none; }
+body#survival-terminal *::-webkit-scrollbar { display: none; }
+body#survival-terminal dialog { max-height: calc(100dvh - 32px); overflow: auto; }

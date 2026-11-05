@@ -1,190 +1,310 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { runInContext, type Context } from 'node:vm';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Window } from 'happy-dom';
-import { parse, compileTemplate } from 'vue/compiler-sfc';
-import { deferLegacyReady } from '../src/game/lifecycle';
+import { parse, compileScript } from 'vue/compiler-sfc';
+import ts from 'typescript';
+import type { Component } from 'vue';
+import { createInitialUiState } from '../src/survival/ui/types';
+import type { ResidentAction, SurvivalActionId, SurvivalUiController, TerminalDialog } from '../src/survival/ui/types';
 
-const root = new URL('../', import.meta.url);
-const read = (file: string) => readFileSync(new URL(file, root), 'utf8');
+const root = fileURLToPath(new URL('../', import.meta.url));
+const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
+type VueApi = typeof import('vue');
 
-// Node DOM integration only: no browser, network, canvas or WebGL renderer is started.
-test('Vue-mounted terminal runs the real native game and dispatches common actions once', async t => {
+/** Compile actual SFC script+template and recursively load their real component imports. */
+function componentLoader(Vue: VueApi) {
+  const cache = new Map<string, Record<string, unknown>>();
+  const sourceRoot = path.join(root, 'src') + path.sep;
+  const load = (file: string): Record<string, unknown> => {
+    const filename = path.resolve(file);
+    if (!filename.startsWith(sourceRoot)) throw new Error('Component imports must stay inside src');
+    const cached = cache.get(filename);
+    if (cached) return cached;
+    const source = fs.readFileSync(filename, 'utf8');
+    let code = source;
+    if (filename.endsWith('.vue')) {
+      const parsed = parse(source, { filename });
+      assert.deepEqual(parsed.errors, []);
+      const script = compileScript(parsed.descriptor, { id: filename, inlineTemplate: true });
+      code = script.content;
+    }
+    const compiled = ts.transpileModule(code, {
+      fileName: filename + '.ts',
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+      reportDiagnostics: true,
+    });
+    assert.deepEqual(compiled.diagnostics, []);
+    const exports: Record<string, unknown> = {};
+    cache.set(filename, exports);
+    const resolve = (request: string): unknown => {
+      if (request === 'vue') return Vue;
+      if (!request.startsWith('.')) throw new Error('Unexpected component dependency: ' + request);
+      const target = path.resolve(path.dirname(filename), request);
+      return load(path.extname(target) ? target : target + '.ts');
+    };
+    // The factory sees only trusted local compiled modules and Vue; it cannot load arbitrary packages.
+    new Function('require', 'module', 'exports', compiled.outputText)(resolve, { exports }, exports);
+    return exports;
+  };
+  return (file: string) => load(path.join(root, file)).default as Component;
+}
+
+// Node DOM integration: no browser, page fetch, audio, native simulation or WebGL is started.
+test('actual Vue terminal components preserve the interface and emit typed gameplay intent', async t => {
   const window = new Window({
     url: 'http://localhost:5173/',
-    settings: {
-      enableJavaScriptEvaluation: true,
-      disableJavaScriptFileLoading: true,
-      disableCSSFileLoading: true,
-      disableIframePageLoading: true,
-      // Only trusted project sources are evaluated; no downloaded code is loaded.
-      suppressInsecureJavaScriptEnvironmentWarning: true,
-    },
+    settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true, disableIframePageLoading: true },
   });
-  const win = window as any;
   const previous = new Map<string, PropertyDescriptor | undefined>();
   const globals = {
-    window, document: window.document, Element: window.Element,
-    HTMLElement: window.HTMLElement, SVGElement: window.SVGElement,
-    Node: window.Node, MutationObserver: window.MutationObserver,
+    window, document: window.document, Element: window.Element, HTMLElement: window.HTMLElement,
+    SVGElement: window.SVGElement, Node: window.Node, MutationObserver: window.MutationObserver,
     navigator: window.navigator,
-    // Import the read-only console without its optional browser auto-install.
-    __houseBridge: { isDisposed: () => true },
   };
   for (const [name, value] of Object.entries(globals)) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
   }
-  let app: { mount(target: string): unknown; unmount(): void } | undefined;
-  let consoleBridge: { sync(): void; destroy(): void } | undefined;
-  let deferred: ReturnType<typeof deferLegacyReady> | undefined;
   const networkAttempts: string[] = [];
-  win.fetch = async (url: unknown) => {
-    networkAttempts.push(String(url));
-    throw new Error('This integration test must not issue network requests');
-  };
-  win.XMLHttpRequest = class {
-    open(_method: string, url: string) {
-      networkAttempts.push(url);
-      throw new Error('This integration test must not issue XHR requests');
-    }
-  };
+  window.fetch = (url: unknown): never => { networkAttempts.push(String(url)); throw Error('UI tests must stay offline'); };
+  let app: { unmount(): void } | undefined;
   try {
     window.document.head.innerHTML = '<base href="/survival/">';
     window.document.body.id = 'survival-terminal';
     window.document.body.innerHTML = '<div id="app"></div>';
-    // Vue's DOM renderer captures document at import time, so import after installing globals.
+    // Import only after installing document; Vue's renderer captures it at module initialization.
     const Vue = await import('vue');
-    const descriptor = parse(read('src/components/GameShell.vue')).descriptor;
-    assert.ok(descriptor.template);
-    const compiled = compileTemplate({
-      id: 'runtime-contract', filename: 'GameShell.vue',
-      source: descriptor.template.content,
-      compilerOptions: { mode: 'function' },
-    });
-    assert.deepEqual(compiled.errors, []);
-    const render = new Function('Vue', compiled.code)(Vue);
-    const parentTemplate = parse(read('src/App.vue')).descriptor.template!;
-    const parent = compileTemplate({
-      id: 'parent-runtime-contract', filename: 'App.vue',
-      source: parentTemplate.content,
-      compilerOptions: { mode: 'function' },
-    });
-    assert.deepEqual(parent.errors, []);
+    const state = Vue.reactive(createInitialUiState());
+    const calls = {
+      actions: [] as SurvivalActionId[], opened: [] as TerminalDialog[], closed: [] as TerminalDialog[],
+      keys: [] as string[], cleared: 0, proposals: [] as string[], interactions: [] as ResidentAction[],
+      toggles: [] as boolean[],
+    };
+    let requiredWorkspace = false;
+    const bridge: SurvivalUiController = {
+      state,
+      openDialog(kind) { if (!state.dialog) { calls.opened.push(kind); state.dialog = kind; } },
+      closeDialog(kind) {
+        if (state.dialog !== kind) return;
+        calls.closed.push(kind); state.dialog = null;
+        if (kind === 'key') state.key.draft = '';
+        if (kind === 'resident') { state.resident.proposal = ''; state.resident.busy = false; }
+      },
+      setDisplay(patch) { Object.assign(state.display, patch); },
+      setKeyDraft(value) { state.key.draft = value; },
+      applyKey() { calls.keys.push(state.key.draft); state.key.draft = ''; state.key.status = '本页已保存Key；只有主动交涉时才调用。'; },
+      clearKey() { calls.cleared++; state.key.draft = ''; state.key.status = 'Key已清除，当前使用本地判断。'; },
+      setProposal(value) { calls.proposals.push(value); state.resident.proposal = value; },
+      interact(action) { calls.interactions.push(action); },
+      performAction(id) { calls.actions.push(id); if (id === 'workspace') state.workspaceOpen = true; },
+      setWorkspaceOpen(open) { calls.toggles.push(open); state.workspaceOpen = requiredWorkspace || open; },
+    };
+    const GameShell = componentLoader(Vue)('src/components/GameShell.vue');
     const parentError = Vue.ref('');
-    app = Vue.createApp({
-      components: { GameShell: { render } },
-      setup: () => ({ error: parentError }),
-      render: new Function('Vue', parent.code)(Vue),
+    const mounted = Vue.createApp({
+      setup: () => () => Vue.h(Vue.Fragment, [
+        Vue.h(GameShell, { bridge }),
+        parentError.value ? Vue.h('p', { class: 'startup-error' }, parentError.value) : null,
+      ]),
     });
-    app.mount('#app');
-    assert.ok(window.document.getElementById('port-scene'));
-    assert.ok(window.document.getElementById('field-fire'));
+    app = mounted;
+    mounted.mount('#app');
+    const settle = async () => {
+      await Vue.nextTick();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      await Vue.nextTick();
+    };
+    const get = <T>(id: string) => {
+      const found = window.document.getElementById(id);
+      assert.ok(found, id + ' must exist');
+      return found as unknown as T;
+    };
+    const click = (id: string) => get<HTMLElement>(id).click();
 
-    const source = read('public/survival/index.html');
-    const scripts = [...source.matchAll(/<script src="([^"]+)"/g)]
-      .map(match => match[1])
-      .filter(file => !file.includes('phaser.min.js') && file !== 'adaptation/bootstrap.js');
-    win.oldIE = false;
-    win.lang = 'zh_cn';
-    for (const file of scripts) {
-      // Script evaluation, rather than eval(), preserves global lexical bindings
-      // such as native `const Fabricator` across separate classic scripts.
-      runInContext(read(`public/survival/${file}`), window as unknown as Context, { filename: file, timeout: 5_000 });
-      if (file === 'lib/jquery.min.js') {
-        deferred = deferLegacyReady(win.jQuery, window.document as unknown as Document);
-        // Happy DOM has no layout engine. Execute jQuery's visual interpolation
-        // as a scheduled completion while native cooldown/state code stays real.
-        win.jQuery.fn.animate = function (properties: object, duration: any, easing: any, complete: any) {
-          const options = typeof duration === 'object' ? duration : { duration, complete: typeof easing === 'function' ? easing : complete };
-          const elements = this;
-          const finish = () => {
-            elements.css(properties);
-            if (typeof options.complete === 'function') elements.each(function (this: unknown) { options.complete.call(this); });
-          };
-          if (elements.hasClass('cooldown')) win.setTimeout(finish, Number(options.duration) || 0);
-          else finish();
-          return elements;
-        };
+    await t.test('all 59 original entry points, defaults and native islands survive the layout change', async () => {
+      const original = new Window();
+      try {
+        original.document.body.innerHTML = read('public/survival/index.html').match(/<body\b[^>]*>([\s\S]*?)<\/body>/)![1];
+        const expectedIds = Array.from(original.document.querySelectorAll('[id]'), node => node.id);
+        const actualIds = Array.from(window.document.querySelectorAll('#app [id]'), node => node.id);
+        assert.equal(expectedIds.length, 59);
+        assert.equal(new Set(actualIds).size, actualIds.length);
+        for (const id of expectedIds) assert.ok(actualIds.includes(id), id + ' must be preserved');
+        const text = (html: string) => html.replace(/\s+/g, '');
+        for (const id of ['survival-intro', 'display-dialog', 'key-dialog', 'resident-dialog', 'intel-dialog', 'port-status', 'thermal-instrument']) {
+          assert.equal(text(get<HTMLElement>(id).textContent!), text(original.document.getElementById(id)!.textContent!));
+        }
+        const console = get<HTMLElement>('field-console');
+        for (const id of ['field-fire', 'field-gather', 'field-pack', 'field-build', 'field-workers', 'port-settings', 'port-key', 'terminal-menu-slot']) {
+          assert.ok(console.contains(get<HTMLElement>(id)), id + ' belongs in the right action panel');
+        }
+        const readout = window.document.querySelector('.field-readout')!;
+        for (const id of ['field-portrait', 'thermal-instrument', 'field-wood', 'field-food', 'scene-log-slot']) {
+          assert.ok(readout.contains(get<HTMLElement>(id)), id + ' belongs in the lower information band');
+        }
+        for (const id of ['field-fire', 'field-gather', 'field-traps', 'field-pack', 'field-build', 'field-workers']) {
+          assert.equal(get<HTMLButtonElement>(id).disabled, true);
+        }
+        assert.equal(get<HTMLInputElement>('port-ascii').checked, true);
+        assert.equal(get<HTMLInputElement>('port-motion').checked, true);
+        assert.equal(Number(get<HTMLInputElement>('port-background').value), 0.05);
+        assert.equal(get<HTMLInputElement>('port-api-key').type, 'password');
+        assert.equal(get<HTMLTextAreaElement>('resident-proposal').maxLength, 240);
+        assert.equal(get<HTMLElement>('port-intel').hidden, true);
+        assert.equal(get<HTMLElement>('native-workspace-body').getAttribute('aria-hidden'), 'true');
+        assert.equal(get<HTMLElement>('native-workspace-body').hasAttribute('inert'), true);
+      } finally {
+        original.close();
       }
-    }
-    // Match production's silent audio policy; all gameplay/state/Button code remains real.
-    for (const name of Object.keys(win.AudioEngine)) {
-      if (typeof win.AudioEngine[name] === 'function') win.AudioEngine[name] = () => {};
-    }
-    win.AudioEngine.isAudioContextRunning = () => true;
-    win.Events.Marketing = [];
-    win.Engine.event = () => {};
-    deferred!.release();
-    for (let attempts = 0; attempts < 100 && win.Engine.activeModule !== win.Room; attempts++) {
-      await new Promise(resolve => setTimeout(resolve, 5));
-    }
-
-    await t.test('real Engine.init creates a working Room inside the Vue shell', () => {
-      assert.equal(win.Engine.activeModule, win.Room);
-      assert.equal(window.document.querySelectorAll('#locationSlider').length, 1);
-      assert.equal(window.document.querySelectorAll('#lightButton').length, 1);
-      assert.ok(win.Room.panel);
-      assert.equal(Number(win.State.game.fire.value), 0);
-      window.document.getElementById('lightButton')!.click();
-      assert.equal(Number(win.State.game.fire.value), 3, 'native click must light the fire');
-      assert.ok(window.document.getElementById('stokeButton'));
+      await settle();
     });
 
-    await t.test('a parent error update preserves nodes and handlers added by the native engine', async () => {
-      const lightButton = window.document.getElementById('lightButton');
+    await t.test('reactive terminal state updates do not overwrite renderer or native descendants', async () => {
+      const main = get<HTMLElement>('main');
+      const scene = get<HTMLElement>('port-scene');
+      const log = get<HTMLElement>('scene-log-slot');
+      const portrait = get<HTMLCanvasElement>('field-portrait');
+      const nativeButton = window.document.createElement('button');
+      nativeButton.id = 'native-test-control';
+      let nativeClicks = 0;
+      nativeButton.addEventListener('click', () => nativeClicks++);
+      main.append(nativeButton);
+      scene.append(window.document.createElement('canvas'));
+      log.append(window.document.createTextNode('native notification'));
+      state.caption = '灾后第9日 · 第17街区';
+      state.population = '幸存者 8 / 80'; state.wood = '1,782'; state.food = '24';
+      state.status = '等待下一次出发'; state.thermal = { level: 4, known: true, label: '旺盛', value: '4 / 4 档', trace: '0,30 8,2' };
       parentError.value = 'integration status';
-      await Vue.nextTick();
-      assert.equal(window.document.getElementById('lightButton'), lightButton);
-      assert.equal(window.document.querySelector('.startup-error')?.textContent, 'integration status');
+      await settle();
+      assert.equal(get<HTMLElement>('camp-caption').textContent, state.caption);
+      assert.equal(get<HTMLElement>('camp-count').textContent, '幸存者 8 / 80');
+      assert.equal(get<HTMLElement>('field-wood').textContent, '1,782');
+      assert.equal(get<HTMLElement>('thermal-level').textContent, '旺盛');
+      assert.equal(get<HTMLElement>('thermal-trace').getAttribute('points'), '0,30 8,2');
+      assert.equal(get<HTMLElement>('thermal-instrument').dataset.level, '4');
+      assert.equal(get<HTMLElement>('main'), main);
+      assert.equal(get<HTMLElement>('port-scene'), scene);
+      assert.equal(get<HTMLElement>('scene-log-slot'), log);
+      assert.equal(get<HTMLCanvasElement>('field-portrait'), portrait);
+      assert.equal(scene.childElementCount, 1);
+      assert.equal(log.textContent, 'native notification');
+      get<HTMLElement>('native-test-control').click();
+      assert.equal(nativeClicks, 1);
       parentError.value = '';
-      await Vue.nextTick();
-      assert.equal(window.document.getElementById('lightButton'), lightButton);
     });
 
-    const { createStudyConsole } = await import('../public/survival/adaptation/study-console.js');
-    consoleBridge = createStudyConsole({ document: window.document, window: win, interval: 60_000 });
-    await t.test('the common-action proxy calls the actual native handler once and honors cooldown', async () => {
-      win.$SM.set('stores.wood', 20);
-      win.Room.updateButton();
-      const stoke = win.jQuery('#stokeButton');
-      // Lighting fire transfers its real ten-second cooldown to stoking.
-      // Wait for that native cooldown to complete instead of clearing/stubbing it.
-      const deadline = Date.now() + 11_000;
-      while (stoke.data('onCooldown') && Date.now() < deadline) {
-        await new Promise(resolve => setTimeout(resolve, 50));
-      }
-      assert.equal(stoke.data('onCooldown'), false);
-      const originalHandler = stoke.data('handler');
-      let calls = 0;
-      stoke.data('handler', (button: unknown) => { calls++; return originalHandler(button); });
-      consoleBridge!.sync();
-      const proxy = window.document.getElementById('field-fire') as any;
-      assert.equal(proxy.disabled, false);
-      proxy.click();
-      assert.equal(calls, 1);
-      assert.equal(Number(win.State.game.fire.value), 4);
-      assert.equal(win.State.stores.wood, 19);
-      assert.equal(proxy.disabled, true, 'the proxy must reflect native cooldown');
-      proxy.click();
-      assert.equal(calls, 1, 'a disabled proxy must not dispatch another native click');
+    await t.test('action buttons emit once and obey controller-disabled cooldown and progress', async () => {
+      Object.assign(state.actions.fire, { label: '添柴', state: '屋内余材', disabled: false, progress: 0, cooling: false, title: '燃材 1' });
+      await settle();
+      click('field-fire');
+      assert.deepEqual(calls.actions, ['fire']);
+      Object.assign(state.actions.fire, { disabled: true, cooling: true, progress: 0.64, state: '冷却中' });
+      await settle();
+      const button = get<HTMLButtonElement>('field-fire');
+      assert.equal(button.disabled, true);
+      assert.equal(button.title, '燃材 1');
+      assert.equal(button.dataset.cooling, 'true');
+      assert.equal(button.querySelector<HTMLElement>('.field-progress')!.style.width, '64.00%');
+      click('field-fire');
+      assert.deepEqual(calls.actions, ['fire'], 'disabled action must not emit again');
+      state.buildDisabled = false; state.workersDisabled = false; state.actions.pack.disabled = false;
+      await settle();
+      click('field-build'); click('field-workers'); click('field-pack');
+      assert.deepEqual(calls.actions, ['fire', 'build', 'workers', 'pack']);
     });
 
-    await t.test('saving native progress does not serialize the Vue Key input', () => {
-      const marker = 'integration-only-not-a-real-key';
-      (window.document.getElementById('port-api-key') as any).value = marker;
-      win.Engine.saveGame();
-      const saved = window.localStorage.getItem('district17-survival-state-v1');
-      assert.ok(saved);
-      assert.equal(saved.includes(marker), false);
-      assert.equal(JSON.parse(saved).game.fire.value, 4);
-      assert.equal(window.localStorage.getItem('gameState'), null);
+    await t.test('settings and native modal close events synchronize typed state exactly once', async () => {
+      click('port-settings'); await settle();
+      const dialog = get<HTMLDialogElement>('display-dialog');
+      assert.equal(dialog.open, true);
+      const ascii = get<HTMLInputElement>('port-ascii');
+      ascii.checked = false; ascii.dispatchEvent(new window.Event('change', { bubbles: true }));
+      const motion = get<HTMLInputElement>('port-motion');
+      motion.checked = false; motion.dispatchEvent(new window.Event('change', { bubbles: true }));
+      const background = get<HTMLInputElement>('port-background');
+      background.value = '0.12'; background.dispatchEvent(new window.Event('input', { bubbles: true }));
+      await settle();
+      assert.deepEqual({ ascii: state.display.ascii, motion: state.display.motion, background: state.display.background }, { ascii: false, motion: false, background: 0.12 });
+      dialog.close(); await settle();
+      assert.equal(state.dialog, null);
+      assert.deepEqual(calls.closed, ['display']);
     });
-    assert.deepEqual(networkAttempts, [], 'loading and playing the local core must remain offline');
+
+    await t.test('Key draft and apply/clear/cancel flow use Vue state without storing credentials', async () => {
+      click('port-key'); await settle();
+      assert.equal(get<HTMLDialogElement>('key-dialog').open, true);
+      const input = get<HTMLInputElement>('port-api-key');
+      input.value = 'integration-only-not-a-real-key';
+      input.dispatchEvent(new window.Event('input', { bubbles: true }));
+      assert.equal(state.key.draft, input.value);
+      click('key-apply'); await settle();
+      assert.deepEqual(calls.keys, ['integration-only-not-a-real-key']);
+      assert.equal(input.value, '');
+      assert.equal(get<HTMLElement>('key-status').textContent, state.key.status);
+      click('key-clear'); assert.equal(calls.cleared, 1);
+      input.value = 'draft-on-cancel'; input.dispatchEvent(new window.Event('input', { bubbles: true }));
+      get<HTMLDialogElement>('key-dialog').dispatchEvent(new window.Event('cancel'));
+      await settle();
+      assert.equal(state.dialog, null);
+      assert.equal(input.value, '');
+      assert.equal(window.localStorage.length, 0);
+      assert.equal(window.sessionStorage.length, 0);
+      assert.deepEqual(calls.closed, ['display', 'key']);
+    });
+
+    await t.test('resident proposal/actions/busy state and reports render as text with working dialogs', async () => {
+      state.resident.title = '火边的一个幸存者'; state.resident.description = '衣服上沾着废城的灰。';
+      state.resident.memory = '还记得你上次带来的口粮。';
+      bridge.openDialog('resident'); await settle();
+      assert.equal(get<HTMLDialogElement>('resident-dialog').open, true);
+      assert.equal(get<HTMLElement>('resident-leave').textContent, '回到炉边');
+      const proposal = get<HTMLTextAreaElement>('resident-proposal');
+      proposal.value = '带回一份物资'; proposal.dispatchEvent(new window.Event('input', { bubbles: true }));
+      assert.deepEqual(calls.proposals, ['带回一份物资']);
+      const offer = window.document.querySelector<HTMLElement>('[data-resident-action="offer"]')!;
+      offer.click(); assert.deepEqual(calls.interactions, ['offer']);
+      state.resident.busy = true; state.resident.result = '对方听着你的打算……'; await settle();
+      assert.equal(proposal.disabled, true);
+      assert.equal(get<HTMLElement>('resident-leave').textContent, '结束这段交谈');
+      offer.click(); assert.deepEqual(calls.interactions, ['offer']);
+      click('resident-leave'); await settle();
+      assert.equal(state.dialog, null);
+      assert.equal(proposal.value, '');
+      state.intel.visible = true; state.intel.status = '2条路线';
+      state.intel.reports = [{ id: 'r1', text: '旧电站附近可能有燃材。' }, { id: 'r2', text: '<img src=x onerror=alert(1)>' }];
+      await settle(); click('port-intel'); await settle();
+      assert.equal(get<HTMLDialogElement>('intel-dialog').open, true);
+      assert.equal(get<HTMLElement>('intel-list').children.length, 2);
+      assert.equal(get<HTMLElement>('intel-list').querySelector('img'), null);
+      assert.match(get<HTMLElement>('intel-list').textContent!, /<img src=x/);
+      get<HTMLDialogElement>('intel-dialog').close(); await settle();
+    });
+
+    await t.test('workspace toggles are idempotent and preserve the measured native DOM island', async () => {
+      calls.toggles.length = 0;
+      const main = get<HTMLElement>('main');
+      click('field-open-full'); await settle();
+      const details = get<HTMLDetailsElement>('native-workspace');
+      assert.equal(details.open, true);
+      assert.deepEqual(calls.toggles, [], 'controller-driven open must not feed back into its action');
+      assert.equal(get<HTMLElement>('native-workspace-body').getAttribute('aria-hidden'), 'false');
+      assert.equal(get<HTMLElement>('native-workspace-body').hasAttribute('inert'), false);
+      details.open = false; details.dispatchEvent(new window.Event('toggle')); await settle();
+      assert.deepEqual(calls.toggles, [false], 'a duplicate native toggle event must not dispatch twice');
+      assert.equal(state.workspaceOpen, false);
+      assert.equal(get<HTMLElement>('main'), main);
+      assert.ok(get<HTMLElement>('native-test-control'));
+      requiredWorkspace = true; state.workspaceOpen = true; await settle();
+      details.open = false; details.dispatchEvent(new window.Event('toggle')); await settle();
+      assert.equal(state.workspaceOpen, true);
+      assert.equal(details.open, true, 'a rejected collapse must restore the component-owned native open property');
+    });
+
+    assert.deepEqual(networkAttempts, []);
   } finally {
-    deferred?.cancel();
-    consoleBridge?.destroy();
     app?.unmount();
     await window.happyDOM.abort();
     window.close();

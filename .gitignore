@@ -12,3 +12,4 @@ work/*.pid
 .env.*
 !.env.example
 work/
+.planning/

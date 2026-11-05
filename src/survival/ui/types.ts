@@ -1,0 +1,103 @@
+/** Vue owns terminal UI state; the simulation/controller owns game rules. */
+export type TerminalDialog = 'display' | 'key' | 'resident' | 'intel';
+export type QuickActionId = 'fire' | 'gather' | 'traps' | 'pack';
+export type SurvivalActionId = QuickActionId | 'build' | 'workers' | 'workspace';
+export type ResidentAction = 'offer' | 'explain' | 'scout' | 'followup';
+
+export interface ActionView {
+  label: string;
+  state: string;
+  disabled: boolean;
+  /** Remaining cooldown, in the inclusive range 0..1. */
+  progress: number;
+  cooling: boolean;
+  title: string;
+}
+
+export interface DisplaySettings {
+  ascii: boolean;
+  motion: boolean;
+  background: number;
+  reduced: boolean;
+}
+
+export interface ThermalView {
+  level: number;
+  known: boolean;
+  label: string;
+  value: string;
+  trace: string;
+}
+
+export interface SurvivalUiState {
+  caption: string;
+  population: string;
+  status: string;
+  error: string;
+  mode: string;
+  wood: string;
+  food: string;
+  actions: Record<QuickActionId, ActionView>;
+  buildDisabled: boolean;
+  workersDisabled: boolean;
+  workspaceOpen: boolean;
+  workspaceStatus: string;
+  thermal: ThermalView;
+  display: DisplaySettings;
+  /** Key draft is page-memory UI state, never part of the game save. */
+  key: { draft: string; status: string };
+  resident: {
+    title: string;
+    description: string;
+    memory: string;
+    proposal: string;
+    result: string;
+    busy: boolean;
+  };
+  intel: {
+    visible: boolean;
+    status: string;
+    reports: Array<{ id: string; text: string }>;
+  };
+  dialog: TerminalDialog | null;
+}
+
+/** Inputs emit intent. Components do not calculate costs, rewards or cooldowns. */
+export interface SurvivalUiController {
+  readonly state: SurvivalUiState;
+  openDialog(kind: TerminalDialog): void;
+  closeDialog(kind: TerminalDialog): void;
+  setDisplay(patch: Partial<DisplaySettings>): void;
+  setKeyDraft(value: string): void;
+  applyKey(): void;
+  clearKey(): void;
+  setProposal(value: string): void;
+  interact(action: ResidentAction): void | Promise<void>;
+  performAction(id: SurvivalActionId): void;
+  setWorkspaceOpen(open: boolean): void;
+}
+
+const action = (label: string, state = '未解锁'): ActionView => ({
+  label, state, disabled: true, progress: 0, cooling: false, title: '',
+});
+
+/** Original pre-initialization defaults, shared by the controller and UI tests. */
+export function createInitialUiState(): SurvivalUiState {
+  return {
+    caption: '第17街区 / 灾后记录', population: '居民 0',
+    status: '值班室里还有一座炉子。先试着点火。', error: '',
+    mode: 'SIGNAL / SHELTER', wood: '—', food: '—',
+    actions: {
+      fire: action('点火', '等待终端'), gather: action('搜集'),
+      traps: action('感应陷阱'), pack: action('背包 / 出发'),
+    },
+    buildDisabled: true, workersDisabled: true,
+    workspaceOpen: false, workspaceStatus: '点击展开',
+    thermal: { level: 0, known: false, label: '待采样', value: '— / 4 档', trace: '' },
+    display: { ascii: true, motion: true, background: 0.05, reduced: false },
+    key: { draft: '', status: '当前使用本地回应。' },
+    resident: { title: '路过的人', description: '', memory: '', proposal: '', result: '', busy: false },
+    intel: { visible: false, status: '还没有记录。可以向熟悉街道的人打听。', reports: [] },
+    dialog: null,
+  };
+}

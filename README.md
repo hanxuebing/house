@@ -1,34 +1,60 @@
-# 第17街区 · Vue 3 + TypeScript + Phaser
+# 第17街区 · Vue 3 + TypeScript + Phaser + Tailwind CSS v4
 
-基于现有第17街区 1.4 游戏建立的独立项目。Vue 3 承载终端界面，TypeScript 负责启动、集成边界和本地服务，Phaser 负责场景、人物、炉火及显示效果。继续使用已经认可的方向稿切片、ASCII / CRT 配色与动画。
+城市求生游戏的实际入口已迁到 `src/survival/`，终端、库存、按钮、火力仪表和四个弹窗由 Vue 响应式状态与事件管理。完整原生规则、事件目录、居民交涉、Phaser 场景和 ASCII / CRT 后处理均来自 TypeScript 源码。保留现有素材、数值、操作入口及存档格式。
 
-完整玩法内核和当前适配层保留为 JavaScript，位于 `public/survival/`。这次迁移没有删减采集、炉火、建造、居民分工、背包、城市地图、战斗、科技、运输艇和结局，也没有把原内核全部改写为 TypeScript。Vue 静态游戏壳里的指定 DOM 区域交由原玩法更新，避免两个框架同时管理同一批动态节点。
+## 运行
 
-原内核按整页生命周期运行。开发时修改游戏集成会整页刷新，以免重复安装原生状态订阅；本版不支持在同一文档内反复挂载游戏或用路由切换重启。Vue 卸载会取消适配层的模型请求、仪表和 Phaser 实例，原结局中少数直接计时器仍以整页销毁为边界。
-
-## 安装与运行
-
-建议使用 Node.js 22.12 以上或 Node.js 24，并安装 pnpm 11。在本项目目录运行：
+需要 Node.js 22.12 以上（建议 Node.js 24）及 pnpm 11。
 
 ```powershell
 pnpm install
 pnpm dev
 ```
 
-开发入口为 `http://127.0.0.1:5173/`，Vite 将 `/api` 转发至本地 `4178` 接口服务。`dev` 同时启动前端和接口；只启动其中一项可运行 `pnpm dev:client` 或 `pnpm dev:api`。
-
-构建并启动正式入口：
+开发入口为 `http://127.0.0.1:5173/`。该命令先编译核心包，再同时运行核心 TypeScript watch、Vite 和 4178 的 Jev 接口。修改核心会重新编译并整页刷新，避免重复创建原生订阅。
 
 ```powershell
 pnpm build
 pnpm start
 ```
 
-正式入口为 `http://127.0.0.1:4177/`，前端文件与 Jev 接口由同一个 Node 服务提供。`pnpm preview` 使用同一个服务，因此也包含可选 Jev 接口。
+正式入口为 `http://127.0.0.1:4177/`。`pnpm preview` 使用相同 Node 服务，包含可选 Jev 接口。也可双击 `start.cmd` 在后台启动；依赖需先安装，源码改动后需重新构建。服务默认只监听本机，不结束未知进程。`PORT` / `HOST` 可配置生产服务；开发 API 端口改动时同步修改 Vite 代理。
 
-也可双击 `start.cmd`，或执行 `pwsh.exe -NoProfile -File .\scripts\start-local.ps1`，在后台启动正式服务。脚本要求依赖已安装；没有构建文件时会先构建。它不会结束其他占用端口的进程，也不会自动打开浏览器。需要其他端口时使用 `-Port 4180`。修改过源码后请先重新执行构建。
+## 源码结构
 
-依赖版本由 `pnpm-lock.yaml` 固定。`pnpm-workspace.yaml` 仅允许 esbuild 所需安装脚本，并将安装缓存与 store 放在项目 `.cache` 中。接口默认只监听 `127.0.0.1`；可以用 `PORT` / `HOST` 环境变量配置服务地址。若单独修改开发接口端口，需要同步修改 Vite 代理目标。
+| 目录 | 职责 |
+| --- | --- |
+| `src/survival/ui/` | Vue 3 + TS 组件，包含终端、行动、仪表、设置、Key、居民与情报弹窗 |
+| `src/survival/controller.ts` | 类型化响应式状态、输入、交涉、工作区与生命周期协调 |
+| `src/survival/domain/` | 居民、路线、存档扩展、模型选择、本地反馈、字形和场景投影 |
+| `src/survival/render/` | Phaser 人物、场景、炉火、肖像、ASCII 与 CRT 后处理 |
+| `src/survival/engine/` | 完整原生规则及事件目录的 TypeScript 工作区包 |
+| `src/survival/styles/` | 已迁入构建流程的原生布局与终端皮肤 |
+| `src/styles/tailwind.css` | Tailwind CSS 4.3.4、终端色彩主题及工具类 |
+| `src/game/runtime.ts` | 唯一组合入口：构造核心、显式初始化、连接 Vue 与 Phaser |
+| `server/` | 本地 / 生产静态服务与可选 Jev API |
+| `public/survival/assets/` | 保持原始字节的素材与方向稿分层 |
+| `public/survival/` 的旧 JS | 保留的旧版兼容入口、许可证和回归对照源码；新主入口不加载这些应用模块 |
+
+核心通过 `@district17/survival-engine` 包导入，`build:engine` 真实编译全部规则并生成声明。Vue、领域逻辑和渲染使用严格类型检查。仅核心包保留原 JS 的省略参数、阶段性空值及动态状态路径兼容选项，细节见 `src/survival/engine/README.md`；没有使用 `@ts-nocheck` 或 `noCheck` 跳过逻辑。
+
+原生地图、战斗、建造、分工、背包、制造和飞行的完整操作台仍保留 jQuery DOM 兼容接口；对应玩法实现已迁为 TS。第三方 jQuery 和三个插件仍使用原版本，不升级其运行行为。Vue 使用稳定的 DOM 岛承载这些节点，单独负责新增终端与弹窗。游戏按整页生命周期运行，刷新会恢复同一存档。
+
+Tailwind v4 使用 `@tailwindcss/vite`、`@theme` 和工具类。未加载全局 preflight reset，保留原生 700px 地图与滑动面板几何。CSS 模块进入 Vite 构建流程，动态深色模式样式仍从原静态路径兼容加载。
+
+## 按钮说明
+
+鼠标停留约250毫秒显示按钮作用；键盘聚焦时立即显示。禁用按钮、动态生成的原生按钮、弹窗和职业／背包增减控件也有说明。费用、冷却和可用条件直接读取现有界面与状态，不触发动作或模型调用。提示沿用终端配色，自动避让窗口边缘。
+
+文案与只读规则在 `src/survival/hints/button-help.ts`，浮层在 `src/survival/ui/ButtonHintLayer.vue`，事件委托和定位在 `src/survival/hints/overlay.ts`，样式在 `src/survival/styles/button-hints.css`。
+
+## 动态地形地图
+
+外出探索时，完整操作台默认显示实时 ASCII 地形指挥屏。原地图的 61×61 坐标、地标和迷雾直接驱动画面；扫描光带、玩家脉冲、探索显现、等高线与海拔剖面由 Canvas 实时绘制，不使用生成图片作为背景。山脊与高程是稳定的显示推演，不改变通行、补给消耗和原生规则，也不新增存档字段。未知区域不参与高度统计与剖面。
+
+方向键 / WASD、地图方向点击与底部方向按钮均按原规则单步移动。1× / 2× / 4× 可切换地图比例，指针悬停查看已知格的地标与高程；顶部显示本次探索的全部物品与背包余量。可随时切换「原字符地图」，事件和战斗期间自动显示原生操作台，结束后恢复所选地图。场景动态开关与系统减少动态设置同样控制扫描和脉冲；安全返营保存发现，死亡按原规则丢弃本次发现。
+
+地形模型在 `src/survival/domain/terrain.ts`，画面在 `src/survival/render/terrain-display.ts`，原生输入与生命周期连接在 `src/survival/terrain-runtime.ts`。
 
 ## 检查
 
@@ -38,38 +64,16 @@ pnpm test
 pnpm build
 ```
 
-测试包括保留下来的原生规则、素材与适配层回归测试，以及新增的 Vue 壳结构和本地服务测试。本地服务测试使用模拟模型响应，不会向真实智脑账户发起收费请求。自动化检查不能代替真实浏览器中的画面和交互验收。
+检查覆盖新 TypeScript 核心的初始化、点火、资源、居民生产、地图、战斗、返营、死亡、运输艇、制造与销毁；完整事件和配方目录与保留的旧实现对照。还覆盖新领域模块的本地 / 模拟 Jev 互动、Vue 组件和控制器、场景及后处理。测试不会向真实模型账户发起收费调用。Node DOM / VM 检查不能替代浏览器 GPU 画面验收。
 
-## 存档迁移
+## 存档与 Jev
 
-存档键仍为 `district17-survival-state-v1`，语言键仍为 `district17-survival-language`，不会覆盖其他游戏存档。浏览器存储按协议、主机与端口隔离，因此原来的 `127.0.0.1:4176` 与新的 `5173` / `4177` 各自保存进度。
+存档键保持 `district17-survival-state-v1`，语言键保持 `district17-survival-language`。同一入口刷新可继续已有进度；不同协议、主机或端口的浏览器存储独立。从原 4176 迁移到 4177 / 5173 时，在旧操作台导出，再到新入口导入。
 
-要继续原来的进度，请在旧游戏的完整操作台中导出存档，再到新游戏中导入。同一端口上的页面刷新会继续使用该入口已有的进度。迁移项目不会自动读取另一个浏览器源的存档，也不会清除原 C 盘项目。
+不配置 Key 也可完成全部生存、探索及结局。Jev 仅在主动居民交涉时增加回应变化，物资、奖励和线索仍由本地规则结算。Key 仅在本页内存中，经同源接口转发到固定 `https://api.360.cn/v1/systemone`，模型 `typesafe/jev-latest`，不进入存档、配置或日志。模型连接失败、限流和超时会使用本地反馈；主动调用产生对应账户费用。
 
-## 可选 Jev
+依赖由 `pnpm-lock.yaml` 固定；`pnpm-workspace.yaml` 仅允许 esbuild 所需安装脚本，将缓存放在 `.cache`。Git 忽略依赖、构建产物、缓存、日志及环境密钥文件。
 
-不配置 Key 时使用本地角色反应，全部生存、探索和结局都能完成。配置 Key 后，主动与居民交涉时可使用 Jev 为回应选择增添变化；物资、奖励、路线和存档仍由本地规则验证和结算。
+## 来源
 
-Key 只保存在当前页面内存中，通过同源接口短暂转发到固定的 `https://api.360.cn/v1/systemone`，模型为 `typesafe/jev-latest`。它不会写入存档、配置文件或日志；刷新后需要重新输入。调用失败、限流或超时会回到本地回应。主动调用会产生对应智脑账户的费用。
-
-`server/legacy-api.mjs` 保留原接口校验、来源检查、请求体限制、每 Key 限流和并发限制。`server/app.ts` 负责新项目的路由与构建文件服务；开发代理不改写 Host，以便保留原来源校验。
-
-## 目录
-
-| 路径 | 用途 |
-| --- | --- |
-| `src/components/GameShell.vue` | Vue 终端壳，保留所有现有操作入口与 DOM 锚点 |
-| `src/game/` | TypeScript 游戏启动与生命周期边界 |
-| `public/survival/script/` | 保留的完整原生生存玩法 |
-| `public/survival/adaptation/` | 城市故事、居民交涉、Phaser 场景和终端适配 |
-| `public/survival/assets/study-live-v1/` | 按认可方向稿拆出的实际场景图层 |
-| `public/survival/index.html` | 原版兼容入口；主入口是根目录 `/` 的 Vue 应用 |
-| `server/` | TypeScript 本地 / 生产服务及原 API 实现 |
-| `survival-work/tests/` | 保留的规则、显示、素材与接口逻辑回归测试 |
-| `tests/` | 新项目集成测试 |
-
-原始项目保留在 C 盘原路径；新项目不依赖该目录才能运行。详细的旧项目记录见 `SOURCE-README.md`，视觉切片说明见 `STUDY-CUTS.md` 与 `STUDY-LAYERS.md`。
-
-## 来源与许可证
-
-原生生存系统衍生自 [A Dark Room](https://github.com/doublespeakgames/adarkroom)，固定上游提交为 `1fada4620b6c66bd07bf15a3f1eb8223df8bc1d7`。保留 MPL-2.0 许可证及原作者声明，见 `public/survival/LICENSE.md`、`public/survival/README.md` 与 `survival-work/upstream-lock.json`。原生源码来源校验仍由回归测试执行。Phaser、Vue 及其他依赖分别遵守各自许可证。
+原生系统衍生自 [A Dark Room](https://github.com/doublespeakgames/adarkroom)，固定上游提交 `1fada4620b6c66bd07bf15a3f1eb8223df8bc1d7`。保留 MPL-2.0、原作者声明、源文件分段注释及导入清单。见 `src/survival/engine/LICENSE.md`、`source-receipt.json`、`public/survival/LICENSE.md` 和 `survival-work/upstream-lock.json`。Phaser、Vue、Tailwind 及其他依赖遵循各自许可证。方向稿切片记录见 `STUDY-CUTS.md` 与 `STUDY-LAYERS.md`。

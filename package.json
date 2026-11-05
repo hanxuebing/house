@@ -7,24 +7,30 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "concurrently --kill-others --names ui,api \"vite\" \"tsx watch server/index.ts --api-only\"",
-    "dev:client": "vite",
+    "dev": "pnpm run build:engine && concurrently --kill-others --names engine,ui,api \"tsc -p src/survival/engine/tsconfig.json --watch --preserveWatchOutput\" \"vite\" \"tsx watch server/index.ts --api-only\"",
+    "dev:client": "pnpm run build:engine && vite",
     "dev:api": "tsx watch server/index.ts --api-only",
-    "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
-    "build": "node scripts/check-public.mjs && vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json && vite build",
+    "typecheck": "pnpm run build:engine && vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
+    "build": "node scripts/check-public.mjs && pnpm run typecheck && vite build",
     "start": "tsx server/index.ts",
     "preview": "tsx server/index.ts",
-    "test": "node --import tsx --test tests/*.test.ts tests/*.test.mjs survival-work/tests/*.test.mjs"
+    "test": "pnpm run build:engine && node --import tsx --test tests/*.test.ts tests/*.test.mjs survival-work/tests/*.test.mjs src/survival/engine/native.test.mjs",
+    "build:engine": "tsc -p src/survival/engine/tsconfig.json",
+    "dev:engine": "tsc -p src/survival/engine/tsconfig.json --watch --preserveWatchOutput"
   },
   "dependencies": {
     "phaser": "4.2.1",
-    "vue": "3.5.44"
+    "vue": "3.5.44",
+    "@district17/survival-engine": "workspace:*"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "4.3.4",
+    "@types/jquery": "3.5.34",
     "@types/node": "24.12.2",
     "@vitejs/plugin-vue": "6.0.10",
     "concurrently": "10.0.6",
     "happy-dom": "21.0.4",
+    "tailwindcss": "4.3.4",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vite": "8.3.5",

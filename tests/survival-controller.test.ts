@@ -1,0 +1,326 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInContext, type Context } from 'node:vm';
+import { Window } from 'happy-dom';
+import { isReactive, nextTick } from 'vue';
+import { createSurvivalController } from '../src/survival/controller';
+import { districtState } from '../src/survival/domain/interactions';
+import { reconcileSociety } from '../src/survival/domain/society';
+import { dispatchNative } from '../src/survival/native-controls';
+import { thermalReading, thermalTrace } from '../src/survival/thermal';
+import type { NativeRuntime, NativeLocation, NativeState, EventDefinition, ButtonSystem } from '@district17/survival-engine';
+
+const root = new URL('../', import.meta.url);
+const read = (file: string) => readFileSync(new URL(file, root), 'utf8');
+const unused = (): never => { throw new Error('This contract fixture must not simulate the full native engine'); };
+
+function initialState(): NativeState {
+  const map = Array.from({ length: 61 }, () => Array<string>(61).fill(';'));
+  const mask = Array.from({ length: 61 }, () => Array<boolean>(61).fill(false));
+  map[30][30] = 'A'; mask[30][30] = true; map[32][30] = 'H';
+  const state: NativeState = {
+    version: 1.3, stores: { wood: 20, meat: 3, 'cured meat': 4, bait: 1 },
+    game: { population: 1, fire: { value: 3 }, builder: { level: 4 }, buildings: { hut: 1 }, world: { map, mask } },
+    cooldown: {}, district17: { introduced: true },
+  };
+  reconcileSociety(state, 1, 123);
+  return state;
+}
+
+function fixture() {
+  const window = new Window({
+    url: 'http://localhost:5173/',
+    settings: {
+      enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true,
+      disableJavaScriptFileLoading: true, disableCSSFileLoading: true, disableIframePageLoading: true,
+    },
+  });
+  const doc = window.document as unknown as Document;
+  doc.body.innerHTML = '<details id="native-workspace"></details><div id="native-controls"></div><div id="buildBtns"><div class="button"></div></div>';
+  const context = window as unknown as Context;
+  runInContext(read('public/survival/lib/jquery.min.js'), context, { timeout: 5_000 });
+  const jquery = runInContext('jQuery', context) as JQueryStatic;
+  const Button = runInContext(read('public/survival/script/Button.js') + '\nButton;', context) as ButtonSystem;
+  let current = initialState();
+  let activeEvent: EventDefinition | false = false;
+  let now = 0;
+  const saves: string[] = [], notifications: string[] = [], updates: string[] = [];
+  const calls = { fire: 0, light: 0, gather: 0, traps: 0, travel: [] as NativeLocation[] };
+  let onTravel: (() => void) | undefined;
+  const location = (name: string): NativeLocation => ({ name, tab: jquery('<div>'), panel: jquery('<div>'), init: unused });
+  const room = { ...location('room'), _STOKE_COOLDOWN: 10, lightFire: unused, stokeFire: unused, coolFire: unused,
+    adjustTemp: unused, updateBuilderState: unused, buy: unused, build: unused };
+  const outside = { ...location('outside'), _HUT_ROOM: 4, gatherWood: unused, checkTraps: unused, increasePopulation: unused,
+    getMaxPopulation: unused, updateWorkersView: unused, increaseWorker: unused, decreaseWorker: unused };
+  const world = { ...location('world'), RADIUS: 30, TILE: {}, health: 10, water: 10, curPos: [30, 30] as [number, number],
+    state: null, getMaxHealth: unused, getDistance: unused, setHp: unused, setWater: unused, useSupplies: unused,
+    goHome: unused, die: unused, move: unused, mapSearch: unused, lightMap: unused };
+  const path = { ...location('path'), getCapacity: unused, getFreeSpace: unused, getWeight: unused, embark: unused, openPath: unused };
+  const ship = { ...location('ship'), reinforceHull: unused, upgradeEngine: unused };
+  const space = { ...location('space'), showExpansionEnding: unused };
+  const fabricator = { ...location('fabricator'), fabricate: unused };
+  const parts = (key: string) => key.replace(/\["([^"]+)"\]/g, '.$1').split('.');
+  const get = (key: string, zero = false): unknown => {
+    let value: unknown = current;
+    for (const part of parts(key)) value = value && typeof value === 'object' ? (value as Record<string, unknown>)[part] : undefined;
+    return value === undefined && zero ? 0 : value;
+  };
+  const set = (key: string, value: unknown): void => {
+    const keys = parts(key), last = keys.pop()!;
+    let node: Record<string, unknown> = current;
+    for (const part of keys) {
+      if (!node[part] || typeof node[part] !== 'object') node[part] = {};
+      node = node[part] as Record<string, unknown>;
+    }
+    node[last] = value;
+  };
+  const core: NativeRuntime = {
+    Room: room, Outside: outside, World: world, Path: path, Ship: ship, Space: space, Fabricator: fabricator, Button,
+    Engine: {
+      VERSION: 1.3, MAX_STORE: 99999999999999, SAVE_DISPLAY: 30000, GAME_OVER: false, options: {}, activeModule: room, keyLock: false,
+      init: unused, loadGame: unused, deleteSave: unused, import64: unused, export64: unused, generateExport64: unused,
+      saveGame() { const saved = JSON.stringify(current); saves.push(saved); window.localStorage.setItem('district17-survival-state-v1', saved); },
+      travelTo(module) { calls.travel.push(module); core.Engine.activeModule = module; onTravel?.(); },
+      setTimeout(callback, delay) { return window.setTimeout(callback, delay); },
+      setInterval(callback, delay) { return window.setInterval(callback, delay); },
+      keyDown: unused, keyUp: unused, log() {}, event() {}, isMobile: () => false, updateSlider() {}, updateOuterSlider() {},
+    },
+    Events: {
+      Global: [], Room: [], Outside: [], Encounters: [], Marketing: [], Setpieces: {}, Executioner: {}, BLINK_INTERVAL: false,
+      init: unused, activeEvent: () => activeEvent, startEvent(event) { activeEvent = event; }, endEvent() { activeEvent = false; },
+      loadScene: unused, doHeal: unused,
+    },
+    Notifications: { notify(_module, message) { notifications.push(message); }, clearHidden() {} },
+    $SM: {
+      init: unused, get, set, setM: unused, add: unused, addM: unused,
+      remove(key) { const keys = parts(key), last = keys.pop()!; const parent = keys.length ? get(keys.join('.')) : current; if (parent && typeof parent === 'object') delete (parent as Record<string, unknown>)[last]; },
+      fireUpdate(key) { updates.push(key); }, collectIncome: unused, updateOldState: unused,
+    },
+    AudioEngine: { init() {}, isAudioContextRunning: () => true, tryResumingAudioContext() {}, setMasterVolume() {}, loadAudioFile() {} },
+    get State() { return current; },
+    replaceState(state) { current = state; },
+    translate(text) { return ({ wood: '燃材', bait: '诱饵' } as Record<string, string>)[text] || text; },
+    dispose() {},
+  };
+  Object.assign(window, { Engine: core.Engine, $SM: core.$SM, _: core.translate });
+  // Only CSS interpolation is adapted for the layout-free DOM. Native Button cooldown,
+  // metadata, intervals and handlers are the actual retained implementation.
+  jquery.fn.animate = function(properties: object, duration: unknown, easing: unknown, complete: unknown) {
+    const options = duration && typeof duration === 'object'
+      ? duration as { duration?: number; complete?: () => void }
+      : { duration: Number(duration) || 0, complete: typeof easing === 'function' ? easing : complete };
+    const collection = this;
+    const finish = () => {
+      collection.css(properties);
+      const callback = options.complete;
+      if (typeof callback === 'function') collection.each(function() { callback.call(this); });
+    };
+    window.setTimeout(finish, options.duration || 0);
+    return collection;
+  } as JQuery<HTMLElement>['animate'];
+  const controls = jquery('#native-controls');
+  // Handlers are explicit contract fixtures; no room/population/exploration rules are duplicated here.
+  new Button.Button({ id: 'stokeButton', text: '添柴', cost: { wood: 1 }, cooldown: 10, click() { calls.fire++; current.stores!.wood--; } }).appendTo(controls);
+  new Button.Button({ id: 'lightButton', text: '点火', cost: { wood: 5 }, cooldown: 10, click() { calls.light++; current.stores!.wood -= 5; } }).hide().appendTo(controls);
+  new Button.Button({ id: 'gatherButton', text: '搜集', cooldown: 10, click() { calls.gather++; } }).appendTo(controls);
+  new Button.Button({ id: 'trapsButton', text: '陷阱', cooldown: 10, cost: { bait: 1 }, click() { calls.traps++; } }).appendTo(controls);
+  const controller = createSurvivalController({ document: doc, clock: () => now, autoTick: false });
+  controller.connect(core, jquery);
+  const resident = () => {
+    const found = controller.snapshot().roster?.[0];
+    assert.ok(found);
+    return found;
+  };
+  return {
+    window, doc, jquery, core, controller, calls, saves, updates, notifications, resident,
+    tick(milliseconds = 1000) { now += milliseconds; controller.synchronize(); },
+    setTravelHook(callback?: () => void) { onTravel = callback; },
+    async dispose() { controller.dispose(); await window.happyDOM.abort(); window.close(); },
+  };
+}
+
+test('controller dispatches the real native Button once, with native payment/cooldown and reactive readout', async () => {
+  const f = fixture();
+  try {
+    assert.equal(isReactive(f.controller.state), true);
+    assert.equal(f.controller.state.actions.fire.disabled, false);
+    f.controller.performAction('fire');
+    assert.equal(f.calls.fire, 1);
+    assert.equal(f.core.State.stores!.wood, 19, 'controller must not debit in addition to the handler');
+    assert.equal(f.controller.state.actions.fire.cooling, true);
+    assert.equal(f.controller.state.actions.fire.disabled, true);
+    f.controller.performAction('fire');
+    assert.equal(f.calls.fire, 1);
+    const cooldown = f.doc.querySelector<HTMLElement>('#stokeButton .cooldown')!;
+    cooldown.style.width = '60%'; f.tick(120);
+    assert.equal(f.controller.state.actions.fire.progress, 0.6);
+    assert.equal(f.controller.state.wood, '19');
+    assert.equal(f.controller.snapshot().fire, 3, 'the controller must not own the fire simulation');
+  } finally { await f.dispose(); }
+});
+
+test('dispatch rechecks cost and event/away guards after native travel', async () => {
+  const f = fixture();
+  try {
+    const button = f.doc.getElementById('stokeButton');
+    f.core.Engine.activeModule = f.core.Outside;
+    f.setTravelHook(() => { f.core.State.stores!.wood = 0; });
+    f.controller.performAction('fire');
+    assert.equal(f.calls.fire, 0);
+    f.core.State.stores!.wood = 20; f.core.Engine.activeModule = f.core.Outside;
+    f.setTravelHook(() => { f.core.Events.startEvent({ title: 'unexpected event', scenes: {} }); });
+    const dispatched = dispatchNative(button, f.core, f.jquery, () => f.core.Engine.travelTo(f.core.Room));
+    assert.equal(dispatched, false, 'an event opened by travel must block the native click');
+    assert.equal(f.calls.fire, 0);
+  } finally { await f.dispose(); }
+});
+
+test('modal lock restores prior lock, blocks background keyboard input and follows active events', async () => {
+  const f = fixture();
+  try {
+    let keys = 0;
+    f.doc.body.addEventListener('keydown', () => keys++);
+    f.controller.openDialog('display');
+    assert.equal(f.core.Engine.keyLock, true);
+    f.doc.body.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    assert.equal(keys, 0);
+    f.doc.body.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal(keys, 1);
+    f.controller.openDialog('key');
+    assert.equal(f.controller.state.dialog, 'display');
+    f.controller.closeDialog('display');
+    assert.equal(f.core.Engine.keyLock, false);
+    f.core.Engine.keyLock = true;
+    f.controller.openDialog('key'); f.controller.closeDialog('key');
+    assert.equal(f.core.Engine.keyLock, true, 'an existing native keyboard lock must survive closing the modal');
+    f.core.Engine.keyLock = false;
+    f.controller.openDialog('display');
+    f.core.Events.startEvent({ title: 'native event', scenes: {} }); f.tick();
+    assert.equal(f.controller.state.dialog, null);
+    assert.equal(f.core.Engine.keyLock, true);
+    f.controller.selectResident(f.resident());
+    assert.equal(f.controller.state.dialog, null);
+  } finally { await f.dispose(); }
+});
+
+test('manual workspace opening and required modules retain all native panels', async () => {
+  const f = fixture();
+  try {
+    assert.equal(f.controller.state.workspaceOpen, false);
+    f.controller.performAction('workspace'); await nextTick();
+    assert.equal(f.controller.state.workspaceOpen, true);
+    f.controller.setWorkspaceOpen(false);
+    assert.equal(f.controller.state.workspaceOpen, false);
+    for (const module of [f.core.Path, f.core.World, f.core.Ship, f.core.Space, f.core.Fabricator]) {
+      f.core.Engine.activeModule = module; f.tick(120);
+      assert.equal(f.controller.state.workspaceOpen, true, module.name);
+      assert.equal(f.controller.state.workspaceStatus, '当前行动进行中');
+      f.controller.setWorkspaceOpen(false);
+      assert.equal(f.controller.state.workspaceOpen, true, module.name + ' cannot be hidden mid-action');
+    }
+    f.core.Engine.activeModule = f.core.Room; f.tick();
+    f.controller.setWorkspaceOpen(false); assert.equal(f.controller.state.workspaceOpen, false);
+  } finally { await f.dispose(); }
+});
+
+test('no-Key interactions settle locally, charge one real cost and verify discovered routes', async () => {
+  const f = fixture();
+  const oldFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async () => { requests++; throw Error('No actual network is allowed'); };
+  try {
+    const resident = f.resident();
+    f.controller.selectResident(resident);
+    await f.controller.interact('explain');
+    assert.match(f.controller.state.resident.result, /本地判断/);
+    districtState(f.core.State).elapsed += 8;
+    await f.controller.interact('scout');
+    const data = districtState(f.core.State);
+    assert.equal(data.reports.length, 1);
+    assert.equal(f.core.State.stores!['cured meat'], 3);
+    assert.equal(data.reports[0].verified, false);
+    assert.equal(f.core.State.game!.world!.mask![32][30], false, 'asking for a route must not reveal native fog');
+    assert.equal(f.controller.state.intel.reports.length, 1);
+    assert.match(f.controller.state.intel.status, /0条已返营核验/);
+    f.core.State.game!.world!.mask![32][30] = true;
+    f.tick();
+    assert.equal(districtState(f.core.State).reports[0].verified, true);
+    assert.match(f.controller.state.intel.status, /1条已返营核验/);
+    assert.match(f.controller.state.resident.memory, /1条已核验/);
+    assert.equal(requests, 0);
+  } finally { globalThis.fetch = oldFetch; await f.dispose(); }
+});
+
+test('native events and being outside block resident interaction and common actions', async () => {
+  const f = fixture();
+  try {
+    const resident = f.resident();
+    for (const module of [f.core.World, f.core.Space]) {
+      f.core.Engine.activeModule = module; f.tick();
+      f.controller.selectResident(resident);
+      assert.equal(f.controller.state.dialog, null);
+      await f.controller.interact('offer');
+      f.controller.performAction('fire');
+      assert.equal(f.calls.fire, 0);
+      assert.equal(f.core.State.stores!['cured meat'], 4);
+    }
+    f.core.Engine.activeModule = f.core.Room;
+    f.controller.selectResident(resident);
+    assert.equal(f.controller.state.dialog, 'resident');
+    f.core.Events.startEvent({ title: 'native encounter', scenes: {} }); f.tick();
+    assert.equal(f.controller.state.dialog, null);
+    await f.controller.interact('offer');
+    assert.equal(f.core.State.stores!['cured meat'], 4);
+  } finally { await f.dispose(); }
+});
+
+test('Key stays out of State/save and replacing the save aborts pending Jev settlement', async () => {
+  const f = fixture();
+  const oldFetch = globalThis.fetch;
+  const requests: Array<{ headers: Headers; signal: AbortSignal; requestId: string; resolve: (response: Response) => void }> = [];
+  globalThis.fetch = async (_input, init) => new Promise<Response>(resolve => {
+    const payload = JSON.parse(String(init!.body)) as { requestId: string };
+    requests.push({ headers: new Headers(init!.headers), signal: init!.signal as AbortSignal, requestId: payload.requestId, resolve });
+  });
+  try {
+    const marker = 'integration-key-never-store';
+    f.controller.openDialog('key'); f.controller.setKeyDraft(marker); f.controller.applyKey(); f.controller.closeDialog('key');
+    assert.equal(f.controller.state.key.draft, '');
+    f.controller.selectResident(f.resident());
+    const oldState = f.core.State;
+    const promise = f.controller.interact('offer');
+    assert.equal(f.controller.state.resident.busy, true);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].headers.get('X-Smartbrain-Key'), marker);
+    f.core.Engine.saveGame();
+    assert.ok(f.saves.every(saved => !saved.includes(marker)));
+    const replacement = initialState(); replacement.stores!.wood = 99;
+    f.core.replaceState(replacement); f.tick();
+    assert.equal(requests[0].signal.aborted, true);
+    assert.equal(f.controller.state.dialog, null);
+    assert.equal(f.controller.state.resident.busy, false);
+    requests[0].resolve(Response.json({ requestId: requests[0].requestId, reaction: 'assist' }));
+    await promise;
+    assert.equal(oldState.stores!['cured meat'], 4);
+    assert.equal(replacement.stores!.wood, 99);
+    assert.equal(replacement.stores!['cured meat'], 4);
+    assert.equal(districtState(replacement).settled.length, 0);
+    assert.equal(JSON.stringify(f.core.State).includes(marker), false);
+    f.controller.clearKey(); f.controller.selectResident(f.resident());
+    await f.controller.interact('offer');
+    assert.equal(requests.length, 1, 'clearing Key must restore local play');
+    assert.match(f.controller.state.resident.result, /本地判断/);
+  } finally { globalThis.fetch = oldFetch; await f.dispose(); }
+});
+
+test('typed thermal readout preserves native levels and bounds the sampled trace', () => {
+  assert.deepEqual(thermalReading(undefined), { level: 0, known: false, label: '待采样' });
+  assert.deepEqual(thermalReading(4), { level: 4, known: true, label: '旺盛' });
+  assert.equal(thermalReading(-1).level, 0);
+  assert.equal(thermalReading(12).level, 4);
+  const points = thermalTrace(Array<number>(40).fill(4)).split(' ');
+  assert.equal(points.length, 32);
+  assert.equal(points[0], '0.00,2.00');
+  assert.equal(points[31], '240.00,2.00');
+});

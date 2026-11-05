@@ -1,0 +1,133 @@
+import Phaser from 'phaser';
+import {CATEGORIES,STATES,residentPose,activityText,unit} from '../domain/society';
+import type {Resident,ResidentActivity,ResidentPose} from '../domain/types';
+import {defaultHover,type HoverCallback} from './reference-scene';
+import {cleanCrowdMatte} from '../domain/crowd-matte';
+interface CrowdRecord { resident: Resident;group: Phaser.GameObjects.Container;sprite: Phaser.GameObjects.Sprite;underlay: Phaser.GameObjects.Sprite | null;referenceUnderlay: Phaser.GameObjects.Sprite | null;state: ResidentActivity | null;height: number;stageSlot?: number }
+export interface CrowdOptions { reduced?: boolean;onSelect?: (resident: Resident)=>void;onHover?: HoverCallback }
+
+/** One cleaned atlas replaces each raw GPU texture before any animation uses it. */
+export function prepareCrowdTexture(scene:Phaser.Scene,sourceKey:string):string{
+ const manager=scene.textures,key=sourceKey+'-matte-clean';
+ if(manager.exists(key))return key;
+ if(!manager.exists(sourceKey))return sourceKey;
+ if(typeof manager.get!=='function'||typeof manager.remove!=='function')return sourceKey;
+ const source=manager.get(sourceKey);
+ if(!source||!Array.isArray(source.source)||source.source.length!==1)return sourceKey;
+ let clean:Phaser.Textures.CanvasTexture|null=null;
+ try{
+  const image=source.getSourceImage() as HTMLImageElement|HTMLCanvasElement;
+  const base=source.get('__BASE');
+  clean=manager.createCanvas(key,base.cutWidth,base.cutHeight);
+  if(!clean)return sourceKey;
+  clean.context.drawImage(image,0,0);
+  const pixels=clean.context.getImageData(0,0,base.cutWidth,base.cutHeight);
+  cleanCrowdMatte(pixels.data);clean.context.putImageData(pixels,0,0);
+  // Match Phaser's atlas parser: packed rectangle, logical source geometry,
+  // rotation and custom pivot are independent and must all survive cleanup.
+  for(const name of source.getFrameNames()){
+   const frame=source.get(name),copy=clean.add(name,0,frame.cutX,frame.cutY,frame.cutWidth,frame.cutHeight);
+   if(!copy)throw new Error('Duplicate crowd frame: '+name);
+   if(frame.x!==0||frame.y!==0||frame.realWidth!==frame.width||frame.realHeight!==frame.height)copy.setTrim(frame.realWidth,frame.realHeight,frame.x,frame.y,frame.width,frame.height);
+   if(frame.rotated){copy.rotated=true;copy.updateUVsInverted();}
+   copy.autoRound=frame.autoRound;copy.customPivot=frame.customPivot;copy.pivotX=frame.pivotX;copy.pivotY=frame.pivotY;
+   copy.customData=structuredClone(frame.customData);
+  }
+  clean.customData=structuredClone(source.customData);clean.smoothPixelArt=source.smoothPixelArt;
+  clean.refresh();
+ }catch{
+  if(clean&&manager.exists(key))manager.remove(key);
+  return sourceKey;
+ }
+ // There are no sprites or animation frames referring to the raw atlas yet.
+ // Removing it here keeps GPU residency at twelve atlases, not twenty-four.
+ manager.remove(sourceKey);
+ return key;
+}
+export class ShadowCrowd{
+ scene: Phaser.Scene; reduced: boolean;onSelect: (resident: Resident)=>void;onHover: HoverCallback;
+ root: Phaser.GameObjects.Container;records: Map<number,CrowdRecord>;seconds: number;
+ private readonly textureKeys=new Map<string,string>();
+ private readonly cleanedKeys=new Set<string>();
+ private readonly ownedAnimations=new Set<string>();
+ constructor(scene: Phaser.Scene,{reduced=false,onSelect=()=>{},onHover=defaultHover}: CrowdOptions={}){this.onHover=onHover;this.scene=scene;this.reduced=reduced;this.onSelect=onSelect;this.root=scene.add.container();this.records=new Map();this.seconds=0;}
+ static preload(scene: Phaser.Scene): void{for(const category of CATEGORIES)for(const sheet of ['motion','activity'])scene.load.atlas('crowd-'+category+'-'+sheet,'/survival/assets/crowd/'+category+'-'+sheet+'.png','/survival/assets/crowd/'+category+'-'+sheet+'.json');}
+ private texture(category:string,sheet:string):string{const key='crowd-'+category+'-'+sheet;return this.textureKeys.get(key)??key;}
+ installAnimations(): void{
+  for(const category of CATEGORIES)for(const sheet of ['motion','activity']){
+   const raw='crowd-'+category+'-'+sheet,key=prepareCrowdTexture(this.scene,raw);
+   this.textureKeys.set(raw,key);if(key!==raw)this.cleanedKeys.add(key);
+  }
+  for(const category of CATEGORIES)for(const variant of ['a','b'])for(const state of STATES){const sheet=state==='idle'||state==='walk'?'motion':'activity',key='shadow-'+category+'-'+variant+'-'+state;if(this.scene.anims.exists(key))continue;const order=state==='idle'?[0,0,1,1,2,3,3,3]:[0,1,2,3];this.scene.anims.create({key,frames:order.map(i=>({key:this.texture(category,sheet),frame:category+'-'+variant+'-'+state+'-'+i})),frameRate:state==='walk'?6:state==='work'?4:3,repeat:-1});this.ownedAnimations.add(key);}
+ }
+ sync(residents: Resident[]): void{
+  const live=new Set(residents.map(r=>r.id));
+  for(const[id,record]of this.records)if(!live.has(id)){record.group.destroy(true);this.records.delete(id);}
+  for(const resident of residents){
+   if(this.records.has(resident.id))continue;
+   const category=resident.category,variant=resident.variant,frame=category+'-'+variant+'-idle-0';
+   const group=this.scene.add.container();this.root.add(group);
+   const child=category==='boy'||category==='girl';
+   // Actual idle ink is only 79–89 of the player's 257 source pixels wide.
+   // At 210px it retains at least eight 8px columns, rather than a thin toy.
+   const height=resident.id===-1?210:resident.id===0?126:(child?42:category.startsWith('elder')?56:60)*(0.94+unit(resident.id*41)*.12);
+   // A short signal return grounds the figure. Source anatomy and animation
+   // remain intact; the same camera turns every resident into colored glyphs.
+   group.add(this.scene.add.rectangle(0,-1,height*.42,1,0x91ddea,.22));
+   // These source people are near-black silhouettes. Multiplying their tint
+   // cannot create a readable signal, so only the two focal figures get an
+   // alpha-matched cyan body underneath the original additive detail.
+   const underlay=resident.id===-1||resident.id===0?this.scene.add.sprite(0,0,this.texture(category,'motion'),frame).setOrigin(.5,1).setTint(0xa8eaff).setTintMode(Phaser.TintModes.FILL).setAlpha(.4):null;
+   if(underlay){underlay.setScale(height/underlay.frame.realHeight);group.add(underlay);}
+   const referenceUnderlay=resident.id>0?this.scene.add.sprite(0,0,this.texture(category,'motion'),frame).setOrigin(.5,1).setTint(0xa8eaff).setTintMode(Phaser.TintModes.FILL).setAlpha(.23).setVisible(false):null;
+   if(referenceUnderlay){referenceUnderlay.setScale(height/referenceUnderlay.frame.realHeight);group.add(referenceUnderlay);}
+   const tint=resident.id===-1?0xd3f8ff:resident.id===0?0xaee3f2:0x98ccdc,alpha=resident.id===-1?1:resident.id===0?.76:.78;
+   const sprite=this.scene.add.sprite(0,0,this.texture(category,'motion'),frame).setOrigin(.5,1).setTint(tint).setAlpha(alpha);sprite.setScale(height/sprite.frame.realHeight);group.add(sprite);
+   if(underlay)sprite.setBlendMode('ADD');
+   const record: CrowdRecord={resident,group,sprite,underlay,referenceUnderlay,state:null,height};this.records.set(resident.id,record);
+   const hover=this.onHover;
+   sprite.setInteractive({useHandCursor:resident.id>0}).on('pointerover',()=>hover(resident.id===-1?'我':resident.appearance+' · '+activityText(resident,record.state||'idle'))).on('pointerout',()=>hover('炉边的影子慢慢多了起来。')).on('pointerdown',()=>{if(resident.id>0)this.onSelect(resident);});
+  }
+  // The roster remains complete. A restrained sample stands for the larger
+  // shelter; hidden residents keep their records, identity and simulation pose.
+  const slots=new Map(residents.filter(r=>r.id>0).slice(0,8).map((r,i)=>[r.id,i]));
+  for(const record of this.records.values()){
+   const focal=record.resident.id<=0;record.stageSlot=slots.get(record.resident.id);
+   record.group.setVisible(focal||record.stageSlot!==undefined).setAlpha(focal?1:(record.stageSlot??0)%3===2?.42:.34);
+  }
+ }
+ update(delta: number,motion=true,{builderLevel=4,referenceMode=false}: {builderLevel?: number;referenceMode?: boolean}={}): void{
+  const moving=motion&&!this.reduced;if(moving)this.seconds+=Math.min(100,Math.max(0,Number(delta)||0))/1000;
+  for(const record of this.records.values()){
+   const{resident,sprite,group,underlay,referenceUnderlay}=record;
+   group.setVisible(resident.id===-1?!referenceMode:resident.id===0||record.stageSlot!==undefined);
+   if(resident.id>0){group.setAlpha(referenceMode?((record.stageSlot??0)%3===2?.82:.72):((record.stageSlot??0)%3===2?.42:.34));sprite.setBlendMode(referenceMode?'ADD':'NORMAL');referenceUnderlay?.setVisible(referenceMode);}
+   if(resident.id===-1&&sprite.input)sprite.input.enabled=!referenceMode;
+   let pose: ResidentPose;
+   if(resident.id===-1)pose={x:334,y:596,state:'idle',flipX:false};
+   else if(resident.id===0)pose={x:219,y:567,state:builderLevel>=4?'work':'rest',flipX:true};
+   else{
+    const original=residentPose(resident,this.seconds,true),u=Math.max(0,Math.min(1,(original.x-55)/845)),v=Math.max(0,Math.min(1,(original.y-525)/97));
+    const right=(record.stageSlot??resident.id)%3===2;
+    pose={...original,x:right?638+u*267:37+u*207,y:right?539+v*78:493+v*125};
+   }
+   group.setPosition(pose.x,pose.y);sprite.setFlipX(pose.flipX);
+   const next=pose.state,key='shadow-'+resident.category+'-'+resident.variant+'-'+next;
+   if(record.state!==next){sprite.play(key);record.state=next;}
+   if(moving)sprite.anims.resume();else sprite.anims.pause();
+   for(const body of [underlay,referenceUnderlay])if(body){
+    // Copy the actual displayed frame instead of running a second animation
+    // clock. Texture changes, trimmed frames and stop/reduced states coincide.
+    body.setTexture(sprite.texture.key,sprite.frame.name).setPosition(sprite.x,sprite.y).setOrigin(sprite.originX,sprite.originY).setScale(sprite.scaleX,sprite.scaleY).setFlipX(sprite.flipX).setFlipY(sprite.flipY);
+    body.anims.pause();
+   }
+  }
+  this.root.sort('y');
+ }
+ destroy(): void{
+  this.root.destroy(true);this.records.clear();
+  for(const key of this.ownedAnimations)if(typeof this.scene.anims.remove==='function')this.scene.anims.remove(key);
+  for(const key of this.cleanedKeys)if(this.scene.textures.exists(key))this.scene.textures.remove(key);
+  this.ownedAnimations.clear();this.cleanedKeys.clear();this.textureKeys.clear();
+ }
+}

@@ -33,7 +33,7 @@
       "fire-3"
     ]
   },
-  "rendering": "Default camp uses approved original-color reference base/person/stove/flame PNG layers directly; ASCII and CRT passthrough; proportional fit; native people and facilities remain dynamic; generated pixel scene and runtime ASCII remain fallback views",
+  "rendering": "Default camp uses original-color reference base/person/stove/flame layers with AI-outpainted side extensions; one centered wide camera fills the main viewport; native people/fire remain dynamic with original world coordinates; pixel scene and runtime ASCII remain fallback views",
   "legacyManifest": "ASSET-MANIFEST.json",
   "phosphorAtlas": {
     "sha256": "28db940f88a6452731e9e67efb7f7082f1b525ff9c37876d4dfb72ab33ff3911",
@@ -47,10 +47,10 @@
   "presentation": {
     "reference": "public/survival/assets/phosphor-study-v11.png",
     "implementation": "STUDY-LAYERS.md",
-    "scene": "public/survival/adaptation/camp-scene.js",
-    "console": "public/survival/adaptation/study-console.js",
+    "scene": "src/survival/render/camp-scene.ts",
+    "console": "src/survival/ui/TerminalPanel.vue",
     "coreGeometry": "700px unchanged",
-    "browserVerification": "Saved origin permission remains denied; original-pixel layer reconstruction, runtime routing and interaction checks passed; refreshed user screenshot pending"
+    "browserVerification": "Chromium viewport fit, pointer hover, controls, map and screenshots verified on the 16:9 single-screen layout"
   },
   "heroBuilding": {
     "file": "public/survival/assets/phosphor-hero-building-v13.png",
@@ -68,10 +68,41 @@
     "directory": "public/survival/assets/study-live-v1/",
     "receipt": "public/survival/assets/study-live-v1/layers.json",
     "sourceCuts": "public/survival/assets/study-cuts-v1/cuts.json",
-    "implementation": "public/survival/adaptation/reference-scene.js",
+    "implementation": "src/survival/render/reference-scene.ts",
     "provenance": "STUDY-LAYERS.md",
     "defaultCamp": true,
     "colors": "original source RGB with no second ASCII/CRT at default settings",
-    "fire": "separate flame and barrel; native 0..4 controls flame; smoke after extinguishing"
+    "fire": "separate flame and barrel; native 0..4 controls flame; smoke after extinguishing",
+    "wideExtension": {
+      "file": "public/survival/assets/study-live-v1/wide-extension-v2.png",
+      "receipt": "public/survival/assets/study-live-v1/wide-extension-v2.json",
+      "sha256": "bf2dc7a3d2ceb775f9ac442daac59cef7ce80fb34c3a0ad9e26c257c4695b0e3",
+      "method": "built-in image_gen horizontal outpainting in source ASCII style; only new left/right strips rendered, original center/live layers retained",
+      "camera": { "width": 1506, "height": 640, "scrollX": -273 },
+      "optional": true
+    },
+    "nightAtmosphere": {
+      "implementation": "src/survival/render/night-sky.ts",
+      "motion": "src/survival/domain/night-sky.ts",
+      "method": "procedural ASCII glyph stars, additive cyan/violet haloes, seeded curved drone flights and 16-band pink-to-white laser scans with bloom and white-hot core",
+      "clock": "existing scene clock; freezes with motion/reduced-motion/hidden page",
+      "gameplay": "decorative, non-interactive, no save changes"
+    },
+    "firesideLighting": {
+      "implementation": "src/survival/render/radial-fire.ts",
+      "field": "src/survival/domain/radial-fire.ts",
+      "method": "one fire-centered circular surface shader with smooth radial attenuation; emissive sky/drone/fire layers remain independent; no per-image fire opacity or displaced ellipse glows",
+      "ghostRepair": "public/survival/assets/study-live-v1/base-clean-v1.png",
+      "repairReceipt": "public/survival/assets/study-live-v1/base-clean-v1.json",
+      "repairArea": { "x": 418, "y": 400, "width": 140, "height": 238 },
+      "repairBlend": "one precomposed source image with smooth elliptical feather into the untouched surroundings; no four-fragment/hard rectangular assembly",
+      "flameMatte": "one-time canvas prerender removes non-emissive dark pixels; source RGB and source PNG remain unchanged",
+      "originalPixelsOutsideRepair": "preserved"
+    },
+    "characterMatte": {
+      "reference": "runtime background subtraction against the matching source-base region; original frame geometry and surviving glyph RGB preserved",
+      "crowd": "runtime removal of dark low-alpha atlas fringes; trim/source-size/pivot/animation/frame names preserved; cleaned alias replaces raw GPU texture",
+      "sourceFiles": "unchanged"
+    }
   }
 }

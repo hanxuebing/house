@@ -1,0 +1,22 @@
+.game-stage #terrain-viewport { display: none; }
+.game-stage #terrain-mode-slot { margin-left: auto; }
+.game-stage #terrain-mode-slot:empty { display: none; }
+.game-stage #terrain-mode-slot button { color: #dfc084; border-color: #5c7552; }
+.game-stage #native-workspace-body[data-terrain="active"] { background: #010704; }
+.game-stage #native-workspace-body[data-terrain="active"] > .workspace-scroll { visibility: hidden; pointer-events: none; }
+.game-stage #native-workspace-body[data-terrain="active"] #terrain-viewport { display: flex; flex-direction: column; position: absolute; left: 0; top: 54px; width: 100%; height: 688px; overflow: hidden; background: #010704; }
+.terrain-supplies { display: flex; flex: 0 0 49px; align-items: center; gap: 18px; padding: 0 18px; border-bottom: 1px solid #294d37; color: #b9dfb9; font: 11px/1.5 Consolas, 'Microsoft YaHei', monospace; }
+.terrain-health { color: #ecc782; white-space: nowrap; }
+.terrain-pack { display: flex; flex: 1; min-width: 0; align-items: center; gap: 12px; overflow-x: auto; white-space: nowrap; padding: 8px 0; }
+.terrain-pack span { color: #a5c8a4; }
+.terrain-capacity { color: #6e9e80; white-space: nowrap; }
+.terrain-canvas { display: block; width: 100%; height: 580px; flex: 0 0 580px; cursor: crosshair; touch-action: manipulation; outline: none; }
+.terrain-canvas:focus-visible { outline: 1px solid #d9bd7d; outline-offset: -3px; }
+.terrain-footer { display: flex; flex: 1; min-height: 49px; align-items: center; padding: 0 16px; gap: 14px; border-top: 1px solid #294d37; font: 10px/1.5 Consolas, 'Microsoft YaHei', monospace; color: #87b193; }
+.terrain-readout { flex: 1; min-width: 0; color: #bdcfad; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.terrain-controls { display: flex; align-items: center; gap: 5px; }
+.game-stage .terrain-controls button { height: 29px; min-width: 31px; padding: 3px 8px; font-size: 11px; line-height: 20px; color: #b7dfb5; background: #06130c; border: 1px solid #36583d; }
+.game-stage .terrain-controls button[aria-pressed="true"] { color: #f3d391; border-color: #9d8959; background: #172015; }
+.game-stage .terrain-controls button:disabled { opacity: .35; cursor: default; }
+.terrain-help { color: #719981; white-space: nowrap; }
+.terrain-error { padding: 40px; color: #ebc785; }
