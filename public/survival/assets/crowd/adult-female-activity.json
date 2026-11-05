@@ -1,0 +1,335 @@
+{
+  "frames": {
+    "adult-female-a-work-0": {
+      "spriteSourceSize": {
+        "x": 28.0,
+        "y": 5.0,
+        "h": 248,
+        "w": 82
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 253.0,
+        "w": 139.0
+      },
+      "frame": {
+        "x": 137,
+        "y": 41,
+        "h": 248,
+        "w": 82
+      },
+      "rotated": false
+    },
+    "adult-female-a-work-1": {
+      "spriteSourceSize": {
+        "x": 24.0,
+        "y": 5.0,
+        "h": 248,
+        "w": 90
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 253.0,
+        "w": 139.0
+      },
+      "frame": {
+        "x": 438,
+        "y": 41,
+        "h": 248,
+        "w": 90
+      },
+      "rotated": false
+    },
+    "adult-female-a-work-2": {
+      "spriteSourceSize": {
+        "x": 22.0,
+        "y": 5.0,
+        "h": 248,
+        "w": 95
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 253.0,
+        "w": 139.0
+      },
+      "frame": {
+        "x": 735,
+        "y": 41,
+        "h": 248,
+        "w": 95
+      },
+      "rotated": false
+    },
+    "adult-female-a-work-3": {
+      "spriteSourceSize": {
+        "x": 23.0,
+        "y": 5.0,
+        "h": 248,
+        "w": 93
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 253.0,
+        "w": 139.0
+      },
+      "frame": {
+        "x": 1037,
+        "y": 41,
+        "h": 248,
+        "w": 93
+      },
+      "rotated": false
+    },
+    "adult-female-a-rest-0": {
+      "spriteSourceSize": {
+        "x": 0.0,
+        "y": 34.0,
+        "h": 219,
+        "w": 139
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 253.0,
+        "w": 139.0
+      },
+      "frame": {
+        "x": 111,
+        "y": 369,
+        "h": 219,
+        "w": 139
+      },
+      "rotated": false
+    },
+    "adult-female-a-rest-1": {
+      "spriteSourceSize": {
+        "x": 0.0,
+        "y": 27.0,
+        "h": 226,
+        "w": 138
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 253.0,
+        "w": 139.0
+      },
+      "frame": {
+        "x": 415,
+        "y": 362,
+        "h": 226,
+        "w": 138
+      },
+      "rotated": false
+    },
+    "adult-female-a-rest-2": {
+      "spriteSourceSize": {
+        "x": 0.0,
+        "y": 34.0,
+        "h": 219,
+        "w": 139
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 253.0,
+        "w": 139.0
+      },
+      "frame": {
+        "x": 712,
+        "y": 369,
+        "h": 219,
+        "w": 139
+      },
+      "rotated": false
+    },
+    "adult-female-a-rest-3": {
+      "spriteSourceSize": {
+        "x": 1.0,
+        "y": 34.0,
+        "h": 219,
+        "w": 136
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 253.0,
+        "w": 139.0
+      },
+      "frame": {
+        "x": 1017,
+        "y": 369,
+        "h": 219,
+        "w": 136
+      },
+      "rotated": false
+    },
+    "adult-female-b-work-0": {
+      "spriteSourceSize": {
+        "x": 29.0,
+        "y": 7.0,
+        "h": 250,
+        "w": 87
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 257.0,
+        "w": 145.0
+      },
+      "frame": {
+        "x": 139,
+        "y": 665,
+        "h": 250,
+        "w": 87
+      },
+      "rotated": false
+    },
+    "adult-female-b-work-1": {
+      "spriteSourceSize": {
+        "x": 25.0,
+        "y": 7.0,
+        "h": 250,
+        "w": 95
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 257.0,
+        "w": 145.0
+      },
+      "frame": {
+        "x": 439,
+        "y": 665,
+        "h": 250,
+        "w": 95
+      },
+      "rotated": false
+    },
+    "adult-female-b-work-2": {
+      "spriteSourceSize": {
+        "x": 23.0,
+        "y": 7.0,
+        "h": 250,
+        "w": 99
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 257.0,
+        "w": 145.0
+      },
+      "frame": {
+        "x": 735,
+        "y": 665,
+        "h": 250,
+        "w": 99
+      },
+      "rotated": false
+    },
+    "adult-female-b-work-3": {
+      "spriteSourceSize": {
+        "x": 24.0,
+        "y": 7.0,
+        "h": 250,
+        "w": 96
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 257.0,
+        "w": 145.0
+      },
+      "frame": {
+        "x": 1039,
+        "y": 665,
+        "h": 250,
+        "w": 96
+      },
+      "rotated": false
+    },
+    "adult-female-b-rest-0": {
+      "spriteSourceSize": {
+        "x": 0.0,
+        "y": 44.0,
+        "h": 213,
+        "w": 145
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 257.0,
+        "w": 145.0
+      },
+      "frame": {
+        "x": 106,
+        "y": 1002,
+        "h": 213,
+        "w": 145
+      },
+      "rotated": false
+    },
+    "adult-female-b-rest-1": {
+      "spriteSourceSize": {
+        "x": 5.0,
+        "y": 38.0,
+        "h": 219,
+        "w": 135
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 257.0,
+        "w": 145.0
+      },
+      "frame": {
+        "x": 414,
+        "y": 996,
+        "h": 219,
+        "w": 135
+      },
+      "rotated": false
+    },
+    "adult-female-b-rest-2": {
+      "spriteSourceSize": {
+        "x": 2.0,
+        "y": 46.0,
+        "h": 211,
+        "w": 141
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 257.0,
+        "w": 145.0
+      },
+      "frame": {
+        "x": 710,
+        "y": 1004,
+        "h": 211,
+        "w": 141
+      },
+      "rotated": false
+    },
+    "adult-female-b-rest-3": {
+      "spriteSourceSize": {
+        "x": 2.0,
+        "y": 45.0,
+        "h": 212,
+        "w": 140
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 257.0,
+        "w": 145.0
+      },
+      "frame": {
+        "x": 1012,
+        "y": 1003,
+        "h": 212,
+        "w": 140
+      },
+      "rotated": false
+    }
+  },
+  "meta": {
+    "version": "1",
+    "scale": "1",
+    "image": "adult-female-activity.png",
+    "app": "Ember anonymous crowd indexer",
+    "format": "RGBA8888",
+    "size": {
+      "h": 1254,
+      "w": 1254
+    }
+  }
+}

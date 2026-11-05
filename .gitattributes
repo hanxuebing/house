@@ -1,0 +1,10 @@
+* text=auto
+# Preserve the pinned upstream sources and source-art bytes exactly.
+public/** -text -whitespace
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

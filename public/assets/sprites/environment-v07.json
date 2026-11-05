@@ -1,0 +1,375 @@
+{
+  "frames": {
+    "facade": {
+      "rotated": false,
+      "sourceSize": {
+        "w": 274,
+        "h": 257
+      },
+      "spriteSourceSize": {
+        "h": 257,
+        "y": 0,
+        "w": 274,
+        "x": 0
+      },
+      "frame": {
+        "h": 257,
+        "y": 54,
+        "w": 274,
+        "x": 18
+      },
+      "trimmed": true
+    },
+    "tower": {
+      "rotated": false,
+      "sourceSize": {
+        "w": 207,
+        "h": 295
+      },
+      "spriteSourceSize": {
+        "h": 295,
+        "y": 0,
+        "w": 207,
+        "x": 0
+      },
+      "frame": {
+        "h": 295,
+        "y": 16,
+        "w": 207,
+        "x": 358
+      },
+      "trimmed": true
+    },
+    "shelter": {
+      "rotated": false,
+      "sourceSize": {
+        "w": 300,
+        "h": 223
+      },
+      "spriteSourceSize": {
+        "h": 223,
+        "y": 0,
+        "w": 300,
+        "x": 0
+      },
+      "frame": {
+        "h": 223,
+        "y": 88,
+        "w": 300,
+        "x": 617
+      },
+      "trimmed": true
+    },
+    "gate": {
+      "rotated": false,
+      "sourceSize": {
+        "w": 290,
+        "h": 236
+      },
+      "spriteSourceSize": {
+        "h": 236,
+        "y": 0,
+        "w": 290,
+        "x": 0
+      },
+      "frame": {
+        "h": 236,
+        "y": 75,
+        "w": 290,
+        "x": 949
+      },
+      "trimmed": true
+    },
+    "workbench": {
+      "rotated": false,
+      "sourceSize": {
+        "w": 271,
+        "h": 254
+      },
+      "spriteSourceSize": {
+        "h": 254,
+        "y": 0,
+        "w": 271,
+        "x": 0
+      },
+      "frame": {
+        "h": 254,
+        "y": 372,
+        "w": 271,
+        "x": 30
+      },
+      "trimmed": true
+    },
+    "condenser": {
+      "rotated": false,
+      "sourceSize": {
+        "w": 234,
+        "h": 255
+      },
+      "spriteSourceSize": {
+        "h": 255,
+        "y": 0,
+        "w": 234,
+        "x": 0
+      },
+      "frame": {
+        "h": 255,
+        "y": 371,
+        "w": 234,
+        "x": 348
+      },
+      "trimmed": true
+    },
+    "brazier": {
+      "rotated": false,
+      "sourceSize": {
+        "w": 251,
+        "h": 175
+      },
+      "spriteSourceSize": {
+        "h": 175,
+        "y": 0,
+        "w": 251,
+        "x": 0
+      },
+      "frame": {
+        "h": 175,
+        "y": 449,
+        "w": 251,
+        "x": 647
+      },
+      "trimmed": true
+    },
+    "beacon": {
+      "rotated": false,
+      "sourceSize": {
+        "w": 146,
+        "h": 283
+      },
+      "spriteSourceSize": {
+        "h": 283,
+        "y": 0,
+        "w": 146,
+        "x": 0
+      },
+      "frame": {
+        "h": 283,
+        "y": 343,
+        "w": 146,
+        "x": 1018
+      },
+      "trimmed": true
+    },
+    "crates": {
+      "rotated": false,
+      "sourceSize": {
+        "w": 270,
+        "h": 237
+      },
+      "spriteSourceSize": {
+        "h": 237,
+        "y": 0,
+        "w": 270,
+        "x": 0
+      },
+      "frame": {
+        "h": 237,
+        "y": 684,
+        "w": 270,
+        "x": 25
+      },
+      "trimmed": true
+    },
+    "barrel": {
+      "rotated": false,
+      "sourceSize": {
+        "w": 147,
+        "h": 226
+      },
+      "spriteSourceSize": {
+        "h": 226,
+        "y": 0,
+        "w": 147,
+        "x": 0
+      },
+      "frame": {
+        "h": 226,
+        "y": 693,
+        "w": 147,
+        "x": 388
+      },
+      "trimmed": true
+    },
+    "pipes": {
+      "rotated": false,
+      "sourceSize": {
+        "w": 304,
+        "h": 192
+      },
+      "spriteSourceSize": {
+        "h": 192,
+        "y": 0,
+        "w": 304,
+        "x": 0
+      },
+      "frame": {
+        "h": 192,
+        "y": 705,
+        "w": 304,
+        "x": 613
+      },
+      "trimmed": true
+    },
+    "terminal": {
+      "rotated": false,
+      "sourceSize": {
+        "w": 220,
+        "h": 245
+      },
+      "spriteSourceSize": {
+        "h": 245,
+        "y": 0,
+        "w": 220,
+        "x": 0
+      },
+      "frame": {
+        "h": 245,
+        "y": 674,
+        "w": 220,
+        "x": 985
+      },
+      "trimmed": true
+    },
+    "paving": {
+      "rotated": false,
+      "sourceSize": {
+        "w": 231,
+        "h": 215
+      },
+      "spriteSourceSize": {
+        "h": 215,
+        "y": 0,
+        "w": 231,
+        "x": 0
+      },
+      "frame": {
+        "h": 215,
+        "y": 980,
+        "w": 231,
+        "x": 42
+      },
+      "trimmed": true
+    },
+    "grate": {
+      "rotated": false,
+      "sourceSize": {
+        "w": 225,
+        "h": 211
+      },
+      "spriteSourceSize": {
+        "h": 211,
+        "y": 0,
+        "w": 225,
+        "x": 0
+      },
+      "frame": {
+        "h": 211,
+        "y": 982,
+        "w": 225,
+        "x": 347
+      },
+      "trimmed": true
+    },
+    "timber": {
+      "rotated": false,
+      "sourceSize": {
+        "w": 282,
+        "h": 182
+      },
+      "spriteSourceSize": {
+        "h": 182,
+        "y": 0,
+        "w": 282,
+        "x": 0
+      },
+      "frame": {
+        "h": 182,
+        "y": 999,
+        "w": 282,
+        "x": 626
+      },
+      "trimmed": true
+    },
+    "rail": {
+      "rotated": false,
+      "sourceSize": {
+        "w": 284,
+        "h": 248
+      },
+      "spriteSourceSize": {
+        "h": 248,
+        "y": 0,
+        "w": 284,
+        "x": 0
+      },
+      "frame": {
+        "h": 248,
+        "y": 967,
+        "w": 284,
+        "x": 950
+      },
+      "trimmed": true
+    }
+  },
+  "meta": {
+    "sourceSha256": "7e92cd5a0f8fe7adb2af96e687e06dc5bdaceab8ee7cf78eef4b9818fde6a37c",
+    "app": "Ember read-only alpha index",
+    "size": {
+      "w": 1254,
+      "h": 1254
+    },
+    "grid": {
+      "cutBoundaryPixels": 0,
+      "yCuts": [
+        0,
+        327,
+        650,
+        944,
+        1254
+      ],
+      "alphaThreshold": 24,
+      "rowXCuts": [
+        [
+          0,
+          325,
+          591,
+          933,
+          1254
+        ],
+        [
+          0,
+          324,
+          614,
+          958,
+          1254
+        ],
+        [
+          0,
+          341,
+          574,
+          951,
+          1254
+        ],
+        [
+          0,
+          310,
+          599,
+          929,
+          1254
+        ]
+      ]
+    },
+    "scale": "1",
+    "image": "environment-v07.png"
+  }
+}

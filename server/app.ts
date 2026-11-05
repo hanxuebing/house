@@ -1,0 +1,126 @@
+import http from 'node:http';
+import { createReadStream } from 'node:fs';
+import { realpath, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer as createLegacyApi, type LegacyApiOptions } from './legacy-api.mjs';
+
+export interface HouseServerOptions extends LegacyApiOptions {
+  apiOnly?: boolean;
+  staticRoot?: string;
+}
+
+const mime: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.map': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/plain; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+};
+
+function inside(root: string, file: string): boolean {
+  const relative = path.relative(root, file);
+  return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+}
+
+function status(res: http.ServerResponse, code: number, message: string): void {
+  res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end(message);
+}
+
+/** The original rules and Jev request validation remain in the pinned legacy handler. */
+export function createHouseServer(options: HouseServerOptions = {}): http.Server {
+  const { apiOnly = false, staticRoot, ...apiOptions } = options;
+  const root = path.resolve(staticRoot ?? fileURLToPath(new URL('../dist/', import.meta.url)));
+  const api = createLegacyApi(apiOptions);
+
+  return http.createServer(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-House-Runtime', 'vue3-ts-phaser');
+
+    let pathname: string;
+    try {
+      pathname = decodeURIComponent((req.url ?? '/').split('?')[0]!);
+    } catch {
+      status(res, 400, 'Malformed URL');
+      return;
+    }
+    // Validate before URL normalization, including Windows separators and drive paths.
+    if (!pathname.startsWith('/') || /[\0\\:]/.test(pathname) || pathname.split('/').some(part => part === '.' || part === '..')) {
+      status(res, 403, 'Forbidden');
+      return;
+    }
+
+    if (pathname === '/api/health' || pathname === '/api/decision') {
+      api.emit('request', req, res);
+      return;
+    }
+    if (pathname.startsWith('/api/') || pathname === '/api' || apiOnly) {
+      status(res, 404, 'Not found');
+      return;
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.setHeader('Allow', 'GET, HEAD');
+      status(res, 405, 'Method not allowed');
+      return;
+    }
+
+    try {
+      const realRoot = await realpath(root);
+      let file = path.resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
+      if (!inside(root, file)) {
+        status(res, 403, 'Forbidden');
+        return;
+      }
+      let info = await stat(file).catch(() => null);
+      // Missing JS, textures and other assets must stay 404 rather than become HTML.
+      if (!info?.isFile() && !path.extname(pathname) && req.headers.accept?.includes('text/html')) {
+        file = path.join(root, 'index.html');
+        info = await stat(file).catch(() => null);
+      }
+      if (!info?.isFile()) {
+        status(res, 404, 'Not found');
+        return;
+      }
+      const realFile = await realpath(file);
+      if (!inside(realRoot, realFile)) {
+        status(res, 403, 'Forbidden');
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': mime[path.extname(file).toLowerCase()] ?? 'application/octet-stream',
+        'Content-Length': info.size,
+      });
+      if (req.method === 'HEAD') {
+        res.end();
+        return;
+      }
+      const stream = createReadStream(realFile);
+      stream.on('error', () => res.destroy());
+      stream.pipe(res);
+    } catch {
+      if (!res.headersSent) status(res, 503, 'Build not available. Run the build command first.');
+      else res.destroy();
+    }
+  });
+}

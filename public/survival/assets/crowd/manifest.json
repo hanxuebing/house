@@ -1,0 +1,588 @@
+{
+  "variants": [
+    "a",
+    "b"
+  ],
+  "normalization": "Unmodified PNGs; alpha-bounded frames; one bottom-centered source canvas per silhouette across both sheets",
+  "frames": 192,
+  "states": [
+    "idle",
+    "walk",
+    "work",
+    "rest"
+  ],
+  "categories": [
+    "adult-male",
+    "adult-female",
+    "elder-male",
+    "elder-female",
+    "boy",
+    "girl"
+  ],
+  "sheets": [
+    {
+      "columnCuts": [
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ]
+      ],
+      "width": 1254,
+      "sheet": "motion",
+      "sha256": "595c51a36792d2c824054c8832fcbfb6f51e0835e3ce2e4ac8894f29593c9e95",
+      "frames": 16,
+      "rowCuts": [
+        0,
+        313,
+        627,
+        940,
+        1254
+      ],
+      "height": 1254,
+      "category": "adult-male",
+      "file": "adult-male-motion.png",
+      "alphaCoverage": 0.16012364898036013
+    },
+    {
+      "columnCuts": [
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ]
+      ],
+      "width": 1254,
+      "sheet": "activity",
+      "sha256": "54685e62dcb5163d2eeec73cf53ee8c78be63e50604d4242b810349092285181",
+      "frames": 16,
+      "rowCuts": [
+        0,
+        313,
+        627,
+        940,
+        1254
+      ],
+      "height": 1254,
+      "category": "adult-male",
+      "file": "adult-male-activity.png",
+      "alphaCoverage": 0.19811753902662993
+    },
+    {
+      "columnCuts": [
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ]
+      ],
+      "width": 1254,
+      "sheet": "motion",
+      "sha256": "ede99ba18a99b7ec66a2a2d6c17e4cbb619a5a1c7e0456ba64be3991fd0c7eb7",
+      "frames": 16,
+      "rowCuts": [
+        0,
+        313,
+        627,
+        940,
+        1254
+      ],
+      "height": 1254,
+      "category": "adult-female",
+      "file": "adult-female-motion.png",
+      "alphaCoverage": 0.14987383276227395
+    },
+    {
+      "columnCuts": [
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ]
+      ],
+      "width": 1254,
+      "sheet": "activity",
+      "sha256": "d8f1b28fdebaf4fbc5f43b7898b665ec2b2cee1bf57d0023f0b94c54df9c6ef9",
+      "frames": 16,
+      "rowCuts": [
+        0,
+        313,
+        627,
+        940,
+        1254
+      ],
+      "height": 1254,
+      "category": "adult-female",
+      "file": "adult-female-activity.png",
+      "alphaCoverage": 0.16714042973171656
+    },
+    {
+      "columnCuts": [
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ]
+      ],
+      "width": 1254,
+      "sheet": "motion",
+      "sha256": "8a1121eccf8c5e0628207cac73d06f04ec161bd0bf765ee4a74682cf2a6c46b8",
+      "frames": 16,
+      "rowCuts": [
+        0,
+        313,
+        627,
+        940,
+        1254
+      ],
+      "height": 1254,
+      "category": "elder-male",
+      "file": "elder-male-motion.png",
+      "alphaCoverage": 0.17198680331392494
+    },
+    {
+      "columnCuts": [
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ]
+      ],
+      "width": 1254,
+      "sheet": "activity",
+      "sha256": "67bbaab7cf911bc2f93aa89c318aa83e6465da3dc9ab1c2033c5642a3af2ba3c",
+      "frames": 16,
+      "rowCuts": [
+        0,
+        313,
+        627,
+        940,
+        1254
+      ],
+      "height": 1254,
+      "category": "elder-male",
+      "file": "elder-male-activity.png",
+      "alphaCoverage": 0.18006048905066785
+    },
+    {
+      "columnCuts": [
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ]
+      ],
+      "width": 1254,
+      "sheet": "motion",
+      "sha256": "4f064070f54751ff29d266bd73357f1fa5744277f87ac84ec04212f029621054",
+      "frames": 16,
+      "rowCuts": [
+        0,
+        313,
+        627,
+        940,
+        1254
+      ],
+      "height": 1254,
+      "category": "elder-female",
+      "file": "elder-female-motion.png",
+      "alphaCoverage": 0.17664303574653611
+    },
+    {
+      "columnCuts": [
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ]
+      ],
+      "width": 1254,
+      "sheet": "activity",
+      "sha256": "9f0f4aa850cec93949483204f08b7ada2c5dc2da6cc3cc252443b991cd313cda",
+      "frames": 16,
+      "rowCuts": [
+        0,
+        313,
+        627,
+        940,
+        1254
+      ],
+      "height": 1254,
+      "category": "elder-female",
+      "file": "elder-female-activity.png",
+      "alphaCoverage": 0.16867427740003918
+    },
+    {
+      "columnCuts": [
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ]
+      ],
+      "width": 1254,
+      "sheet": "motion",
+      "sha256": "795b249925bbbabb1d3409e868b5f73efe8219d8af43d6482b56770bbc6d1383",
+      "frames": 16,
+      "rowCuts": [
+        0,
+        313,
+        627,
+        940,
+        1254
+      ],
+      "height": 1254,
+      "category": "boy",
+      "file": "boy-motion.png",
+      "alphaCoverage": 0.1500830516191886
+    },
+    {
+      "columnCuts": [
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ]
+      ],
+      "width": 1254,
+      "sheet": "activity",
+      "sha256": "0bcb74ec7283bfe9548400fbe2f092f6a126f8131940a1c0cff15365eb79eec2",
+      "frames": 16,
+      "rowCuts": [
+        0,
+        313,
+        627,
+        940,
+        1254
+      ],
+      "height": 1254,
+      "category": "boy",
+      "file": "boy-activity.png",
+      "alphaCoverage": 0.14518198860933687
+    },
+    {
+      "columnCuts": [
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ]
+      ],
+      "width": 1254,
+      "sheet": "motion",
+      "sha256": "eaa4db784c2fac4a54d1c9c90e64b9256f3382ca6141cc6f9d15be976c8ba581",
+      "frames": 16,
+      "rowCuts": [
+        0,
+        313,
+        627,
+        940,
+        1254
+      ],
+      "height": 1254,
+      "category": "girl",
+      "file": "girl-motion.png",
+      "alphaCoverage": 0.15164487992491013
+    },
+    {
+      "columnCuts": [
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          313,
+          627,
+          940,
+          1254
+        ]
+      ],
+      "width": 1254,
+      "sheet": "activity",
+      "sha256": "f1f2755921d21d9b0e7faccd1bd3ef25064ff1dab93edcf42066a36ecf54bc35",
+      "frames": 16,
+      "rowCuts": [
+        0,
+        313,
+        627,
+        940,
+        1254
+      ],
+      "height": 1254,
+      "category": "girl",
+      "file": "girl-activity.png",
+      "alphaCoverage": 0.1713394331122863
+    }
+  ]
+}

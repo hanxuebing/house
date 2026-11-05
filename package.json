@@ -1,0 +1,34 @@
+{
+  "name": "district17-house",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "concurrently --kill-others --names ui,api \"vite\" \"tsx watch server/index.ts --api-only\"",
+    "dev:client": "vite",
+    "dev:api": "tsx watch server/index.ts --api-only",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
+    "build": "node scripts/check-public.mjs && vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json && vite build",
+    "start": "tsx server/index.ts",
+    "preview": "tsx server/index.ts",
+    "test": "node --import tsx --test tests/*.test.ts tests/*.test.mjs survival-work/tests/*.test.mjs"
+  },
+  "dependencies": {
+    "phaser": "4.2.1",
+    "vue": "3.5.44"
+  },
+  "devDependencies": {
+    "@types/node": "24.12.2",
+    "@vitejs/plugin-vue": "6.0.10",
+    "concurrently": "10.0.6",
+    "happy-dom": "21.0.4",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "8.3.5",
+    "vue-tsc": "3.3.14"
+  },
+  "packageManager": "pnpm@11.25.0"
+}

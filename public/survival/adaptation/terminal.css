@@ -1,0 +1,100 @@
+/* District 17 terminal skin. Simulation, slider dimensions and map stay native. */
+:root{--ink:#080d0d;--panel:#0c1211;--line:#33473b;--cyan:#a1d0b0;--coral:#d6aa72;--paper:#d1d9cc;--muted:#8b9b8d;--amber:#e0bc7b;--aqua:#92c8ca}
+html,body{background:var(--ink);color:var(--paper);font-family:Consolas,'Microsoft YaHei',monospace;font-size:15px;line-height:1.7}
+body{margin:0;padding:25px 26px 14px;background:radial-gradient(ellipse at 12% 0,#1b292155,transparent 55%),#080d0d}
+body::before{content:'';position:fixed;inset:0;z-index:100;pointer-events:none;opacity:.16;background:repeating-linear-gradient(0deg,transparent 0,transparent 3px,#0004 3px,#0004 4px)}
+.port-shell{max-width:1268px;margin:0 auto}
+.port-top{align-items:center;padding:0 0 17px;margin-bottom:20px;border-bottom:1px solid var(--line);gap:20px}
+.terminal-kicker{display:block;color:#8b9f86;font-size:10px;letter-spacing:2px;line-height:1.3;margin-bottom:7px}
+.port-title{font-size:28px;line-height:1.2;letter-spacing:3px;color:#e0d8bb;font-weight:500;margin:0 0 7px}
+.port-title small{display:inline;margin-left:14px;color:#88aa91;letter-spacing:3px;font-size:11px;vertical-align:middle}
+.port-top p{font-size:12px;color:#a3afa0;letter-spacing:.4px}
+.port-top nav{align-self:flex-end;gap:7px}
+button,.port-top a{background:#101b15;border:1px solid #49604d;color:#b8cdb8;clip-path:none;border-radius:0;padding:7px 12px;line-height:1.5;box-shadow:none}
+button:hover:enabled,.port-top a:hover{background:#1a2b20;border-color:#91b591;color:#d6e4cd}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+button:disabled{opacity:.55}
+[hidden]{display:none!important}
+.play-layout{grid-template-columns:minmax(300px,1fr) 706px;gap:24px;align-items:start}
+.scene-card,.legacy-card{background:#0b110f;border:1px solid var(--line);box-shadow:none}
+.scene-card{position:sticky;top:15px}
+.scene-top{color:#9cb79c;font-size:10px;padding:9px 12px;border-bottom-color:#33473b;letter-spacing:1px;line-height:1.5}
+#port-scene{aspect-ratio:3/2;width:100%;background:#050b0b;isolation:isolate}
+#port-scene::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:2;border:1px solid #a0b9991a;box-shadow:inset 0 0 23px #0008}
+#port-scene canvas{display:block;width:100%!important;height:100%!important;object-fit:contain;image-rendering:pixelated}
+#resident-hover{font-size:12px;line-height:1.7;padding:10px 13px;margin:0;min-height:44px;color:#9aa99b;border-bottom:1px solid #263b2e;background:#0a110e}
+.opening-record{padding:9px 13px;border-bottom:1px solid #263b2e;font-size:12px;color:#a9b6a4}
+.opening-record summary{cursor:pointer;color:#c2b48e;letter-spacing:.5px}
+.opening-record p{font-size:13px;line-height:1.9;margin:9px 0;color:#b2bbaa}
+.scene-log{height:264px;padding:14px 13px;background:#090f0c;overflow:hidden}
+.scene-log h2{font-size:11px;font-weight:400;letter-spacing:1px;color:#b0b99b;margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid #314234}
+.scene-log h2 span{float:right;font-size:9px;letter-spacing:1.5px;color:#71856d}
+div#notifications{height:211px!important;overflow-y:auto!important;font-size:14px;line-height:1.85;color:#bfccbb;scrollbar-width:thin;scrollbar-color:#475d47 #0a100d}
+.notification{padding:0 0 10px!important;margin:0 0 10px!important;border-bottom:1px solid #293a2b55}
+.port-status{font-size:12px;line-height:1.8;color:#a6b59f;padding:10px 15px;border-bottom-color:#2f4534}
+/* Native panels are shifted in exact 700px increments by Engine. */
+div#wrapper{width:700px;padding:12px 0 0;margin:0}
+div#content{height:700px;min-height:700px}
+div#main{height:700px;scrollbar-color:#4d6448 #0b110f}
+#worldPanel{height:700px;overflow-y:auto!important}
+#header{gap:7px;padding:4px 12px 15px!important;min-height:38px}
+.headerButton{font-size:14px!important;line-height:23px;color:#91a58c!important;border-color:#3b503c!important;padding:0 8px!important}
+.headerButton.selected{color:#e2bd79!important;border-bottom:2px solid #e2bd79!important}
+.headerButton:hover{color:#d0dcc3!important;text-decoration:none!important}
+.location{color:#cdd8c5}
+.button{background:#121e16!important;border:1px solid #52664d!important;color:#c6d7bf!important;min-height:31px;padding:6px 8px!important;line-height:1.35;font-family:inherit;font-size:13px;clip-path:none;transition:background-color .12s,border-color .12s}
+.button:hover:not(.disabled){background:#223523!important;border-color:#a1bd90!important}
+.button.disabled{color:#8b9984!important;border-color:#3c4a38!important;background:#0f1711!important}
+.legacy-card div.button::after{content:'';position:absolute;left:0;right:0;bottom:0;height:4px;background:#030a05;z-index:1;pointer-events:none}
+.legacy-card div.button>div.cooldown{position:absolute;left:0;top:auto;bottom:0;height:4px;background:#a1d0b0!important;opacity:1;z-index:2;pointer-events:none}
+.button .tooltip,.tooltip{background:#0b130d!important;border-color:#607458!important;color:#cad6c0;box-shadow:0 12px 30px #0009;font-family:inherit;font-size:12px;line-height:1.7}
+#storesContainer,#buildingsContainer,#village,#workers,#perks,#blueprints,#bagspace-world{border-color:#43583d!important;background:#0a130ee8;color:#c5d2bb}
+#stores:before,#weapons:before,#storesContainer:before,#buildingsContainer:before,#village:before,#workers:before,#perks:before,#blueprints::before,#population,#bagspace,#bagspace:before,#outfitting:before,#supplies:before,#backpackTitle,#backpackSpace,#healthCounter{background:#101a12!important;color:#c3ceb6!important}
+.row_key{font-size:13px;color:#aabfa0}.row_val{font-size:13px;color:#d0d9c2}
+.upBtn:before,.upManyBtn:before{border-bottom-color:#91af82}.dnBtn:before,.dnManyBtn:before{border-top-color:#91af82}
+.upBtn:after,.upManyBtn:after{border-bottom-color:#0b130e}.dnBtn:after,.dnManyBtn:after{border-top-color:#0b130e}
+#map{background:#060d0b;color:#667c69!important;border-color:#4a6449!important;font:12px/9.5px 'Courier New',monospace!important;letter-spacing:1px;text-shadow:none}
+#map .landmark{color:#a7d2ac!important}#map #wanderer,#map .wanderer,#wanderer{color:#efcd87!important;text-shadow:0 0 5px #b5985544}
+.landmark:hover{background:#28452d}
+.eventPanel{background:#0b140ffc!important;border-color:#748266!important;color:#d2dbc7;box-shadow:0 18px 110px #000e!important;z-index:1000!important}
+.eventTitle{font-size:19px;color:#e0bf7e;border-color:#4a5e43}
+.eventPanel>.eventTitle{position:static;display:block;margin:0 0 13px;padding:0 0 9px;border-bottom:1px solid #4a5e43}
+.eventPanel>.eventTitle::after{display:none}
+#description{font-size:15px;line-height:1.95}
+#fight .fighter{border-color:#627456!important}.hpBar{background:#8fb285!important}
+/* Space remains the native 700px panel. Its dark skin stays readable even if
+   an imported native save has lightsOff enabled and animates a dark text color. */
+#spacePanel{color:#d1d9cc!important}
+#spacePanel #ship,#spacePanel .asteroid{color:#dfc38c!important}
+/* Native endings append to body after removing #content. Keep them in view
+   above the surviving scene column; event confirmations remain above these. */
+body>.centerCont,body>.outroContainer{position:fixed;inset:0;z-index:300;width:auto;max-width:none;height:100dvh;margin:0;padding:clamp(30px,10vh,110px) clamp(20px,8vw,120px) 35px;overflow:auto;box-sizing:border-box;background:#070e0bf5;color:#d1d9cc;text-align:left}
+.centerCont .endGame{font-family:inherit;font-size:clamp(19px,3vw,32px);line-height:1.6;color:#d1d9cc}
+.centerCont .endGameOption{font-size:clamp(20px,3vw,29px);color:#dfc38c;text-decoration:underline;text-underline-offset:5px}
+.outroContainer .outro{font-family:inherit;font-size:clamp(16px,2vw,22px);line-height:1.9;color:#cbd6c0;margin-bottom:25px}
+div#saveNotify{background:#1a2b1d;color:#bdc9ad;bottom:10px;right:16px;border:1px solid #536548;padding:3px 8px}
+.menu{font-size:11px;max-width:1268px;color:#81967c;gap:15px;margin-top:14px}
+.port-credit{display:flex;justify-content:space-between;gap:15px;font-size:10px;color:#687b63;margin:12px 0 0;text-align:left;border-top:1px solid #24382a;padding-top:10px}
+.port-credit>span{letter-spacing:1.5px}.port-credit details{text-align:right;max-width:620px}.port-credit summary{cursor:pointer;color:#93a18a}.port-credit p{font-size:11px;line-height:1.9;margin:8px 0}.port-credit a{color:#a8b49a;text-underline-offset:3px}
+dialog{background:#0b140f;color:#d0dbc6;border:1px solid #718465;box-shadow:0 25px 120px #000d;width:min(550px,calc(100vw - 30px));padding:22px}
+dialog::backdrop{background:#020603d9;backdrop-filter:blur(3px)}
+.dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:0 0 12px}
+.dialog-heading h2{color:#dfc38c;font-size:20px;margin:0;font-weight:400}.dialog-heading button{font-size:22px;background:none;border:0;padding:0 3px;line-height:1.3}
+dialog p,dialog label{font-size:14px;line-height:1.9}dialog label{color:#b4c9aa}
+dialog input[type=password],dialog textarea{background:#070e0a;color:#d2e2c7;border-color:#536b49;font-size:14px}
+dialog textarea{min-height:98px}.small,dialog p.small{font-size:12px;line-height:1.8;color:#91a087}
+.port-setting{font-size:14px;border-bottom:1px solid #2e4431;padding:9px 0}
+.resident-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.resident-actions button{margin:0;padding:9px 10px;font-size:13px;text-align:left}
+.resident-memory{padding-left:10px;border-left:2px solid #6c825c;color:#adbf9f}
+.resident-memory:empty{display:none}
+#resident-result{color:#dec188;min-height:26px}
+.quiet-button{border-color:#384f37;background:transparent;color:#9fb493}
+#intel-list{margin:16px 0;padding-left:23px;font-size:14px;line-height:1.9}
+#intel-list li{padding:0 0 13px 3px;margin-bottom:13px;border-bottom:1px solid #32452e}
+#intel-status{color:#a6ba9d}
+#port-error{color:#d99b74;font-size:13px}
+@media(max-width:1160px){body{padding:17px}.play-layout{grid-template-columns:1fr;gap:18px}.scene-card{position:relative;top:auto;width:100%;max-width:706px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr}.scene-top{grid-column:1/-1}#port-scene{grid-column:1}#resident-hover{grid-column:1}.opening-record{grid-column:1}.scene-log{grid-column:2;grid-row:2/5;height:100%;min-height:220px;border-left:1px solid #2c4230}div#notifications{height:260px!important;max-height:310px}.legacy-card{width:706px;max-width:100%;margin:0 auto;overflow-x:auto}.port-title{font-size:25px}.port-top nav{align-self:center}}
+@media(max-width:640px){body{padding:12px 10px}.port-top{display:block;margin-bottom:14px;padding-bottom:14px}.port-top nav{margin-top:14px;gap:8px}.port-top nav button{font-size:12px;padding:6px 10px}.port-title small{font-size:10px;margin-left:7px;letter-spacing:1px}.terminal-kicker{font-size:9px;letter-spacing:1.5px}.scene-card{display:block}.scene-log{height:195px;border-left:0;border-top:1px solid #2c4230}div#notifications{height:146px!important}#port-scene{max-height:none}.scene-top{font-size:10px}.port-credit{display:block}.port-credit details{text-align:left;margin-top:8px}dialog{padding:18px}.resident-actions{grid-template-columns:1fr}.resident-actions button{min-height:42px}dialog .actions{gap:8px}}
+@media(prefers-reduced-motion:reduce){body::before{opacity:.1}.button{transition:none}}
+@media(forced-colors:active){body::before,#port-scene::after{display:none}.legacy-card div.button>div.cooldown{background:Highlight!important}button,.button{border:1px solid ButtonText!important}button:focus-visible,a:focus-visible{outline:2px solid Highlight}}

@@ -1,0 +1,267 @@
+/* Technical controls: semantic state, restrained illumination, readable copy.
+   Load after cyberpunk.css. Decorations never receive pointer input. */
+.commands{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));
+  gap:10px;
+  align-items:stretch;
+}
+.command,.event-options button,.route,.utility-button,.dialog-actions>button,#reset,#again{
+  --control-accent:var(--ui-coral,#ff7278);
+  --control-line:#9c4b55;
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  border:1px solid var(--control-line);
+  border-left:3px solid var(--control-accent);
+  border-radius:0;
+  clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,8px 100%,0 calc(100% - 8px));
+  background:linear-gradient(110deg,#25151f,#0e1420 70%);
+  color:var(--text,#e4e9ec);
+  text-shadow:none;
+  box-shadow:inset 0 1px 0 #ffc4c408;
+  transition:border-color .14s ease,background-color .14s ease,box-shadow .14s ease,transform .08s ease;
+}
+.command,.event-options button,.utility-button,.dialog-actions>button,#reset,#again{
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:10px;
+  text-align:left;
+}
+.command{
+  width:100%;
+  min-width:0;
+  min-height:68px;
+  padding:11px 25px 11px 14px;
+  flex:none;
+}
+.event-options button{width:100%;min-height:64px;padding:11px 25px 11px 12px}
+.dialog-actions>button,#reset,#again{min-height:48px;padding:10px 25px 10px 14px}
+.control-icon,.control-copy,.control-state,.route-symbol,.route>span,.route>em{
+  position:relative;
+  z-index:1;
+}
+.control-icon{
+  display:inline-flex;
+  width:20px;
+  height:20px;
+  flex:0 0 20px;
+  align-items:center;
+  justify-content:center;
+  color:var(--control-accent);
+}
+.control-icon svg{
+  display:block;
+  width:20px;
+  height:20px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.6;
+  stroke-linecap:square;
+  stroke-linejoin:miter;
+}
+.control-copy{display:block;flex:1;min-width:0}
+.control-title{display:block;color:inherit;font-size:14px;font-weight:600;line-height:1.45;letter-spacing:.5px;overflow-wrap:anywhere}
+.command small,.event-options button small,.control-copy small{
+  display:block;
+  color:var(--muted,#a8b4bf);
+  font-size:11px;
+  font-weight:400;
+  line-height:1.65;
+  letter-spacing:0;
+  margin-top:4px;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-shadow:none;
+}
+.control-state{
+  display:inline-flex;
+  flex:0 0 auto;
+  align-items:center;
+  align-self:center;
+  justify-content:center;
+  min-height:20px;
+  max-width:88px;
+  margin-left:auto;
+  padding:2px 0 2px 8px;
+  border-left:1px solid #ff727843;
+  color:var(--control-accent);
+  font-size:10px;
+  line-height:1.4;
+  letter-spacing:.5px;
+  white-space:nowrap;
+  text-shadow:none;
+  font-variant-numeric:tabular-nums;
+}
+.command .control-state,.event-options button .control-state{font-size:10px;line-height:1.4;letter-spacing:.5px}
+.command::before,.event-options button::before,.route::before,.utility-button::before,.dialog-actions>button::before,#reset::before,#again::before{
+  content:"";
+  position:absolute;
+  inset:1px;
+  z-index:0;
+  pointer-events:none;
+  opacity:0;
+  background:linear-gradient(105deg,transparent 36%,#72eef51c 49%,transparent 62%);
+  background-size:250% 100%;
+  background-position:145% 0;
+  transition:background-position .32s ease,opacity .16s ease;
+}
+.command::after,.command.primary::after,.event-options button::after,.route::after,.utility-button::after,.dialog-actions>button::after,#reset::after,#again::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  width:auto;
+  height:auto;
+  z-index:0;
+  pointer-events:none;
+  opacity:.72;
+  background:
+    linear-gradient(45deg,transparent 43%,var(--control-accent) 45% 55%,transparent 57%) right top/12px 12px no-repeat,
+    linear-gradient(45deg,transparent 43%,var(--control-accent) 45% 55%,transparent 57%) left bottom/8px 8px no-repeat,
+    repeating-linear-gradient(0deg,var(--control-accent) 0 2px,transparent 2px 5px) right 6px center/2px 18px no-repeat;
+}
+.command:hover:enabled,.event-options button:hover:enabled,.route:hover:enabled,.utility-button:hover:enabled,.dialog-actions>button:hover:enabled,#reset:hover:enabled,#again:hover:enabled{
+  --control-accent:var(--cyan,#72eef5);
+  border-color:#72eef5ac;
+  border-left-color:var(--control-accent);
+  background:linear-gradient(110deg,#12303a,#101925 75%);
+  color:#f2fafb;
+  box-shadow:inset 0 1px 0 #72eef52a,0 0 12px #72eef50a;
+}
+.command:hover:enabled::before,.event-options button:hover:enabled::before,.route:hover:enabled::before,.utility-button:hover:enabled::before,.dialog-actions>button:hover:enabled::before,#reset:hover:enabled::before,#again:hover:enabled::before{
+  opacity:1;
+  background-position:-45% 0;
+}
+.command:active:enabled,.event-options button:active:enabled,.route:active:enabled,.utility-button:active:enabled,.dialog-actions>button:active:enabled,#reset:active:enabled,#again:active:enabled{
+  transform:translateY(1px);
+  box-shadow:inset 0 3px 0 #0007;
+}
+.command.primary,.dialog-actions>button.primary,#again.primary{
+  --control-accent:#152023;
+  border-color:var(--ui-yellow,#ecf56a);
+  border-left-color:#f5ffad;
+  background:linear-gradient(110deg,var(--ui-yellow,#ecf56a),#d4df63);
+  color:#111923;
+  box-shadow:inset 0 1px 0 #ffffd066;
+}
+.command.primary:hover:enabled,.dialog-actions>button.primary:hover:enabled,#again.primary:hover:enabled{
+  --control-accent:#11232b;
+  background:linear-gradient(110deg,#f5ffa0,var(--ui-yellow,#ecf56a));
+  border-color:#fbffc6;
+  border-left-color:#fbffc6;
+  color:#101820;
+  box-shadow:0 0 14px #ecf56a18;
+}
+.command.primary small,.dialog-actions>button.primary small,#again.primary small{color:#3b471f}
+.command.primary .control-state,.dialog-actions>button.primary .control-state,#again.primary .control-state{border-left-color:#15202355;color:#1c302b}
+.command.primary::before,.dialog-actions>button.primary::before,#again.primary::before{background-image:linear-gradient(105deg,transparent 36%,#ffffff4d 49%,transparent 62%)}
+.command[data-state=selected],.event-options button[data-state=selected],.route[data-state=selected],.utility-button[aria-pressed=true]{
+  --control-accent:var(--cyan,#72eef5);
+  border-color:#5ab9c3;
+  border-left-color:var(--cyan,#72eef5);
+  background:linear-gradient(110deg,#12333b,#0c1e2a);
+  color:#e6fcff;
+}
+.route[data-state=completed]{--control-accent:var(--cyan,#72eef5);border-left-color:var(--cyan,#72eef5)}
+.route[data-state=completed]>em{border-color:#72eef54d;color:var(--cyan,#72eef5)}
+.command:disabled,.event-options button:disabled,.route:disabled,.utility-button:disabled,.dialog-actions>button:disabled,#reset:disabled,#again:disabled{
+  --control-accent:#778897;
+  opacity:1;
+  cursor:not-allowed;
+  color:#8fa0ae;
+  border-color:#364351;
+  border-left-color:#5c6c7c;
+  background:
+    repeating-linear-gradient(135deg,transparent 0 6px,#8094a00a 6px 7px),
+    #0d141e;
+  box-shadow:none;
+}
+.command:disabled small,.event-options button:disabled small,.route:disabled small{color:#8193a2}
+.command:disabled .control-state,.event-options button:disabled .control-state{color:#9aa8b4;border-left-color:#66778855}
+.command:disabled::after,.event-options button:disabled::after,.route:disabled::after,.utility-button:disabled::after{opacity:.35}
+.route[data-state=selected]:disabled{
+  --control-accent:var(--cyan,#72eef5);
+  border-color:#4a8998;
+  border-left-color:var(--cyan,#72eef5);
+  color:#d5edf2;
+  background:linear-gradient(110deg,#12333b,#0c1e2a);
+}
+.route[data-state=selected]:disabled>em{border-color:#72eef566;color:var(--cyan,#72eef5)}
+.command[data-state=cooldown]:disabled{
+  --control-accent:var(--cyan,#72eef5);
+  color:#c3d6df;
+  border-left-color:#559ca7;
+  background:linear-gradient(110deg,#13232f,#0d1722);
+}
+.command[data-state=cooldown] .control-state{color:var(--cyan,#72eef5);border-left-color:#72eef54d}
+.command .cooldown{
+  position:absolute;
+  bottom:0;
+  left:0;
+  height:3px;
+  z-index:2;
+  background:var(--cyan,#72eef5);
+  opacity:.85;
+  box-shadow:0 0 8px #72eef52e;
+  pointer-events:none;
+}
+.event-options button[data-state=busy]:disabled,.command[data-state=busy]:disabled{
+  --control-accent:var(--cyan,#72eef5);
+  border-color:#5e9eae;
+  border-left-color:var(--cyan,#72eef5);
+  color:#d7edf4;
+  background:repeating-linear-gradient(135deg,#72eef506 0 5px,transparent 5px 10px),#102330;
+}
+.event-options button[data-state=busy] .control-state,.command[data-state=busy] .control-state{color:var(--cyan,#72eef5);border-color:#72eef566}
+.command:focus-visible,.event-options button:focus-visible,.route:focus-visible,.utility-button:focus-visible,.dialog-actions>button:focus-visible,#reset:focus-visible,#again:focus-visible{
+  outline:0;
+  box-shadow:inset 0 0 0 2px #e4faff,inset 0 -4px 0 var(--cyan,#72eef5);
+}
+.command.primary:focus-visible,.dialog-actions>button.primary:focus-visible,#again.primary:focus-visible{box-shadow:inset 0 0 0 2px #080b13,inset 0 0 0 4px #72eef5}
+.route{
+  display:grid;
+  grid-template-columns:28px minmax(0,1fr) auto;
+  gap:10px;
+  width:100%;
+  min-height:72px;
+  padding:11px 25px 11px 12px;
+}
+.route .route-symbol{color:var(--control-accent);font-size:23px;text-shadow:none}
+.route strong{color:inherit;font-size:13px;line-height:1.5;letter-spacing:.6px}
+.route small{color:var(--muted,#a8b4bf);font-size:11px;line-height:1.6;letter-spacing:0}
+.route>em{min-width:24px;padding:2px 4px;border:1px solid #ff72784d;color:var(--control-accent);font-size:11px;text-align:center;line-height:1.4}
+.masthead nav .utility-button{display:flex;gap:7px;min-height:36px;padding:7px 22px 7px 10px;border-left-width:2px;font-size:11px;line-height:1.4}
+.masthead nav .utility-button .control-icon,.masthead nav .utility-button .control-icon svg{width:16px;height:16px;flex-basis:16px}
+.masthead nav .utility-button>span:last-child{position:relative;z-index:1;white-space:nowrap}
+.dialog-heading button{clip-path:none;min-width:32px;min-height:32px}
+@media(max-width:780px){
+  .commands{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+  .command{min-height:66px}
+  .control-title{font-size:13px}
+  .control-state{font-size:10px;max-width:72px}
+  .masthead nav .utility-button{font-size:10px;min-height:36px;padding:7px 21px 7px 8px}
+}
+@media(max-width:520px){
+  .commands{grid-template-columns:1fr;gap:9px}
+  .command{min-height:64px;padding:10px 24px 10px 12px}
+  .command small,.event-options button small{font-size:10px}
+  .event-options button{min-height:64px}
+  .route{min-height:72px;grid-template-columns:24px minmax(0,1fr) auto;gap:8px}
+  .route small{font-size:10px}
+  .control-icon,.control-icon svg{width:18px;height:18px;flex-basis:18px}
+  .masthead nav .utility-button{min-height:44px;padding:7px 19px 7px 8px;gap:5px}
+  .masthead nav .utility-button .control-icon,.masthead nav .utility-button .control-icon svg{width:14px;height:14px;flex-basis:14px}
+  .dialog-actions>button,#reset,#again{min-height:48px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  .command,.event-options button,.route,.utility-button,.dialog-actions>button,#reset,#again,
+  .command::before,.event-options button::before,.route::before,.utility-button::before,.dialog-actions>button::before,#reset::before,#again::before{transition:none;animation:none}
+  .command:active:enabled,.event-options button:active:enabled,.route:active:enabled,.utility-button:active:enabled,.dialog-actions>button:active:enabled,#reset:active:enabled,#again:active:enabled{transform:none}
+}
+@media(forced-colors:active){
+  .command,.event-options button,.route,.utility-button,.dialog-actions>button,#reset,#again{clip-path:none;border:2px solid ButtonText;background:Canvas;color:ButtonText}
+  .command::before,.command::after,.event-options button::before,.event-options button::after,.route::before,.route::after,.utility-button::before,.utility-button::after{display:none}
+  .command:focus-visible,.event-options button:focus-visible,.route:focus-visible,.utility-button:focus-visible{outline:2px solid Highlight;outline-offset:2px}
+  .control-icon,.control-state,.control-copy small{color:inherit}
+}

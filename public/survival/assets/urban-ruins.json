@@ -1,0 +1,375 @@
+{
+  "frames": {
+    "ruin-tower": {
+      "spriteSourceSize": {
+        "h": 310,
+        "w": 289,
+        "x": 0,
+        "y": 0
+      },
+      "sourceSize": {
+        "w": 289,
+        "h": 310
+      },
+      "trimmed": true,
+      "frame": {
+        "h": 310,
+        "w": 289,
+        "x": 14,
+        "y": 24
+      },
+      "rotated": false
+    },
+    "ruin-block": {
+      "spriteSourceSize": {
+        "h": 252,
+        "w": 288,
+        "x": 0,
+        "y": 0
+      },
+      "sourceSize": {
+        "w": 288,
+        "h": 252
+      },
+      "trimmed": true,
+      "frame": {
+        "h": 252,
+        "w": 288,
+        "x": 327,
+        "y": 75
+      },
+      "rotated": false
+    },
+    "ruin-hospital": {
+      "spriteSourceSize": {
+        "h": 220,
+        "w": 289,
+        "x": 0,
+        "y": 0
+      },
+      "sourceSize": {
+        "w": 289,
+        "h": 220
+      },
+      "trimmed": true,
+      "frame": {
+        "h": 220,
+        "w": 289,
+        "x": 638,
+        "y": 109
+      },
+      "rotated": false
+    },
+    "ruin-factory": {
+      "spriteSourceSize": {
+        "h": 266,
+        "w": 292,
+        "x": 0,
+        "y": 0
+      },
+      "sourceSize": {
+        "w": 292,
+        "h": 266
+      },
+      "trimmed": true,
+      "frame": {
+        "h": 266,
+        "w": 292,
+        "x": 950,
+        "y": 56
+      },
+      "rotated": false
+    },
+    "tarp-shelter": {
+      "spriteSourceSize": {
+        "h": 180,
+        "w": 287,
+        "x": 0,
+        "y": 0
+      },
+      "sourceSize": {
+        "w": 287,
+        "h": 180
+      },
+      "trimmed": true,
+      "frame": {
+        "h": 180,
+        "w": 287,
+        "x": 12,
+        "y": 409
+      },
+      "rotated": false
+    },
+    "broken-shop": {
+      "spriteSourceSize": {
+        "h": 201,
+        "w": 288,
+        "x": 0,
+        "y": 0
+      },
+      "sourceSize": {
+        "w": 288,
+        "h": 201
+      },
+      "trimmed": true,
+      "frame": {
+        "h": 201,
+        "w": 288,
+        "x": 327,
+        "y": 393
+      },
+      "rotated": false
+    },
+    "metro-entrance": {
+      "spriteSourceSize": {
+        "h": 175,
+        "w": 280,
+        "x": 0,
+        "y": 0
+      },
+      "sourceSize": {
+        "w": 280,
+        "h": 175
+      },
+      "trimmed": true,
+      "frame": {
+        "h": 175,
+        "w": 280,
+        "x": 644,
+        "y": 419
+      },
+      "rotated": false
+    },
+    "abandoned-bus": {
+      "spriteSourceSize": {
+        "h": 163,
+        "w": 292,
+        "x": 0,
+        "y": 0
+      },
+      "sourceSize": {
+        "w": 292,
+        "h": 163
+      },
+      "trimmed": true,
+      "frame": {
+        "h": 163,
+        "w": 292,
+        "x": 950,
+        "y": 424
+      },
+      "rotated": false
+    },
+    "barrel-stove": {
+      "spriteSourceSize": {
+        "h": 226,
+        "w": 190,
+        "x": 0,
+        "y": 0
+      },
+      "sourceSize": {
+        "w": 190,
+        "h": 226
+      },
+      "trimmed": true,
+      "frame": {
+        "h": 226,
+        "w": 190,
+        "x": 61,
+        "y": 677
+      },
+      "rotated": false
+    },
+    "generator": {
+      "spriteSourceSize": {
+        "h": 193,
+        "w": 245,
+        "x": 0,
+        "y": 0
+      },
+      "sourceSize": {
+        "w": 245,
+        "h": 193
+      },
+      "trimmed": true,
+      "frame": {
+        "h": 193,
+        "w": 245,
+        "x": 349,
+        "y": 698
+      },
+      "rotated": false
+    },
+    "radio": {
+      "spriteSourceSize": {
+        "h": 197,
+        "w": 261,
+        "x": 0,
+        "y": 0
+      },
+      "sourceSize": {
+        "w": 261,
+        "h": 197
+      },
+      "trimmed": true,
+      "frame": {
+        "h": 197,
+        "w": 261,
+        "x": 664,
+        "y": 686
+      },
+      "rotated": false
+    },
+    "water-filter": {
+      "spriteSourceSize": {
+        "h": 237,
+        "w": 221,
+        "x": 0,
+        "y": 0
+      },
+      "sourceSize": {
+        "w": 221,
+        "h": 237
+      },
+      "trimmed": true,
+      "frame": {
+        "h": 237,
+        "w": 221,
+        "x": 989,
+        "y": 666
+      },
+      "rotated": false
+    },
+    "supply-crates": {
+      "spriteSourceSize": {
+        "h": 203,
+        "w": 266,
+        "x": 0,
+        "y": 0
+      },
+      "sourceSize": {
+        "w": 266,
+        "h": 203
+      },
+      "trimmed": true,
+      "frame": {
+        "h": 203,
+        "w": 266,
+        "x": 27,
+        "y": 1015
+      },
+      "rotated": false
+    },
+    "medical-case": {
+      "spriteSourceSize": {
+        "h": 179,
+        "w": 224,
+        "x": 0,
+        "y": 0
+      },
+      "sourceSize": {
+        "w": 224,
+        "h": 179
+      },
+      "trimmed": true,
+      "frame": {
+        "h": 179,
+        "w": 224,
+        "x": 358,
+        "y": 1015
+      },
+      "rotated": false
+    },
+    "camp-cot": {
+      "spriteSourceSize": {
+        "h": 171,
+        "w": 293,
+        "x": 0,
+        "y": 0
+      },
+      "sourceSize": {
+        "w": 293,
+        "h": 171
+      },
+      "trimmed": true,
+      "frame": {
+        "h": 171,
+        "w": 293,
+        "x": 639,
+        "y": 1032
+      },
+      "rotated": false
+    },
+    "broken-lamp": {
+      "spriteSourceSize": {
+        "h": 271,
+        "w": 198,
+        "x": 0,
+        "y": 0
+      },
+      "sourceSize": {
+        "w": 198,
+        "h": 271
+      },
+      "trimmed": true,
+      "frame": {
+        "h": 271,
+        "w": 198,
+        "x": 988,
+        "y": 956
+      },
+      "rotated": false
+    }
+  },
+  "meta": {
+    "image": "urban-ruins.png",
+    "scale": "1",
+    "grid": {
+      "yCuts": [
+        0,
+        363,
+        630,
+        929,
+        1254
+      ],
+      "alphaThreshold": 24,
+      "cutBoundaryPixels": 0,
+      "rowXCuts": [
+        [
+          0,
+          315,
+          626,
+          938,
+          1254
+        ],
+        [
+          0,
+          313,
+          629,
+          937,
+          1254
+        ],
+        [
+          0,
+          300,
+          629,
+          957,
+          1254
+        ],
+        [
+          0,
+          325,
+          610,
+          960,
+          1254
+        ]
+      ]
+    },
+    "size": {
+      "w": 1254,
+      "h": 1254
+    },
+    "sourceSha256": "f44fc2a846ab5911a1227b9b4cac4aeadeaf3c541d8055034b938c6b1352bae8",
+    "app": "Ember read-only alpha index"
+  }
+}

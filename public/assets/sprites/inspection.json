@@ -1,0 +1,530 @@
+[
+  {
+    "file": "environment-v07.png",
+    "sourceSha256": "7e92cd5a0f8fe7adb2af96e687e06dc5bdaceab8ee7cf78eef4b9818fde6a37c",
+    "width": 1254,
+    "height": 1254,
+    "alphaThreshold": 24,
+    "rowXCuts": [
+      [
+        0,
+        325,
+        591,
+        933,
+        1254
+      ],
+      [
+        0,
+        324,
+        614,
+        958,
+        1254
+      ],
+      [
+        0,
+        341,
+        574,
+        951,
+        1254
+      ],
+      [
+        0,
+        310,
+        599,
+        929,
+        1254
+      ]
+    ],
+    "cutBoundaryPixels": 0,
+    "yCuts": [
+      0,
+      327,
+      650,
+      944,
+      1254
+    ],
+    "visiblePixels": 706656,
+    "frameHeights": [
+      257,
+      295,
+      223,
+      236,
+      254,
+      255,
+      175,
+      283,
+      237,
+      226,
+      192,
+      245,
+      215,
+      211,
+      182,
+      248
+    ],
+    "transparentPixels": 476840,
+    "frames": 16
+  },
+  {
+    "file": "residents.png",
+    "sourceSha256": "678728212da5026bd53e7f8e9d98cb99b421206a145d25cd1145497605b241a3",
+    "width": 1254,
+    "height": 1254,
+    "alphaThreshold": 24,
+    "rowXCuts": [
+      [
+        0,
+        353,
+        614,
+        949,
+        1254
+      ],
+      [
+        0,
+        356,
+        612,
+        962,
+        1254
+      ],
+      [
+        0,
+        355,
+        613,
+        962,
+        1254
+      ],
+      [
+        0,
+        353,
+        612,
+        958,
+        1254
+      ]
+    ],
+    "cutBoundaryPixels": 0,
+    "yCuts": [
+      0,
+      316,
+      632,
+      943,
+      1254
+    ],
+    "visiblePixels": 308508,
+    "frameHeights": [
+      292,
+      292,
+      291,
+      292,
+      288,
+      290,
+      288,
+      288,
+      280,
+      283,
+      278,
+      282,
+      284,
+      284,
+      284,
+      284
+    ],
+    "transparentPixels": 1186675,
+    "frames": 16
+  },
+  {
+    "file": "residents-idle-v08.png",
+    "sourceSha256": "52a2f8ea6aab7d1853169ec9b8b026d62787d6b2000dd4ef6a5fd70d058b0aee",
+    "width": 1254,
+    "height": 1254,
+    "alphaThreshold": 24,
+    "rowXCuts": [
+      [
+        0,
+        325,
+        638,
+        952,
+        1254
+      ],
+      [
+        0,
+        325,
+        639,
+        953,
+        1254
+      ],
+      [
+        0,
+        324,
+        639,
+        952,
+        1254
+      ],
+      [
+        0,
+        319,
+        632,
+        946,
+        1254
+      ]
+    ],
+    "cutBoundaryPixels": 0,
+    "yCuts": [
+      0,
+      314,
+      631,
+      941,
+      1254
+    ],
+    "visiblePixels": 297234,
+    "frameHeights": [
+      289,
+      289,
+      289,
+      289,
+      290,
+      291,
+      291,
+      290,
+      282,
+      283,
+      281,
+      281,
+      286,
+      288,
+      286,
+      286
+    ],
+    "transparentPixels": 1220182,
+    "frames": 16
+  },
+  {
+    "file": "machines.png",
+    "sourceSha256": "6be9d580ea22beeb208e64aa23859793f0ba3e3c726ce8fb9afd243faafafdd8",
+    "width": 1254,
+    "height": 1254,
+    "alphaThreshold": 24,
+    "rowXCuts": [
+      [
+        0,
+        307,
+        627,
+        943,
+        1254
+      ],
+      [
+        0,
+        312,
+        626,
+        942,
+        1254
+      ],
+      [
+        0,
+        314,
+        627,
+        941,
+        1254
+      ],
+      [
+        0,
+        315,
+        629,
+        942,
+        1254
+      ]
+    ],
+    "cutBoundaryPixels": 0,
+    "yCuts": [
+      0,
+      318,
+      577,
+      936,
+      1254
+    ],
+    "visiblePixels": 345520,
+    "frameHeights": [
+      181,
+      216,
+      181,
+      148,
+      129,
+      138,
+      132,
+      128,
+      270,
+      270,
+      270,
+      270,
+      244,
+      244,
+      244,
+      244
+    ],
+    "transparentPixels": 799440,
+    "frames": 16
+  },
+  {
+    "file": "street-life-v07.png",
+    "sourceSha256": "5faa18261573909d4495c4d0addd536ba0ae66633023dd9202c955a2c4449874",
+    "width": 1254,
+    "height": 1254,
+    "alphaThreshold": 24,
+    "rowXCuts": [
+      [
+        0,
+        306,
+        634,
+        869,
+        1254
+      ],
+      [
+        0,
+        318,
+        650,
+        901,
+        1254
+      ],
+      [
+        0,
+        290,
+        637,
+        933,
+        1254
+      ],
+      [
+        0,
+        302,
+        624,
+        923,
+        1254
+      ]
+    ],
+    "cutBoundaryPixels": 0,
+    "yCuts": [
+      0,
+      341,
+      661,
+      998,
+      1254
+    ],
+    "visiblePixels": 505606,
+    "frameHeights": [
+      304,
+      303,
+      282,
+      247,
+      249,
+      216,
+      280,
+      297,
+      279,
+      144,
+      264,
+      272,
+      153,
+      154,
+      101,
+      103
+    ],
+    "transparentPixels": 894744,
+    "frames": 16
+  },
+  {
+    "file": "city-neon-v07.png",
+    "sourceSha256": "92bfceaa2357a91cc80debcaca1d6de11823339682a90b9f7fa6182d8cac749f",
+    "width": 1254,
+    "height": 1254,
+    "alphaThreshold": 24,
+    "rowXCuts": [
+      [
+        0,
+        318,
+        629,
+        942,
+        1254
+      ],
+      [
+        0,
+        310,
+        640,
+        932,
+        1254
+      ],
+      [
+        0,
+        306,
+        622,
+        943,
+        1254
+      ],
+      [
+        0,
+        275,
+        627,
+        967,
+        1254
+      ]
+    ],
+    "cutBoundaryPixels": 0,
+    "yCuts": [
+      0,
+      352,
+      743,
+      925,
+      1254
+    ],
+    "visiblePixels": 625143,
+    "frameHeights": [
+      328,
+      309,
+      322,
+      323,
+      335,
+      328,
+      331,
+      328,
+      101,
+      100,
+      111,
+      111,
+      262,
+      177,
+      199,
+      284
+    ],
+    "transparentPixels": 753084,
+    "frames": 16
+  },
+  {
+    "file": "life-v09.png",
+    "sourceSha256": "c7d7bc9cc3ee3cdf99b78ae29a8170cd2bb5218c280eb9d931902c8a49b98c9c",
+    "width": 1254,
+    "height": 1254,
+    "alphaThreshold": 24,
+    "rowXCuts": [
+      [
+        0,
+        309,
+        623,
+        942,
+        1254
+      ],
+      [
+        0,
+        305,
+        624,
+        938,
+        1254
+      ],
+      [
+        0,
+        320,
+        612,
+        978,
+        1254
+      ],
+      [
+        0,
+        319,
+        619,
+        946,
+        1254
+      ]
+    ],
+    "cutBoundaryPixels": 0,
+    "yCuts": [
+      0,
+      316,
+      637,
+      945,
+      1254
+    ],
+    "visiblePixels": 635675,
+    "frameHeights": [
+      216,
+      209,
+      191,
+      243,
+      229,
+      204,
+      272,
+      249,
+      204,
+      243,
+      213,
+      257,
+      247,
+      169,
+      230,
+      167
+    ],
+    "transparentPixels": 835370,
+    "frames": 16
+  },
+  {
+    "file": "life-motion-v09.png",
+    "sourceSha256": "127bae2a12f393bd774ce6d07d7ecbc9853ccf4802cd4f1681ec9bc458b5ebec",
+    "width": 1254,
+    "height": 1254,
+    "alphaThreshold": 24,
+    "rowXCuts": [
+      [
+        0,
+        322,
+        637,
+        950,
+        1254
+      ],
+      [
+        0,
+        314,
+        627,
+        940,
+        1254
+      ],
+      [
+        0,
+        314,
+        630,
+        945,
+        1254
+      ],
+      [
+        0,
+        314,
+        632,
+        951,
+        1254
+      ]
+    ],
+    "cutBoundaryPixels": 0,
+    "yCuts": [
+      0,
+      308,
+      606,
+      926,
+      1254
+    ],
+    "visiblePixels": 521216,
+    "frameHeights": [
+      172,
+      168,
+      174,
+      172,
+      194,
+      190,
+      191,
+      191,
+      240,
+      237,
+      241,
+      236,
+      252,
+      250,
+      252,
+      250
+    ],
+    "transparentPixels": 851236,
+    "frames": 16
+  }
+]

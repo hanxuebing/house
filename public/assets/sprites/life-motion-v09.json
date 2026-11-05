@@ -1,0 +1,375 @@
+{
+  "meta": {
+    "grid": {
+      "yCuts": [
+        0,
+        308,
+        606,
+        926,
+        1254
+      ],
+      "alphaThreshold": 24,
+      "cutBoundaryPixels": 0,
+      "rowXCuts": [
+        [
+          0,
+          322,
+          637,
+          950,
+          1254
+        ],
+        [
+          0,
+          314,
+          627,
+          940,
+          1254
+        ],
+        [
+          0,
+          314,
+          630,
+          945,
+          1254
+        ],
+        [
+          0,
+          314,
+          632,
+          951,
+          1254
+        ]
+      ]
+    },
+    "size": {
+      "h": 1254,
+      "w": 1254
+    },
+    "app": "Ember read-only alpha index",
+    "sourceSha256": "127bae2a12f393bd774ce6d07d7ecbc9853ccf4802cd4f1681ec9bc458b5ebec",
+    "image": "life-motion-v09.png",
+    "scale": "1"
+  },
+  "frames": {
+    "cat-0": {
+      "sourceSize": {
+        "h": 174.0,
+        "w": 249.0
+      },
+      "rotated": false,
+      "trimmed": true,
+      "frame": {
+        "y": 73,
+        "h": 172,
+        "w": 247,
+        "x": 42
+      },
+      "spriteSourceSize": {
+        "y": 2.0,
+        "h": 172,
+        "w": 247,
+        "x": 1
+      }
+    },
+    "cat-1": {
+      "sourceSize": {
+        "h": 174.0,
+        "w": 249.0
+      },
+      "rotated": false,
+      "trimmed": true,
+      "frame": {
+        "y": 72,
+        "h": 168,
+        "w": 249,
+        "x": 355
+      },
+      "spriteSourceSize": {
+        "y": 6.0,
+        "h": 168,
+        "w": 249,
+        "x": 0
+      }
+    },
+    "cat-2": {
+      "sourceSize": {
+        "h": 174.0,
+        "w": 249.0
+      },
+      "rotated": false,
+      "trimmed": true,
+      "frame": {
+        "y": 73,
+        "h": 174,
+        "w": 247,
+        "x": 670
+      },
+      "spriteSourceSize": {
+        "y": 0.0,
+        "h": 174,
+        "w": 247,
+        "x": 1
+      }
+    },
+    "cat-3": {
+      "sourceSize": {
+        "h": 174.0,
+        "w": 249.0
+      },
+      "rotated": false,
+      "trimmed": true,
+      "frame": {
+        "y": 73,
+        "h": 172,
+        "w": 248,
+        "x": 983
+      },
+      "spriteSourceSize": {
+        "y": 2.0,
+        "h": 172,
+        "w": 248,
+        "x": 0
+      }
+    },
+    "laundry-0": {
+      "sourceSize": {
+        "h": 194.0,
+        "w": 260.0
+      },
+      "rotated": false,
+      "trimmed": true,
+      "frame": {
+        "y": 369,
+        "h": 194,
+        "w": 260,
+        "x": 27
+      },
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 194,
+        "w": 260,
+        "x": 0
+      }
+    },
+    "laundry-1": {
+      "sourceSize": {
+        "h": 194.0,
+        "w": 260.0
+      },
+      "rotated": false,
+      "trimmed": true,
+      "frame": {
+        "y": 369,
+        "h": 190,
+        "w": 259,
+        "x": 341
+      },
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 190,
+        "w": 259,
+        "x": 0
+      }
+    },
+    "laundry-2": {
+      "sourceSize": {
+        "h": 194.0,
+        "w": 260.0
+      },
+      "rotated": false,
+      "trimmed": true,
+      "frame": {
+        "y": 369,
+        "h": 191,
+        "w": 259,
+        "x": 655
+      },
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 191,
+        "w": 259,
+        "x": 0
+      }
+    },
+    "laundry-3": {
+      "sourceSize": {
+        "h": 194.0,
+        "w": 260.0
+      },
+      "rotated": false,
+      "trimmed": true,
+      "frame": {
+        "y": 369,
+        "h": 191,
+        "w": 260,
+        "x": 967
+      },
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 191,
+        "w": 260,
+        "x": 0
+      }
+    },
+    "planter-0": {
+      "sourceSize": {
+        "h": 241.0,
+        "w": 252.0
+      },
+      "rotated": false,
+      "trimmed": true,
+      "frame": {
+        "y": 651,
+        "h": 240,
+        "w": 247,
+        "x": 33
+      },
+      "spriteSourceSize": {
+        "y": 1.0,
+        "h": 240,
+        "w": 247,
+        "x": 2
+      }
+    },
+    "planter-1": {
+      "sourceSize": {
+        "h": 241.0,
+        "w": 252.0
+      },
+      "rotated": false,
+      "trimmed": true,
+      "frame": {
+        "y": 653,
+        "h": 237,
+        "w": 249,
+        "x": 349
+      },
+      "spriteSourceSize": {
+        "y": 4.0,
+        "h": 237,
+        "w": 249,
+        "x": 1
+      }
+    },
+    "planter-2": {
+      "sourceSize": {
+        "h": 241.0,
+        "w": 252.0
+      },
+      "rotated": false,
+      "trimmed": true,
+      "frame": {
+        "y": 649,
+        "h": 241,
+        "w": 252,
+        "x": 663
+      },
+      "spriteSourceSize": {
+        "y": 0.0,
+        "h": 241,
+        "w": 252,
+        "x": 0
+      }
+    },
+    "planter-3": {
+      "sourceSize": {
+        "h": 241.0,
+        "w": 252.0
+      },
+      "rotated": false,
+      "trimmed": true,
+      "frame": {
+        "y": 654,
+        "h": 236,
+        "w": 249,
+        "x": 976
+      },
+      "spriteSourceSize": {
+        "y": 5.0,
+        "h": 236,
+        "w": 249,
+        "x": 1
+      }
+    },
+    "lantern-0": {
+      "sourceSize": {
+        "h": 252.0,
+        "w": 135.0
+      },
+      "rotated": false,
+      "trimmed": true,
+      "frame": {
+        "y": 961,
+        "h": 252,
+        "w": 132,
+        "x": 89
+      },
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 252,
+        "w": 132,
+        "x": 1
+      }
+    },
+    "lantern-1": {
+      "sourceSize": {
+        "h": 252.0,
+        "w": 135.0
+      },
+      "rotated": false,
+      "trimmed": true,
+      "frame": {
+        "y": 961,
+        "h": 250,
+        "w": 123,
+        "x": 408
+      },
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 250,
+        "w": 123,
+        "x": 6
+      }
+    },
+    "lantern-2": {
+      "sourceSize": {
+        "h": 252.0,
+        "w": 135.0
+      },
+      "rotated": false,
+      "trimmed": true,
+      "frame": {
+        "y": 961,
+        "h": 252,
+        "w": 135,
+        "x": 733
+      },
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 252,
+        "w": 135,
+        "x": 0
+      }
+    },
+    "lantern-3": {
+      "sourceSize": {
+        "h": 252.0,
+        "w": 135.0
+      },
+      "rotated": false,
+      "trimmed": true,
+      "frame": {
+        "y": 961,
+        "h": 250,
+        "w": 123,
+        "x": 1035
+      },
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 250,
+        "w": 123,
+        "x": 6
+      }
+    }
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "version": "0.10.1",
+  "tool": "built-in image_gen",
+  "activeAtlases": [
+    "environment",
+    "residents",
+    "residents-idle",
+    "machines",
+    "street-life",
+    "city-neon",
+    "life",
+    "life-motion"
+  ],
+  "activeFiles": {
+    "environment": "environment-v07",
+    "residents": "residents",
+    "residents-idle": "residents-idle-v08",
+    "machines": "machines",
+    "street-life": "street-life-v07",
+    "city-neon": "city-neon-v07",
+    "life": "life-v09",
+    "life-motion": "life-motion-v09"
+  },
+  "assets": [
+    {
+      "name": "city-neon-v07.png",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 1626373,
+      "sha256": "92bfceaa2357a91cc80debcaca1d6de11823339682a90b9f7fa6182d8cac749f"
+    },
+    {
+      "name": "environment-v07.png",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 1972841,
+      "sha256": "7e92cd5a0f8fe7adb2af96e687e06dc5bdaceab8ee7cf78eef4b9818fde6a37c"
+    },
+    {
+      "name": "environment.png",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 1736108,
+      "sha256": "0c9fc2bd6ce3d36449327af13551dda168121ae5dc6007989365d8bb4b56101f"
+    },
+    {
+      "name": "life-motion-v09.png",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 1580043,
+      "sha256": "127bae2a12f393bd774ce6d07d7ecbc9853ccf4802cd4f1681ec9bc458b5ebec"
+    },
+    {
+      "name": "life-v09.png",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 1811576,
+      "sha256": "c7d7bc9cc3ee3cdf99b78ae29a8170cd2bb5218c280eb9d931902c8a49b98c9c"
+    },
+    {
+      "name": "machines.png",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 1258653,
+      "sha256": "6be9d580ea22beeb208e64aa23859793f0ba3e3c726ce8fb9afd243faafafdd8"
+    },
+    {
+      "name": "resident-seed.png",
+      "width": 793,
+      "height": 1983,
+      "bytes": 668992,
+      "sha256": "51d319c28311e1e600be777dd92548cb8d6acb719a3e70bb9b67276e04970334"
+    },
+    {
+      "name": "residents-idle-v08.png",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 774556,
+      "sha256": "52a2f8ea6aab7d1853169ec9b8b026d62787d6b2000dd4ef6a5fd70d058b0aee"
+    },
+    {
+      "name": "residents.png",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 824908,
+      "sha256": "678728212da5026bd53e7f8e9d98cb99b421206a145d25cd1145497605b241a3"
+    },
+    {
+      "name": "street-life-v07.png",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 1209455,
+      "sha256": "5faa18261573909d4495c4d0addd536ba0ae66633023dd9202c955a2c4449874"
+    },
+    {
+      "name": "street-life.png",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 1207469,
+      "sha256": "8cc5c94fc08704657567b817b10f79a4491f7b4fc263a75021f7fbd6e96579b1"
+    }
+  ]
+}

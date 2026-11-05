@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>余烬站 · 阴影人群动作</title><link rel="stylesheet" href="adaptation/port.css"><script src="../vendor/phaser.min.js"></script><style>#gallery{max-width:1200px;margin:20px auto;background:#48545f;aspect-ratio:6/5}canvas{display:block;max-width:100%;image-rendering:pixelated}.gallery-head{max-width:1200px;margin:auto}label{margin-left:20px}</style></head><body><div class="gallery-head"><h1>灯下的影子</h1><p>六类人群，每类两种轮廓。站立、走动、活动、休息各4帧；共12张精灵表、192帧。</p><a href="index.html">进入游戏</a><label><input id="motion" type="checkbox" checked>播放动作</label><p class="small">儿童的活动为阅读、玩耍和照料植物。此页仅展示素材，不读取或改动游戏存档。</p></div><div id="gallery"></div><script type="module">
+import{ShadowCrowd}from'./adaptation/crowd.js';import{CATEGORIES,STATES}from'./adaptation/society.js';
+const P=globalThis.Phaser,labels=['成年男性','成年女性','老年男性','老年女性','男孩','女孩'],states=['站立','走动','活动','休息'],reduced=matchMedia('(prefers-reduced-motion: reduce)'),sprites=[];
+document.getElementById('motion').checked=!reduced.matches;
+class Gallery extends P.Scene{
+ preload(){ShadowCrowd.preload(this);}
+ create(){
+  const crowd=new ShadowCrowd(this);crowd.installAnimations();
+  for(let i=0;i<8;i++)this.add.text(90+i*132,14,(i<4?'A · ':'B · ')+states[i%4],{fontFamily:'monospace',fontSize:'16px',color:'#d2e0e7'});
+  CATEGORIES.forEach((category,row)=>{
+   const y=160+row*130;
+   this.add.rectangle(600,y-41,1200,112,row%2?0x4c5964:0x56636e);
+   this.add.text(8,y-88,labels[row],{fontFamily:'sans-serif',fontSize:'16px',color:'#e7e8df'});
+   for(let i=0;i<8;i++){
+    const variant=i<4?'a':'b',state=STATES[i%4],sprite=this.add.sprite(125+i*132,y,'crowd-'+category+'-motion',category+'-'+variant+'-idle-0').setOrigin(.5,1);
+    const height=row<2?88:row<4?80:62;sprite.setScale(height/sprite.frame.realHeight);sprite.play('shadow-'+category+'-'+variant+'-'+state);sprites.push(sprite);
+   }
+  });
+ }
+ update(){const moving=document.getElementById('motion').checked&&!reduced.matches;for(const sprite of sprites)if(moving)sprite.anims.resume();else sprite.anims.pause();}
+}
+new P.Game({type:P.AUTO,parent:'gallery',width:1200,height:1000,backgroundColor:'#36444f',pixelArt:true,antialias:false,scale:{mode:P.Scale.FIT,autoCenter:P.Scale.CENTER_BOTH},fps:{target:30},scene:Gallery,audio:{noAudio:true}});
+</script></body></html>

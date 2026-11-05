@@ -1,0 +1,127 @@
+/* Focused controls for one active task. Loaded after the older monitor skin. */
+:root{--console-width:300px;--console-edge:#365663;--console-muted:#a2b9c5}
+.monitor-shell main{grid-template-columns:minmax(0,1fr) var(--console-width);grid-template-rows:minmax(0,1fr);align-items:stretch;align-content:stretch;gap:16px;overflow:hidden;padding:3px 2px 7px}
+.monitor-shell .play-region{display:grid;place-items:center;min-width:0;min-height:0;container-type:size}
+.monitor-shell .scene-frame{grid-column:auto;grid-row:auto;position:relative;top:auto;width:min(100cqw,150cqh);height:auto;aspect-ratio:3/2;align-self:center;justify-self:center}
+@supports not (width:1cqw){.monitor-shell .scene-frame{width:min(100%,calc((100dvh - 170px)*1.5))}}
+.monitor-shell .side-region.control-console{display:flex;flex-direction:column;grid-column:2;grid-row:1;min-width:0;min-height:0;gap:0;margin:0;border:1px solid var(--console-edge);background:linear-gradient(145deg,#10202c,#0a1420 65%);overflow:hidden}
+.monitor-shell .control-console #inventory{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0;border:0;border-bottom:1px solid #2e4654;background:#0a1620}
+.monitor-shell .control-console .resource{display:flex;flex-direction:column;gap:2px;padding:6px 2px;text-align:center}
+.monitor-shell .control-console .resource b{font-size:16px;line-height:1.15}
+.monitor-shell .control-console .resource small{font-size:11px;letter-spacing:0;line-height:1.4}
+.monitor-shell .control-console .resource .glyph{display:none}
+.camp-status{display:grid;grid-template-columns:max-content minmax(24px,1fr) max-content;align-items:center;gap:9px;padding:7px 10px;color:var(--console-muted);font-size:12px;line-height:1.4}
+.camp-status b{color:var(--amber);font-weight:400;font-variant-numeric:tabular-nums}
+.camp-status meter{width:100%;height:5px;border:0;background:#24333f}
+.camp-status meter::-webkit-meter-bar{height:5px;border:0;border-radius:0;background:#24333f}
+.camp-status meter::-webkit-meter-optimum-value{background:#d5a76a}
+.camp-status meter::-moz-meter-bar{background:#d5a76a}
+.control-tabs{display:flex;border-top:1px solid #2b4352;border-bottom:1px solid #2b4352;background:#09121d}
+.control-tabs [role=tab]{flex:1;min-height:36px;border:0;border-bottom:2px solid transparent;padding:7px 3px;background:transparent;clip-path:none;box-shadow:none;font-size:14px;line-height:1.3;color:#98b1c2}
+.control-tabs [role=tab][aria-selected=true]{border-bottom-color:var(--cyan);background:#14303b;color:#d5fcff}
+.control-tabs [role=tab]:hover:enabled{background:#142b39;color:#d5fcff}
+.control-tabs [role=tab]:focus-visible{outline:2px solid var(--cyan);outline-offset:-4px}
+.control-panels{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:11px;scrollbar-width:thin;scrollbar-color:#426775 transparent;overscroll-behavior:contain}
+.monitor-shell .control-panel{min-width:0;padding:0;margin:0}
+.monitor-shell .control-panel .section-heading h1,.monitor-shell .control-panel .section-heading h2{font-size:15px;letter-spacing:0;line-height:1.4;margin:0}
+.monitor-shell .control-panel .section-heading h1::before,.monitor-shell .control-panel .section-heading h2::before{margin-right:6px}
+.monitor-shell .control-panel .story,.panel-note{font-size:13px;line-height:1.6;margin:7px 0 11px;color:#b8cbd4;min-height:0}
+.arrival-status{margin:0 0 10px;padding-left:7px;border-left:2px solid #44747c;color:#9fc7cc;font-size:12px;line-height:1.6}
+.monitor-shell .control-console .commands{display:grid;grid-template-columns:1fr;gap:7px}
+.monitor-shell .control-console .command{min-height:52px;padding:8px 10px;gap:8px}
+.monitor-shell .control-console .command .cooldown-track{position:absolute;left:10px;right:10px;bottom:3px;height:4px;z-index:3;display:block;background:#030b12;outline:1px solid #294d5c;overflow:hidden;pointer-events:none}
+.monitor-shell .control-console .command .cooldown-track>.cooldown{position:absolute;left:0;top:0;bottom:0;width:0;height:100%;display:block;margin:0;background:#72eef5;opacity:1;box-shadow:none;transition:width .1s linear;pointer-events:none}
+.monitor-shell .control-console .control-title{font-size:13px;letter-spacing:0;line-height:1.35}
+.monitor-shell .control-console .command small{font-size:11px;line-height:1.4;margin-top:3px}
+.monitor-shell .control-console .control-state{font-size:10px;letter-spacing:0;padding-left:6px}
+.monitor-shell .control-console .control-icon,.monitor-shell .control-console .control-icon svg{width:17px;height:17px;flex-basis:17px}
+.monitor-shell .control-console .duty-row{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 9px;align-items:center;margin-top:12px;padding-top:10px;font-size:12px}
+.monitor-shell .control-console .duty-row select{padding:4px;font-size:12px;min-height:31px;max-width:100%}
+.monitor-shell .control-console .duty-row>span{grid-column:2;font-size:11px;line-height:1.4}
+.panel-link{display:inline-flex;align-items:center;min-height:26px;padding:3px 0;border:0;background:transparent;clip-path:none;box-shadow:none;color:#86dbe5;font-size:12px;letter-spacing:0;line-height:1.4;text-align:left}
+.panel-link:hover:enabled{background:transparent;color:#d4ffff;text-decoration:underline}
+#panel-camp>.panel-link{margin-top:11px}
+.control-console .panel-link.journey-next{justify-content:center;width:100%;min-height:40px;padding:8px 9px;background:#e8bd7d;color:#1b2430;font-size:13px;font-weight:600;border-left:3px solid #f5d59b;text-decoration:none}
+.control-console .panel-link.journey-next:hover:enabled{background:#ffdaa0;color:#1b2430}
+.stay-options{margin-top:12px;padding-top:7px;border-top:1px solid #36505e;font-size:12px;color:#a9bdc9}
+.stay-options summary{cursor:pointer;padding:3px 0;color:#adbdca}
+.stay-options p{font-size:12px;line-height:1.6;margin:7px 0 9px}
+#ship-repairs{margin-bottom:10px}
+.repair-complete{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;background:#132d32;border-left:2px solid #6bc5b5;color:#b7e7d9;font-size:13px;line-height:1.5}
+.repair-complete small{font-size:11px;color:#82b8ae}
+.monitor-shell .control-console .ship-route{border-color:#a89cdb;border-left-color:#c6b8ff;background:linear-gradient(110deg,#292d49,#132638)}
+.story-archive{margin-top:19px;padding-top:13px;border-top:1px solid #365663}
+.story-archive h3{font-size:17px;color:#c0e5ed;margin:0}
+.story-archive>p{font-size:12px;color:#9fbac8;margin:6px 0 11px;line-height:1.7}
+.story-entry{border-top:1px solid #2b4552;padding:9px 0}
+.story-entry summary{cursor:pointer;color:#afd7e1;font-size:14px;line-height:1.6}
+.story-entry p{white-space:pre-line;color:#d0dce3;font-size:15px;line-height:1.9;margin:10px 0 8px}
+#journal-dialog{max-width:700px;max-height:calc(100dvh - 40px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#4e8c8b transparent}
+.ending-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#continue-story{min-height:44px;padding:9px 13px;font-size:13px}
+#ending[data-ending=escape]{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:4%;background:linear-gradient(0deg,#020713f0 0,#020713a8 22%,transparent 48%)}
+#ending[data-ending=escape] h2{font-size:clamp(19px,2.3vw,31px);line-height:1.3;letter-spacing:2px;margin:6px 0}
+#ending[data-ending=escape] p{font-size:clamp(12px,1.1vw,15px);line-height:1.7;max-width:86%;margin:4px 0 12px;text-shadow:0 1px 5px #000,0 1px 5px #000}
+.building-overview{margin-top:14px;padding-top:9px;border-top:1px solid #2e4654;font-size:12px;color:var(--console-muted)}
+.building-overview summary,.proposal summary,.advanced-visual summary{cursor:pointer;padding:3px 0;color:#b6d0db}
+.building-overview summary>span,.proposal summary>span{float:right;color:#7e9cac;font-size:11px}
+#building-list{list-style:none;margin:10px 0 0;padding:0}
+#building-list li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #25404b;font-size:12px}
+#building-list li>span:last-child{color:#79b5bb}
+.monitor-shell .control-console #encounter{padding:0;margin:0;border:0;background:none;box-shadow:none}
+.control-console #encounter::before{display:none}
+.monitor-shell .control-console .event-eyebrow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;letter-spacing:.4px;line-height:1.5}
+#event-read{min-height:20px;padding:0;font-size:11px}
+.encounter-heading{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;align-items:center;margin:6px 0}
+.monitor-shell .control-console .portrait{font-size:24px;line-height:1;margin:0;text-align:center}
+.monitor-shell .control-console .event-card h2{font-size:15px;letter-spacing:0;line-height:1.35;margin:0}
+.control-console .npc-name{display:block;font-size:11px;line-height:1.5;margin-top:2px}
+.monitor-shell .control-console #event-text{font-size:13px;line-height:1.55;margin:6px 0 9px}
+.monitor-shell .control-console .event-options{display:grid;grid-template-columns:1fr;gap:6px;margin-top:0}
+.monitor-shell .control-console .event-options button{align-items:center;flex-wrap:nowrap;min-height:44px;padding:6px 8px;gap:7px}
+.monitor-shell .control-console .event-options .control-title{font-size:13px}
+.monitor-shell .control-console .event-options small{font-size:11px;line-height:1.3;margin-top:2px}
+.monitor-shell .control-console .event-options .control-copy{flex-basis:auto}
+.monitor-shell .control-console .event-options .control-state{margin-left:auto;font-size:10px}
+.monitor-shell .control-console #decision-status{font-size:11px;line-height:1.5;margin:7px 0;color:#d3bc8e}
+#decision-status:empty{display:none}
+#trip-commands{margin-top:8px}
+.monitor-shell .control-console #trip-commands .command{min-height:36px;padding:7px 8px}
+.monitor-shell .control-console #trip-commands .control-title{font-size:12px}
+.monitor-shell .control-console .proposal{margin-top:9px;padding-top:6px;font-size:12px;border-top:1px solid #2e4654}
+.proposal textarea{width:100%;min-height:75px;font-size:13px;line-height:1.6;margin-top:8px}
+.proposal small{display:block;font-size:11px;line-height:1.6;margin-top:4px}
+.monitor-shell .control-console #route-panel{border:0;padding:0}
+.control-console #route-panel::before{display:none}
+.monitor-shell .control-console #route-note{font-size:12px;line-height:1.6;margin:7px 0 10px}
+.monitor-shell .control-console #routes{display:grid;grid-template-columns:1fr;gap:7px}
+.monitor-shell .control-console .route{grid-template-columns:22px minmax(0,1fr) auto;min-height:58px;margin:0;padding:8px 9px;gap:7px}
+.monitor-shell .control-console .route .route-symbol{font-size:21px}
+.monitor-shell .control-console .route strong{font-size:13px;letter-spacing:0}
+.monitor-shell .control-console .route small{font-size:11px;line-height:1.45}
+.monitor-shell .control-console .route>em{grid-column:auto;justify-self:auto;font-size:10px;white-space:nowrap}
+#route-build-link{margin-top:10px}
+#event-dialog{max-width:600px}
+#event-choice-notes{list-style:none;padding:0;margin:17px 0}
+#event-choice-notes li{padding:10px 0;border-bottom:1px solid #2e4654}
+#event-choice-notes b,#event-choice-notes span{display:block;font-size:14px;line-height:1.7}
+#event-choice-notes span{margin-top:3px;color:#a8c0cc}
+.trip-loot{margin-top:18px;padding:14px;border:1px solid #365663;background:#0b2028}
+.trip-loot h3{font-size:14px;margin:0;color:#a4e7df}
+.trip-loot p{margin:6px 0;font-size:15px;line-height:1.8}
+.trip-loot small{font-size:12px;color:#9aafbd}
+#visual-dialog .visual-option{margin:13px 0}
+.advanced-visual{margin:17px 0 6px;padding-top:9px;border-top:1px solid #365663}
+.advanced-visual summary{font-size:13px;line-height:1.6}
+@media(max-width:1100px) and (min-width:901px){:root{--console-width:290px}.monitor-shell main{gap:12px}}
+@media(max-width:900px){
+  .monitor-shell main{display:flex;flex-direction:column;overflow:auto;gap:14px;padding:3px 3px 10px}
+  .monitor-shell .play-region{display:block;container-type:normal;flex:none}
+  .monitor-shell .scene-frame{width:100%;position:relative;top:auto;aspect-ratio:3/2}
+  .monitor-shell .side-region.control-console{display:flex;flex:none;width:100%;overflow:visible}
+  .control-panels{overflow:visible;flex:auto}
+  .monitor-shell .control-console .resource{padding:7px 3px}
+  .monitor-shell .control-console .command,.monitor-shell .control-console .event-options button{min-height:48px}
+  .monitor-shell .control-console .route{min-height:62px}
+}
+@media(prefers-reduced-motion:reduce){.control-console *{scroll-behavior:auto;transition:none}}

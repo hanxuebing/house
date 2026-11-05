@@ -1,0 +1,77 @@
+{
+  "version": "1.4.0",
+  "title": "第17街区 / DISTRICT 17",
+  "engine": "Phaser 4.2.1",
+  "gameplay": {
+    "repository": "https://github.com/doublespeakgames/adarkroom",
+    "commit": "1fada4620b6c66bd07bf15a3f1eb8223df8bc1d7",
+    "license": "MPL-2.0",
+    "receipt": "public/survival/UPSTREAM.json"
+  },
+  "generatedAtlas": {
+    "file": "public/survival/assets/urban-ruins.png",
+    "frames": 16,
+    "width": 1254,
+    "height": 1254,
+    "sha256": "f44fc2a846ab5911a1227b9b4cac4aeadeaf3c541d8055034b938c6b1352bae8",
+    "inspection": "public/survival/assets/inspection.json",
+    "prompt": "survival-work/ASSET-PROMPT.md",
+    "status": "legacy-fallback"
+  },
+  "crowd": {
+    "manifest": "public/survival/assets/crowd/manifest.json",
+    "sheets": 12,
+    "frames": 192
+  },
+  "fire": {
+    "atlas": "public/assets/sprites/machines.json",
+    "png": "public/assets/sprites/machines.png",
+    "usedFrames": [
+      "fire-0",
+      "fire-1",
+      "fire-2",
+      "fire-3"
+    ]
+  },
+  "rendering": "Default camp uses approved original-color reference base/person/stove/flame PNG layers directly; ASCII and CRT passthrough; proportional fit; native people and facilities remain dynamic; generated pixel scene and runtime ASCII remain fallback views",
+  "legacyManifest": "ASSET-MANIFEST.json",
+  "phosphorAtlas": {
+    "sha256": "28db940f88a6452731e9e67efb7f7082f1b525ff9c37876d4dfb72ab33ff3911",
+    "inspection": "public/survival/assets/inspection-phosphor-v11.json",
+    "prompt": "PHOSPHOR-V11.md",
+    "frames": 16,
+    "file": "public/survival/assets/phosphor-objects-v11.png",
+    "status": "active"
+  },
+  "styleStudy": "public/survival/assets/phosphor-study-v11.png",
+  "presentation": {
+    "reference": "public/survival/assets/phosphor-study-v11.png",
+    "implementation": "STUDY-LAYERS.md",
+    "scene": "public/survival/adaptation/camp-scene.js",
+    "console": "public/survival/adaptation/study-console.js",
+    "coreGeometry": "700px unchanged",
+    "browserVerification": "Saved origin permission remains denied; original-pixel layer reconstruction, runtime routing and interaction checks passed; refreshed user screenshot pending"
+  },
+  "heroBuilding": {
+    "file": "public/survival/assets/phosphor-hero-building-v13.png",
+    "atlas": "public/survival/assets/phosphor-hero-building-v13.json",
+    "frame": "ruin-block",
+    "sha256": "3764410eaca7f994efa2e30c7da32931849730509e11134820060c5d4533f7f1",
+    "prompt": "PHOSPHOR-V13-ASSET.md",
+    "status": "pixel-and-missing-layer-fallback",
+    "fallbacks": [
+      "phosphor-objects-v11",
+      "urban-ruins"
+    ]
+  },
+  "referenceLayers": {
+    "directory": "public/survival/assets/study-live-v1/",
+    "receipt": "public/survival/assets/study-live-v1/layers.json",
+    "sourceCuts": "public/survival/assets/study-cuts-v1/cuts.json",
+    "implementation": "public/survival/adaptation/reference-scene.js",
+    "provenance": "STUDY-LAYERS.md",
+    "defaultCamp": true,
+    "colors": "original source RGB with no second ASCII/CRT at default settings",
+    "fire": "separate flame and barrel; native 0..4 controls flame; smoke after extinguishing"
+  }
+}

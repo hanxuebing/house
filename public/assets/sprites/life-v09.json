@@ -1,0 +1,375 @@
+{
+  "frames": {
+    "mug-kettle": {
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 246,
+        "h": 216
+      },
+      "frame": {
+        "x": 46,
+        "y": 66,
+        "w": 246,
+        "h": 216
+      },
+      "trimmed": true,
+      "rotated": false,
+      "sourceSize": {
+        "w": 246,
+        "h": 216
+      }
+    },
+    "meal-crate": {
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 271,
+        "h": 209
+      },
+      "frame": {
+        "x": 326,
+        "y": 72,
+        "w": 271,
+        "h": 209
+      },
+      "trimmed": true,
+      "rotated": false,
+      "sourceSize": {
+        "w": 271,
+        "h": 209
+      }
+    },
+    "laundry": {
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 268,
+        "h": 191
+      },
+      "frame": {
+        "x": 649,
+        "y": 81,
+        "w": 268,
+        "h": 191
+      },
+      "trimmed": true,
+      "rotated": false,
+      "sourceSize": {
+        "w": 268,
+        "h": 191
+      }
+    },
+    "planter": {
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 250,
+        "h": 243
+      },
+      "frame": {
+        "x": 967,
+        "y": 44,
+        "w": 250,
+        "h": 243
+      },
+      "trimmed": true,
+      "rotated": false,
+      "sourceSize": {
+        "w": 250,
+        "h": 243
+      }
+    },
+    "stool-table": {
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 263,
+        "h": 229
+      },
+      "frame": {
+        "x": 22,
+        "y": 381,
+        "w": 263,
+        "h": 229
+      },
+      "trimmed": true,
+      "rotated": false,
+      "sourceSize": {
+        "w": 263,
+        "h": 229
+      }
+    },
+    "bedroll": {
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 278,
+        "h": 204
+      },
+      "frame": {
+        "x": 326,
+        "y": 391,
+        "w": 278,
+        "h": 204
+      },
+      "trimmed": true,
+      "rotated": false,
+      "sourceSize": {
+        "w": 278,
+        "h": 204
+      }
+    },
+    "tool-cart": {
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 269,
+        "h": 272
+      },
+      "frame": {
+        "x": 645,
+        "y": 345,
+        "w": 269,
+        "h": 272
+      },
+      "trimmed": true,
+      "rotated": false,
+      "sourceSize": {
+        "w": 269,
+        "h": 272
+      }
+    },
+    "water-jugs": {
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 263,
+        "h": 249
+      },
+      "frame": {
+        "x": 962,
+        "y": 360,
+        "w": 263,
+        "h": 249
+      },
+      "trimmed": true,
+      "rotated": false,
+      "sourceSize": {
+        "w": 263,
+        "h": 249
+      }
+    },
+    "boots": {
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 261,
+        "h": 204
+      },
+      "frame": {
+        "x": 28,
+        "y": 699,
+        "w": 261,
+        "h": 204
+      },
+      "trimmed": true,
+      "rotated": false,
+      "sourceSize": {
+        "w": 261,
+        "h": 204
+      }
+    },
+    "radio": {
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 243
+      },
+      "frame": {
+        "x": 351,
+        "y": 664,
+        "w": 235,
+        "h": 243
+      },
+      "trimmed": true,
+      "rotated": false,
+      "sourceSize": {
+        "w": 235,
+        "h": 243
+      }
+    },
+    "books": {
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 286,
+        "h": 213
+      },
+      "frame": {
+        "x": 639,
+        "y": 697,
+        "w": 286,
+        "h": 213
+      },
+      "trimmed": true,
+      "rotated": false,
+      "sourceSize": {
+        "w": 286,
+        "h": 213
+      }
+    },
+    "lantern": {
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 127,
+        "h": 257
+      },
+      "frame": {
+        "x": 1032,
+        "y": 658,
+        "w": 127,
+        "h": 257
+      },
+      "trimmed": true,
+      "rotated": false,
+      "sourceSize": {
+        "w": 127,
+        "h": 257
+      }
+    },
+    "bike": {
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 289,
+        "h": 247
+      },
+      "frame": {
+        "x": 20,
+        "y": 975,
+        "w": 289,
+        "h": 247
+      },
+      "trimmed": true,
+      "rotated": false,
+      "sourceSize": {
+        "w": 289,
+        "h": 247
+      }
+    },
+    "tarp": {
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 275,
+        "h": 169
+      },
+      "frame": {
+        "x": 329,
+        "y": 1039,
+        "w": 275,
+        "h": 169
+      },
+      "trimmed": true,
+      "rotated": false,
+      "sourceSize": {
+        "w": 275,
+        "h": 169
+      }
+    },
+    "sacks": {
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 284,
+        "h": 230
+      },
+      "frame": {
+        "x": 635,
+        "y": 984,
+        "w": 284,
+        "h": 230
+      },
+      "trimmed": true,
+      "rotated": false,
+      "sourceSize": {
+        "w": 284,
+        "h": 230
+      }
+    },
+    "cat": {
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 252,
+        "h": 167
+      },
+      "frame": {
+        "x": 973,
+        "y": 1015,
+        "w": 252,
+        "h": 167
+      },
+      "trimmed": true,
+      "rotated": false,
+      "sourceSize": {
+        "w": 252,
+        "h": 167
+      }
+    }
+  },
+  "meta": {
+    "app": "Ember read-only alpha index",
+    "grid": {
+      "rowXCuts": [
+        [
+          0,
+          309,
+          623,
+          942,
+          1254
+        ],
+        [
+          0,
+          305,
+          624,
+          938,
+          1254
+        ],
+        [
+          0,
+          320,
+          612,
+          978,
+          1254
+        ],
+        [
+          0,
+          319,
+          619,
+          946,
+          1254
+        ]
+      ],
+      "cutBoundaryPixels": 0,
+      "alphaThreshold": 24,
+      "yCuts": [
+        0,
+        316,
+        637,
+        945,
+        1254
+      ]
+    },
+    "scale": "1",
+    "size": {
+      "w": 1254,
+      "h": 1254
+    },
+    "image": "life-v09.png",
+    "sourceSha256": "c7d7bc9cc3ee3cdf99b78ae29a8170cd2bb5218c280eb9d931902c8a49b98c9c"
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "source": "phosphor-study-v11.png",
+  "sourceSha256": "169a6354eb335d8e0901347d3c467fe885b87cd4b29ed2953f71cd0466a74b49",
+  "sourceSize": {
+    "w": 1672,
+    "h": 941
+  },
+  "method": "Direct rectangular crop; no resizing, recoloring, filtering, generation, or background removal; decoded ARGB equality checked after saving.",
+  "status": "Reference slices with original background; not transparent sprites or a game screenshot.",
+  "cuts": [
+    {
+      "name": "scene",
+      "label": "原主场景",
+      "file": "scene.png",
+      "rectangle": {
+        "x": 41,
+        "h": 665,
+        "y": 157,
+        "w": 967
+      },
+      "sha256": "7f791b1fc518bdf4404a89249fa2cf7ba66e96fdd0a9d2c91c283a7903801c23",
+      "pixelDifferences": 0,
+      "background": "original dark background"
+    },
+    {
+      "name": "building",
+      "label": "主楼局部",
+      "file": "building.png",
+      "rectangle": {
+        "x": 498,
+        "h": 660,
+        "y": 162,
+        "w": 510
+      },
+      "sha256": "b2b054fc15dab0461023b43fe8d456d9eaf6a7056e09a2dd360572dbeee1bf61",
+      "pixelDifferences": 0,
+      "background": "includes original overlapping stove and rubble"
+    },
+    {
+      "name": "survivor",
+      "label": "人物局部",
+      "file": "survivor.png",
+      "rectangle": {
+        "x": 365,
+        "h": 232,
+        "y": 557,
+        "w": 108
+      },
+      "sha256": "f17898547ccf3091246800dd95726c3b4296828b8dcea235e14d6c0c370d8c8d",
+      "pixelDifferences": 0,
+      "background": "original dark background"
+    },
+    {
+      "name": "stove",
+      "label": "炉火局部",
+      "file": "stove.png",
+      "rectangle": {
+        "x": 482,
+        "h": 208,
+        "y": 584,
+        "w": 116
+      },
+      "sha256": "352761bc9677cc4eef0a5dc797790cad525bb70a1219401b546e3ca0b96c6ac1",
+      "pixelDifferences": 0,
+      "background": "original dark background and nearby structure"
+    }
+  ]
+}
