@@ -34,12 +34,13 @@ export class RadialFireController extends Phaser.Filters.Controller{
  enabled:number|boolean=1;
  heat=0;
  time=0;
+  reveal=1;
 }
 
 export class RadialFireNode extends Phaser.Renderer.WebGL.RenderNodes.BaseFilterShader{
  constructor(manager:Phaser.Renderer.WebGL.RenderNodes.RenderNodeManager){super(NODE_NAME,manager,undefined,RADIAL_FIRE_FRAGMENT);}
  setupUniforms(controller:RadialFireController,_context:Phaser.Renderer.WebGL.DrawingContext):void{
-  const field=fireField(controller.heat,controller.time),uniforms=this.programManager;
+  const field=fireField(controller.heat,controller.time,controller.reveal),uniforms=this.programManager;
   uniforms.setUniform('enabled',controller.enabled===false||controller.enabled===0?0:1);
   uniforms.setUniform('frameSize',[RADIAL_FIRE_FRAME.width,RADIAL_FIRE_FRAME.height]);
   uniforms.setUniform('lightCenter',[field.centerX,field.centerY]);

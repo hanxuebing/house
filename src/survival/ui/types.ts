@@ -1,5 +1,6 @@
 /** Vue owns terminal UI state; the simulation/controller owns game rules. */
-export type TerminalDialog = 'display' | 'key' | 'resident' | 'intel';
+import { STORY_CHAPTERS, type StoryChapter } from '../domain/story';
+export type TerminalDialog = 'display' | 'key' | 'resident' | 'intel' | 'restart';
 export type QuickActionId = 'fire' | 'gather' | 'traps' | 'pack';
 export type SurvivalActionId = QuickActionId | 'build' | 'workers' | 'workspace';
 export type ResidentAction = 'offer' | 'explain' | 'scout' | 'followup';
@@ -35,12 +36,14 @@ export interface SurvivalUiState {
   status: string;
   error: string;
   mode: string;
-  wood: string;
-  food: string;
+  story: StoryChapter;
+  supplies: Array<{ key: string; label: string; quantity: string }>;
   actions: Record<QuickActionId, ActionView>;
   buildDisabled: boolean;
   workersDisabled: boolean;
   workspaceOpen: boolean;
+  workspaceRequired: boolean;
+  workspaceTitle: string;
   workspaceStatus: string;
   thermal: ThermalView;
   display: DisplaySettings;
@@ -67,6 +70,7 @@ export interface SurvivalUiController {
   readonly state: SurvivalUiState;
   openDialog(kind: TerminalDialog): void;
   closeDialog(kind: TerminalDialog): void;
+  confirmRestart(): void;
   setDisplay(patch: Partial<DisplaySettings>): void;
   setKeyDraft(value: string): void;
   applyKey(): void;
@@ -86,13 +90,15 @@ export function createInitialUiState(): SurvivalUiState {
   return {
     caption: '第17街区 / 灾后记录', population: '居民 0',
     status: '值班室里还有一座炉子。先试着点火。', error: '',
-    mode: 'SIGNAL / SHELTER', wood: '—', food: '—',
+    mode: 'SIGNAL / SHELTER',
+    story: STORY_CHAPTERS.shelter,
+    supplies: [{ key: 'wood', label: '燃材', quantity: '—' }, { key: 'cured meat', label: '口粮', quantity: '—' }],
     actions: {
       fire: action('点火', '等待终端'), gather: action('搜集'),
       traps: action('感应陷阱'), pack: action('背包 / 出发'),
     },
     buildDisabled: true, workersDisabled: true,
-    workspaceOpen: false, workspaceStatus: '点击展开',
+    workspaceOpen: false, workspaceRequired: false, workspaceTitle: '建设与制作', workspaceStatus: '点击展开',
     thermal: { level: 0, known: false, label: '待采样', value: '— / 4 档', trace: '' },
     display: { ascii: true, motion: true, background: 0.05, reduced: false },
     key: { draft: '', status: '当前使用本地回应。' },

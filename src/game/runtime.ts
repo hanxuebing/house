@@ -37,7 +37,7 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
     const core = initializeNativeCore({ jquery, window, document });
     native = core;
     lifecycle.registerCleanup(core.dispose);
-    lifecycle.registerCleanup(installNativePolicy(core, document));
+    lifecycle.registerCleanup(installNativePolicy(core, document, () => controller.openDialog('restart')));
     core.Engine.init();
     const notifications = document.getElementById('notifications'), logSlot = document.getElementById('scene-log-slot');
     if (notifications && logSlot) logSlot.append(notifications);

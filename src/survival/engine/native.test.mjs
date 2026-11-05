@@ -47,6 +47,43 @@ test('new compiled TS factory has no ready side effect; explicit init and real f
   } finally { await game.close(); }
 });
 
+test('selection prevention allows editable controls and text nodes without releasing native game drags', async () => {
+  const game = host();
+  try {
+    const { runtime: rt, window } = game;
+    const doc = window.document;
+    const previousMouseDown = doc.onmousedown, previousSelectStart = doc.onselectstart;
+    rt.Engine.init();
+    const form = doc.createElement('div');
+    form.innerHTML = '<input id="test-key" type="password"><input id="test-readonly" readonly value="export"><textarea id="test-proposal">text</textarea><select id="test-select"><option>one</option></select><div contenteditable="true"><span id="test-editable">editable</span><span id="test-fixed" contenteditable="false">fixed</span></div><div id="test-game" class="button">game</div><span id="test-menu" class="menuBtn">menu</span>';
+    doc.body.append(form);
+    const blocked = (target, type) => {
+      const event = new window.Event(type, { bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      // Happy DOM does not apply the browser's return-false cancellation for
+      // document IDL handlers. Check that actual handler contract directly.
+      return doc['on' + type](event) === false;
+    };
+    for (const type of ['mousedown', 'selectstart']) {
+      for (const id of ['test-key', 'test-readonly', 'test-proposal', 'test-select', 'test-editable', 'test-menu']) {
+        assert.equal(blocked(doc.getElementById(id), type), false, id + ' ' + type);
+      }
+      assert.equal(blocked(doc.getElementById('test-proposal').firstChild, type), false, 'text nodes inherit editor behavior');
+      assert.equal(blocked(doc.getElementById('test-editable').firstChild, type), false);
+      assert.equal(blocked(doc.getElementById('test-fixed').firstChild, type), true, 'non-editable islands retain selection prevention');
+      assert.equal(blocked(doc.getElementById('test-game'), type), true);
+    }
+    rt.Engine.enableSelection();
+    assert.equal(blocked(doc.getElementById('test-game'), 'mousedown'), false);
+    rt.Engine.disableSelection();
+    assert.equal(blocked(doc.getElementById('test-game'), 'mousedown'), true);
+    assert.equal(blocked(doc.getElementById('test-key'), 'mousedown'), false);
+    rt.dispose();
+    assert.equal(doc.onmousedown, previousMouseDown);
+    assert.equal(doc.onselectstart, previousSelectStart);
+  } finally { await game.close(); }
+});
+
 test('complete original Chinese dictionaries and District 17 source-key overrides are retained', () => {
   const parse = relative => JSON.parse(read(relative).split('_.setTranslation(')[1].trim().replace(/\);\s*$/, ''));
   assert.deepEqual(baseTranslations, parse('lang/zh_cn/strings.js'));

@@ -128,6 +128,8 @@ export type NativeModuleName = 'room' | 'outside' | 'path' | 'world' | 'ship' | 
 export interface SceneSnapshot {
   population?: unknown;
   fire?: unknown;
+  /** Page-local first-ignition signal; not serialized into game saves. */
+  ignition?: number;
   builder?: unknown;
   buildings?: Record<string, unknown>;
   roster?: Resident[];

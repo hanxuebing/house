@@ -43,7 +43,7 @@ test('the surface filter uses a full logical frame independent of filter texture
  const code=ts.transpileModule(readFileSync(new URL('../src/survival/render/radial-fire.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
  const exports:Record<string,unknown>={};
  new Function('require','module','exports',code)((name:string)=>name==='phaser'?{__esModule:true,default:Phaser}:{fireField,RADIAL_FIRE_FRAME},{exports},exports);
- const install=exports.installRadialFireLight as (scene:unknown,surfaces:unknown)=>{enabled:number|boolean;heat:number;time:number}|null;
+ const install=exports.installRadialFireLight as (scene:unknown,surfaces:unknown)=>{enabled:number|boolean;heat:number;time:number;reveal:number}|null;
  const active:unknown[]=[],surfaces={enableFilters(){return this;},filterCamera:{},filters:{internal:{add:(value:unknown)=>active.push(value)}},filtersFocusContext:false,filtersAutoFocus:false};
  const scene={game:{renderer:{gl:{},renderNodes:{hasNode:(key:string)=>constructors.has(key),addNodeConstructor:(key:string,value:unknown)=>constructors.set(key,value)}}}};
  const controller=install(scene,surfaces)!;assert.ok(controller);assert.equal(active.length,1);assert.equal(surfaces.filtersFocusContext,true);assert.equal(surfaces.filtersAutoFocus,true);
@@ -52,6 +52,9 @@ test('the surface filter uses a full logical frame independent of filter texture
  const node=new Node({});node.setupUniforms(controller,{width:740,height:300});
  assert.deepEqual(uploaded.get('frameSize'),[1506,640]);
  assert.deepEqual(uploaded.get('lightCenter'),[fireField(.75,7).centerX,fireField(.75,7).centerY]);
+ controller.reveal=.25;node.setupUniforms(controller,{width:740,height:300});
+ assert.equal(uploaded.get('radius'),fireField(.75,7,.25).radius);
+ assert.equal(uploaded.get('intensity'),fireField(.75,7,.25).intensity);
  controller.enabled=false;node.setupUniforms(controller,{width:1506,height:640});assert.equal(uploaded.get('enabled'),0);
  assert.match(node.source,/gl_FragColor=source;return/);assert.doesNotMatch(node.source,/sourceColor\(.*[+-].*uv/);
  assert.equal(install({game:{renderer:{gl:null}}},surfaces),null);

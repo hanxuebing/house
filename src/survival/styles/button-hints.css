@@ -38,9 +38,11 @@
   list-style: none;
 }
 .game-button-hint__details > li { margin: 2px 0 0; padding: 0; }
-/* Suppress only this managed button's original cost popup while our complete
-   explanation is active. Other inventory and map tooltips keep their behavior. */
-[data-game-hint-managed] > .tooltip { display: none !important; }
+/* Suppress native popups until the pointer/focus leaves, including after a click.
+   Worker/outfit arrows share their row's tooltip. Ordinary inventory hover keeps
+   that tooltip when no managed action in the row owns the interaction. */
+[data-game-hint-managed] > .tooltip,
+:is(.workerRow, .outfitRow):has([data-game-hint-managed]) > .tooltip { display: none !important; }
 @media (max-width: 640px) {
   .game-button-hint { max-width: calc(100vw - 20px); padding: 9px 11px; }
 }

@@ -834,11 +834,6 @@ var Engine = {
                 .click(Engine.Dropbox.startDropbox)
                 .appendTo(menu);
         }
-        $('<span>')
-            .addClass('menuBtn')
-            .text(_('github.'))
-            .click(function () { window.open('https://github.com/doublespeakgames/adarkroom'); })
-            .appendTo(menu);
         // Register keypress handlers
         $('body').off('keydown').keydown(Engine.keyDown);
         $('body').off('keyup').keyup(Engine.keyUp);
@@ -1429,7 +1424,11 @@ var Engine = {
     }
 };
 function eventNullifier(e?) {
-    return $(e.target).hasClass('menuBtn');
+    const target = e?.target;
+    const element = target?.nodeType === 1 ? target : target?.parentElement;
+    // Preserve native text focus, caret placement and selection inside editors.
+    // Game controls keep their existing drag/selection prevention.
+    return $(target).hasClass('menuBtn') || !!element?.closest('input, textarea, select') || element?.isContentEditable === true;
 }
 function eventPassthrough(e?) {
     return true;

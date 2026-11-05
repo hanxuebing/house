@@ -8,6 +8,7 @@ import { requestReaction } from './domain/decision-client';
 import type { Resident, InteractionAction, NativeModuleName, SceneSnapshot } from './domain/types';
 import { actionView, controlNode, dispatchNative, hasLocation, nativeAway, nativeRequired } from './native-controls';
 import { thermalReading, thermalTrace } from './thermal';
+import { storyChapter } from './domain/story';
 
 export interface SurvivalController extends SurvivalUiController {
   connect(core: NativeRuntime, jquery: JQueryStatic): void;
@@ -27,6 +28,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   let lastState: NativeState | undefined, lastModule: NativeLocation | undefined;
   let lastClock = clock(), lastDistrictSample = -Infinity, lastThermalSample = -Infinity;
   let history: number[] = [], timer: ReturnType<typeof setInterval> | undefined;
+  let ignition = 0, firstFireArmed = false;
   const cleanups: Array<() => void> = [];
 
   function moduleName(): NativeModuleName {
@@ -62,6 +64,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     const module = moduleName(), data = districtState(core.State);
     return {
       population: core.State.game?.population || 0, fire: core.State.game?.fire?.value || 0,
+      ignition,
       builder: core.State.game?.builder?.level ?? -1, buildings: core.State.game?.buildings || {},
       roster, away: module === 'world', module,
       location: module === 'world' && Array.isArray(core.World.curPos) ? { x: core.World.curPos[0], y: core.World.curPos[1] } : null,
@@ -86,6 +89,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   function syncActions(): void {
     if (!core || !jquery) return;
     const required = nativeRequired(core), module = core.Engine.activeModule;
+    state.workspaceRequired = required;
     if (required && (!state.workspaceOpen || module !== lastModule)) { state.workspaceOpen = true; focusWorkspace(); }
     lastModule = module;
     const blocked = !!core.Events.activeEvent() || nativeAway(core);
@@ -97,12 +101,17 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     state.buildDisabled = blocked || !doc.querySelector('#buildBtns .button, #craftBtns .button, #buyBtns .button');
     state.workersDisabled = blocked || !hasLocation(core.Outside);
     state.workspaceStatus = state.workspaceOpen ? required ? '当前行动进行中' : '点击收起' : '点击展开';
+    const workspaceTitles: Record<NativeModuleName, string> = { room: '建设与制作', outside: '居民与分工', path: '行囊整备',
+      world: '城市探索', ship: '运输艇整备', space: '飞行控制', fabricator: '自动制造' };
+    state.workspaceTitle = core.Events.activeEvent() ? '当前事件' : workspaceTitles[moduleName()];
     const modes: Record<NativeModuleName, string> = { world: 'CITY / 外出探索', space: 'FLIGHT / 最终飞行', path: 'PACK / 出发准备',
       fabricator: 'FABRICATOR / 制造', ship: 'TRANSPORT / 运输艇', room: 'SIGNAL / SHELTER', outside: 'SIGNAL / SHELTER' };
     state.mode = modes[moduleName()];
+    state.story = storyChapter(core.State, moduleName());
     const stores = core.State.stores || {}, number = (key: string) => Number.isFinite(Number(stores[key])) ? Math.max(0, Math.floor(Number(stores[key]))).toLocaleString('zh-CN') : '—';
-    state.wood = Object.hasOwn(stores, 'wood') ? number('wood') : '—';
-    state.food = Object.hasOwn(stores, 'cured meat') ? number('cured meat') : '—';
+    state.supplies = [...new Set(['wood', 'cured meat', ...Object.keys(stores)])].map(key => ({
+      key, label: core!.translate(key), quantity: Object.hasOwn(stores, key) ? number(key) : '—',
+    }));
   }
 
   function syncDistrict(now: number): void {
@@ -144,7 +153,9 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     if (lastState !== core.State) {
       if (state.dialog) closeDialog(state.dialog);
       cancelPending(); roster = []; selected = null; lastState = core.State; lastDistrictSample = -Infinity;
+      firstFireArmed = Number(core.State.game?.fire?.value || 0) <= 0 && Number(core.State.game?.builder?.level ?? -1) < 0;
     }
+    if (firstFireArmed && Number(core.State.game?.fire?.value) > 0) { firstFireArmed = false; ignition++; }
     if (core.Events.activeEvent() && state.dialog) closeDialog(state.dialog);
     syncActions();
     if (doc.hidden) return;
@@ -196,6 +207,11 @@ export function createSurvivalController({ document: doc = globalThis.document, 
 
   return {
     state, snapshot, synchronize, selectResident, openDialog, closeDialog, interact,
+    confirmRestart() {
+      if (!core || disposed || state.dialog !== 'restart') return;
+      closeDialog('restart');
+      core.Engine.deleteSave();
+    },
     connect(runtime, vendor) {
       if (core || disposed) throw new Error('Survival controller is already connected or disposed.');
       core = runtime; jquery = vendor; lastClock = clock();

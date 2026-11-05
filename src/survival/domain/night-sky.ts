@@ -47,36 +47,60 @@ export function nightSkyFrame(seconds: number, seed: number): NightSkyFrame {
     };
   });
   const drones: NightDrone[] = [];
-  const slot = Math.floor((time + 5) / 12);
-  // Starts are 9..15 seconds apart and flights last <=25s: at most three overlap.
-  for (let id = slot - 3; id <= slot + 1; id++) {
-    const start = id * 12 - 5 + (sample(key, id, 7) - .5) * 3;
-    const duration = 18 + sample(key, id, 8) * 7;
+  const slot = Math.floor((time + 8) / 64);
+  // Seeded jitter gives 40..88s between starts. Flights last 22..30s, so each
+  // visit leaves at least 10s of quiet sky; the initial flyby is retained.
+  for (let id = slot - 1; id <= slot + 1; id++) {
+    const start = id === 0 ? -6 - sample(key, id, 7) * 4 : id * 64 - 8 + (sample(key, id, 7) - .5) * 24;
+    const duration = 22 + sample(key, id, 8) * 8;
     const progress = (time - start) / duration;
     if (progress < 0 || progress > 1) continue;
-    const right = sample(key, id, 9) > .5;
-    const x0 = right ? -125 : WIDTH + 125, x3 = right ? WIDTH + 125 : -125;
-    const dx = x3 - x0;
-    const x1 = x0 + dx * (.2 + sample(key, id, 10) * .16);
-    const x2 = x0 + dx * (.64 + sample(key, id, 11) * .16);
-    const y0 = 60 + sample(key, id, 12) * 100;
-    const y3 = 55 + sample(key, id, 13) * 120;
-    const y1 = 25 + sample(key, id, 14) * 160;
-    const y2 = 30 + sample(key, id, 15) * 175;
-    const phase = sample(key, id, 16) * TAU;
-    const age = time - start;
+    const right = sample(key, id, 9) > .5, direction = right ? 1 : -1;
+    const depth = sample(key, id, 17), altitude = 28 + depth * 150;
+    let x0 = right ? -125 : WIDTH + 125, x3 = right ? WIDTH + 125 : -125;
+    let x1 = x0 + (x3 - x0) * (.2 + sample(key, id, 10) * .16);
+    let x2 = x0 + (x3 - x0) * (.64 + sample(key, id, 11) * .16);
+    let y0 = altitude + 15 + sample(key, id, 12) * 70;
+    let y3 = altitude - 10 + sample(key, id, 13) * 60;
+    let y1 = Math.max(12, altitude - 35 + sample(key, id, 14) * 90);
+    let y2 = Math.max(12, altitude - 30 + sample(key, id, 15) * 105);
+    const route = Math.floor(sample(key, id, 21) * 3);
+    if (route === 1) {
+      // Ascend out of (or descend from) open sky rather than always spanning
+      // both side edges. The whole curve is selected once for this flight.
+      x3 = 180 + sample(key, id, 22) * (WIDTH - 360);
+      x1 = x0 + (x3 - x0) * (.26 + sample(key, id, 10) * .12);
+      x2 = x3 - direction * (80 + sample(key, id, 11) * 170);
+      y3 = -60;
+      y2 = 8 + sample(key, id, 15) * 62;
+      if (sample(key, id, 23) > .5) {
+        [x0, x1, x2, x3] = [x3, x2, x1, x0];
+        [y0, y1, y2, y3] = [y3, y2, y1, y0];
+      }
+    } else if (route === 2) {
+      // A broad patrol turn returns to its entry side. Low/deeper silhouettes
+      // remain subject to the renderer's existing ruined-roof occlusion.
+      x3 = x0;
+      x1 = x0 + direction * (880 + sample(key, id, 10) * 420);
+      x2 = x0 + direction * (800 + sample(key, id, 11) * 440);
+      y3 = altitude - 20 + sample(key, id, 13) * 65;
+    }
+    const phase = sample(key, id, 16) * TAU, age = time - start;
     const x = bezier(x0, x1, x2, x3, progress);
     const y = bezier(y0, y1, y2, y3, progress) + Math.sin(age * .56 + phase) * 4;
     const vx = tangent(x0, x1, x2, x3, progress);
     const vy = tangent(y0, y1, y2, y3, progress) + Math.cos(age * .56 + phase) * 2.24 * duration;
     const alpha = smooth(progress / .065) * smooth((1 - progress) / .085);
+    const scanWidth = 26 + sample(key, id, 20) * 48;
+    const sweep = Math.sin(age * (.24 + sample(key, id, 24) * .12) + phase) * (80 + sample(key, id, 18) * 110);
     drones.push({
       id, x, y, alpha,
-      angle: clamp(Math.atan2(vy, Math.abs(vx)) * .8 + Math.sin(age * .42 + phase) * .045, -.4, .4),
-      scale: .55 + sample(key, id, 17) * .6,
-      scanX: x + Math.sin(age * .4 + phase) * (75 + sample(key, id, 18) * 85),
-      scanY: 430 + sample(key, id, 19) * 115 + Math.sin(age * .27 + phase) * 22,
-      scanWidth: 30 + sample(key, id, 20) * 42,
+      // A small slope floor avoids a sharp bank when a patrol reaches its turn.
+      angle: clamp(Math.atan2(vy, Math.max(180, Math.abs(vx))) * .8 + Math.sin(age * .42 + phase) * .045, -.4, .4),
+      scale: .55 + depth * .6,
+      scanX: clamp(x + sweep, scanWidth + 8, WIDTH - scanWidth - 8),
+      scanY: 445 + sample(key, id, 19) * 100 + Math.sin(age * .22 + phase) * 18,
+      scanWidth,
       scanAlpha: alpha * (.24 + .3 * (.5 + .5 * Math.sin(age * .53 + phase))),
     });
   }

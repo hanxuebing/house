@@ -9,6 +9,7 @@ import ts from 'typescript';
 import type { Component } from 'vue';
 import { createInitialUiState } from '../src/survival/ui/types';
 import type { ResidentAction, SurvivalActionId, SurvivalUiController, TerminalDialog } from '../src/survival/ui/types';
+import { STORY_CHAPTERS } from '../src/survival/domain/story';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -81,7 +82,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     const calls = {
       actions: [] as SurvivalActionId[], opened: [] as TerminalDialog[], closed: [] as TerminalDialog[],
       keys: [] as string[], cleared: 0, proposals: [] as string[], interactions: [] as ResidentAction[],
-      toggles: [] as boolean[],
+      toggles: [] as boolean[], resets: 0,
     };
     let requiredWorkspace = false;
     const bridge: SurvivalUiController = {
@@ -93,6 +94,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         if (kind === 'key') state.key.draft = '';
         if (kind === 'resident') { state.resident.proposal = ''; state.resident.busy = false; }
       },
+      confirmRestart() { if (state.dialog === 'restart') { calls.resets++; bridge.closeDialog('restart'); } },
       setDisplay(patch) { Object.assign(state.display, patch); },
       setKeyDraft(value) { state.key.draft = value; },
       applyKey() { calls.keys.push(state.key.draft); state.key.draft = ''; state.key.status = '本页已保存Key；只有主动交涉时才调用。'; },
@@ -124,7 +126,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     };
     const click = (id: string) => get<HTMLElement>(id).click();
 
-    await t.test('all 59 original entry points, defaults and native islands survive the layout change', async () => {
+    await t.test('gameplay entry points survive the requested removal of display settings and duplicate workspace access', async () => {
       const original = new Window();
       try {
         original.document.body.innerHTML = read('public/survival/index.html').match(/<body\b[^>]*>([\s\S]*?)<\/body>/)![1];
@@ -132,13 +134,21 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         const actualIds = Array.from(window.document.querySelectorAll('#app [id]'), node => node.id);
         assert.equal(expectedIds.length, 59);
         assert.equal(new Set(actualIds).size, actualIds.length);
-        for (const id of expectedIds) assert.ok(actualIds.includes(id), id + ' must be preserved');
+        const removedIds = new Set(['field-open-full', 'port-settings', ...Array.from(original.document.querySelectorAll('#display-dialog, #display-dialog [id]'), node => node.id)]);
+        for (const id of expectedIds.filter(id => !removedIds.has(id))) assert.ok(actualIds.includes(id), id + ' must be preserved');
+        assert.equal(window.document.getElementById('field-open-full'), null);
+        assert.equal(window.document.getElementById('port-settings'), null);
+        assert.equal(window.document.getElementById('display-dialog'), null);
+        assert.equal(window.document.querySelector('.port-credit'), null);
+        assert.ok(window.document.querySelector('.field-header .field-context'));
+        assert.ok(window.document.querySelector('.field-header #field-open-workspace'));
+        assert.equal(window.document.querySelector('.play-layout #native-workspace-body'), null);
         const text = (html: string) => html.replace(/\s+/g, '');
-        for (const id of ['survival-intro', 'display-dialog', 'key-dialog', 'resident-dialog', 'intel-dialog', 'port-status', 'thermal-instrument']) {
+        for (const id of ['survival-intro', 'key-dialog', 'resident-dialog', 'intel-dialog', 'port-status', 'thermal-instrument']) {
           assert.equal(text(get<HTMLElement>(id).textContent!), text(original.document.getElementById(id)!.textContent!));
         }
         const console = get<HTMLElement>('field-console');
-        for (const id of ['field-fire', 'field-gather', 'field-pack', 'field-build', 'field-workers', 'port-settings', 'port-key', 'terminal-menu-slot']) {
+        for (const id of ['field-fire', 'field-gather', 'field-pack', 'field-build', 'field-workers', 'port-key', 'terminal-menu-slot']) {
           assert.ok(console.contains(get<HTMLElement>(id)), id + ' belongs in the right action panel');
         }
         const readout = window.document.querySelector('.field-readout')!;
@@ -148,9 +158,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         for (const id of ['field-fire', 'field-gather', 'field-traps', 'field-pack', 'field-build', 'field-workers']) {
           assert.equal(get<HTMLButtonElement>(id).disabled, true);
         }
-        assert.equal(get<HTMLInputElement>('port-ascii').checked, true);
-        assert.equal(get<HTMLInputElement>('port-motion').checked, true);
-        assert.equal(Number(get<HTMLInputElement>('port-background').value), 0.05);
+        assert.deepEqual({ ascii: state.display.ascii, motion: state.display.motion, background: state.display.background }, { ascii: true, motion: true, background: 0.05 });
         assert.equal(get<HTMLInputElement>('port-api-key').type, 'password');
         assert.equal(get<HTMLTextAreaElement>('resident-proposal').maxLength, 240);
         assert.equal(get<HTMLElement>('port-intel').hidden, true);
@@ -160,6 +168,32 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         original.close();
       }
       await settle();
+    });
+
+    await t.test('header stories update by chapter, retain the prologue and isolate reading keys from gameplay', async () => {
+      const story = window.document.querySelector<HTMLDetailsElement>('.chapter-record')!;
+      const summary = story.querySelector('summary')!;
+      let gameplayKeys = 0;
+      const onKey = () => gameplayKeys++;
+      window.document.body.addEventListener('keydown', onKey);
+      try {
+        story.open = true;
+        state.story = { ...STORY_CHAPTERS.roads, paragraphs: ['<img src=x onerror=alert(1)>', ...STORY_CHAPTERS.roads.paragraphs] };
+        await settle();
+        assert.ok(summary.textContent?.includes(STORY_CHAPTERS.roads.title));
+        assert.equal(get<HTMLElement>('chapter-reading').querySelector('img'), null);
+        assert.match(get<HTMLElement>('chapter-reading').textContent!, /<img src=x/);
+        assert.ok(get<HTMLElement>('chapter-reading').contains(get<HTMLElement>('survival-intro')));
+        summary.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        summary.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        assert.equal(story.open, false);
+        assert.equal(gameplayKeys, 0);
+        assert.equal(window.document.activeElement, summary);
+      } finally {
+        window.document.body.removeEventListener('keydown', onKey);
+        state.story = STORY_CHAPTERS.shelter;
+        await settle();
+      }
     });
 
     await t.test('reactive terminal state updates do not overwrite renderer or native descendants', async () => {
@@ -175,13 +209,22 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       scene.append(window.document.createElement('canvas'));
       log.append(window.document.createTextNode('native notification'));
       state.caption = '灾后第9日 · 第17街区';
-      state.population = '幸存者 8 / 80'; state.wood = '1,782'; state.food = '24';
+      state.population = '幸存者 8 / 80';
+      state.supplies = [
+        { key: 'wood', label: '燃材', quantity: '1,782' },
+        { key: 'cured meat', label: '口粮', quantity: '24' },
+        { key: 'iron', label: '废铁', quantity: '80' },
+        { key: 'steel', label: '钢材', quantity: '0' },
+      ];
       state.status = '等待下一次出发'; state.thermal = { level: 4, known: true, label: '旺盛', value: '4 / 4 档', trace: '0,30 8,2' };
       parentError.value = 'integration status';
       await settle();
       assert.equal(get<HTMLElement>('camp-caption').textContent, state.caption);
       assert.equal(get<HTMLElement>('camp-count').textContent, '幸存者 8 / 80');
       assert.equal(get<HTMLElement>('field-wood').textContent, '1,782');
+      assert.equal(get<HTMLElement>('field-food').textContent, '24');
+      assert.equal(window.document.querySelector('[data-resource="iron"]')?.textContent, '废铁80');
+      assert.equal(window.document.querySelector('[data-resource="steel"]')?.textContent, '钢材0');
       assert.equal(get<HTMLElement>('thermal-level').textContent, '旺盛');
       assert.equal(get<HTMLElement>('thermal-trace').getAttribute('points'), '0,30 8,2');
       assert.equal(get<HTMLElement>('thermal-instrument').dataset.level, '4');
@@ -194,6 +237,33 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       get<HTMLElement>('native-test-control').click();
       assert.equal(nativeClicks, 1);
       parentError.value = '';
+    });
+
+    await t.test('material counters flip on quantity changes, restart for fresh values and respect reduced motion', async () => {
+      const wood = get<HTMLElement>('field-wood');
+      assert.equal(wood.dataset.flipping, 'false', 'first known quantity should appear without a loading flip');
+      state.supplies[0].quantity = '1,783'; await settle();
+      assert.equal(get<HTMLElement>('field-wood'), wood);
+      assert.equal(wood.dataset.flipping, 'true');
+      assert.equal(wood.dataset.previous, '1,782');
+      assert.equal(wood.textContent, '1,783');
+      assert.equal(wood.getAttribute('aria-label'), '1,783');
+      assert.equal(wood.firstElementChild?.getAttribute('aria-hidden'), 'true', 'the visual old/new faces must not announce duplicate quantities');
+      const flap = wood.firstElementChild;
+      state.supplies[0].quantity = '1,784'; await settle();
+      assert.equal(wood.dataset.previous, '1,783');
+      assert.equal(wood.textContent, '1,784');
+      assert.notEqual(wood.firstElementChild, flap, 'rapid changes restart with the latest quantity');
+      const ended = new window.Event('animationend', { bubbles: true });
+      Object.defineProperty(ended, 'animationName', { value: 'quantity-reveal' });
+      wood.firstElementChild!.dispatchEvent(ended); await settle();
+      assert.equal(wood.dataset.flipping, 'false');
+      state.display.reduced = true;
+      state.supplies[0].quantity = '1,785'; await settle();
+      assert.equal(wood.dataset.flipping, 'false');
+      assert.equal(wood.textContent, '1,785');
+      state.display.reduced = false; await settle();
+      assert.equal(wood.dataset.flipping, 'false', 'enabling motion alone must not flip an unchanged value');
     });
 
     await t.test('action buttons emit once and obey controller-disabled cooldown and progress', async () => {
@@ -216,21 +286,13 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.deepEqual(calls.actions, ['fire', 'build', 'workers', 'pack']);
     });
 
-    await t.test('settings and native modal close events synchronize typed state exactly once', async () => {
-      click('port-settings'); await settle();
-      const dialog = get<HTMLDialogElement>('display-dialog');
+    await t.test('native modal close events synchronize typed state exactly once', async () => {
+      bridge.openDialog('intel'); await settle();
+      const dialog = get<HTMLDialogElement>('intel-dialog');
       assert.equal(dialog.open, true);
-      const ascii = get<HTMLInputElement>('port-ascii');
-      ascii.checked = false; ascii.dispatchEvent(new window.Event('change', { bubbles: true }));
-      const motion = get<HTMLInputElement>('port-motion');
-      motion.checked = false; motion.dispatchEvent(new window.Event('change', { bubbles: true }));
-      const background = get<HTMLInputElement>('port-background');
-      background.value = '0.12'; background.dispatchEvent(new window.Event('input', { bubbles: true }));
-      await settle();
-      assert.deepEqual({ ascii: state.display.ascii, motion: state.display.motion, background: state.display.background }, { ascii: false, motion: false, background: 0.12 });
       dialog.close(); await settle();
       assert.equal(state.dialog, null);
-      assert.deepEqual(calls.closed, ['display']);
+      assert.deepEqual(calls.closed, ['intel']);
     });
 
     await t.test('Key draft and apply/clear/cancel flow use Vue state without storing credentials', async () => {
@@ -252,7 +314,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(input.value, '');
       assert.equal(window.localStorage.length, 0);
       assert.equal(window.sessionStorage.length, 0);
-      assert.deepEqual(calls.closed, ['display', 'key']);
+      assert.deepEqual(calls.closed, ['intel', 'key']);
     });
 
     await t.test('resident proposal/actions/busy state and reports render as text with working dialogs', async () => {
@@ -283,24 +345,64 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       get<HTMLDialogElement>('intel-dialog').close(); await settle();
     });
 
-    await t.test('workspace toggles are idempotent and preserve the measured native DOM island', async () => {
+    await t.test('header workspace modal closes with button, Escape or backdrop and preserves the native DOM island', async () => {
       calls.toggles.length = 0;
       const main = get<HTMLElement>('main');
-      click('field-open-full'); await settle();
-      const details = get<HTMLDetailsElement>('native-workspace');
-      assert.equal(details.open, true);
+      const launcher = get<HTMLButtonElement>('field-open-workspace');
+      launcher.focus();
+      click('field-open-workspace'); await settle();
+      const panel = get<HTMLDialogElement>('native-workspace-body');
+      assert.equal(panel.open, true);
+      assert.equal(launcher.getAttribute('aria-expanded'), 'true');
       assert.deepEqual(calls.toggles, [], 'controller-driven open must not feed back into its action');
       assert.equal(get<HTMLElement>('native-workspace-body').getAttribute('aria-hidden'), 'false');
       assert.equal(get<HTMLElement>('native-workspace-body').hasAttribute('inert'), false);
-      details.open = false; details.dispatchEvent(new window.Event('toggle')); await settle();
-      assert.deepEqual(calls.toggles, [false], 'a duplicate native toggle event must not dispatch twice');
+      click('workspace-close'); await settle();
+      assert.deepEqual(calls.toggles, [false], 'native close must not dispatch a duplicate state change');
       assert.equal(state.workspaceOpen, false);
+      assert.equal(panel.open, false);
+      assert.equal(launcher.getAttribute('aria-expanded'), 'false');
+      assert.equal(window.document.activeElement, launcher);
       assert.equal(get<HTMLElement>('main'), main);
       assert.ok(get<HTMLElement>('native-test-control'));
-      requiredWorkspace = true; state.workspaceOpen = true; await settle();
-      details.open = false; details.dispatchEvent(new window.Event('toggle')); await settle();
+      click('field-open-workspace'); await settle();
+      const cancel = new window.Event('cancel', { cancelable: true });
+      panel.dispatchEvent(cancel); await settle();
+      assert.equal(cancel.defaultPrevented, true);
+      assert.equal(state.workspaceOpen, false);
+      click('field-open-workspace'); await settle();
+      panel.dispatchEvent(new window.MouseEvent('click', { bubbles: true, clientX: -1, clientY: -1 })); await settle();
+      assert.equal(state.workspaceOpen, false);
+      requiredWorkspace = true; state.workspaceRequired = true; state.workspaceOpen = true; await settle();
+      assert.equal(get<HTMLButtonElement>('workspace-close').disabled, true);
+      panel.dispatchEvent(new window.Event('cancel', { cancelable: true })); await settle();
       assert.equal(state.workspaceOpen, true);
-      assert.equal(details.open, true, 'a rejected collapse must restore the component-owned native open property');
+      assert.equal(panel.open, true, 'a required action must not be hidden by Escape');
+      panel.close(); await settle();
+      assert.equal(panel.open, true, 'an externally closed required panel must reopen');
+      requiredWorkspace = false; state.workspaceRequired = false; state.workspaceOpen = false; await settle();
+    });
+
+    await t.test('restart keeps the original terminal confirmation style and stays independent of the workspace', async () => {
+      bridge.openDialog('restart'); await settle();
+      const dialog = get<HTMLDialogElement>('restart-dialog');
+      assert.equal(dialog.open, true);
+      assert.equal(get<HTMLElement>('restart-title').textContent, '重开？');
+      assert.equal(get<HTMLElement>('restart-question').textContent, '重开游戏？');
+      assert.equal(dialog.closest('#native-workspace'), null);
+      assert.equal(get<HTMLDialogElement>('native-workspace-body').open, false);
+      click('restart-cancel'); await settle();
+      assert.equal(dialog.open, false);
+      assert.equal(calls.resets, 0);
+      bridge.openDialog('restart'); await settle();
+      dialog.dispatchEvent(new window.Event('cancel')); await settle();
+      assert.equal(dialog.open, false);
+      assert.equal(calls.resets, 0);
+      bridge.openDialog('restart'); await settle();
+      click('restart-confirm'); await settle();
+      assert.equal(calls.resets, 1);
+      assert.equal(dialog.open, false);
+      assert.equal(state.workspaceOpen, false);
     });
 
     assert.deepEqual(networkAttempts, []);

@@ -18,14 +18,12 @@ const actionIds: QuickActionId[] = ['fire', 'gather', 'traps', 'pack'];
     <div class="field-links">
       <button id="field-build" :disabled="bridge.state.buildDisabled" @click="bridge.performAction('build')">建设</button>
       <button id="field-workers" :disabled="bridge.state.workersDisabled" @click="bridge.performAction('workers')">街区 / 分工</button>
-      <button id="field-open-workspace" @click="bridge.performAction('workspace')">完整操作台 →</button>
     </div>
     <nav class="console-tools" aria-label="终端工具">
       <p class="console-section-label">02 / 记录与设置</p>
-      <button id="field-open-full" @click="bridge.performAction('workspace')">完整操作台</button>
       <button id="port-intel" :hidden="!bridge.state.intel.visible" @click="bridge.openDialog('intel')">情报记录</button>
-      <div class="console-tool-pair"><button id="port-settings" @click="bridge.openDialog('display')">显示</button><button id="port-key" @click="bridge.openDialog('key')">Jev · 可选</button></div>
+      <button id="port-key" @click="bridge.openDialog('key')">Jev · 可选</button>
     </nav>
-    <div class="console-system"><p class="console-section-label">03 / 存档与系统</p><div id="terminal-menu-slot" v-once></div></div>
+    <div class="console-system"><p class="console-section-label">03 / 系统</p><div id="terminal-menu-slot" v-once></div></div>
   </aside>
 </template>

@@ -221,6 +221,31 @@ test('one surface group owns fire exposure while emissive fire stays outside and
  env.eventHandlers.get('shutdown')();
 });
 
+test('first-fire surface radius and emissive ink share one three-second reveal without changing native heat',()=>{
+ const doc={hidden:false,getElementById:()=>null},runtime=loadRenderer({document:doc}),{createCamp}=runtime.load('camp-scene');
+ const state={fire:0,ignition:0,builder:-1,population:0,roster:[],options:{ascii:true,motion:true,background:.05}};
+ const game=createCamp({snapshot:()=>state}),scene=new game.config.scene(),env=rendererStub({gl:true});
+ const add=env.add.container;
+ env.add.container=(...args)=>{
+  const item=add(...args);item.enableFilters=()=>item;item.filterCamera=env.cameras.main;
+  item.filters={internal:{add:value=>env.filters.push(value)}};return item;
+ };
+ Object.assign(scene,env);scene.preload();scene.create();
+ assert.ok(scene.fireField);
+ state.fire=3;state.ignition=1;scene.update(100,100);
+ assert.equal(scene.fireField.heat,.75);assert.equal(scene.fireField.reveal,0);assert.equal(scene.reference.flame.alpha,0);
+ for(let frame=1;frame<=10;frame++)scene.update(100+frame*100,100);
+ const partial=scene.fireField.reveal;assert.ok(partial>0&&partial<1);assert.ok(scene.reference.flame.alpha>0);
+ doc.hidden=true;scene.update(1200,100);assert.equal(scene.fireField.reveal,partial);
+ doc.hidden=false;
+ for(let frame=1;frame<=20;frame++)scene.update(1200+frame*100,100);
+ assert.equal(scene.fireField.reveal,1);assert.equal(state.fire,3);
+ state.fire=4;scene.update(3300,100);assert.equal(scene.fireField.reveal,1);
+ state.fire=0;scene.update(3400,100);state.fire=3;scene.update(3500,100);assert.equal(scene.fireField.reveal,1);
+ state.ignition=2;state.options.reduced=true;scene.update(3600,100);assert.equal(scene.fireField.reveal,1);
+ env.eventHandlers.get('shutdown')();
+});
+
 test('night effects share the scene clock, remain behind people, never intercept input and clean up with the plate',()=>{
  const doc={hidden:false,getElementById:()=>null};
  const runtime=loadRenderer({document:doc}),{createCamp}=runtime.load('camp-scene');

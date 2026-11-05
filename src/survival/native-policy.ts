@@ -1,7 +1,11 @@
 import type { NativeRuntime } from '@district17/survival-engine';
 
 /** Preserve the established silent/local policy and the adapted optional ending. */
-export function installNativePolicy(core: NativeRuntime, doc: Document): () => void {
+export function installNativePolicy(core: NativeRuntime, doc: Document, requestRestart: () => void): () => void {
+  const menuEngine = core.Engine as typeof core.Engine & { confirmDelete(): void };
+  const nativeConfirmDelete = menuEngine.confirmDelete;
+  // Restart is a system confirmation, not a gameplay event hosted by the workspace.
+  menuEngine.confirmDelete = requestRestart;
   const audio = core.AudioEngine as unknown as Record<string, unknown>;
   for (const name of Object.keys(audio)) if (typeof audio[name] === 'function') audio[name] = () => undefined;
   core.AudioEngine.isAudioContextRunning = () => true;
@@ -38,5 +42,5 @@ export function installNativePolicy(core: NativeRuntime, doc: Document): () => v
     }
     return Promise.resolve(result).finally(() => { for (const observer of active) { observer.disconnect(); observers.delete(observer); } });
   };
-  return () => { for (const observer of observers) observer.disconnect(); observers.clear(); };
+  return () => { menuEngine.confirmDelete = nativeConfirmDelete; for (const observer of observers) observer.disconnect(); observers.clear(); };
 }

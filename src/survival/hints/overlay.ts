@@ -59,6 +59,7 @@ export function installButtonHints({
 }: ButtonHintOptions): ButtonHintOverlay {
   const id = 'game-button-hint-' + (++sequence);
   let candidate: ManagedTarget | null = null, view: ButtonHintView | null = null, popup: HTMLElement | null = null;
+  let hovered: HTMLElement | null = null, focused: HTMLElement | null = null;
   let pending: ReturnType<typeof setTimeout> | undefined, polling: ReturnType<typeof setInterval> | undefined;
   let observer: MutationObserver | undefined, resize: ResizeObserver | undefined, disposed = false;
   const removers: Array<() => void> = [];
@@ -86,7 +87,7 @@ export function installButtonHints({
     const element = source.closest(HELP_TARGET_SELECTOR);
     return element && element instanceof win.HTMLElement ? element : null;
   };
-  const restore = (managed: ManagedTarget): void => {
+  const restoreDescription = (managed: ManagedTarget): void => {
     const target = managed.element;
     // Preserve external ARIA references added while the hint was visible.
     const current = target.getAttribute('aria-describedby');
@@ -99,6 +100,12 @@ export function installButtonHints({
       else if (managed.describedBy === '') target.setAttribute('aria-describedby', '');
       else target.removeAttribute('aria-describedby');
     }
+    managed.describedWithHint = null;
+    managed.describedBy = target.getAttribute('aria-describedby');
+  };
+  const restore = (managed: ManagedTarget): void => {
+    const target = managed.element;
+    restoreDescription(managed);
     if (!target.hasAttribute('title') && managed.title !== null) target.setAttribute('title', managed.title);
     if (target.getAttribute('data-game-hint-managed') === 'true') {
       if (managed.marker === null) target.removeAttribute('data-game-hint-managed');
@@ -111,20 +118,26 @@ export function installButtonHints({
       view?.maxWidth === next.maxWidth && view?.maxHeight === next.maxHeight) return;
     view = next; onChange(next);
   };
-  function dismiss(): void {
+  function conceal(): void {
     clearTimeout(pending); clearInterval(polling); pending = undefined; polling = undefined;
-    observer?.disconnect(); observer = undefined; resize?.disconnect(); resize = undefined;
-    const prior = candidate; candidate = null; popup = null;
-    if (prior) restore(prior);
+    resize?.disconnect(); resize = undefined; popup = null;
+    if (candidate) restoreDescription(candidate);
     if (view) { view = null; onChange(null); }
+  }
+  function dismiss(): void {
+    conceal();
+    observer?.disconnect(); observer = undefined;
+    const prior = candidate; candidate = null;
+    if (prior) restore(prior);
   }
   function refresh(): void {
     const managed = candidate;
-    if (!managed || !view || disposed) return;
+    if (!managed || disposed) return;
     if (!eligible(managed.element)) { dismiss(); return; }
     // Vue/native code may update the original title as costs change.
     const changedTitle = managed.element.getAttribute('title');
     if (changedTitle !== null) { managed.title = changedTitle; managed.element.removeAttribute('title'); }
+    if (!view) return;
     const help = readHelp(managed);
     if (!help) { dismiss(); return; }
     const portal = managed.element.closest<HTMLElement>('dialog[open]') ?? doc.body;
@@ -145,10 +158,6 @@ export function installButtonHints({
     candidate.describedWithHint = oldReferences ? oldReferences + ' ' + id : id;
     target.setAttribute('aria-describedby', candidate.describedWithHint);
     publish({ id, help, portal, ...placeButtonHint(target.getBoundingClientRect(), { width: 320, height: 96 }, viewport()) });
-    // Observe only this control; cooldown style interpolation and Phaser are ignored.
-    const targetObserver = new win.MutationObserver(() => refresh());
-    observer = targetObserver;
-    targetObserver.observe(target, { attributes: true, attributeFilter: ['disabled', 'aria-disabled', 'title', 'hidden'], childList: true, characterData: true, subtree: true });
     polling = setInterval(refresh, 200);
   }
   const begin = (target: HTMLElement | null, immediate: boolean): void => {
@@ -166,6 +175,10 @@ export function installButtonHints({
     if (!readHelp(managed)) return;
     candidate = managed;
     target.removeAttribute('title'); target.setAttribute('data-game-hint-managed', 'true');
+    // Keep native popups suppressed for this entire interaction, including the
+    // delay and the time after clicking. Only visible hints need refresh polling.
+    observer = new win.MutationObserver(() => refresh());
+    observer.observe(target, { attributes: true, attributeFilter: ['disabled', 'aria-disabled', 'title', 'hidden'], childList: true, characterData: true, subtree: true });
     if (immediate) show(); else pending = setTimeout(show, delay);
   };
   const pointer = (event: Event) => {
@@ -174,19 +187,26 @@ export function installButtonHints({
     if (!target && typeof doc.elementFromPoint === 'function') {
       target = locate(doc.elementFromPoint(mouse.clientX, mouse.clientY));
     }
+    hovered = target;
     begin(target, false);
   };
-  const leave = (event: Event) => {
-    const related = (event as PointerEvent).relatedTarget;
-    if (candidate && related instanceof win.Node && candidate.element.contains(related)) return;
+  const releaseIfOutside = () => {
+    if (candidate && (candidate.element === hovered || candidate.element === focused)) return;
     dismiss();
   };
   listen(doc, 'pointerover', pointer, true);
   listen(doc, 'pointermove', pointer, true);
-  listen(doc, 'pointerout', leave, true);
-  listen(doc, 'focusin', event => begin(locate(event.target), true), true);
-  listen(doc, 'focusout', leave, true);
-  listen(doc, 'click', () => dismiss(), true);
+  listen(doc, 'pointerout', event => {
+    hovered = locate((event as PointerEvent).relatedTarget);
+    releaseIfOutside();
+  }, true);
+  listen(doc, 'focusin', event => { focused = locate(event.target); begin(focused, true); }, true);
+  listen(doc, 'focusout', event => {
+    focused = locate((event as FocusEvent).relatedTarget);
+    // A click can disable/blur a cooling button while the pointer stays on it.
+    releaseIfOutside();
+  }, true);
+  listen(doc, 'click', () => conceal(), true);
   listen(doc, 'keydown', event => { if ((event as KeyboardEvent).key === 'Escape') dismiss(); }, true);
   listen(doc, 'scroll', () => dismiss(), true);
   listen(win, 'resize', () => refresh());

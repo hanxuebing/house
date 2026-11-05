@@ -6,6 +6,7 @@ import{campVisualState,advanceSceneClock,ambientFrame}from'../domain/scene-state
 import{ReferenceScene,type HoverCallback}from'./reference-scene';
 import{CAMP_FRAME}from'./scene-frame';
 import{installRadialFireLight,type RadialFireController}from'./radial-fire';
+import{FirstFireTransition}from'../domain/first-fire';
 import type {Resident,SceneSnapshot,CampVisualState} from '../domain/types';
 export interface CampOptions {snapshot: ()=>SceneSnapshot;onSelect?: (resident: Resident)=>void;onError?: (error: Error)=>void;onHover?: HoverCallback;parent?: string | HTMLElement}
 const P=Phaser;
@@ -27,6 +28,7 @@ export function createCamp({snapshot,onSelect=()=>{},onError=console.error,onHov
   fireHalo!: Phaser.GameObjects.Image;groundHalo!: Phaser.GameObjects.Image;wallHalo!: Phaser.GameObjects.Image;
   fire!: Phaser.GameObjects.Sprite;homes!: Phaser.GameObjects.Image[];reference!: ReferenceScene;crowd!: ShadowCrowd;
   ascii?: PhosphorController;crt?: PixelCrtController;
+  ignition=new FirstFireTransition();
 
   constructor(){super('District17Shelter');this.elapsed=0;this.lastSignature='';this.lastAmbient=-1;this.smokeAge=Infinity;this.lastHeat=0;}
   preload(): void{
@@ -132,24 +134,25 @@ export function createCamp({snapshot,onSelect=()=>{},onError=console.error,onHov
    const state=snapshot(),view=campVisualState(state),previous=this.elapsed;
    this.elapsed=advanceSceneClock(this.elapsed,delta,view.motion&&!globalThis.document?.hidden);const seconds=this.elapsed,dt=seconds-previous;
    const campVisible=view.mode==='camp';this.referenceMode=campVisible&&view.ascii&&this.reference.ready;
+   const reveal=this.ignition.update(state.ignition,campVisible?dt:0,view.heat>0,view.motion),emission=Math.sqrt(reveal);
    if(this.ascii)Object.assign(this.ascii,{...PHOSPHOR_DEFAULTS,enabled:view.ascii&&!this.referenceMode?1:0,backgroundDarkness:view.background});
    if(this.crt){this.crt.enabled=this.referenceMode?0:1;this.crt.time=seconds;this.crt.crt=.36;this.crt.softness=.1;this.crt.strength=.95;}
    this.environment.setVisible(campVisible&&!this.referenceMode);this.camp.setVisible(campVisible);this.crowd.root.setVisible(campVisible);this.dust.setVisible(campVisible&&!this.referenceMode);this.remote.setVisible(!campVisible);
    this.litWorld.setVisible(campVisible);
-   if(this.fireField){this.fireField.active=this.referenceMode;this.fireField.enabled=this.referenceMode?1:0;this.fireField.heat=view.heat;this.fireField.time=seconds;}
+   if(this.fireField){this.fireField.active=this.referenceMode;this.fireField.enabled=this.referenceMode?1:0;this.fireField.heat=view.heat;this.fireField.time=seconds;this.fireField.reveal=reveal;}
    // Canvas hosts keep a coherent dimming fallback; WebGL uses one radial field.
-   this.litWorld.setAlpha(this.referenceMode&&!this.fireField?(.07+.93*view.heat):1);
-   this.reference.update({active:this.referenceMode,heat:view.heat,background:view.background},seconds);
+   this.litWorld.setAlpha(this.referenceMode&&!this.fireField?(.07+.93*view.heat*emission):1);
+   this.reference.update({active:this.referenceMode,heat:view.heat,background:view.background,reveal},seconds);
    const element=typeof parent==='string'?globalThis.document?.getElementById(parent):parent;if(element?.dataset)element.dataset.art=this.referenceMode?'reference':'generated';
    const frame=ambientFrame(seconds);
    if(!campVisible&&(this.lastAmbient!==frame.tick||this.lastRemote!==[view.mode,view.location?.x,view.location?.y].join('|'))){this.drawRemote(state,view,seconds);this.lastRemote=[view.mode,view.location?.x,view.location?.y].join('|');}
    this.homes.forEach((home,i)=>home.setVisible(i<view.homes));
    this.generator.setVisible(view.workshop||view.industry);this.filter.setVisible(view.workshop);this.radio.setVisible(view.trading);this.supply.setVisible(view.builderLevel>=3||view.population>0);this.medical.setVisible(view.population>0);this.cot.setVisible(view.builderPresent);
    const pulse=1+Math.sin(seconds*7.3)*.035,heat=view.heat;
-   this.fire.setVisible(heat>0&&!this.referenceMode).setScale((20+heat*70)/this.fire.frame.realHeight*pulse);
+   this.fire.setVisible(heat>0&&!this.referenceMode).setAlpha(emission).setScale((20+heat*70)/this.fire.frame.realHeight*pulse);
    for(const sprite of [this.stove,this.fireHalo,this.groundHalo,this.wallHalo,this.smoke])sprite.setVisible(!this.referenceMode);
-   this.fireHalo.setAlpha(heat*(.18+heat*.16)*pulse).setDisplaySize(150+heat*104,130+heat*104);
-   this.groundHalo.setAlpha(heat*.23);this.wallHalo.setAlpha(heat*.12);
+   this.fireHalo.setAlpha(heat*(.18+heat*.16)*pulse*emission).setDisplaySize((150+heat*104)*(.1+.9*reveal),(130+heat*104)*(.1+.9*reveal));
+   this.groundHalo.setAlpha(heat*.23*emission);this.wallHalo.setAlpha(heat*.12*emission);
    if(view.motion)this.fire.anims.resume();else this.fire.anims.pause();
    if(this.lastHeat>0&&heat===0)this.smokeAge=0;else if(heat>0)this.smokeAge=Infinity;
    if(Number.isFinite(this.smokeAge)&&view.motion)this.smokeAge+=dt;

@@ -133,26 +133,27 @@ export class ReferenceScene{
   this.flare=scene.add.image(499,539,flame).setOrigin(.5,112/208).setBlendMode('ADD');this.emissionRoot.add(this.flare);
   this.embers=scene.add.graphics();this.smoke=scene.add.graphics();this.emissionRoot.add(this.embers);this.emissionRoot.add(this.smoke);
  }
- update({active=false,heat=0,background=.05}: {active?: boolean;heat?: number;background?: number}={},seconds=0): void{
+ update({active=false,heat=0,background=.05,reveal=1}: {active?: boolean;heat?: number;background?: number;reveal?: number}={},seconds=0): void{
   if(!this.ready||!this.root)return;
   this.root.setVisible(active);
   this.emissionRoot?.setVisible(active);
   this.nightSky?.update(seconds,active);
   if(this.person.input)this.person.input.enabled=active;
   const t=Number.isFinite(seconds)?Math.max(0,seconds):0,h=Math.max(0,Math.min(1,Number(heat)||0));
+  const emission=Math.sqrt(Math.max(0,Math.min(1,reveal)));
   if(this.lastHeat>0&&h===0)this.extinguishedAt=t;else if(h>0)this.extinguishedAt=null;this.lastHeat=h;
   // All animation derives from Camp.elapsed, which freezes for both settings.
   const breath=1+Math.sin(t*1.45)*.0025,pulse=1+Math.sin(t*7.3)*.018;
   this.person.setScale(breath);
-  this.flame.setVisible(h>0).setAlpha(Math.min(1,h/.75)*pulse).setScale(1+(pulse-1)*.35);
-  this.flare.setVisible(h>.75).setAlpha(Math.max(0,(h-.75)/.25)*.16*pulse).setScale(this.flame.scaleX);
+  this.flame.setVisible(h>0).setAlpha(Math.min(1,h/.75)*pulse*emission).setScale(1+(pulse-1)*.35);
+  this.flare.setVisible(h>.75).setAlpha(Math.max(0,(h-.75)/.25)*.16*pulse*emission).setScale(this.flame.scaleX);
   this.tone.clear();const delta=Math.max(0,Math.min(.18,Number(background)||0))-.05;
   if(delta<0)this.tone.fillStyle(0x00040b,-delta/.05*.45).fillRect(extendedLeft,0,extendedWidth,665);
   else if(delta>0)this.tone.fillStyle(0x4babbc,delta/.13*.1).fillRect(extendedLeft,0,extendedWidth,665);
   this.embers.clear();
   for(let i=0;i<Math.floor(h*6);i++){
    const phase=(t*(.37+i*.035)+i*.193)%1;
-   mark(this.embers,i%3===0?'+':'.',493+Math.sin(i*4+phase*7)*(8+phase*16),493-phase*76,0xffc778,(1-phase)*(.3+h*.35));
+   mark(this.embers,i%3===0?'+':'.',493+Math.sin(i*4+phase*7)*(8+phase*16),493-phase*76,0xffc778,(1-phase)*(.3+h*.35)*emission);
   }
   this.smoke.clear();const age=this.extinguishedAt===null?Infinity:t-this.extinguishedAt;
   if(age<5.5||h>0&&h<.42)for(let i=0;i<4;i++){

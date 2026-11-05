@@ -155,8 +155,58 @@ test('controller dispatches the real native Button once, with native payment/coo
     const cooldown = f.doc.querySelector<HTMLElement>('#stokeButton .cooldown')!;
     cooldown.style.width = '60%'; f.tick(120);
     assert.equal(f.controller.state.actions.fire.progress, 0.6);
-    assert.equal(f.controller.state.wood, '19');
+    assert.equal(f.controller.state.supplies.find(supply => supply.key === 'wood')?.quantity, '19');
     assert.equal(f.controller.snapshot().fire, 3, 'the controller must not own the fire simulation');
+  } finally { await f.dispose(); }
+});
+
+test('first-fire signals are retained for late renderers, never saved and never replayed by adding fuel or loading progress', async () => {
+  const f = fixture();
+  const fresh = (): NativeState => ({ game: { fire: { value: 0 }, builder: { level: -1 } }, stores: {} });
+  try {
+    assert.equal(f.controller.snapshot().ignition, 0);
+    f.core.replaceState(fresh()); f.tick();
+    f.core.State.game!.fire!.value = 3;
+    f.core.State.game!.builder!.level = 0;
+    f.tick();
+    assert.equal(f.controller.snapshot().ignition, 1);
+    f.core.State.game!.fire!.value = 4; f.tick();
+    assert.equal(f.controller.snapshot().ignition, 1);
+    f.core.State.game!.fire!.value = 0; f.tick();
+    f.core.State.game!.fire!.value = 3; f.tick();
+    assert.equal(f.controller.snapshot().ignition, 1);
+    const saved = initialState(); saved.game!.fire!.value = 0;
+    f.core.replaceState(saved); f.tick();
+    f.core.State.game!.fire!.value = 3; f.tick();
+    assert.equal(f.controller.snapshot().ignition, 1, 'a cold progressed save must not be treated as a first fire');
+    f.core.replaceState(fresh()); f.tick();
+    f.core.State.game!.fire!.value = 3; f.tick();
+    assert.equal(f.controller.snapshot().ignition, 2);
+    assert.equal(Object.hasOwn(f.core.State, 'ignition'), false);
+  } finally { await f.dispose(); }
+});
+
+test('supplies follow all saved resources, depleted stocks and save replacement', async () => {
+  const f = fixture();
+  try {
+    f.core.State.stores = { wood: 1782, 'cured meat': 24, bait: 0, iron: 15.8, 'custom material': 4 };
+    f.tick();
+    assert.deepEqual(f.controller.state.supplies, [
+      { key: 'wood', label: '燃材', quantity: '1,782' },
+      { key: 'cured meat', label: 'cured meat', quantity: '24' },
+      { key: 'bait', label: '诱饵', quantity: '0' },
+      { key: 'iron', label: 'iron', quantity: '15' },
+      { key: 'custom material', label: 'custom material', quantity: '4' },
+    ]);
+    f.core.State.stores.steel = 6;
+    f.tick();
+    assert.equal(f.controller.state.supplies.find(supply => supply.key === 'steel')?.quantity, '6');
+    assert.equal(f.core.State.stores.iron, 15.8, 'display formatting must not round the saved stock');
+    f.core.replaceState(initialState());
+    f.tick();
+    assert.equal(f.controller.state.supplies.some(supply => supply.key === 'steel'), false);
+    assert.equal(f.controller.state.supplies.some(supply => supply.key === 'custom material'), false);
+    assert.equal(f.controller.state.supplies.find(supply => supply.key === 'wood')?.quantity, '20');
   } finally { await f.dispose(); }
 });
 
@@ -216,10 +266,13 @@ test('manual workspace opening and required modules retain all native panels', a
       f.core.Engine.activeModule = module; f.tick(120);
       assert.equal(f.controller.state.workspaceOpen, true, module.name);
       assert.equal(f.controller.state.workspaceStatus, '当前行动进行中');
+      assert.equal(f.controller.state.workspaceRequired, true);
       f.controller.setWorkspaceOpen(false);
       assert.equal(f.controller.state.workspaceOpen, true, module.name + ' cannot be hidden mid-action');
     }
     f.core.Engine.activeModule = f.core.Room; f.tick();
+    assert.equal(f.controller.state.workspaceRequired, false);
+    assert.equal(f.controller.state.workspaceTitle, '建设与制作');
     f.controller.setWorkspaceOpen(false); assert.equal(f.controller.state.workspaceOpen, false);
   } finally { await f.dispose(); }
 });

@@ -104,13 +104,11 @@ const itemDescriptions: Record<string, string> = {
 function modernHelp(target: HTMLElement, context: ButtonHelpContext): ButtonHelp | null {
   const id = target.id;
   const staticHelp: Record<string, ButtonHelp> = {
-    'field-open-full': { title: '完整操作台', description: '展开建设、居民分工、背包和城市探索的完整操作台。' },
-    'field-open-workspace': { title: '展开操作台', description: '显示完整生存操作台，继续使用已经解锁的行动与地图。' },
+    'field-open-workspace': { title: '打开操作台', description: '打开操作面板，查看已解锁的建设、分工、行囊和地图。' },
     'field-build': { title: '建设与制作', description: '展开建设区域，查看当前可建造的设施、可制作物品和真实材料费用。' },
     'field-workers': { title: '街区与分工', description: '打开街区分工，调配采集员与其他工种；各岗位的原料消耗和产出显示在对应行。' },
     'field-pack': { title: '背包与出发准备', description: '打开行囊，分配口粮、工具和武器；确认装载后再点击出发。' },
     'port-intel': { title: '城市情报', description: '查看从居民处交换的路线与返营核验记录；记录不会直接揭开地图迷雾。' },
-    'port-settings': { title: '显示设置', description: '调整 ASCII、场景动态与信号底色，查看适合自己的显示效果。' },
     'port-key': { title: '可选 Jev', description: '打开智脑 Key 设置，为主动交涉启用可选模型判断；不配置也能完整游玩。' },
     'key-apply': { title: '本页启用 Key', description: '将输入的 Key 留在当前页面内存，用于之后主动发起的交涉。', details: ['不会写入游戏存档；刷新页面后需重新输入。', '模型调用会使用相应智脑账户额度；连接失败回到本地判断。'] },
     'key-clear': { title: '清除 Key', description: '清空本页启用的 Key 与输入草稿，后续交涉使用本地判断。' },

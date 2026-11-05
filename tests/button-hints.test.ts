@@ -100,14 +100,32 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
       const hintId = hint()!.id;
       assert.equal(first.getAttribute('aria-describedby'), 'existing  help'.trim() + ' ' + hintId);
       let clicked = 0;
-      first.addEventListener('click', () => clicked++);
+      first.addEventListener('click', () => {
+        clicked++; first.setAttribute('disabled', ''); first.blur();
+        // Browsers blur a button disabled by its click handler; simulate that
+        // focus transition explicitly in the layout-free DOM as well.
+        first.dispatchEvent(new window.FocusEvent('focusout', { bubbles: true, relatedTarget: doc.body }));
+      });
+      first.focus();
       const click = new window.MouseEvent('click', { bubbles: true, cancelable: true });
       first.dispatchEvent(click); await settle();
       assert.equal(clicked, 1); assert.equal(click.defaultPrevented, false);
       assert.equal(hint(), null);
-      assert.equal(first.getAttribute('title'), '燃材 1');
+      assert.equal(first.getAttribute('title'), null, 'clicking must not restore the browser tooltip under the pointer');
       assert.equal(first.getAttribute('aria-describedby'), 'existing  help');
+      assert.equal(first.getAttribute('data-game-hint-managed'), 'true', 'the original cost popup stays suppressed after clicking');
+      over(first, 'pointermove'); await wait(280); await settle();
+      assert.equal(hint(), null, 'small pointer movements after clicking must not reopen the hint');
+      const count = resolved.length;
+      first.setAttribute('title', '燃材 2'); await settle();
+      assert.equal(first.hasAttribute('title'), false, 'reactive cost updates must not leak a native tooltip after clicking');
+      assert.equal(resolved.length, count, 'dismissed popups must not poll the resolver');
+      leave(first); await settle();
+      assert.equal(first.getAttribute('title'), '燃材 2', 'leaving restores the latest original title');
       assert.equal(first.hasAttribute('data-game-hint-managed'), false);
+      first.removeAttribute('disabled');
+      first.blur();
+      first.setAttribute('title', '燃材 1');
     });
 
     await t.test('moving between children does not reset hover, quick leave cancels pending timers', async () => {
