@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { TemperatureView } from './types';
+import type { LevelReading } from './types';
 
-const props = defineProps<{ reading: TemperatureView }>();
+const props = defineProps<{ reading: LevelReading }>();
 const ticks = [43, 96, 149, 202, 255];
 const marker = computed(() => props.reading.level === null ? null : ticks[props.reading.level]);
 </script>
@@ -10,7 +10,7 @@ const marker = computed(() => props.reading.level === null ? null : ticks[props.
 <template>
   <section id="room-thermometer" class="room-thermometer" aria-label="值班室温度计" :data-level="reading.level">
     <header class="thermometer-header">
-      <span>室温 <span class="thermometer-caption">/ ROOM TEMP</span></span>
+      <span>温度 <span class="thermometer-caption">/ ROOM TEMP</span></span>
       <span class="thermometer-caption" aria-hidden="true">TH–01</span>
     </header>
     <output class="thermometer-reading" aria-live="polite">

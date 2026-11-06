@@ -157,6 +157,8 @@ function eventHelp(target: HTMLElement, context: ButtonHelpContext, label: strin
   return { title: label || '事件选择', description: `在“${eventTitle}”中选择“${label || target.id || '继续'}”，沿当前分支推进。`, details: ['若列有费用，物资足够时才会结算；后续以事件中的实际结果为准。'] };
 }
 
+const temperatureHelp = '正常速度下每30秒结算一次温度。火力比温度高时，每次升1档。';
+
 function nativeHelp(target: HTMLElement, context: ButtonHelpContext, label: string): ButtonHelp | null {
   const native = context.native, id = target.id;
   // A nested drop-menu option belongs to its own action, not its enclosing loot button.
@@ -164,15 +166,15 @@ function nativeHelp(target: HTMLElement, context: ButtonHelpContext, label: stri
   if (target.closest('#dropMenu') && id.startsWith('drop_')) return { title: label || '丢弃物资', description: '把这里标示的物资和数量从本次行囊丢掉，为新的拾取物腾出空间。' };
   const row = rowHelp(target, context);
   if (row) return row;
-  if (id === 'lightButton' || id === 'field-fire' && !(Number(native?.State.game?.fire?.value) > 0 || context.ui?.actions.fire.label === '添柴')) return { title: '点燃炉子', description: '把熄灭的炉火点到3档，随后室温会逐步回暖。', details: ['尚未建立废木材库存时使用屋内余材；库存建立后点火需要5份废木材。', '温暖有助于初来者恢复；建设与制作也需要足够室温。'] };
+  if (id === 'lightButton' || id === 'field-fire' && !(Number(native?.State.game?.fire?.value) > 0 || context.ui?.actions.fire.label === '添柴')) return { title: '点燃炉子', description: '把熄灭的炉火点到3档。', details: ['尚未建立废木材库存时使用屋内余材；库存建立后点火需要5份废木材。', temperatureHelp, '温暖有助于初来者恢复；建设与制作也需要足够温度。'] };
   if (id === 'stokeButton' || id === 'field-fire') {
     const initialFuel = !!native && numeric(native.State.stores?.wood) === undefined;
     return { title: '给炉子添柴', description: initialFuel
-      ? '当前使用屋内余材添柴，把火力提高1档，最多4档，并延后下一次火力衰退。'
-      : '库存建立后消耗1份废木材，把火力提高1档，最多4档，并延后下一次火力衰退。',
-    details: [Number(native?.State.game?.fire?.value) >= 4
-      ? initialFuel ? '当前已达4档：使用屋内余材延缓降温，不会再升档。' : '当前已达4档：仍会消耗1份废木材，作用是延缓降温，不会再升档。'
-      : '室温会逐步跟随火力变化；添柴不会立即把室温升到最高。'] };
+      ? '当前使用屋内余材添柴，立即把火力提高1档，最多4档，并重置火力衰退的倒计时。'
+      : '库存建立后消耗1份废木材，立即把火力提高1档，最多4档，并重置火力衰退的倒计时。',
+    details: Number(native?.State.game?.fire?.value) >= 4
+      ? [initialFuel ? '当前已达4档：使用屋内余材重置火力衰退的倒计时。' : '当前已达4档：仍会消耗1份废木材，重置火力衰退的倒计时。', temperatureHelp]
+      : [temperatureHelp] };
   }
   if (id === 'gatherButton' || id === 'field-gather') return { title: '搜集旧区物资', description: '手动到附近搜集废木材，收获立即进入营地库存；再次搜集需要等待按钮冷却。', details: ['已有搬运车时，单次手动搜集量会提高。'] };
   if (id === 'trapsButton' || id === 'field-traps') return { title: '检查感应陷阱', description: '检查已布置陷阱的随机收获，物资进入营地库存；已有诱饵时会使用部分诱饵增加收获机会。' };
@@ -274,7 +276,7 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
       }
       if (!cooling && !shortage.length && details.length === reasonsBefore) details.push('当前暂不可用；可能仍需满足此行动的解锁、数量或场景条件。');
     }
-    if (real.matches('[buildThing]') && !real.closest('#buyBtns') && numeric(context.native?.State.game?.temperature?.value) !== undefined && Number(context.native?.State.game?.temperature?.value) <= 1) details.push('室温仍在寒冷档或更低，先让屋内暖到温和档，才能建设与制作。');
+    if (real.matches('[buildThing]') && !real.closest('#buyBtns') && numeric(context.native?.State.game?.temperature?.value) !== undefined && Number(context.native?.State.game?.temperature?.value) <= 1) details.push('温度仍在寒冷档或更低，先让屋内暖到温和档，才能建设与制作。');
     return { ...help, details: [...new Set(details.map(clean).filter(Boolean))] };
   };
 }

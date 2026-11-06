@@ -22,7 +22,7 @@ export interface DisplaySettings {
   reduced: boolean;
 }
 
-export interface TemperatureView {
+export interface LevelReading {
   level: number | null;
   label: string;
 }
@@ -43,7 +43,8 @@ export interface SurvivalUiState {
   workspaceRequired: boolean;
   workspaceTitle: string;
   workspaceStatus: string;
-  temperature: TemperatureView;
+  temperature: LevelReading;
+  fire: LevelReading;
   display: DisplaySettings;
   /** Key draft is page-memory UI state, never part of the game save. */
   key: { draft: string; status: string };
@@ -98,6 +99,7 @@ export function createInitialUiState(): SurvivalUiState {
     buildDisabled: true, workersDisabled: true,
     workspaceOpen: false, eventActive: false, workspaceRequired: false, workspaceTitle: '建设与制作', workspaceStatus: '点击展开',
     temperature: { level: null, label: '等待读数' },
+    fire: { level: null, label: '等待读数' },
     display: { ascii: true, motion: true, background: 0.05, reduced: false },
     key: { draft: '', status: '当前使用本地回应。' },
     resident: { title: '路过的人', description: '', memory: '', proposal: '', result: '', busy: false },

@@ -10,6 +10,7 @@ import { actionView, controlNode, dispatchNative, hasLocation, nativeAway, nativ
 import { storyChapter } from './domain/story';
 
 const TEMPERATURE_LABELS = ['freezing', 'cold', 'mild', 'warm', 'hot'] as const;
+const FIRE_LABELS = ['dead', 'smoldering', 'flickering', 'burning', 'roaring'] as const;
 
 export interface SurvivalController extends SurvivalUiController {
   connect(core: NativeRuntime, jquery: JQueryStatic): void;
@@ -168,6 +169,11 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     const level = value !== undefined && TEMPERATURE_LABELS[value] ? value : null;
     if (state.temperature.level !== level) {
       state.temperature = { level, label: level === null ? '等待读数' : core.translate(TEMPERATURE_LABELS[level]) };
+    }
+    const fire = core.State.game?.fire?.value;
+    const fireLevel = fire !== undefined && FIRE_LABELS[fire] ? fire : null;
+    if (state.fire.level !== fireLevel) {
+      state.fire = { level: fireLevel, label: fireLevel === null ? '等待读数' : core.translate(FIRE_LABELS[fireLevel]) };
     }
   }
 
