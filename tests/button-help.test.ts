@@ -71,7 +71,7 @@ test('fire hints match real native 3/4 levels and still-paid stoking at the cap'
     game.native.replaceState({ game: { fire: { value: 0 }, builder: { level: 4 } }, stores: {} });
     const initial = words(game.resolve(target));
     assert.match(initial, /点到3档/);
-    assert.match(initial, /屋内余材/);
+    assert.match(initial, /炉旁备用柴/);
     assert.doesNotMatch(initial, /物资不足/);
   } finally { await game.close(); }
 });
@@ -92,7 +92,7 @@ test('four-level initial fire uses household fuel and followup time means active
   try {
     const target = game.element('<button id="stokeButton">添柴<div class="tooltip"><div class="row_key">废木材</div><div class="row_val">1</div></div></button>');
     const description = words(game.resolve(target));
-    assert.match(description, /当前已达4档：使用屋内余材/);
+    assert.match(description, /当前已达4档，使用炉旁备用柴/);
     assert.doesNotMatch(description, /仍会消耗1|费用：|物资不足/);
     game.native.Room.stokeFire();
     assert.equal(game.native.State.game?.fire?.value, 4);

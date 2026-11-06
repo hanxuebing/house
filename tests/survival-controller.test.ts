@@ -215,6 +215,32 @@ test('supplies follow all saved resources, depleted stocks and save replacement'
   } finally { await f.dispose(); }
 });
 
+test('startup readout distinguishes starter fuel from a depleted wood inventory', async () => {
+  const f = fixture();
+  try {
+    const stores = f.core.State.stores!;
+    delete stores.wood;
+    f.tick();
+    const ui = f.controller.state;
+    assert.equal(ui.supplies.find(supply => supply.key === 'wood')?.quantity, '0');
+    assert.equal(ui.actions.fire.state, '炉旁备用柴');
+    assert.equal(ui.actions.fire.disabled, false);
+    assert.match(ui.status, /点火和添柴使用炉旁备用柴/);
+    assert.equal(Object.hasOwn(stores, 'wood'), false);
+
+    stores.wood = 0;
+    f.tick();
+    assert.equal(ui.actions.fire.disabled, true);
+    assert.equal(ui.actions.fire.state, '物资不足');
+    assert.doesNotMatch(ui.status, /炉旁备用柴/);
+
+    stores.wood = 4;
+    f.tick();
+    assert.equal(ui.supplies.find(supply => supply.key === 'wood')?.quantity, '4');
+    assert.equal(ui.actions.fire.state, '废木材 1');
+  } finally { await f.dispose(); }
+});
+
 test('dispatch rechecks cost and event/away guards after native travel', async () => {
   const f = fixture();
   try {

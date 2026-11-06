@@ -6,7 +6,7 @@ import { districtState, advanceDistrict, activeDay, prepareInteraction, localRea
   decisionPayload, memorySummary, reportText } from './domain/interactions';
 import { requestReaction } from './domain/decision-client';
 import type { Resident, InteractionAction, NativeModuleName, SceneSnapshot } from './domain/types';
-import { actionView, controlNode, dispatchNative, hasLocation, nativeAway, nativeRequired } from './native-controls';
+import { actionView, controlNode, dispatchNative, hasLocation, nativeAway, nativeRequired, usesStarterFuel } from './native-controls';
 import { storyChapter } from './domain/story';
 
 const TEMPERATURE_LABELS = ['freezing', 'cold', 'mild', 'warm', 'hot'] as const;
@@ -115,7 +115,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     state.story = storyChapter(core.State, moduleName());
     const stores = core.State.stores || {}, number = (key: string) => Number.isFinite(Number(stores[key])) ? Math.max(0, Math.floor(Number(stores[key]))).toLocaleString('zh-CN') : '—';
     state.supplies = [...new Set(['wood', 'cured meat', ...Object.keys(stores)])].map(key => ({
-      key, label: core!.translate(key), quantity: Object.hasOwn(stores, key) ? number(key) : '—',
+      key, label: core!.translate(key), quantity: Object.hasOwn(stores, key) ? number(key) : key === 'wood' ? '0' : '—',
     }));
   }
 
@@ -143,6 +143,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     state.status = view.module === 'world' ? '方向键 / WASD探索城市。每一步消耗补给，平安回来才保存新发现。'
       : view.module === 'path' ? '准备口粮、饮水、背包和装备。再想想，这一趟最想带回什么。'
       : view.module === 'space' ? '地面缩成一片灰色。最后一段路，靠你自己飞过去。'
+      : usesStarterFuel(core) ? '开局点火和添柴使用炉旁备用柴。开放搜集后，炉火改用营地库存里的废木材。'
       : roster.length ? '安排生产，修好能用的东西。你可以与灯下的人交涉，交换真实路线，再带着见闻回来。'
       : '先让火活下去，再捡一点废木材。陌生人会沿着灯光找来。';
     if (selected && !roster.some(resident => resident.id === selected?.id)) closeDialog('resident');

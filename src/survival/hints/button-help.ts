@@ -1,4 +1,5 @@
 import type { NativeRuntime } from '@district17/survival-engine';
+import { usesStarterFuel } from '../native-controls';
 import type { ButtonHelp, ButtonHelpContext, ButtonHelpResolver } from './types';
 
 const clean = (value: string | null | undefined): string => (value ?? '').replace(/\s+/g, ' ').trim();
@@ -166,14 +167,14 @@ function nativeHelp(target: HTMLElement, context: ButtonHelpContext, label: stri
   if (target.closest('#dropMenu') && id.startsWith('drop_')) return { title: label || '丢弃物资', description: '把这里标示的物资和数量从本次行囊丢掉，为新的拾取物腾出空间。' };
   const row = rowHelp(target, context);
   if (row) return row;
-  if (id === 'lightButton' || id === 'field-fire' && !(Number(native?.State.game?.fire?.value) > 0 || context.ui?.actions.fire.label === '添柴')) return { title: '点燃炉子', description: '把熄灭的炉火点到3档。', details: ['尚未建立废木材库存时使用屋内余材；库存建立后点火需要5份废木材。', temperatureHelp, '温暖有助于初来者恢复；建设与制作也需要足够温度。'] };
+  if (id === 'lightButton' || id === 'field-fire' && !(Number(native?.State.game?.fire?.value) > 0 || context.ui?.actions.fire.label === '添柴')) return { title: '点燃炉子', description: '把熄灭的炉火点到3档。', details: ['开局使用炉旁备用柴。库存建立后，点火需要5份废木材。', temperatureHelp, '温暖有助于初来者恢复，建设与制作也需要足够温度。'] };
   if (id === 'stokeButton' || id === 'field-fire') {
-    const initialFuel = !!native && numeric(native.State.stores?.wood) === undefined;
+    const initialFuel = !!native && usesStarterFuel(native);
     return { title: '给炉子添柴', description: initialFuel
-      ? '当前使用屋内余材添柴，立即把火力提高1档，最多4档，并重置火力衰退的倒计时。'
+      ? '当前使用炉旁备用柴，立即把火力提高1档，最多4档，并重置火力衰退的倒计时。'
       : '库存建立后消耗1份废木材，立即把火力提高1档，最多4档，并重置火力衰退的倒计时。',
     details: Number(native?.State.game?.fire?.value) >= 4
-      ? [initialFuel ? '当前已达4档：使用屋内余材重置火力衰退的倒计时。' : '当前已达4档：仍会消耗1份废木材，重置火力衰退的倒计时。', temperatureHelp]
+      ? [initialFuel ? '当前已达4档，使用炉旁备用柴重置火力衰退的倒计时。' : '当前已达4档：仍会消耗1份废木材，重置火力衰退的倒计时。', temperatureHelp]
       : [temperatureHelp] };
   }
   if (id === 'gatherButton' || id === 'field-gather') return { title: '搜集旧区物资', description: '手动到附近搜集废木材，收获立即进入营地库存；再次搜集需要等待按钮冷却。', details: ['已有搬运车时，单次手动搜集量会提高。'] };
@@ -239,7 +240,7 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
     const details = [...(help.details ?? [])];
     const preservedTitle = clean(originalTitle ?? target.getAttribute('title'));
     const isFire = ['lightButton', 'stokeButton', 'field-fire'].includes(target.id);
-    const initialFire = isFire && !!context.native && numeric(context.native.State.stores?.wood) === undefined;
+    const initialFire = isFire && !!context.native && usesStarterFuel(context.native);
     const costs = initialFire ? [] : costsOf(real, context.native);
     const costCaption = costs.map(cost => `${cost.label} ${cost.amount}`).join('；');
     const comparableCost = (value: string) => value.replace(/^费用\s*[:：]?\s*/, '').replace(/[\s/；;、，,:：]+/g, '').replace(/[。.]$/, '');

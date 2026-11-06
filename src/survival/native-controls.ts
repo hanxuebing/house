@@ -21,6 +21,10 @@ export function fireControlId(core: NativeRuntime): string {
   return Number(core.State.game?.fire?.value) > 0 ? 'stokeButton' : 'lightButton';
 }
 
+export function usesStarterFuel(core: NativeRuntime): boolean {
+  return core.$SM.get('stores.wood') === undefined;
+}
+
 export function controlNode(doc: Document, id: QuickActionId, core: NativeRuntime): HTMLElement | null {
   return doc.getElementById(id === 'fire' ? fireControlId(core) : id === 'gather' ? 'gatherButton' : 'trapsButton');
 }
@@ -47,8 +51,8 @@ export function actionView(node: HTMLElement | null, core: NativeRuntime, jquery
 export function nativeCosts(node: HTMLElement | null, core: NativeRuntime): { label: string; shortage: boolean } {
   if (!node) return { label: '', shortage: false };
   const stores = core.State.stores || {};
-  if (['lightButton', 'stokeButton'].includes(node.id) && !Number.isFinite(Number(stores.wood))) {
-    return { label: '屋内余材', shortage: false };
+  if (['lightButton', 'stokeButton'].includes(node.id) && usesStarterFuel(core)) {
+    return { label: '炉旁备用柴', shortage: false };
   }
   const labels = [...node.querySelectorAll<HTMLElement>('.tooltip .row_key')];
   const values = [...node.querySelectorAll<HTMLElement>('.tooltip .row_val')];
