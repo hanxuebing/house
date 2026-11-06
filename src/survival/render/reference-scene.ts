@@ -3,7 +3,7 @@ import {GLYPHS} from '../domain/phosphor-glyphs';
 import {CAMP_FRAME} from './scene-frame';
 import {NightSky} from './night-sky';
 import {cleanFlamePixels} from '../domain/fire-light';
-import {cleanReferencePersonPixels} from '../domain/character-matte';
+import {cleanReferencePersonPixels,referencePersonMask} from '../domain/character-matte';
 import {blendSurfaceRepair} from '../domain/surface-repair';
 export type HoverCallback = (text: string) => void;
 export const defaultHover: HoverCallback = text => {const label=globalThis.document?.getElementById('resident-hover');if(label)label.textContent=text;};
@@ -22,6 +22,8 @@ export const REFERENCE_REPAIR=Object.freeze({key:'study-live-base-repair',file:'
 const extendedWidth=CAMP_FRAME.width/REFERENCE_SCALE;
 const extendedLeft=(967-extendedWidth)/2;
 const glyphs=new Map(GLYPHS);
+const personLayer=REFERENCE_LAYERS.person;
+const personMask=referencePersonMask(personLayer.width,personLayer.height);
 function backgroundTexture(scene:Phaser.Scene):string {
  const original=REFERENCE_LAYERS.base.key,key='study-live-base-feathered';
  if(scene.textures.exists(key))return key;
@@ -31,11 +33,22 @@ function backgroundTexture(scene:Phaser.Scene):string {
  try{
   const base=scene.textures.get(original).getSourceImage() as HTMLImageElement|HTMLCanvasElement;
   const repair=scene.textures.get(REFERENCE_REPAIR.key).getSourceImage() as HTMLImageElement|HTMLCanvasElement;
+  const person=scene.textures.get(personLayer.key).getSourceImage() as HTMLImageElement|HTMLCanvasElement;
   texture.context.imageSmoothingEnabled=false;
   texture.context.drawImage(base,0,0);const pixels=texture.context.getImageData(0,0,967,665);
   texture.context.clearRect(0,0,967,665);texture.context.drawImage(repair,0,0,967,665);
   const patch=texture.context.getImageData(0,0,967,665);
   blendSurfaceRepair(pixels.data,patch.data,967,665,REFERENCE_REPAIR);
+  // Restore the original street from the crop, using repaired pixels only
+  // under the figure. The rectangle's edges then match the original scene.
+  const {x,y,width,height}=personLayer;
+  texture.context.clearRect(0,0,width,height);
+  texture.context.drawImage(person,0,0);
+  const crop=texture.context.getImageData(0,0,width,height).data;
+  for(let row=0;row<height;row++)for(let col=0;col<width;col++){
+   const local=row*width+col,offset=((y+row)*967+x+col)*4,coverage=personMask[local]!/255;
+   for(let c=0;c<4;c++)pixels.data[offset+c]=Math.round(crop[local*4+c]!*(1-coverage)+patch.data[offset+c]!*coverage);
+  }
   texture.context.putImageData(pixels,0,0);texture.refresh();return key;
  }catch{scene.textures.remove(key);return original;}
 }
@@ -53,6 +66,7 @@ function personTexture(scene:Phaser.Scene):string {
   texture.context.clearRect(0,0,108,232);texture.context.drawImage(person,0,0);
   const pixels=texture.context.getImageData(0,0,108,232);
   cleanReferencePersonPixels(pixels.data,background.data,108,232);
+  for(let i=0;i<personMask.length;i++)pixels.data[i*4+3]=Math.round(pixels.data[i*4+3]!*personMask[i]!/255);
   texture.context.putImageData(pixels,0,0);texture.refresh();return key;
  }catch{
   scene.textures.remove(key);return original;

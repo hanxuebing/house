@@ -80,7 +80,7 @@ test('typed scene retains approved plate colors, responsive fit, native selectio
  environment.eventHandlers.get('shutdown')();assert.equal(scene.crowd.records.size,0);assert.equal(reference.root,null);
 });
 
-test('reference character renderer uploads transparent background corners and keeps its original hit target',()=>{
+test('reference renderer restores the character crop in the plate and keeps the transparent sprite interactive',()=>{
  const runtime=loadRenderer(),{createCamp}=runtime.load('camp-scene');
  const state={fire:2,builder:4,population:0,roster:[],options:{ascii:true,motion:false}},game=createCamp({snapshot:()=>state});
  const scene=new game.config.scene(),env=rendererStub(),rendered=new Map();
@@ -92,15 +92,35 @@ test('reference character renderer uploads transparent background corners and ke
    clearRect(){current=undefined;},
    drawImage(source){
     current=new Uint8ClampedArray(width*height*4);
-    for(let i=0;i<current.length;i+=4)current.set(source.key==='study-live-person'?[8,15,21,255]:[9,15,20,255],i);
-    if(source.key==='study-live-person')current.set([170,228,241,255],(100*width+50)*4);
+    const repair=source.key==='study-live-base-repair';
+    for(let i=0;i<current.length;i+=4)current.set(repair?[15,24,32,255]:source.key==='study-live-person'?[8,15,21,255]:[9,15,20,255],i);
+    if(source.key==='study-live-base'&&width===967){
+     for(let y=400;y<632;y++)for(let x=324;x<432;x++)current.set([5,9,13,255],(y*width+x)*4);
+    }
+    if(source.key==='study-live-person'){
+     current.set([170,228,241,255],(100*width+50)*4);
+     current.set([121,199,219,255],(208*width+12)*4);
+    }
    },
-   getImageData(){return{data:new Uint8ClampedArray(current)};},
+   getImageData(x,y,w,h){
+    const data=new Uint8ClampedArray(w*h*4);
+    for(let row=0;row<h;row++)data.set(current.subarray(((y+row)*width+x)*4,((y+row)*width+x+w)*4),row*w*4);
+    return {data};
+   },
    putImageData(pixels){rendered.set(key,pixels.data);},
   });return texture;
  };
  Object.assign(scene,env);scene.preload();scene.create();
  const r=scene.reference,pixels=rendered.get(r.person.texture.key);
+ const plate=rendered.get(r.base.texture.key);
+ const pixelAt=(x,y)=>[...plate.slice((y*967+x)*4,(y*967+x)*4+4)];
+ for(const [x,y] of [[324,400],[431,400],[324,631],[431,631]]){
+  assert.deepEqual(pixelAt(x,y),[8,15,21,255],`the crop edge must use the original scenery at ${x},${y}`);
+ }
+ assert.deepEqual(pixelAt(377,520),[15,24,32,255],'the background underneath the figure is repaired');
+ assert.deepEqual(pixelAt(336,608),[121,199,219,255],'ground ink remains fixed in the plate');
+ assert.equal(pixels[(208*108+12)*4+3],0,'ground ink cannot move with the player or show a lit seam');
+ assert.deepEqual(pixelAt(270,520),[9,15,20,255],'surrounding original artwork stays intact');
  assert.ok(pixels,'the sprite actually consumes the cleaned upload');assert.equal(pixels[3],0);
  assert.deepEqual([...pixels.slice((100*108+50)*4,(100*108+50)*4+4)],[170,228,241,255]);
  assert.equal(r.person.x,378);assert.equal(r.person.y,632);assert.equal(r.person.originX,.5);assert.equal(r.person.originY,1);

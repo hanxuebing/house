@@ -95,12 +95,12 @@
       "ghostRepair": "public/survival/assets/study-live-v1/base-clean-v1.png",
       "repairReceipt": "public/survival/assets/study-live-v1/base-clean-v1.json",
       "repairArea": { "x": 418, "y": 400, "width": 140, "height": 238 },
-      "repairBlend": "one precomposed source image with smooth elliptical feather into the untouched surroundings; no four-fragment/hard rectangular assembly",
+      "repairBlend": "one precomposed surface; elliptical stove repair and a feathered character outline over the original street pixels",
       "flameMatte": "one-time canvas prerender removes non-emissive dark pixels; source RGB and source PNG remain unchanged",
       "originalPixelsOutsideRepair": "preserved"
     },
     "characterMatte": {
-      "reference": "runtime background subtraction against the matching source-base region; original frame geometry and surviving glyph RGB preserved",
+      "reference": "runtime background subtraction bounded by a feathered character outline; ground stays on the plate, and original frame geometry and surviving glyph RGB are preserved",
       "crowd": "runtime removal of dark low-alpha atlas fringes; trim/source-size/pivot/animation/frame names preserved; cleaned alias replaces raw GPU texture",
       "sourceFiles": "unchanged"
     }
