@@ -5,6 +5,7 @@ import SceneViewport from '../survival/ui/SceneViewport.vue';
 import TerminalPanel from '../survival/ui/TerminalPanel.vue';
 import FieldReadout from '../survival/ui/FieldReadout.vue';
 import NativeWorkspace from '../survival/ui/NativeWorkspace.vue';
+import NativeEventDialog from '../survival/ui/NativeEventDialog.vue';
 import KeyDialog from '../survival/ui/KeyDialog.vue';
 import ResidentDialog from '../survival/ui/ResidentDialog.vue';
 import IntelDialog from '../survival/ui/IntelDialog.vue';
@@ -35,6 +36,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', fitViewport));
     <NativeWorkspace :bridge="bridge" />
     <p v-show="bridge.state.error" id="port-error" role="status">{{ bridge.state.error }}</p>
   </main>
+  <NativeEventDialog :active="bridge.state.eventActive" />
   <KeyDialog :bridge="bridge" />
   <ResidentDialog :bridge="bridge" />
   <IntelDialog :bridge="bridge" />

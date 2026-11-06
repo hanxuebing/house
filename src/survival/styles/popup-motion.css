@@ -1,0 +1,53 @@
+/* Keep a closing dialog in the top layer until its visual transition ends. */
+#survival-terminal dialog {
+  --popup-duration: 165ms;
+  opacity: 0;
+  translate: 0 5px;
+  transition: opacity var(--popup-duration) ease, translate var(--popup-duration) ease,
+    visibility var(--popup-visibility-duration, var(--popup-duration)), display var(--popup-duration) allow-discrete,
+    overlay var(--popup-duration) allow-discrete;
+}
+#survival-terminal dialog[open] {
+  --popup-duration: 185ms;
+  --popup-visibility-duration: 0ms;
+  opacity: 1;
+  translate: 0 0;
+}
+@starting-style {
+  #survival-terminal dialog[open] { opacity: 0; translate: 0 5px; }
+}
+
+/* The independent event shows the scene immediately, including the material readout. */
+#survival-terminal .native-workspace-body[data-event-active="true"] { transition: none; }
+#survival-terminal dialog::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+#survival-terminal :is(dialog, .eventPanel, .scene-card, .legacy-card, .study-console,
+  .chapter-reading, .tooltip, .game-button-hint) { box-shadow: none !important; }
+#port-scene::after { box-shadow: none; }
+
+#survival-terminal #native-event-dialog { width: min(480px, calc(100vw - 28px)); }
+#native-event-dialog .eventPanel { display: flow-root; padding: 15px 17px !important; }
+#native-event-dialog .eventTitle { margin-bottom: 9px; padding-bottom: 7px; font-size: 17px; }
+#native-event-dialog #description:not(:has(.fighter)) { min-height: 0; }
+#native-event-dialog #description > p { margin: 0 0 8px; }
+
+.chapter-record::details-content {
+  opacity: 0;
+  transition: opacity 160ms ease, content-visibility 160ms allow-discrete;
+}
+.chapter-record[open]::details-content { opacity: 1; }
+.chapter-reading {
+  top: calc(100% + 10px);
+  width: min(100%, 620px);
+  max-height: 520px;
+  padding: 18px 22px;
+}
+.chapter-reading h2 { margin-bottom: 12px; font-size: 19px; }
+.game-stage .chapter-prose p { margin-bottom: 8px; line-height: 1.85; }
+
+@media (prefers-reduced-motion: reduce) {
+  #survival-terminal dialog, .chapter-record::details-content { transition: none; translate: none; }
+  #native-event-dialog .eventPanel { opacity: 1 !important; }
+}

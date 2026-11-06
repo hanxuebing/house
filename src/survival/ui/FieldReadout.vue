@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import ThermalInstrument from './ThermalInstrument.vue';
+import RoomThermometer from './RoomThermometer.vue';
 import QuantityCounter from './QuantityCounter.vue';
 import type { SurvivalUiController } from './types';
 defineProps<{ bridge: SurvivalUiController }>();
@@ -7,8 +7,7 @@ defineProps<{ bridge: SurvivalUiController }>();
 
 <template>
   <section class="field-readout" aria-label="街区状态与记录">
-    <figure class="field-portrait"><canvas id="field-portrait" v-once width="160" height="184" aria-label="幸存者扫描轮廓"></canvas><figcaption>SUBJECT 01 / LOCAL</figcaption></figure>
-    <ThermalInstrument :reading="bridge.state.thermal" />
+    <RoomThermometer :reading="bridge.state.temperature" />
     <div class="readout-supplies">
       <div class="field-stocks tabular-nums" tabindex="0" role="region" aria-label="营地全部物资，可滚动查看">
         <div v-for="supply in bridge.state.supplies" :key="supply.key" :data-resource="supply.key">

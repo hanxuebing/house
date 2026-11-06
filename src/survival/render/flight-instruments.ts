@@ -219,13 +219,13 @@ export function drawFlightInstruments(ctx: CanvasRenderingContext2D, frame: Flig
     line(ctx, x + size + 3, ty, x + size + span + 3, ty, i % 7 === 0 ? amberLow : dim);
   }
 
-  label(ctx, 'DISTRICT 17', 20, 28, 23, amber);
+  label(ctx, '14号线高+园站', 20, 28, 23, amber);
   label(ctx, '//  ASCENT TELEMETRY', 212, 27, 15, teal);
   label(ctx, '飞行仪表', 1125, 27, 14, amber, 'right');
   drawVehicle(ctx, frame, hullColor);
   drawTelemetry(ctx, frame, time, hullColor);
 
-  label(ctx, 'D17 / FLIGHT CONTROL', 22, 631, 11, teal);
+  label(ctx, 'L14 / FLIGHT CONTROL', 22, 631, 11, teal);
   label(ctx, '原生飞行遥测', 573, 631, 11, dim, 'center');
   label(ctx, 'ASCENT / 700 × 700', 1124, 631, 11, teal, 'right');
 

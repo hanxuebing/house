@@ -22,12 +22,9 @@ export interface DisplaySettings {
   reduced: boolean;
 }
 
-export interface ThermalView {
-  level: number;
-  known: boolean;
+export interface TemperatureView {
+  level: number | null;
   label: string;
-  value: string;
-  trace: string;
 }
 
 export interface SurvivalUiState {
@@ -42,10 +39,11 @@ export interface SurvivalUiState {
   buildDisabled: boolean;
   workersDisabled: boolean;
   workspaceOpen: boolean;
+  eventActive: boolean;
   workspaceRequired: boolean;
   workspaceTitle: string;
   workspaceStatus: string;
-  thermal: ThermalView;
+  temperature: TemperatureView;
   display: DisplaySettings;
   /** Key draft is page-memory UI state, never part of the game save. */
   key: { draft: string; status: string };
@@ -88,18 +86,18 @@ const action = (label: string, state = '未解锁'): ActionView => ({
 /** Original pre-initialization defaults, shared by the controller and UI tests. */
 export function createInitialUiState(): SurvivalUiState {
   return {
-    caption: '第17街区 / 灾后记录', population: '居民 0',
+    caption: '14号线高+园站 / 灾后记录', population: '居民 0',
     status: '值班室里还有一座炉子。先试着点火。', error: '',
     mode: 'SIGNAL / SHELTER',
     story: STORY_CHAPTERS.shelter,
-    supplies: [{ key: 'wood', label: '燃材', quantity: '—' }, { key: 'cured meat', label: '口粮', quantity: '—' }],
+    supplies: [{ key: 'wood', label: '废木材', quantity: '—' }, { key: 'cured meat', label: '口粮', quantity: '—' }],
     actions: {
       fire: action('点火', '等待终端'), gather: action('搜集'),
       traps: action('感应陷阱'), pack: action('背包 / 出发'),
     },
     buildDisabled: true, workersDisabled: true,
-    workspaceOpen: false, workspaceRequired: false, workspaceTitle: '建设与制作', workspaceStatus: '点击展开',
-    thermal: { level: 0, known: false, label: '待采样', value: '— / 4 档', trace: '' },
+    workspaceOpen: false, eventActive: false, workspaceRequired: false, workspaceTitle: '建设与制作', workspaceStatus: '点击展开',
+    temperature: { level: null, label: '等待读数' },
     display: { ascii: true, motion: true, background: 0.05, reduced: false },
     key: { draft: '', status: '当前使用本地回应。' },
     resident: { title: '路过的人', description: '', memory: '', proposal: '', result: '', busy: false },

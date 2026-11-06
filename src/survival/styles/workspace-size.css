@@ -1,0 +1,45 @@
+/* Keep the original 700px slider and its scrollable contents measured. */
+.game-stage #native-workspace-body[data-workspace-compact] {
+  box-sizing: border-box;
+  width: min(738px, calc(100vw - 24px));
+  height: min(var(--workspace-fit-height, 240px), calc(100dvh - 24px));
+  max-height: calc(100dvh - 24px);
+}
+
+.game-stage #native-workspace-body[data-workspace-compact] .workspace-scroll {
+  position: relative;
+  box-sizing: border-box;
+  padding: 12px 0 8px;
+}
+
+.game-stage #native-workspace-body[data-workspace-compact] .workspace-empty {
+  top: 68px;
+  left: max(24px, calc((100% - 700px) / 2 + 24px));
+  right: auto;
+  width: min(450px, calc(100% - 48px));
+}
+
+/* Clip the unused lower area at the outer card, leaving native tab geometry intact. */
+.game-stage #native-workspace-body[data-workspace-compact] .legacy-card {
+  position: relative;
+  height: min(706px, var(--workspace-fit-card, 706px));
+  overflow: clip;
+}
+
+/* Native inventory hints can overflow their rows while hovered. */
+.game-stage #native-workspace-body[data-workspace-compact] .legacy-card:has(:hover > .tooltip) {
+  overflow: visible;
+}
+
+@media (max-width: 738px) {
+  #survival-terminal #native-workspace-body[data-workspace-compact] .workspace-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #61754b #0a130d;
+  }
+
+  #survival-terminal #native-workspace-body[data-workspace-compact] .workspace-scroll::-webkit-scrollbar {
+    display: block;
+    width: 6px;
+    height: 6px;
+  }
+}

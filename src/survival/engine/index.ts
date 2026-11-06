@@ -11,7 +11,7 @@ import { createTranslator } from './translation.js';
 import {readStatePath,writeStatePath,removeStatePath} from './state-path.js';
 export type * from './types.js';
 
-export interface InitializeNativeOptions { jquery: JQueryStatic; window?: Window; document?: Document; }
+export interface InitializeNativeOptions { jquery: JQueryStatic; window?: Window; document?: Document; eventHost?: HTMLElement; }
 interface DispatchTopic { publish(value: unknown): void; subscribe(callback: (value: unknown) => void): void; unsubscribe(callback: (value: unknown) => void): void; }
 interface SurvivalJQuery extends JQueryStatic { Dispatch(id: string): DispatchTopic; }
 interface NativeButtonConstructor { new(options?:ButtonOptions):JQuery; (options?:ButtonOptions):JQuery; }
@@ -21,6 +21,7 @@ interface FabricationRecipe { name:string;type:string;buildMsg:string;cost:()=>R
 export function initializeNativeCore(options: InitializeNativeOptions): NativeRuntime {
  const window = (options.window ?? globalThis.window) as AudioWindow;
  const document = options.document ?? window.document;
+ const eventHost = options.eventHost;
  const location = window.location, navigator = window.navigator, localStorage = window.localStorage;
  const ga=window.ga, emptyObjectSentinel={}, Storage=window.Storage;
  const $ = options.jquery as SurvivalJQuery, jQuery = $;
@@ -3280,7 +3281,7 @@ var Events = {
         $('<div>').attr('id', 'description').appendTo(Events.eventPanel());
         $('<div>').attr('id', 'buttons').appendTo(Events.eventPanel());
         Events.loadScene('start');
-        $('div#wrapper').append(Events.eventPanel());
+        (eventHost ? $(eventHost) : $('div#wrapper')).append(Events.eventPanel());
         Events.eventPanel().animate({ opacity: 1 }, Events._PANEL_FADE, 'linear');
         var currentSceneInformation = Events.activeEvent().scenes[Events.activeScene];
         if (currentSceneInformation.blink) {
@@ -15035,6 +15036,7 @@ Events.Executioner = {
  get State(){return State;}, translate:_,replaceState(next){State=next;},
  dispose(){if(disposed)return;disposed=true;for(const id of timeouts)window.clearTimeout(id);for(const id of intervals)window.clearInterval(id);timeouts.clear();intervals.clear(); $('body').off('keydown',Engine.keyDown).off('keyup',Engine.keyUp); $('#outerSlider').off('swipeleft',Engine.swipeLeft).off('swiperight',Engine.swipeRight).off('swipeup',Engine.swipeUp).off('swipedown',Engine.swipeDown);
  for(const node of [...document.body.children]) if(!existingBodyNodes.has(node)&&node.matches('.menu,.eventPanel,.outroContainer,#starsContainer')) $(node).stop(true,true).remove();
+ if(eventHost)$(eventHost).children('.eventPanel').stop(true,false).remove();
  if(document.onmousedown===eventNullifier||document.onmousedown===eventPassthrough)document.onmousedown=previousMouseDown;
  if(document.onselectstart===eventNullifier||document.onselectstart===eventPassthrough)document.onselectstart=previousSelectStart;
  if($.Dispatch===installedDispatch){if(previousDispatch)$.Dispatch=previousDispatch;else Reflect.deleteProperty($,'Dispatch');}Engine.topics={};

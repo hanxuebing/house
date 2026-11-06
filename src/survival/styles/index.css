@@ -14,3 +14,6 @@
 @import "./viewport-layout.css";
 @import "./terrain.css";
 @import "./flight.css";
+@import "./popup-motion.css";
+@import "./dialog-compact.css";
+@import "./workspace-size.css";

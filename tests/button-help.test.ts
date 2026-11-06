@@ -43,12 +43,12 @@ const frozen = <T>(value: T): T => {
 test('hover title excludes nested native costs/cooldowns while preserving original tooltip and DOM', async () => {
   const game = host({ stores: { wood: 3 }, game: { temperature: { value: 3 }, buildings: {} } });
   try {
-    const target = game.element('<div id="buildBtns"><button id="build_hut" buildThing="hut" title="原来的建造提示">避难棚<div class="cooldown">9.9s</div><div class="tooltip"><div class="row_key">燃材</div><div class="row_val">100</div></div></button></div>');
+    const target = game.element('<div id="buildBtns"><button id="build_hut" buildThing="hut" title="原来的建造提示">避难棚<div class="cooldown">9.9s</div><div class="tooltip"><div class="row_key">废木材</div><div class="row_val">100</div></div></button></div>');
     const before = game.document.body.innerHTML;
     const help = game.resolve(target);
     assert.equal(help?.title, '避难棚');
-    assert.match(words(help), /费用：燃材 100/);
-    assert.match(words(help), /物资不足：燃材需要100，现有3/);
+    assert.match(words(help), /费用：废木材 100/);
+    assert.match(words(help), /物资不足：废木材需要100，现有3/);
     assert.match(words(help), /原来的建造提示/);
     assert.match(words(help), /居住空间/);
     assert.equal(game.document.body.innerHTML, before);
@@ -59,11 +59,11 @@ test('hover title excludes nested native costs/cooldowns while preserving origin
 test('fire hints match real native 3/4 levels and still-paid stoking at the cap', async () => {
   const game = host({ stores: { wood: 3 }, game: { fire: { value: 4 }, builder: { level: 4 }, temperature: { value: 3 } } });
   try {
-    const target = game.element('<button id="field-fire"><span class="field-action-label">添柴</span><small class="field-action-state">燃材1</small></button><div id="stokeButton" class="button">添柴<div class="tooltip"><div class="row_key">燃材</div><div class="row_val">1</div></div></div>');
+    const target = game.element('<button id="field-fire"><span class="field-action-label">添柴</span><small class="field-action-state">废木材1</small></button><div id="stokeButton" class="button">添柴<div class="tooltip"><div class="row_key">废木材</div><div class="row_val">1</div></div></div>');
     const description = words(game.resolve(target));
-    assert.match(description, /消耗1份燃材/);
+    assert.match(description, /消耗1份废木材/);
     assert.match(description, /当前已达4档/);
-    assert.match(description, /仍会消耗1份燃材/);
+    assert.match(description, /仍会消耗1份废木材/);
     assert.doesNotMatch(description, /停产|冻死|停止.*来人/);
     game.native.Room.stokeFire();
     assert.equal(game.native.State.stores?.wood, 2);
@@ -79,10 +79,10 @@ test('fire hints match real native 3/4 levels and still-paid stoking at the cap'
 test('a Vue action cost title merges with matching native costs without losing other original hints', async () => {
   const game = host({ stores: { wood: 4 }, game: { fire: { value: 3 } } });
   try {
-    const target = game.element('<button id="field-fire" title="燃材 1"><span class="field-action-label">添柴</span></button><div id="stokeButton" class="button">添柴<div class="tooltip"><div class="row_key">燃材</div><div class="row_val">1</div></div></div>');
-    assert.equal(game.resolve(target)?.details?.filter(line => line.includes('燃材 1')).length, 1);
+    const target = game.element('<button id="field-fire" title="废木材 1"><span class="field-action-label">添柴</span></button><div id="stokeButton" class="button">添柴<div class="tooltip"><div class="row_key">废木材</div><div class="row_val">1</div></div></div>');
+    assert.equal(game.resolve(target)?.details?.filter(line => line.includes('废木材 1')).length, 1);
     assert.ok(!game.resolve(target)?.details?.some(line => line.startsWith('原提示：')));
-    assert.equal(target.getAttribute('title'), '燃材 1');
+    assert.equal(target.getAttribute('title'), '废木材 1');
     assert.match(words(game.resolve(target, '添柴会延缓火力衰退')), /原提示：添柴会延缓火力衰退/);
   } finally { await game.close(); }
 });
@@ -90,7 +90,7 @@ test('a Vue action cost title merges with matching native costs without losing o
 test('four-level initial fire uses household fuel and followup time means active play and game days', async () => {
   const game = host({ stores: {}, game: { fire: { value: 4 }, builder: { level: 4 } } });
   try {
-    const target = game.element('<button id="stokeButton">添柴<div class="tooltip"><div class="row_key">燃材</div><div class="row_val">1</div></div></button>');
+    const target = game.element('<button id="stokeButton">添柴<div class="tooltip"><div class="row_key">废木材</div><div class="row_val">1</div></div></button>');
     const description = words(game.resolve(target));
     assert.match(description, /当前已达4档：使用屋内余材/);
     assert.doesNotMatch(description, /仍会消耗1|费用：|物资不足/);
@@ -185,11 +185,13 @@ test('offer/scout/followup descriptions agree with actual domain payment and eli
     assert.match(words(game.resolve(followup)), /每个游戏日最多结算3份/);
     const scout = game.element('<button data-resident-action="scout">问路</button>');
     const scoutWords = words(game.resolve(scout));
-    assert.match(scoutWords, /10份燃材/);
+    assert.match(scoutWords, /10份废木材/);
     assert.match(scoutWords, /不会直接揭开迷雾/);
-    const scoutAttempt = prepareInteraction(state, resident.id, 'scout', '用10份燃材交换', 'hint-scout');
+    const scoutAttempt = prepareInteraction(state, resident.id, 'scout', '用10份废木材交换', 'hint-scout');
     assert.ok(scoutAttempt.ok);
     assert.deepEqual(scoutAttempt.cost, { wood: 10 });
+    const legacyProposal = interactionStatus(state, resident.id, 'scout', '用10份燃材交换');
+    assert.deepEqual(legacyProposal, { ok: true, cost: { wood: 10 } });
     assert.equal(settlePrepared(state, scoutAttempt, 'obstruct').ok, true);
     assert.equal(state.stores?.wood, 24, 'refusal does not spend the proposed 10 wood; accepted offer gave 4');
   } finally { await game.close(); }
