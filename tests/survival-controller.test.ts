@@ -156,6 +156,12 @@ test('controller dispatches the real native Button once, with native payment/coo
     assert.equal(f.controller.state.actions.fire.progress, 0.6);
     assert.equal(f.controller.state.supplies.find(supply => supply.key === 'wood')?.quantity, '19');
     assert.equal(f.controller.snapshot().fire, 3, 'the controller must not own the fire simulation');
+    assert.deepEqual(f.controller.state.fire, { level: 3, label: 'burning' });
+    f.core.$SM.set('game.fire.value', 4);
+    f.core.$SM.set('game.temperature.value', 0);
+    f.tick(120);
+    assert.deepEqual(f.controller.state.fire, { level: 4, label: 'roaring' });
+    assert.equal(f.controller.state.temperature.level, 0);
   } finally { await f.dispose(); }
 });
 

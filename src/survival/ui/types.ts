@@ -41,6 +41,7 @@ export interface SurvivalUiState {
   workspaceOpen: boolean;
   eventActive: boolean;
   workspaceRequired: boolean;
+  workspaceHasSupplies: boolean;
   workspaceTitle: string;
   workspaceStatus: string;
   temperature: LevelReading;
@@ -97,7 +98,7 @@ export function createInitialUiState(): SurvivalUiState {
       traps: action('感应陷阱'), pack: action('背包 / 出发'),
     },
     buildDisabled: true, workersDisabled: true,
-    workspaceOpen: false, eventActive: false, workspaceRequired: false, workspaceTitle: '建设与制作', workspaceStatus: '点击展开',
+    workspaceOpen: false, eventActive: false, workspaceRequired: false, workspaceHasSupplies: false, workspaceTitle: '建设与制作', workspaceStatus: '点击展开',
     temperature: { level: null, label: '等待读数' },
     fire: { level: null, label: '等待读数' },
     display: { ascii: true, motion: true, background: 0.05, reduced: false },

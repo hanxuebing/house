@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import type { LevelReading } from './types';
 
 const props = defineProps<{ reading: LevelReading }>();
-const ticks = [43, 96, 149, 202, 255];
+const ticks = [37, 74, 111, 148, 185];
 const marker = computed(() => props.reading.level === null ? null : ticks[props.reading.level]);
 </script>
 
@@ -17,9 +17,9 @@ const marker = computed(() => props.reading.level === null ? null : ticks[props.
       <span>{{ reading.label }}</span>
       <span class="thermometer-level"><b>{{ reading.level === null ? '—' : '0' + reading.level }}</b> / 04 档</span>
     </output>
-    <svg viewBox="0 0 282 50" aria-hidden="true">
-      <path class="thermometer-housing" d="M24 10H268L277 19L268 28H24A13 13 0 1 1 24 10Z" />
-      <path class="thermometer-channel" d="M23 15H266L270 19L266 23H23Z" />
+    <svg viewBox="0 0 206 50" aria-hidden="true">
+      <path class="thermometer-housing" d="M24 10H192L201 19L192 28H24A13 13 0 1 1 24 10Z" />
+      <path class="thermometer-channel" d="M23 15H190L194 19L190 23H23Z" />
       <g v-if="marker !== null" class="thermometer-fill">
         <rect x="20" y="15" :width="marker - 20" height="8" />
         <circle cx="15" cy="19" r="7" />

@@ -3,11 +3,13 @@ import { onBeforeUnmount, ref, watch } from 'vue';
 import type { SurvivalUiController } from './types';
 const props = defineProps<{ bridge: SurvivalUiController }>();
 const panel = ref<HTMLDialogElement>();
+const suppliesOpen = ref(false);
 let returnFocus: HTMLElement | null = null, disposing = false;
 const requestClose = () => props.bridge.setWorkspaceOpen(false);
 watch([panel, () => props.bridge.state.workspaceOpen], ([dialog, open]) => {
   if (!dialog) return;
   if (open && !dialog.open) {
+    suppliesOpen.value = false;
     returnFocus = dialog.ownerDocument.activeElement as HTMLElement | null;
     dialog.showModal();
   } else if (!open && dialog.open) {
@@ -33,8 +35,15 @@ onBeforeUnmount(() => { disposing = true; if (panel.value?.open) panel.value.clo
 
 <template>
   <div id="native-workspace" class="native-workspace">
-  <dialog id="native-workspace-body" ref="panel" class="native-workspace-body" :data-required="bridge.state.workspaceRequired" :data-event-active="bridge.state.eventActive" tabindex="-1" aria-labelledby="workspace-title" :aria-hidden="!bridge.state.workspaceOpen || bridge.state.eventActive" :inert="!bridge.state.workspaceOpen || bridge.state.eventActive" @cancel.prevent="requestClose" @close="onClose" @click="onBackdrop">
-    <div class="workspace-heading"><div class="workspace-note"><h2 id="workspace-title">{{ bridge.state.workspaceTitle }}</h2><span id="workspace-state" class="workspace-state">{{ bridge.state.workspaceRequired ? '当前行动进行中，完成或返营后可关闭' : '建设 / 分工 / 背包 / 地图' }}</span></div><div id="terrain-mode-slot" v-once></div><div id="flight-mode-slot" v-once></div><button id="workspace-close" :disabled="bridge.state.workspaceRequired" aria-label="关闭操作台" @click="requestClose">关闭 ×</button></div>
+  <dialog id="native-workspace-body" ref="panel" class="native-workspace-body" :data-required="bridge.state.workspaceRequired" :data-event-active="bridge.state.eventActive" :data-supplies-open="bridge.state.workspaceHasSupplies && suppliesOpen" tabindex="-1" aria-labelledby="workspace-title" :aria-hidden="!bridge.state.workspaceOpen || bridge.state.eventActive" :inert="!bridge.state.workspaceOpen || bridge.state.eventActive" @cancel.prevent="requestClose" @close="onClose" @click="onBackdrop">
+    <div class="workspace-heading">
+      <div class="workspace-note"><h2 id="workspace-title">{{ bridge.state.workspaceTitle }}</h2><span id="workspace-state" class="workspace-state">{{ bridge.state.workspaceRequired ? '当前行动进行中，完成或返营后可关闭' : '建设 / 分工 / 背包 / 地图' }}</span></div>
+      <div id="terrain-mode-slot" v-once></div><div id="flight-mode-slot" v-once></div>
+      <div class="workspace-actions">
+        <button v-if="bridge.state.workspaceHasSupplies" id="workspace-supplies" type="button" aria-controls="storesContainer" :aria-expanded="suppliesOpen" @click="suppliesOpen = !suppliesOpen">{{ suppliesOpen ? '收起物资' : '物资明细' }}</button>
+        <button id="workspace-close" :disabled="bridge.state.workspaceRequired" aria-label="关闭操作台" @click="requestClose">关闭 ×</button>
+      </div>
+    </div>
     <!-- Runtime owns this measured canvas/controls island, like the native slider below. -->
     <div id="terrain-viewport" v-once></div>
     <div id="flight-viewport" v-once></div>

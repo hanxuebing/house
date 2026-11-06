@@ -205,6 +205,9 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       const scene = get<HTMLElement>('port-scene');
       const log = get<HTMLElement>('scene-log-slot');
       const thermometer = get<HTMLElement>('room-thermometer');
+      const fire = get<HTMLElement>('fire-gauge');
+      assert.equal(thermometer.nextElementSibling, fire);
+      assert.match(fire.textContent!, /等待读数/);
       const nativeButton = window.document.createElement('button');
       nativeButton.id = 'native-test-control';
       let nativeClicks = 0;
@@ -221,6 +224,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         { key: 'steel', label: '钢材', quantity: '0' },
       ];
       state.status = '等待下一次出发'; state.temperature = { level: 4, label: '很热' };
+      state.fire = { level: 2, label: '冒出火苗' };
       parentError.value = 'integration status';
       await settle();
       assert.equal(get<HTMLElement>('camp-caption').textContent, state.caption);
@@ -232,6 +236,16 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(thermometer.querySelector('output')?.textContent, '很热04 / 04 档');
       assert.equal(thermometer.querySelector('.is-current text')?.textContent, '04');
       assert.equal(thermometer.dataset.level, '4');
+      assert.equal(fire.querySelector('output')?.textContent, '冒出火苗02 / 04 档');
+      assert.equal(fire.querySelectorAll('.is-lit').length, 2);
+      state.fire = { level: 0, label: '熄灭了' };
+      state.display.reduced = true;
+      await settle();
+      assert.equal(fire.dataset.level, '0');
+      assert.equal(fire.dataset.motion, 'false');
+      assert.equal(fire.querySelector('.flame, .is-lit'), null);
+      assert.equal(thermometer.dataset.level, '4');
+      state.display.reduced = false;
       assert.equal(get<HTMLElement>('main'), main);
       assert.equal(get<HTMLElement>('port-scene'), scene);
       assert.equal(get<HTMLElement>('scene-log-slot'), log);
@@ -353,6 +367,10 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       calls.toggles.length = 0;
       const main = get<HTMLElement>('main');
       const launcher = get<HTMLButtonElement>('field-open-workspace');
+      const nativeSupplies = window.document.createElement('div');
+      nativeSupplies.id = 'storesContainer';
+      main.append(nativeSupplies);
+      state.workspaceHasSupplies = true;
       launcher.focus();
       click('field-open-workspace'); await settle();
       const panel = get<HTMLDialogElement>('native-workspace-body');
@@ -361,6 +379,11 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.deepEqual(calls.toggles, [], 'controller-driven open must not feed back into its action');
       assert.equal(get<HTMLElement>('native-workspace-body').getAttribute('aria-hidden'), 'false');
       assert.equal(get<HTMLElement>('native-workspace-body').hasAttribute('inert'), false);
+      assert.equal(panel.dataset.suppliesOpen, 'false');
+      click('workspace-supplies'); await settle();
+      assert.equal(panel.dataset.suppliesOpen, 'true');
+      assert.equal(get<HTMLButtonElement>('workspace-supplies').getAttribute('aria-expanded'), 'true');
+      assert.equal(get<HTMLElement>('storesContainer'), nativeSupplies);
       click('workspace-close'); await settle();
       assert.deepEqual(calls.toggles, [false], 'native close must not dispatch a duplicate state change');
       assert.equal(state.workspaceOpen, false);
@@ -370,6 +393,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(get<HTMLElement>('main'), main);
       assert.ok(get<HTMLElement>('native-test-control'));
       click('field-open-workspace'); await settle();
+      assert.equal(panel.dataset.suppliesOpen, 'false');
       const cancel = new window.Event('cancel', { cancelable: true });
       panel.dispatchEvent(cancel); await settle();
       assert.equal(cancel.defaultPrevented, true);

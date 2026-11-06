@@ -97,6 +97,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     else if (required && (!state.workspaceOpen || module !== lastModule)) { state.workspaceOpen = true; focusWorkspace(); }
     lastModule = module;
     const blocked = state.eventActive || nativeAway(core);
+    state.workspaceHasSupplies = !nativeAway(core) && !!doc.querySelector('#storesContainer > :is(#stores, #weapons)');
     state.actions.fire = actionView(controlNode(doc, 'fire', core), core, jquery, Number(core.State.game?.fire?.value) > 0 ? '添柴' : '点火', blocked);
     state.actions.gather = actionView(controlNode(doc, 'gather', core), core, jquery, '搜集', blocked);
     state.actions.traps = actionView(controlNode(doc, 'traps', core), core, jquery, '感应陷阱', blocked);
