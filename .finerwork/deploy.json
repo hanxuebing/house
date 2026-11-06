@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "gitlab": {
+    "host": "code.geelib.qihoo.net",
+    "port": 11022,
+    "pathWithNamespace": "wis-sites/district17-house"
+  },
+  "app": {
+    "id": 1198,
+    "name": "district17-house",
+    "title": "第17街区",
+    "deployType": "Stark",
+    "starkNamespaceId": 822,
+    "starkAppId": 7456
+  },
+  "deploy": {
+    "defaultEnv": "prod",
+    "dockerfile": "Dockerfile",
+    "context": ".",
+    "interval": 5,
+    "pushRetry": 3,
+    "environments": {
+      "prod": {
+        "pipelineId": 2820,
+        "address": ""
+      }
+    }
+  }
+}
