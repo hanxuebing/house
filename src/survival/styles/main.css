@@ -276,6 +276,36 @@ div.button div.cooldown {
 	background-color: #DDDDDD;
 }
 
+.purchase-result {
+	--receipt-color: var(--scope-green);
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	display: grid;
+	place-items: center;
+	background: #0e2114;
+	color: var(--receipt-color);
+	box-shadow: inset 0 0 0 1px currentColor;
+	font-size: .9em;
+	font-weight: 700;
+	text-decoration: none;
+	pointer-events: none;
+	animation: purchase-confirm 420ms ease-out;
+}
+
+.purchase-result[data-result="shortage"] {
+	--receipt-color: var(--amber);
+	background: #24180d;
+}
+
+@keyframes purchase-confirm {
+	from { background: var(--receipt-color); color: #08100b; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.purchase-result { animation: none; }
+}
+
 /* Up/Down buttons. They're complicated! */
 
 .upBtn, .dnBtn, .upManyBtn, .dnManyBtn {

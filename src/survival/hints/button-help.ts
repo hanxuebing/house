@@ -14,7 +14,7 @@ const RESOURCE_KEYS = ['wood', 'fur', 'meat', 'cured meat', 'bait', 'scales', 't
 function labelOf(target: HTMLElement): string {
   const source = target.querySelector('.field-action-label') ?? target;
   const clone = source.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll('.tooltip, .cooldown, .field-action-state, .field-progress, .workspace-state, #dropMenu, .damageText, input, textarea, svg, [aria-hidden="true"]').forEach(node => node.remove());
+  clone.querySelectorAll('.tooltip, .cooldown, .purchase-feedback, .field-action-state, .field-progress, .workspace-state, #dropMenu, .damageText, input, textarea, svg, [aria-hidden="true"]').forEach(node => node.remove());
   return clean(clone.textContent) || clean(target.getAttribute('aria-label'));
 }
 

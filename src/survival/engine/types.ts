@@ -141,6 +141,7 @@ export interface ButtonOptions {
   width?: string;
   ttPos?: string;
   boosted?: () => boolean;
+  purchase?: boolean;
 }
 export interface ButtonSystem {
   Button: new (options: ButtonOptions) => JQuery;

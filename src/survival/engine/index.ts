@@ -188,8 +188,21 @@ var Button = {
         if (options.width) {
             el.css('width', options.width);
         }
+        if (options.purchase) {
+            $('<span>').addClass('purchase-feedback').attr('role', 'status').appendTo(el);
+        }
         return el;
     } as unknown as NativeButtonConstructor,
+    showPurchaseFeedback: function (btn: JQuery, result: 'success' | 'shortage') {
+        const status = btn.children('.purchase-feedback');
+        if (!status.length) return;
+        clearTimeout(status.data('clearTimer'));
+        status.empty().append($('<span>')
+            .addClass('purchase-result')
+            .attr('data-result', result)
+            .text(result === 'success' ? '✓ 已购买' : '物资不足'));
+        status.data('clearTimer', setTimeout(() => status.empty().removeData('clearTimer'), 1400));
+    },
     saveCooldown: true,
     setDisabled: function (btn?, disabled?) {
         if (btn) {
@@ -3047,7 +3060,8 @@ var Events = {
                 text: info.text,
                 cost,
                 click: Events.buttonClick,
-                cooldown: info.cooldown
+                cooldown: info.cooldown,
+                purchase: /^buy[A-Z]/.test(id)
             }).appendTo(btns);
             if (typeof info.available == 'function' && !info.available()) {
                 Button.setDisabled(b, true);
@@ -3114,6 +3128,7 @@ var Events = {
                 var num = Events.getQuantity(store);
                 if (num < cost[store]) {
                     // Too expensive
+                    Button.showPurchaseFeedback(btn, 'shortage');
                     return;
                 }
                 if (store === 'water') {
@@ -3145,6 +3160,7 @@ var Events = {
             $SM.addM('stores', info.reward);
         }
         Events.updateButtons();
+        Button.showPurchaseFeedback(btn, 'success');
         // Notification
         if (info.notification) {
             Notifications.notify(null, info.notification);
@@ -4304,6 +4320,7 @@ var Room = {
             var have = $SM.get('stores["' + k + '"]', true);
             if (have < cost[k]) {
                 Notifications.notify(Room, _("not enough " + k));
+                Button.showPurchaseFeedback(buyBtn, 'shortage');
                 return false;
             }
             else {
@@ -4313,6 +4330,7 @@ var Room = {
         $SM.setM('stores', storeMod);
         Notifications.notify(Room, good.buildMsg);
         $SM.add('stores["' + thing + '"]', 1);
+        Button.showPurchaseFeedback(buyBtn, 'success');
         // audio
         AudioEngine.playSound(AudioLibrary.BUY);
     },
@@ -4488,6 +4506,7 @@ var Room = {
                         cost: good.cost(),
                         text: _(g),
                         click: Room.buy,
+                        purchase: true,
                         width: '80px',
                         ttPos: buySection.children().length > 10 ? 'top right' : 'bottom right'
                     }).css('opacity', 0).attr('buildThing', g).appendTo(buySection).animate({ opacity: 1 }, 300, 'linear');
