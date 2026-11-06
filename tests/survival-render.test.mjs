@@ -39,16 +39,16 @@ function node(type='node'){
  return value;
 }
 function rendererStub({gl=false,missingAtlases=[]}={}){
- const nodes=[],atlases=[],images=[],animations=new Map(),textures=new Map(),events=new Map(),sourceFrames=new Map();
+ const nodes=[],atlases=[],images=[],animations=new Map(),textures=new Map(),events=new Map(),sourceFrames=new Map(),gradients=[];
  const filterNodes=new Map(),filters=[],camera={width:1506,height:640,scrollX:0,scrollY:0,setScroll(x,y){this.scrollX=x;this.scrollY=y;return this;},filters:{internal:{add:controller=>filters.push(controller)}}};
  const add=type=>(...args)=>{const item=node(type);if(type==='image'||type==='sprite'){
   item.x=args[0];item.y=args[1];item.setTexture=(key,name)=>{item.texture={key};item.frameName=name;const frame=sourceFrames.get(key)?.[name??'__BASE'];item.frame={name,realHeight:frame?.sourceSize.h??100,realWidth:frame?.sourceSize.w??100};return item;};item.setTexture(args[2],args[3]);
   item.play=key=>{item.animation=key;const first=animations.get(key)?.frames[0];if(first)item.setTexture(first.key,first.frame);return item;};
  }nodes.push(item);return item;};
- return {nodes,atlases,images,filters,eventHandlers:events,anims:{exists:key=>animations.has(key),create:def=>animations.set(def.key,def)},
+ return {nodes,atlases,images,filters,gradients,eventHandlers:events,anims:{exists:key=>animations.has(key),create:def=>animations.set(def.key,def)},
   add:{container:add('container'),graphics:add('graphics'),image:add('image'),sprite:add('sprite'),rectangle:add('rectangle')},
   load:{atlas:(...args)=>{atlases.push(args);if(!missingAtlases.includes(args[0])){textures.set(args[0],{});sourceFrames.set(args[0],JSON.parse(fs.readFileSync(new URL('../public'+args[2],import.meta.url),'utf8')).frames);}},image:(key,path)=>{images.push([key,path]);if(!missingAtlases.includes(key)){const png=fs.readFileSync(new URL('../public'+path,import.meta.url));assert.equal(png.subarray(1,4).toString(),'PNG');textures.set(key,{});sourceFrames.set(key,{__BASE:{sourceSize:{w:png.readUInt32BE(16),h:png.readUInt32BE(20)}}});}},on(){}},
-  textures:{exists:key=>textures.has(key),createCanvas(key){const texture={context:{createRadialGradient(){return{addColorStop(){}};},fillRect(){}},refresh(){}};textures.set(key,texture);return texture;}},
+  textures:{exists:key=>textures.has(key),createCanvas(key){const texture={key,context:{createRadialGradient(...args){const stops=[];gradients.push({key,args,stops});return{addColorStop(...stop){stops.push(stop);}};},fillRect(){}},refresh(){}};textures.set(key,texture);return texture;}},
   game:{renderer:{gl,renderNodes:{hasNode:key=>filterNodes.has(key),addNodeConstructor:(key,value)=>filterNodes.set(key,value)}}},cameras:{main:camera,add(){throw Error('Characters must not bypass the world camera');}},children:{list:nodes},events:{once:(key,callback)=>events.set(key,callback)}
  };
 }
@@ -229,15 +229,24 @@ test('one surface group owns fire exposure while emissive fire stays outside and
  assert.equal(r.base.alpha,1);assert.equal(r.person.alpha,1);assert.equal(r.flame.visible,false);
  assert.ok(scene.litWorld.children.includes(r.root));assert.ok(scene.litWorld.children.includes(scene.crowd.root));
  assert.ok(!scene.litWorld.children.includes(r.emissionRoot));assert.ok(r.emissionRoot.children.includes(r.flame));
- let previous=scene.litWorld.alpha;
+ const exposure=scene.litWorld.children.find(image=>image.texture?.key==='study-live-fire-exposure');
+ assert.equal(exposure.blendMode,'MULTIPLY');
+ assert.equal(exposure.x,env.cameras.main.scrollX);
+ const latest=()=>env.gradients.filter(gradient=>gradient.key===exposure.texture.key).at(-1);
+ const ambient=latest().stops.at(-1)[1];
+ assert.equal(latest().stops[0][1],ambient,'without a fire the plate has uniform ambient light');
+ let radius=latest().args[5];
  for(let heat=1;heat<=4;heat++){
   state.fire=heat;scene.update(heat*100,100);
-  assert.equal(state.fire,heat);assert.ok(scene.litWorld.alpha>previous);
+  assert.equal(state.fire,heat);assert.equal(scene.litWorld.alpha,1);
   assert.equal(r.base.alpha,1);assert.equal(r.person.alpha,1);assert.ok(r.extension.every(image=>image.alpha===1));
-  previous=scene.litWorld.alpha;
+  const gradient=latest();
+  assert.ok(gradient.args[5]>radius);radius=gradient.args[5];
+  assert.notEqual(gradient.stops[0][1],ambient,'near the fire receives more light than the far field');
+  assert.equal(gradient.stops.at(-1)[1],ambient);
  }
  assert.equal(scene.litWorld.alpha,1);assert.equal(r.person.alpha,1);
- state.fire=0;scene.update(900,100);assert.equal(scene.litWorld.alpha,.07);
+ state.fire=0;scene.update(900,100);assert.equal(latest().stops[0][1],ambient);
  env.eventHandlers.get('shutdown')();
 });
 

@@ -5,7 +5,7 @@ import{ShadowCrowd}from'./crowd';
 import{campVisualState,advanceSceneClock,ambientFrame}from'../domain/scene-state';
 import{ReferenceScene,type HoverCallback}from'./reference-scene';
 import{CAMP_FRAME}from'./scene-frame';
-import{installRadialFireLight,type RadialFireController}from'./radial-fire';
+import{installCanvasFireLight,installRadialFireLight,type RadialFireController}from'./radial-fire';
 import{FirstFireTransition}from'../domain/first-fire';
 import type {Resident,SceneSnapshot,CampVisualState} from '../domain/types';
 export interface CampOptions {snapshot: ()=>SceneSnapshot;onSelect?: (resident: Resident)=>void;onError?: (error: Error)=>void;onHover?: HoverCallback;parent?: string | HTMLElement}
@@ -20,6 +20,7 @@ export function createCamp({snapshot,onSelect=()=>{},onError=console.error,onHov
   lastRemote?: string;lastDevice?: string;artKey='urban-ruins';referenceMode=false;
   environment!: Phaser.GameObjects.Container;camp!: Phaser.GameObjects.Container;remote!: Phaser.GameObjects.Container;
   litWorld!: Phaser.GameObjects.Container;fireField: RadialFireController|null=null;
+  canvasFireLight: ReturnType<typeof installCanvasFireLight>=null;
   distantTower!: Phaser.GameObjects.Image;distantFactory!: Phaser.GameObjects.Image;mainRuin!: Phaser.GameObjects.Image;
   ground!: Phaser.GameObjects.Graphics;signalTrace!: Phaser.GameObjects.Graphics;dust!: Phaser.GameObjects.Graphics;
   deviceLights!: Phaser.GameObjects.Graphics;smoke!: Phaser.GameObjects.Graphics;remoteScreen!: Phaser.GameObjects.Graphics;
@@ -101,6 +102,7 @@ export function createCamp({snapshot,onSelect=()=>{},onError=console.error,onHov
    this.dust=this.add.graphics();
    this.crowd=new ShadowCrowd(this,{reduced:snapshot().options?.reduced,onSelect,onHover});this.crowd.installAnimations();this.litWorld.add(this.crowd.root);
    this.fireField=installRadialFireLight(this,this.litWorld);
+   if(!this.fireField&&this.reference.ready)this.canvasFireLight=installCanvasFireLight(this,this.litWorld,CAMP_FRAME.scrollX);
    this.remote=this.add.container().setVisible(false);this.remoteScreen=this.add.graphics();this.remote.add(this.remoteScreen);
    // One source-to-glyph pass includes people, props and the sparse ground.
    this.ascii=installPhosphorAscii(this)?.ascii;this.crt=installPixelFilters(this)?.neon;
@@ -140,8 +142,8 @@ export function createCamp({snapshot,onSelect=()=>{},onError=console.error,onHov
    this.environment.setVisible(campVisible&&!this.referenceMode);this.camp.setVisible(campVisible);this.crowd.root.setVisible(campVisible);this.dust.setVisible(campVisible&&!this.referenceMode);this.remote.setVisible(!campVisible);
    this.litWorld.setVisible(campVisible);
    if(this.fireField){this.fireField.active=this.referenceMode;this.fireField.enabled=this.referenceMode?1:0;this.fireField.heat=view.heat;this.fireField.time=seconds;this.fireField.reveal=reveal;}
-   // Canvas hosts keep a coherent dimming fallback; WebGL uses one radial field.
-   this.litWorld.setAlpha(this.referenceMode&&!this.fireField?(.07+.93*view.heat*emission):1);
+   this.canvasFireLight?.(this.referenceMode,view.heat,seconds,reveal);
+   this.litWorld.setAlpha(this.referenceMode&&!this.fireField&&!this.canvasFireLight?(.07+.93*view.heat*emission):1);
    this.reference.update({active:this.referenceMode,heat:view.heat,background:view.background,reveal},seconds);
    const element=typeof parent==='string'?globalThis.document?.getElementById(parent):parent;if(element?.dataset)element.dataset.art=this.referenceMode?'reference':'generated';
    const frame=ambientFrame(seconds);

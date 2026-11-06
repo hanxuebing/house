@@ -18,7 +18,7 @@ export function fireField(heat:number,seconds=0,reveal=1){
     ambient:.07,
     radius:Math.max(1,(380+level*360)*spread),
     intensity:Math.pow(level,.8)*1.6*flicker*Math.sqrt(spread),
-    warmth:level*.38,
+    warmth:level*.8,
   };
 }
 
