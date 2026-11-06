@@ -30,28 +30,28 @@ body#survival-terminal #app { width: 100%; height: 100%; overflow: hidden; }
 .game-stage .study-viewport #port-scene canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; max-height: none; margin: 0 !important; object-fit: fill; }
 .game-stage .study-viewport #resident-hover { grid-column: 1; grid-row: 3; min-height: 0; padding: 8px 12px; font-size: 11px; line-height: 1.6; }
 .game-stage .study-console { display: flex; flex-direction: column; grid-column: 2; grid-row: 1 / -1; max-width: none; width: auto; min-height: 0; padding: 20px; }
-.game-stage .console-title { padding: 0 0 12px; margin-bottom: 10px; }
-.game-stage .console-title h2 { font-size: 32px; letter-spacing: 3px; margin-bottom: 10px; }
-.game-stage .console-kicker { font-size: 9px; }
+.game-stage .console-title { padding: 0 0 14px; margin-bottom: 16px; }
+.game-stage .console-title h2 { font-size: 26px; letter-spacing: 3px; margin-bottom: 9px; }
 .game-stage .console-subline { font-size: 10px; }
-.console-section-label { font-size: 10px; color: #82a77b; letter-spacing: 1.5px; margin: 0 0 8px; }
 .game-stage .field-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.game-stage .field-action { min-height: 60px; padding: 9px 6px; }
-.game-stage .field-action-label { font-size: 14px; }
-.game-stage .field-action-state { font-size: 10px; margin-top: 6px; }
-.game-stage .field-links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0; margin-top: 10px; }
-.game-stage .field-links button { font-size: 12px; padding: 6px; border: 1px solid #365834; text-align: center; }
-.console-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #315534; }
-.console-tools .console-section-label, .console-tool-pair { grid-column: 1 / -1; }
-.console-tools .console-section-label { margin: 0; }
-.console-tools > button { width: 100%; margin: 0; }
-.console-tools #port-intel { grid-column: 1 / -1; }
-.console-tools #port-key { grid-column: 1 / -1; }
-.console-tools button { font-size: 11px; padding: 6px 10px; }
-.console-tool-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.console-system { margin-top: auto; padding-top: 8px; }
-.console-system .console-section-label { margin-bottom: 5px; }
-.game-stage .menu { position: static !important; display: flex; justify-content: flex-start; flex-wrap: wrap; gap: 5px 14px; margin: 0; max-width: none; font-size: 11px; line-height: 1.8; }
+.game-stage .field-action { min-height: 64px; padding: 10px; }
+.game-stage .field-action.primary { grid-column: 1 / -1; min-height: 72px; }
+.game-stage .field-action.primary .field-action-label { font-size: 19px; font-weight: 700; }
+.game-stage .field-action-label { font-size: 15px; }
+.game-stage .field-action-state { font-size: 11px; margin-top: 4px; }
+.game-stage .field-action:disabled { color: #869f7f; }
+.game-stage .field-action:disabled[data-cooling="true"] { color: #acd4ae; }
+.game-stage .field-action.primary:disabled[data-cooling="true"] { color: #ecd097; }
+.game-stage .field-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0; margin: 12px 0 0; }
+.game-stage .field-links button { min-height: 40px; padding: 5px; border: 1px solid #466a45; background: #09160d; font-size: 12px; }
+.game-stage .field-links button:hover:enabled { background: #142719; border-color: #91b591; }
+.game-stage .field-links button:disabled { background: #050c07; border-color: #2b472e; color: #869f7f; }
+.console-system { margin-top: auto; padding-top: 12px; border-top: 1px solid #315534; }
+.console-system > summary { width: fit-content; padding: 3px 6px; color: #a8c29b; font-size: 12px; cursor: pointer; }
+.console-system > summary:hover { color: #e1f4d0; }
+.console-tools { display: flex; gap: 8px; margin-top: 8px; }
+.console-tools button { min-height: 32px; margin: 0; font-size: 11px; padding: 4px 10px; }
+.game-stage .menu { position: static !important; display: flex; justify-content: flex-start; flex-wrap: wrap; gap: 5px 14px; margin: 8px 0 0; max-width: none; font-size: 11px; line-height: 1.8; }
 .game-stage .menu .menuBtn:focus-visible { outline: 1px solid #efbd72; }
 
 /* Passive readouts form one horizontal band below the view and action panel. */
