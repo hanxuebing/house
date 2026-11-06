@@ -114,6 +114,7 @@ function modernHelp(target: HTMLElement, context: ButtonHelpContext): ButtonHelp
     'port-key': { title: '可选 Jev', description: '打开智脑 Key 设置，为主动交涉启用可选模型判断；不配置也能完整游玩。' },
     'key-apply': { title: '本页启用 Key', description: '将输入的 Key 留在当前页面内存，用于之后主动发起的交涉。', details: ['不会写入游戏存档；刷新页面后需重新输入。', '模型调用会使用相应智脑账户额度；连接失败回到本地判断。'] },
     'key-clear': { title: '清除 Key', description: '清空本页启用的 Key 与输入草稿，后续交涉使用本地判断。' },
+    'key-check': { title: '检测 Jev 连通', description: '优先检测输入框里的 Key，输入框为空时使用本页已启用的 Key。会发起一次模型调用，可能消耗账户额度。' },
     'resident-leave': { title: '结束交谈', description: '关闭居民对话，返回街区；尚未结算的交涉回应会被取消。' },
     'port-ascii': { title: '原色 ASCII', description: '切换字符化场景与像素场景，保留原图颜色。' },
     'port-motion': { title: '场景动态', description: '切换人物、炉火、星光与无人机扫描等视觉动画；关闭视觉动态不会暂停生产、炉火衰退或其他生存计时。', details: ['系统启用减少动态效果时，也会限制视觉动画。'] },

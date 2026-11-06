@@ -48,7 +48,7 @@ export interface SurvivalUiState {
   fire: LevelReading;
   display: DisplaySettings;
   /** Key draft is page-memory UI state, never part of the game save. */
-  key: { draft: string; status: string };
+  key: { draft: string; configured: boolean; checking: boolean; status: string };
   resident: {
     title: string;
     description: string;
@@ -74,6 +74,7 @@ export interface SurvivalUiController {
   setDisplay(patch: Partial<DisplaySettings>): void;
   setKeyDraft(value: string): void;
   applyKey(): void;
+  checkKey(): Promise<void> | void;
   clearKey(): void;
   setProposal(value: string): void;
   interact(action: ResidentAction): void | Promise<void>;
@@ -102,7 +103,7 @@ export function createInitialUiState(): SurvivalUiState {
     temperature: { level: null, label: '等待读数' },
     fire: { level: null, label: '等待读数' },
     display: { ascii: true, motion: true, background: 0.05, reduced: false },
-    key: { draft: '', status: '当前使用本地回应。' },
+    key: { draft: '', configured: false, checking: false, status: '当前使用本地回应。' },
     resident: { title: '路过的人', description: '', memory: '', proposal: '', result: '', busy: false },
     intel: { visible: false, status: '还没有记录。可以向熟悉街道的人打听。', reports: [] },
     dialog: null,

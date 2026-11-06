@@ -81,7 +81,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     const state = Vue.reactive(createInitialUiState());
     const calls = {
       actions: [] as SurvivalActionId[], opened: [] as TerminalDialog[], closed: [] as TerminalDialog[],
-      keys: [] as string[], cleared: 0, proposals: [] as string[], interactions: [] as ResidentAction[],
+      keys: [] as string[], cleared: 0, checked: 0, proposals: [] as string[], interactions: [] as ResidentAction[],
       toggles: [] as boolean[], resets: 0,
     };
     let requiredWorkspace = false;
@@ -97,8 +97,9 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       confirmRestart() { if (state.dialog === 'restart') { calls.resets++; bridge.closeDialog('restart'); } },
       setDisplay(patch) { Object.assign(state.display, patch); },
       setKeyDraft(value) { state.key.draft = value; },
-      applyKey() { calls.keys.push(state.key.draft); state.key.draft = ''; state.key.status = '本页已保存Key；只有主动交涉时才调用。'; },
-      clearKey() { calls.cleared++; state.key.draft = ''; state.key.status = 'Key已清除，当前使用本地判断。'; },
+      applyKey() { calls.keys.push(state.key.draft); state.key.draft = ''; state.key.configured = true; state.key.status = 'Key 已在本页启用。'; },
+      checkKey() { calls.checked++; },
+      clearKey() { calls.cleared++; state.key.draft = ''; state.key.configured = false; state.key.status = 'Key已清除，当前使用本地判断。'; },
       setProposal(value) { calls.proposals.push(value); state.resident.proposal = value; },
       interact(action) { calls.interactions.push(action); },
       performAction(id) { calls.actions.push(id); if (id === 'workspace') state.workspaceOpen = true; },
@@ -146,7 +147,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         assert.ok(window.document.querySelector('.field-header #field-open-workspace'));
         assert.equal(window.document.querySelector('.play-layout #native-workspace-body'), null);
         const text = (html: string) => html.replace(/\s+/g, '');
-        for (const id of ['survival-intro', 'key-dialog', 'resident-dialog', 'intel-dialog', 'port-status']) {
+        for (const id of ['survival-intro', 'resident-dialog', 'intel-dialog', 'port-status']) {
           assert.equal(text(get<HTMLElement>(id).textContent!), text(original.document.getElementById(id)!.textContent!));
         }
         const console = get<HTMLElement>('field-console');
@@ -317,12 +318,16 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       click('port-key'); await settle();
       assert.equal(get<HTMLDialogElement>('key-dialog').open, true);
       const input = get<HTMLInputElement>('port-api-key');
+      assert.equal(get<HTMLButtonElement>('key-check').disabled, true);
       input.value = 'integration-only-not-a-real-key';
       input.dispatchEvent(new window.Event('input', { bubbles: true }));
       assert.equal(state.key.draft, input.value);
+      await settle();
       click('key-apply'); await settle();
       assert.deepEqual(calls.keys, ['integration-only-not-a-real-key']);
       assert.equal(input.value, '');
+      assert.match(input.placeholder, /已设置 Key/);
+      click('key-check'); assert.equal(calls.checked, 1);
       assert.equal(get<HTMLElement>('key-status').textContent, state.key.status);
       click('key-clear'); assert.equal(calls.cleared, 1);
       input.value = 'draft-on-cancel'; input.dispatchEvent(new window.Event('input', { bubbles: true }));

@@ -359,6 +359,36 @@ test('native events and being outside block resident interaction and common acti
   } finally { await f.dispose(); }
 });
 
+test('Jev connection check uses the draft or enabled key without performing a game action', async () => {
+  const f = fixture();
+  const originalFetch = globalThis.fetch;
+  const credentials: Array<string | null> = [];
+  globalThis.fetch = async (input, init) => {
+    assert.equal(input, '/api/decision');
+    credentials.push(new Headers(init?.headers).get('X-Smartbrain-Key'));
+    const payload = JSON.parse(String(init?.body));
+    assert.deepEqual(payload.state, { purpose: 'connection check' });
+    return credentials.length === 1
+      ? Response.json({ requestId: payload.requestId, reaction: 'assist' })
+      : new Response(null, { status: 401 });
+  };
+  try {
+    f.controller.openDialog('key');
+    const stateBefore = JSON.stringify(f.core.State);
+    f.controller.setKeyDraft('synthetic-key');
+    await f.controller.checkKey();
+    assert.match(f.controller.state.key.status, /连接成功/);
+    assert.equal(f.controller.state.key.configured, false);
+    f.controller.applyKey();
+    assert.equal(f.controller.state.key.configured, true);
+    assert.equal(f.controller.state.key.draft, '');
+    await f.controller.checkKey();
+    assert.match(f.controller.state.key.status, /检查 Key/);
+    assert.deepEqual(credentials, ['synthetic-key', 'synthetic-key']);
+    assert.equal(JSON.stringify(f.core.State), stateBefore);
+  } finally { globalThis.fetch = originalFetch; await f.dispose(); }
+});
+
 test('Key stays out of State/save and replacing the save aborts pending Jev settlement', async () => {
   const f = fixture();
   const oldFetch = globalThis.fetch;

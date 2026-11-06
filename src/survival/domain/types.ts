@@ -106,7 +106,7 @@ export interface DecisionPayload {
 export type ReactionResult =
   | { cancelled: true }
   | { cancelled?: false; reaction: Reaction; source: 'local' | 'fallback' | 'jev' };
-export type DecisionTransport = (input: RequestInfo | URL, init?: RequestInit) => Promise<Pick<Response, 'ok' | 'json'>>;
+export type DecisionTransport = (input: RequestInfo | URL, init?: RequestInit) => Promise<Pick<Response, 'ok' | 'json'> & Partial<Pick<Response, 'status'>>>;
 export interface ReactionRequest {
   key?: string;
   requestId: string;

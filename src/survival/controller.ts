@@ -4,7 +4,7 @@ import { createInitialUiState, type SurvivalUiController, type SurvivalActionId,
 import { reconcileSociety } from './domain/society';
 import { districtState, advanceDistrict, activeDay, prepareInteraction, localReaction, settlePrepared,
   decisionPayload, memorySummary, reportText } from './domain/interactions';
-import { requestReaction } from './domain/decision-client';
+import { checkJevConnection, requestReaction } from './domain/decision-client';
 import type { Resident, InteractionAction, NativeModuleName, SceneSnapshot } from './domain/types';
 import { actionView, controlNode, dispatchNative, hasLocation, nativeAway, nativeRequired, usesStarterFuel } from './native-controls';
 import { storyChapter } from './domain/story';
@@ -27,6 +27,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   let core: NativeRuntime | undefined, jquery: JQueryStatic | undefined;
   let disposed = false, key = '', selected: Resident | null = null, roster: Resident[] = [];
   let pending: AbortController | null = null, requestVersion = 0, priorKeyLock = false;
+  let keyCheck: AbortController | null = null;
   let lastState: NativeState | undefined, lastModule: NativeLocation | undefined;
   let lastClock = clock(), lastDistrictSample = -Infinity;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -46,13 +47,21 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     requestVersion++; pending?.abort(); pending = null; state.resident.busy = false;
   }
 
+  function resetKeyCheck(): void {
+    keyCheck?.abort(); keyCheck = null; state.key.checking = false;
+    state.key.status = key ? 'Key 已在本页启用。' : '当前使用本地回应。';
+  }
+
   function closeDialog(kind: TerminalDialog): void {
     if (state.dialog !== kind) return;
     state.dialog = null;
     if (core) core.Engine.keyLock = priorKeyLock || !!core.Events.activeEvent();
     priorKeyLock = false;
     if (kind === 'resident') { cancelPending(); selected = null; state.resident.proposal = ''; }
-    if (kind === 'key') state.key.draft = '';
+    if (kind === 'key') {
+      if (state.key.draft || keyCheck) resetKeyCheck();
+      state.key.draft = '';
+    }
   }
 
   function openDialog(kind: TerminalDialog): void {
@@ -242,9 +251,22 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       if (typeof patch.motion === 'boolean') state.display.motion = patch.motion;
       if (typeof patch.background === 'number' && Number.isFinite(patch.background)) state.display.background = Math.max(0, Math.min(.18, patch.background));
     },
-    setKeyDraft(value) { state.key.draft = value; },
-    applyKey() { cancelPending(); key = state.key.draft.trim(); state.key.draft = ''; state.key.status = key ? '本页已保存Key；只有主动交涉时才调用。' : '当前使用本地判断，全部玩法照常开放。'; },
-    clearKey() { cancelPending(); key = ''; state.key.draft = ''; state.key.status = 'Key已清除，当前使用本地判断。'; },
+    setKeyDraft(value) { state.key.draft = value; resetKeyCheck(); },
+    applyKey() {
+      const draft = state.key.draft.trim();
+      if (!draft) return;
+      cancelPending(); key = draft; state.key.draft = ''; state.key.configured = true; resetKeyCheck();
+    },
+    async checkKey() {
+      const candidate = state.key.draft.trim() || key;
+      if (!candidate || keyCheck || disposed || state.dialog !== 'key') return;
+      const request = new AbortController();
+      keyCheck = request; state.key.checking = true; state.key.status = '正在检测 Jev 连通性…';
+      const result = await checkJevConnection(candidate, request.signal);
+      if (keyCheck !== request) return;
+      keyCheck = null; state.key.checking = false; state.key.status = result;
+    },
+    clearKey() { cancelPending(); key = ''; state.key.draft = ''; state.key.configured = false; resetKeyCheck(); state.key.status = 'Key已清除，当前使用本地判断。'; },
     setProposal(value) { state.resident.proposal = value.slice(0, 240); },
     setWorkspaceOpen(open) { state.workspaceOpen = !!core && nativeRequired(core) ? true : open; syncActions(); },
     performAction(id: SurvivalActionId) {
@@ -265,7 +287,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     dispose() {
       if (disposed) return;
       if (state.dialog) closeDialog(state.dialog);
-      disposed = true; clearInterval(timer); cancelPending(); key = ''; state.key.draft = ''; selected = null;
+      disposed = true; clearInterval(timer); cancelPending(); key = ''; state.key.draft = ''; state.key.configured = false; resetKeyCheck(); selected = null;
       for (const cleanup of cleanups.reverse()) cleanup();
     },
   };
