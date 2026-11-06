@@ -6,6 +6,7 @@ import { installNativePolicy } from '../survival/native-policy';
 import { createCamp } from '../survival/render/camp-scene';
 import { installPortrait } from '../survival/render/portrait';
 import { installTerrainScreen } from '../survival/terrain-runtime';
+import { installFlightScreen } from '../survival/flight-runtime';
 import type { SurvivalController } from '../survival/controller';
 
 export interface SurvivalRuntime {
@@ -50,6 +51,7 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
     controller.connect(core, jquery);
     if (lifecycle.isDisposed()) return;
     lifecycle.registerCleanup(installTerrainScreen(core, jquery, { ui: () => controller.state, onError: controller.reportError }));
+    lifecycle.registerCleanup(installFlightScreen(core, jquery, { display: () => controller.state.display, onError: controller.reportError }));
     game = createCamp({ snapshot: controller.snapshot, onSelect: controller.selectResident, onError: controller.reportError });
     const scene = game;
     lifecycle.registerCleanup(() => scene.destroy(true));

@@ -128,6 +128,9 @@ body#survival-terminal #app { width: 100%; height: 100%; overflow: hidden; }
 .game-stage .native-workspace-body .legacy-card { position: static; width: 706px; min-width: 706px; max-width: none; margin: 0 auto; border: 0; background: transparent; overflow: visible; }
 .game-stage .native-workspace-body .control-index { display: none; }
 .game-stage .native-workspace-body .legacy-card #wrapper { position: static; padding-top: 6px; }
+/* Each native tab is addressed in 700px steps. Even an empty room needs its slot. */
+.game-stage .native-workspace-body #locationSlider { display: flex; align-items: flex-start; }
+.game-stage .native-workspace-body #locationSlider > .location { flex: 0 0 700px; }
 /* Keep these live controls for the right-hand actions, without repeating them. */
 .game-stage .native-workspace-body :is(#lightButton, #stokeButton, #gatherButton, #trapsButton) { position: absolute !important; left: -10000px !important; visibility: hidden !important; pointer-events: none !important; }
 .game-stage .native-workspace-body :is(#buildBtns, #craftBtns, #buyBtns) { top: 8px; }

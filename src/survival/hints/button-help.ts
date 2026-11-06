@@ -104,6 +104,7 @@ const itemDescriptions: Record<string, string> = {
 function modernHelp(target: HTMLElement, context: ButtonHelpContext): ButtonHelp | null {
   const id = target.id;
   const staticHelp: Record<string, ButtonHelp> = {
+    'flight-mode': { title: '切换飞行视图', description: '在线框飞行与原字符飞行之间切换。两种视图显示同一次飞行。' },
     'field-open-workspace': { title: '打开操作台', description: '打开操作面板，查看已解锁的建设、分工、行囊和地图。' },
     'field-build': { title: '建设与制作', description: '展开建设区域，查看当前可建造的设施、可制作物品和真实材料费用。' },
     'field-workers': { title: '街区与分工', description: '打开街区分工，调配采集员与其他工种；各岗位的原料消耗和产出显示在对应行。' },

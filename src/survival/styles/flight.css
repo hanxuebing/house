@@ -1,0 +1,24 @@
+.game-stage #flight-viewport, .game-stage #flight-mode-slot { display: none; }
+.game-stage #flight-mode-slot:has(button:not([hidden])) { display: block; margin-left: auto; }
+.game-stage #flight-mode-slot button { color: #edba7c; border-color: #886345; }
+.game-stage #native-workspace-body[data-flight="active"] { background: #0b0907; border-color: #886345; }
+.game-stage #native-workspace-body[data-flight="active"] > .workspace-scroll { visibility: hidden; pointer-events: none; }
+.game-stage #native-workspace-body[data-flight="active"] #flight-viewport {
+  position: absolute; inset: 64px 0 0; display: grid; grid-template-rows: minmax(0, 1fr) auto;
+  background: #0b0907; overflow: hidden;
+}
+.flight-frame { display: flex; align-items: center; justify-content: center; min-height: 0; overflow: hidden; }
+.flight-canvas { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.flight-footer {
+  display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap;
+  padding: 9px 16px; border-top: 1px solid #513923; color: #9cba96;
+  font: 11px/1.4 Consolas, 'Microsoft YaHei', monospace;
+}
+.flight-status { color: #efbb80; }
+@media (max-width: 600px) {
+  .flight-canvas { width: 184%; max-width: none; height: auto; max-height: none; flex: none; transform: translateX(5.4%); }
+  .flight-footer { font-size: 10px; padding-inline: 10px; }
+}
+@media (max-height: 440px) and (max-width: 600px) {
+  .flight-canvas { width: auto; max-width: 100%; max-height: 100%; transform: none; }
+}

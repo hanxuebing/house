@@ -123,6 +123,9 @@ export interface WorldSystem extends NativeLocation {
 }
 export interface ShipSystem extends NativeLocation { reinforceHull(): void; upgradeEngine(): void; }
 export interface SpaceSystem extends NativeLocation {
+  readonly altitude?: number;
+  readonly hull?: number;
+  readonly done?: boolean;
   showExpansionEnding(): Promise<void>;
   _shipTimer?: number;
   _volumeTimer?: number;

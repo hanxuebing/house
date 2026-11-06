@@ -8,6 +8,7 @@ export function hasLocation(module: NativeLocation): boolean {
 }
 
 export function nativeRequired(core: NativeRuntime): boolean {
+  if (core.Engine.GAME_OVER) return false;
   return !!core.Events.activeEvent() || [core.World, core.Path, core.Ship, core.Space, core.Fabricator]
     .some(module => core.Engine.activeModule === module);
 }

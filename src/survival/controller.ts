@@ -79,7 +79,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     if (core && hasLocation(module) && core.Engine.activeModule !== module) core.Engine.travelTo(module);
   }
   function openWorkspace(module?: NativeLocation): void {
-    if (module && !hasLocation(module)) return;
+    if (core?.Engine.GAME_OVER || (module && !hasLocation(module))) return;
     state.workspaceOpen = true;
     // The body remains measured offscreen; Vue only reveals its existing nodes.
     if (module) travel(module);
@@ -90,7 +90,8 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     if (!core || !jquery) return;
     const required = nativeRequired(core), module = core.Engine.activeModule;
     state.workspaceRequired = required;
-    if (required && (!state.workspaceOpen || module !== lastModule)) { state.workspaceOpen = true; focusWorkspace(); }
+    if (core.Engine.GAME_OVER) state.workspaceOpen = false;
+    else if (required && (!state.workspaceOpen || module !== lastModule)) { state.workspaceOpen = true; focusWorkspace(); }
     lastModule = module;
     const blocked = !!core.Events.activeEvent() || nativeAway(core);
     state.actions.fire = actionView(controlNode(doc, 'fire', core), core, jquery, Number(core.State.game?.fire?.value) > 0 ? '添柴' : '点火', blocked);

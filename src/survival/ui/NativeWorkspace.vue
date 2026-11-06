@@ -34,9 +34,10 @@ onBeforeUnmount(() => { disposing = true; if (panel.value?.open) panel.value.clo
 <template>
   <div id="native-workspace" class="native-workspace">
   <dialog id="native-workspace-body" ref="panel" class="native-workspace-body" :data-required="bridge.state.workspaceRequired" tabindex="-1" aria-labelledby="workspace-title" :aria-hidden="!bridge.state.workspaceOpen" :inert="!bridge.state.workspaceOpen" @cancel.prevent="requestClose" @close="onClose" @click="onBackdrop">
-    <div class="workspace-heading"><div class="workspace-note"><h2 id="workspace-title">{{ bridge.state.workspaceTitle }}</h2><span id="workspace-state" class="workspace-state">{{ bridge.state.workspaceRequired ? '当前行动进行中，完成或返营后可关闭' : '建设 / 分工 / 背包 / 地图' }}</span></div><div id="terrain-mode-slot" v-once></div><button id="workspace-close" :disabled="bridge.state.workspaceRequired" aria-label="关闭操作台" @click="requestClose">关闭 ×</button></div>
+    <div class="workspace-heading"><div class="workspace-note"><h2 id="workspace-title">{{ bridge.state.workspaceTitle }}</h2><span id="workspace-state" class="workspace-state">{{ bridge.state.workspaceRequired ? '当前行动进行中，完成或返营后可关闭' : '建设 / 分工 / 背包 / 地图' }}</span></div><div id="terrain-mode-slot" v-once></div><div id="flight-mode-slot" v-once></div><button id="workspace-close" :disabled="bridge.state.workspaceRequired" aria-label="关闭操作台" @click="requestClose">关闭 ×</button></div>
     <!-- Runtime owns this measured canvas/controls island, like the native slider below. -->
     <div id="terrain-viewport" v-once></div>
+    <div id="flight-viewport" v-once></div>
     <div class="workspace-scroll overflow-x-auto">
       <p v-if="!bridge.state.workspaceRequired && bridge.state.buildDisabled && bridge.state.workspaceTitle === '建设与制作'" class="workspace-empty">还没有可建设的项目。先用右侧行动栏点火、搜集；解锁后，设施与制作会出现在这里。</p>
       <section class="legacy-card" aria-label="生存行动与城市地图">

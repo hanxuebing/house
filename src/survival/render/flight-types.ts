@@ -1,0 +1,27 @@
+export const FLIGHT_WIDTH = 1144;
+export const FLIGHT_HEIGHT = 640;
+export const FLIGHT_FIELD = { x: 226, y: 42, size: 568 };
+
+/** Bounds in the original 700 × 700 flight coordinate space. */
+export interface FlightObstacle {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  symbol: string;
+  angle: number;
+}
+
+export interface FlightFrame {
+  x: number;
+  y: number;
+  hull: number;
+  maxHull: number;
+  altitude: number;
+  thrusters: number;
+  elapsed: number;
+  motion: boolean;
+  damage: number;
+  bank: number;
+  obstacles: readonly FlightObstacle[];
+}
