@@ -1,0 +1,124 @@
+/* These dialogs sit outside the scaled game stage. Size them in viewport space. */
+:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog, #restart-dialog) {
+  box-sizing: border-box;
+  width: min(var(--dialog-width, 420px), calc(100vw - 24px));
+  height: fit-content;
+  max-height: calc(100dvh - 24px);
+  padding: 14px 16px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+#key-dialog { --dialog-width: 420px; }
+#resident-dialog { --dialog-width: 460px; }
+#intel-dialog { --dialog-width: 400px; }
+#display-dialog { --dialog-width: 410px; }
+
+:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog) .dialog-heading {
+  gap: 10px;
+  margin: 0 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #31532e;
+}
+
+:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog) .dialog-heading h2 {
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog) .dialog-heading button {
+  flex: 0 0 30px;
+  min-height: 30px;
+}
+
+:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog) p {
+  margin: 0 0 8px;
+  line-height: 1.65;
+}
+
+:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog) :last-child:is(p, .actions) {
+  margin-bottom: 0;
+}
+
+:is(#key-dialog, #resident-dialog) label {
+  margin: 8px 0 4px;
+  line-height: 1.5;
+}
+
+:is(#port-api-key, #resident-proposal) {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 6px 8px;
+  line-height: 1.55;
+}
+
+#key-dialog #port-api-key { margin-bottom: 8px; }
+#key-dialog .actions { gap: 6px; margin-top: 8px; }
+#key-dialog .actions form { margin: 0; }
+
+#resident-dialog #resident-proposal {
+  field-sizing: content;
+  min-height: 62px;
+  max-height: min(140px, 35dvh);
+  overflow: auto;
+}
+
+#resident-dialog .resident-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+
+#resident-dialog .resident-actions button {
+  min-height: 34px;
+  padding: 5px 8px;
+}
+
+#resident-dialog #resident-result { min-height: 0; }
+#resident-dialog #resident-result:empty { display: none; }
+#resident-dialog #resident-leave + .small { margin-top: 7px; }
+
+#intel-dialog #intel-list {
+  margin: 8px 0;
+  padding-left: 20px;
+  line-height: 1.65;
+}
+
+#intel-dialog #intel-list:empty { display: none; }
+
+#intel-dialog #intel-list li {
+  margin-bottom: 4px;
+  padding: 0 0 4px 2px;
+}
+
+#intel-dialog #intel-list li:last-child { margin-bottom: 0; }
+
+#display-dialog .port-setting {
+  margin: 0;
+  padding: 6px 0;
+  line-height: 1.5;
+}
+
+#display-dialog .port-setting + .small { margin-top: 8px; }
+
+#restart-dialog {
+  width: fit-content;
+  max-width: calc(100vw - 24px);
+}
+
+#restart-dialog > .eventTitle {
+  margin: 0 0 7px;
+  padding-bottom: 5px;
+  font-size: 17px;
+}
+
+#restart-dialog .restart-description { min-height: 0; }
+#restart-dialog .restart-description p { line-height: 1.6; }
+#restart-dialog .restart-actions { gap: 8px; margin-top: 9px; }
+#restart-dialog .restart-actions .button { width: 64px; }
+
+@media (max-width: 340px) {
+  #resident-dialog .resident-actions { grid-template-columns: minmax(0, 1fr); }
+}

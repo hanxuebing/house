@@ -13,7 +13,7 @@ server.on('error', (error: NodeJS.ErrnoException) => {
   process.exitCode = 1;
 });
 server.listen(port, host, () => {
-  console.log(apiOnly ? `Jev 本地接口：http://${host}:${port}/api/health` : `第17街区 Vue：http://${host}:${port}/`);
+  console.log(apiOnly ? `Jev 本地接口：http://${host}:${port}/api/health` : `14号线高+园站 Vue：http://${host}:${port}/`);
 });
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => server.close(() => process.exit(0)));

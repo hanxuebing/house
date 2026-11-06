@@ -4,9 +4,9 @@ import { createLifecycle } from './lifecycle';
 import { loadNativeVendors } from '../survival/vendors';
 import { installNativePolicy } from '../survival/native-policy';
 import { createCamp } from '../survival/render/camp-scene';
-import { installPortrait } from '../survival/render/portrait';
 import { installTerrainScreen } from '../survival/terrain-runtime';
 import { installFlightScreen } from '../survival/flight-runtime';
+import { installWorkspaceSize } from '../survival/workspace-size';
 import type { SurvivalController } from '../survival/controller';
 
 export interface SurvivalRuntime {
@@ -35,7 +35,8 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
   const ready = (async () => {
     const jquery = await loadNativeVendors(cancellation.signal);
     if (lifecycle.isDisposed()) return;
-    const core = initializeNativeCore({ jquery, window, document });
+    const eventHost = document.getElementById('native-event-host') ?? undefined;
+    const core = initializeNativeCore({ jquery, window, document, eventHost });
     native = core;
     lifecycle.registerCleanup(core.dispose);
     lifecycle.registerCleanup(installNativePolicy(core, document, () => controller.openDialog('restart')));
@@ -52,10 +53,10 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
     if (lifecycle.isDisposed()) return;
     lifecycle.registerCleanup(installTerrainScreen(core, jquery, { ui: () => controller.state, onError: controller.reportError }));
     lifecycle.registerCleanup(installFlightScreen(core, jquery, { display: () => controller.state.display, onError: controller.reportError }));
+    lifecycle.registerCleanup(installWorkspaceSize(core));
     game = createCamp({ snapshot: controller.snapshot, onSelect: controller.selectResident, onError: controller.reportError });
     const scene = game;
     lifecycle.registerCleanup(() => scene.destroy(true));
-    lifecycle.registerCleanup(installPortrait(document.getElementById('field-portrait') as HTMLCanvasElement | null, () => controller.state.display));
   })().catch(error => { lifecycle.dispose(); throw error; });
 
   return { ready, getGame: () => game, getNative: () => native, dispose: lifecycle.dispose };

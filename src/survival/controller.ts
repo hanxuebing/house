@@ -7,8 +7,9 @@ import { districtState, advanceDistrict, activeDay, prepareInteraction, localRea
 import { requestReaction } from './domain/decision-client';
 import type { Resident, InteractionAction, NativeModuleName, SceneSnapshot } from './domain/types';
 import { actionView, controlNode, dispatchNative, hasLocation, nativeAway, nativeRequired } from './native-controls';
-import { thermalReading, thermalTrace } from './thermal';
 import { storyChapter } from './domain/story';
+
+const TEMPERATURE_LABELS = ['freezing', 'cold', 'mild', 'warm', 'hot'] as const;
 
 export interface SurvivalController extends SurvivalUiController {
   connect(core: NativeRuntime, jquery: JQueryStatic): void;
@@ -26,8 +27,8 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   let disposed = false, key = '', selected: Resident | null = null, roster: Resident[] = [];
   let pending: AbortController | null = null, requestVersion = 0, priorKeyLock = false;
   let lastState: NativeState | undefined, lastModule: NativeLocation | undefined;
-  let lastClock = clock(), lastDistrictSample = -Infinity, lastThermalSample = -Infinity;
-  let history: number[] = [], timer: ReturnType<typeof setInterval> | undefined;
+  let lastClock = clock(), lastDistrictSample = -Infinity;
+  let timer: ReturnType<typeof setInterval> | undefined;
   let ignition = 0, firstFireArmed = false;
   const cleanups: Array<() => void> = [];
 
@@ -89,11 +90,12 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   function syncActions(): void {
     if (!core || !jquery) return;
     const required = nativeRequired(core), module = core.Engine.activeModule;
+    state.eventActive = !!core.Events.activeEvent();
     state.workspaceRequired = required;
     if (core.Engine.GAME_OVER) state.workspaceOpen = false;
     else if (required && (!state.workspaceOpen || module !== lastModule)) { state.workspaceOpen = true; focusWorkspace(); }
     lastModule = module;
-    const blocked = !!core.Events.activeEvent() || nativeAway(core);
+    const blocked = state.eventActive || nativeAway(core);
     state.actions.fire = actionView(controlNode(doc, 'fire', core), core, jquery, Number(core.State.game?.fire?.value) > 0 ? '添柴' : '点火', blocked);
     state.actions.gather = actionView(controlNode(doc, 'gather', core), core, jquery, '搜集', blocked);
     state.actions.traps = actionView(controlNode(doc, 'traps', core), core, jquery, '感应陷阱', blocked);
@@ -104,7 +106,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     state.workspaceStatus = state.workspaceOpen ? required ? '当前行动进行中' : '点击收起' : '点击展开';
     const workspaceTitles: Record<NativeModuleName, string> = { room: '建设与制作', outside: '居民与分工', path: '行囊整备',
       world: '城市探索', ship: '运输艇整备', space: '飞行控制', fabricator: '自动制造' };
-    state.workspaceTitle = core.Events.activeEvent() ? '当前事件' : workspaceTitles[moduleName()];
+    state.workspaceTitle = workspaceTitles[moduleName()];
     const modes: Record<NativeModuleName, string> = { world: 'CITY / 外出探索', space: 'FLIGHT / 最终飞行', path: 'PACK / 出发准备',
       fabricator: 'FABRICATOR / 制造', ship: 'TRANSPORT / 运输艇', room: 'SIGNAL / SHELTER', outside: 'SIGNAL / SHELTER' };
     state.mode = modes[moduleName()];
@@ -135,12 +137,12 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     }
     if (!existed || previousPopulation !== roster.length) core.Engine.saveGame();
     state.population = '幸存者 ' + roster.length + ' / 80';
-    const view = snapshot(); state.caption = '灾后第' + view.day + '日 · ' + (view.away ? '带着补给走进废城' : '第17街区 · 炉火与避难处');
+    const view = snapshot(); state.caption = '灾后第' + view.day + '日 · ' + (view.away ? '带着补给走进废城' : '14号线高+园站 · 炉火与避难处');
     state.status = view.module === 'world' ? '方向键 / WASD探索城市。每一步消耗补给，平安回来才保存新发现。'
       : view.module === 'path' ? '准备口粮、饮水、背包和装备。再想想，这一趟最想带回什么。'
       : view.module === 'space' ? '地面缩成一片灰色。最后一段路，靠你自己飞过去。'
       : roster.length ? '安排生产，修好能用的东西。你可以与灯下的人交涉，交换真实路线，再带着见闻回来。'
-      : '先让火活下去，再捡一点燃材。陌生人会沿着灯光找来。';
+      : '先让火活下去，再捡一点废木材。陌生人会沿着灯光找来。';
     if (selected && !roster.some(resident => resident.id === selected?.id)) closeDialog('resident');
     if (selected) state.resident.memory = memorySummary(run, selected.id);
     state.intel.visible = !!run.game?.world?.map || data.reports.length > 0;
@@ -162,11 +164,10 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     if (doc.hidden) return;
     const now = clock();
     if (now - lastDistrictSample >= 750) { syncDistrict(now); lastDistrictSample = now; }
-    if (now - lastThermalSample >= 750) {
-      const reading = thermalReading(core.State.game?.fire?.value);
-      if (reading.known) history = [...history, reading.level].slice(-32);
-      state.thermal = { ...reading, value: reading.known ? `${reading.level} / 4 档` : '— / 4 档', trace: thermalTrace(history) };
-      lastThermalSample = now;
+    const value = core.State.game?.temperature?.value;
+    const level = value !== undefined && TEMPERATURE_LABELS[value] ? value : null;
+    if (state.temperature.level !== level) {
+      state.temperature = { level, label: level === null ? '等待读数' : core.translate(TEMPERATURE_LABELS[level]) };
     }
   }
 
@@ -175,7 +176,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     selected = resident;
     state.resident = { title: '火边的一个幸存者', description: resident.appearance + '。衣服上沾着废城的灰，随身的包裹始终放在脚边。',
       memory: memorySummary(core.State, resident.id), proposal: '', busy: false,
-      result: '分食与交换都有实际成本。城市图解锁后，路线可用一份食物交换，也可以提出用10份燃材换取。' };
+      result: '分食与交换都有实际成本。城市图解锁后，路线可用一份食物交换，也可以提出用10份废木材换取。' };
     openDialog('resident');
   }
 

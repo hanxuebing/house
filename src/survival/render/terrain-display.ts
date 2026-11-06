@@ -114,7 +114,7 @@ export class TerrainDisplay {
   private terrain(frame: TerrainFrame, seconds: number): void {
     const ctx = this.ink;
     ctx.fillStyle = C.black; ctx.fillRect(0, 0, TERRAIN_WIDTH, TERRAIN_HEIGHT);
-    this.text(ctx, 'DISTRICT 17', 18, 24, C.text, 22);
+    this.text(ctx, '14号线高+园站', 18, 24, C.text, 22);
     this.text(ctx, '//  TERRAIN ANALYSIS', 245, 23, C.jade, 13);
     this.text(ctx, 'LIVE GRID', 872, 22, C.cyan, 10);
     this.text(ctx, `${frame.size} × ${frame.size}   /   本地地形终端`, 949, 22, C.text, 10);
@@ -177,7 +177,7 @@ export class TerrainDisplay {
     const x = 22;
     this.text(ctx, 'N', 79, 58, C.text, 12);
     ctx.fillStyle = C.jade; ctx.beginPath(); ctx.moveTo(83, 65); ctx.lineTo(74, 88); ctx.lineTo(83, 82); ctx.lineTo(92, 88); ctx.closePath(); ctx.fill();
-    this.text(ctx, 'SECTOR / 第17街区', x, 118, C.text, 10);
+    this.text(ctx, 'STATION / 14号线高+园站', x, 118, C.text, 10);
     this.text(ctx, 'COORDINATE GRID', x, 143, C.dim, 9);
     this.text(ctx, `X ${pad(frame.position[0])}   Y ${pad(frame.position[1])}`, x, 162, C.cyan, 16);
     this.text(ctx, `RANGE 0 — ${frame.size - 1}`, x, 184, C.dim, 9);

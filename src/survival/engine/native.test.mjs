@@ -42,7 +42,7 @@ test('new compiled TS factory has no ready side effect; explicit init and real f
     rt.Room.lightFire();
     assert.equal(rt.State.game.fire.value, 3);
     assert.equal(rt.$SM.get('stores.wood', true), 0);
-    assert.equal(rt.translate('wood'), '燃材');
+    assert.equal(rt.translate('wood'), '废木材');
     assert.equal(window.Engine, undefined, 'simulation does not leak Engine into browser globals');
   } finally { await game.close(); }
 });
@@ -87,7 +87,9 @@ test('selection prevention allows editable controls and text nodes without relea
 test('complete original Chinese dictionaries and District 17 source-key overrides are retained', () => {
   const parse = relative => JSON.parse(read(relative).split('_.setTranslation(')[1].trim().replace(/\);\s*$/, ''));
   assert.deepEqual(baseTranslations, parse('lang/zh_cn/strings.js'));
-  assert.deepEqual(storyTranslations, parse('adaptation/story-translation.js'));
+  const legacyStory = parse('adaptation/story-translation.js');
+  const expectedStory = Object.fromEntries(Object.entries(legacyStory).map(([key, label]) => [key, label.replaceAll('燃材', '废木材')]));
+  assert.deepEqual(storyTranslations, expectedStory);
 });
 
 test('live State replacement, dynamic bracket paths, clamping and exports preserve save schema', async () => {

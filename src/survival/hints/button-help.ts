@@ -90,7 +90,7 @@ function rowHelp(target: HTMLElement, context: ButtonHelpContext): ButtonHelp | 
 }
 
 const itemDescriptions: Record<string, string> = {
-  hut: '扩建居住空间，让更多幸存者有地方落脚。', cart: '制作搬运车，提高手动搜集燃材的收获量。',
+  hut: '扩建居住空间，让更多幸存者有地方落脚。', cart: '制作搬运车，提高手动搜集废木材的收获量。',
   trap: '布置感应陷阱，之后可检查随机收获；已有诱饵可增加捕获机会。', lodge: '建设狩猎设施，逐步开放相应居民分工。',
   'trading post': '建设交易设施，开放以现有物资换取其他物品的入口。', tannery: '建设材料加工设施，开放相应生产分工。',
   smokehouse: '建设食物加工设施，开放把原料加工为出行口粮的分工。', workshop: '建设工坊，开放工具、武器与装备升级的制作。',
@@ -122,7 +122,7 @@ function modernHelp(target: HTMLElement, context: ButtonHelpContext): ButtonHelp
   const action = target.getAttribute('data-resident-action');
   if (action === 'offer') return { title: '分出一份口粮', description: '提出分出1份食物，优先使用口粮，没有口粮时使用可用食物；对方接受后才实际扣除。', details: ['接受后会留下少量旧物并改善关系；回应不同，回报也可能不同。', '已接受过这份食物的居民不能反复领取赠食。'] };
   if (action === 'explain') return { title: '谈谈处境', description: '说明来意，不支付物资；对方愿意倾听时会增加信任，为之后交换路线创造条件。', details: ['同一位居民已经听过的说明不能反复用于增加关系。'] };
-  if (action === 'scout') return { title: '打听城市线索', description: '城市图开放后，向愿意信任你的居民交换一条真实存在的未核实路线。', details: ['接受交换后支付1份食物；也可在提议中明确用10份燃材交换。', '线索可能精确也可能只是传闻；需要实际探索并平安返营核验，不会直接揭开迷雾。'] };
+  if (action === 'scout') return { title: '打听城市线索', description: '城市图开放后，向愿意信任你的居民交换一条真实存在的未核实路线。', details: ['接受交换后支付1份食物；也可在提议中明确用10份废木材交换。', '线索可能精确也可能只是传闻；需要实际探索并平安返营核验，不会直接揭开迷雾。'] };
   if (action === 'followup') return { title: '问问上次的约定', description: '赠食后累计游玩60秒，或平安核验了该居民提供的路线后，尝试领取对方预留的互助物资。', details: ['累计游玩时间只在页面可见且正在游玩时推进。', '对方接受后才提供少量物资；每位居民的这份后续互助只能结清一次。', '每个游戏日最多结算3份后续互助；具体是否可领取仍由当前关系与冷却决定。'] };
   if (target.tagName.toLowerCase() === 'summary') return target.closest('#native-workspace')
     ? { title: '完整操作台', description: context.ui?.workspaceOpen ? '尝试收起完整操作台；地图、战斗或其他必须显示的行动进行时会保持展开。' : '展开完整操作台，查看建设、分工、行囊与地图。' }
@@ -164,17 +164,17 @@ function nativeHelp(target: HTMLElement, context: ButtonHelpContext, label: stri
   if (target.closest('#dropMenu') && id.startsWith('drop_')) return { title: label || '丢弃物资', description: '把这里标示的物资和数量从本次行囊丢掉，为新的拾取物腾出空间。' };
   const row = rowHelp(target, context);
   if (row) return row;
-  if (id === 'lightButton' || id === 'field-fire' && !(Number(native?.State.game?.fire?.value) > 0 || context.ui?.actions.fire.label === '添柴')) return { title: '点燃炉子', description: '把熄灭的炉火点到3档，随后室温会逐步回暖。', details: ['尚未建立燃材库存时使用屋内余材；库存建立后点火需要5份燃材。', '温暖有助于初来者恢复；建设与制作也需要足够室温。'] };
+  if (id === 'lightButton' || id === 'field-fire' && !(Number(native?.State.game?.fire?.value) > 0 || context.ui?.actions.fire.label === '添柴')) return { title: '点燃炉子', description: '把熄灭的炉火点到3档，随后室温会逐步回暖。', details: ['尚未建立废木材库存时使用屋内余材；库存建立后点火需要5份废木材。', '温暖有助于初来者恢复；建设与制作也需要足够室温。'] };
   if (id === 'stokeButton' || id === 'field-fire') {
     const initialFuel = !!native && numeric(native.State.stores?.wood) === undefined;
     return { title: '给炉子添柴', description: initialFuel
       ? '当前使用屋内余材添柴，把火力提高1档，最多4档，并延后下一次火力衰退。'
-      : '库存建立后消耗1份燃材，把火力提高1档，最多4档，并延后下一次火力衰退。',
+      : '库存建立后消耗1份废木材，把火力提高1档，最多4档，并延后下一次火力衰退。',
     details: [Number(native?.State.game?.fire?.value) >= 4
-      ? initialFuel ? '当前已达4档：使用屋内余材延缓降温，不会再升档。' : '当前已达4档：仍会消耗1份燃材，作用是延缓降温，不会再升档。'
+      ? initialFuel ? '当前已达4档：使用屋内余材延缓降温，不会再升档。' : '当前已达4档：仍会消耗1份废木材，作用是延缓降温，不会再升档。'
       : '室温会逐步跟随火力变化；添柴不会立即把室温升到最高。'] };
   }
-  if (id === 'gatherButton' || id === 'field-gather') return { title: '搜集旧区物资', description: '手动到附近搜集燃材，收获立即进入营地库存；再次搜集需要等待按钮冷却。', details: ['已有搬运车时，单次手动搜集量会提高。'] };
+  if (id === 'gatherButton' || id === 'field-gather') return { title: '搜集旧区物资', description: '手动到附近搜集废木材，收获立即进入营地库存；再次搜集需要等待按钮冷却。', details: ['已有搬运车时，单次手动搜集量会提高。'] };
   if (id === 'trapsButton' || id === 'field-traps') return { title: '检查感应陷阱', description: '检查已布置陷阱的随机收获，物资进入营地库存；已有诱饵时会使用部分诱饵增加收获机会。' };
   if (id === 'embarkButton') return { title: '出发探索', description: '按当前行囊配置扣除营地库存，带着口粮、工具和武器进入城市地图。', details: ['行囊至少要有1份口粮才能出发；路上会消耗补给，平安返营才保留新发现和带回物资。'] };
   if (id === 'reinforceButton') return { title: '加固船体', description: '按所列费用消耗合金，提高运输艇的船体强度，为最后的飞行做准备。' };

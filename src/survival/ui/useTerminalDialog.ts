@@ -10,7 +10,8 @@ export function useTerminalDialog(kind: TerminalDialog, bridge: SurvivalUiContro
     else if (active !== kind && dialog.open) dialog.close();
   }, { flush: 'post' });
 
-  const onClose = () => {
+  const onClose = (event: Event) => {
+    if (event.type === 'close' && element.value?.open) return;
     if (bridge.state.dialog === kind) bridge.closeDialog(kind);
   };
   onBeforeUnmount(() => {

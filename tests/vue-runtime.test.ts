@@ -134,7 +134,9 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         const actualIds = Array.from(window.document.querySelectorAll('#app [id]'), node => node.id);
         assert.equal(expectedIds.length, 59);
         assert.equal(new Set(actualIds).size, actualIds.length);
-        const removedIds = new Set(['field-open-full', 'port-settings', ...Array.from(original.document.querySelectorAll('#display-dialog, #display-dialog [id]'), node => node.id)]);
+        const removedIds = new Set(['field-open-full', 'port-settings', 'field-portrait', 'thermal-instrument',
+          'thermal-level', 'thermal-value', 'thermal-trace',
+          ...Array.from(original.document.querySelectorAll('#display-dialog, #display-dialog [id]'), node => node.id)]);
         for (const id of expectedIds.filter(id => !removedIds.has(id))) assert.ok(actualIds.includes(id), id + ' must be preserved');
         assert.equal(window.document.getElementById('field-open-full'), null);
         assert.equal(window.document.getElementById('port-settings'), null);
@@ -144,7 +146,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         assert.ok(window.document.querySelector('.field-header #field-open-workspace'));
         assert.equal(window.document.querySelector('.play-layout #native-workspace-body'), null);
         const text = (html: string) => html.replace(/\s+/g, '');
-        for (const id of ['survival-intro', 'key-dialog', 'resident-dialog', 'intel-dialog', 'port-status', 'thermal-instrument']) {
+        for (const id of ['survival-intro', 'key-dialog', 'resident-dialog', 'intel-dialog', 'port-status']) {
           assert.equal(text(get<HTMLElement>(id).textContent!), text(original.document.getElementById(id)!.textContent!));
         }
         const console = get<HTMLElement>('field-console');
@@ -152,9 +154,11 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
           assert.ok(console.contains(get<HTMLElement>(id)), id + ' belongs in the right action panel');
         }
         const readout = window.document.querySelector('.field-readout')!;
-        for (const id of ['field-portrait', 'thermal-instrument', 'field-wood', 'field-food', 'scene-log-slot']) {
+        for (const id of ['room-thermometer', 'field-wood', 'field-food', 'scene-log-slot']) {
           assert.ok(readout.contains(get<HTMLElement>(id)), id + ' belongs in the lower information band');
         }
+        assert.equal(readout.querySelector('.field-portrait, .thermal-instrument'), null);
+        assert.match(get<HTMLElement>('room-thermometer').textContent!, /等待读数/);
         for (const id of ['field-fire', 'field-gather', 'field-traps', 'field-pack', 'field-build', 'field-workers']) {
           assert.equal(get<HTMLButtonElement>(id).disabled, true);
         }
@@ -200,7 +204,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       const main = get<HTMLElement>('main');
       const scene = get<HTMLElement>('port-scene');
       const log = get<HTMLElement>('scene-log-slot');
-      const portrait = get<HTMLCanvasElement>('field-portrait');
+      const thermometer = get<HTMLElement>('room-thermometer');
       const nativeButton = window.document.createElement('button');
       nativeButton.id = 'native-test-control';
       let nativeClicks = 0;
@@ -208,15 +212,15 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       main.append(nativeButton);
       scene.append(window.document.createElement('canvas'));
       log.append(window.document.createTextNode('native notification'));
-      state.caption = '灾后第9日 · 第17街区';
+      state.caption = '灾后第9日 · 14号线高+园站';
       state.population = '幸存者 8 / 80';
       state.supplies = [
-        { key: 'wood', label: '燃材', quantity: '1,782' },
+        { key: 'wood', label: '废木材', quantity: '1,782' },
         { key: 'cured meat', label: '口粮', quantity: '24' },
         { key: 'iron', label: '废铁', quantity: '80' },
         { key: 'steel', label: '钢材', quantity: '0' },
       ];
-      state.status = '等待下一次出发'; state.thermal = { level: 4, known: true, label: '旺盛', value: '4 / 4 档', trace: '0,30 8,2' };
+      state.status = '等待下一次出发'; state.temperature = { level: 4, label: '很热' };
       parentError.value = 'integration status';
       await settle();
       assert.equal(get<HTMLElement>('camp-caption').textContent, state.caption);
@@ -225,13 +229,13 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(get<HTMLElement>('field-food').textContent, '24');
       assert.equal(window.document.querySelector('[data-resource="iron"]')?.textContent, '废铁80');
       assert.equal(window.document.querySelector('[data-resource="steel"]')?.textContent, '钢材0');
-      assert.equal(get<HTMLElement>('thermal-level').textContent, '旺盛');
-      assert.equal(get<HTMLElement>('thermal-trace').getAttribute('points'), '0,30 8,2');
-      assert.equal(get<HTMLElement>('thermal-instrument').dataset.level, '4');
+      assert.equal(thermometer.querySelector('output')?.textContent, '很热04 / 04 档');
+      assert.equal(thermometer.querySelector('.is-current text')?.textContent, '04');
+      assert.equal(thermometer.dataset.level, '4');
       assert.equal(get<HTMLElement>('main'), main);
       assert.equal(get<HTMLElement>('port-scene'), scene);
       assert.equal(get<HTMLElement>('scene-log-slot'), log);
-      assert.equal(get<HTMLCanvasElement>('field-portrait'), portrait);
+      assert.equal(get<HTMLElement>('room-thermometer'), thermometer);
       assert.equal(scene.childElementCount, 1);
       assert.equal(log.textContent, 'native notification');
       get<HTMLElement>('native-test-control').click();
@@ -267,7 +271,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     });
 
     await t.test('action buttons emit once and obey controller-disabled cooldown and progress', async () => {
-      Object.assign(state.actions.fire, { label: '添柴', state: '屋内余材', disabled: false, progress: 0, cooling: false, title: '燃材 1' });
+      Object.assign(state.actions.fire, { label: '添柴', state: '屋内余材', disabled: false, progress: 0, cooling: false, title: '废木材 1' });
       await settle();
       click('field-fire');
       assert.deepEqual(calls.actions, ['fire']);
@@ -275,7 +279,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       await settle();
       const button = get<HTMLButtonElement>('field-fire');
       assert.equal(button.disabled, true);
-      assert.equal(button.title, '燃材 1');
+      assert.equal(button.title, '废木材 1');
       assert.equal(button.dataset.cooling, 'true');
       assert.equal(button.querySelector<HTMLElement>('.field-progress')!.style.width, '64.00%');
       click('field-fire');
@@ -336,7 +340,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(state.dialog, null);
       assert.equal(proposal.value, '');
       state.intel.visible = true; state.intel.status = '2条路线';
-      state.intel.reports = [{ id: 'r1', text: '旧电站附近可能有燃材。' }, { id: 'r2', text: '<img src=x onerror=alert(1)>' }];
+      state.intel.reports = [{ id: 'r1', text: '旧电站附近可能有废木材。' }, { id: 'r2', text: '<img src=x onerror=alert(1)>' }];
       await settle(); click('port-intel'); await settle();
       assert.equal(get<HTMLDialogElement>('intel-dialog').open, true);
       assert.equal(get<HTMLElement>('intel-list').children.length, 2);

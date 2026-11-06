@@ -8,7 +8,6 @@ import { createSurvivalController } from '../src/survival/controller';
 import { districtState } from '../src/survival/domain/interactions';
 import { reconcileSociety } from '../src/survival/domain/society';
 import { dispatchNative } from '../src/survival/native-controls';
-import { thermalReading, thermalTrace } from '../src/survival/thermal';
 import type { NativeRuntime, NativeLocation, NativeState, EventDefinition, ButtonSystem } from '@district17/survival-engine';
 
 const root = new URL('../', import.meta.url);
@@ -100,7 +99,7 @@ function fixture() {
     AudioEngine: { init() {}, isAudioContextRunning: () => true, tryResumingAudioContext() {}, setMasterVolume() {}, loadAudioFile() {} },
     get State() { return current; },
     replaceState(state) { current = state; },
-    translate(text) { return ({ wood: '燃材', bait: '诱饵' } as Record<string, string>)[text] || text; },
+    translate(text) { return ({ wood: '废木材', bait: '诱饵' } as Record<string, string>)[text] || text; },
     dispose() {},
   };
   Object.assign(window, { Engine: core.Engine, $SM: core.$SM, _: core.translate });
@@ -192,7 +191,7 @@ test('supplies follow all saved resources, depleted stocks and save replacement'
     f.core.State.stores = { wood: 1782, 'cured meat': 24, bait: 0, iron: 15.8, 'custom material': 4 };
     f.tick();
     assert.deepEqual(f.controller.state.supplies, [
-      { key: 'wood', label: '燃材', quantity: '1,782' },
+      { key: 'wood', label: '废木材', quantity: '1,782' },
       { key: 'cured meat', label: 'cured meat', quantity: '24' },
       { key: 'bait', label: '诱饵', quantity: '0' },
       { key: 'iron', label: 'iron', quantity: '15' },
@@ -367,13 +366,21 @@ test('Key stays out of State/save and replacing the save aborts pending Jev sett
   } finally { globalThis.fetch = oldFetch; await f.dispose(); }
 });
 
-test('typed thermal readout preserves native levels and bounds the sampled trace', () => {
-  assert.deepEqual(thermalReading(undefined), { level: 0, known: false, label: '待采样' });
-  assert.deepEqual(thermalReading(4), { level: 4, known: true, label: '旺盛' });
-  assert.equal(thermalReading(-1).level, 0);
-  assert.equal(thermalReading(12).level, 4);
-  const points = thermalTrace(Array<number>(40).fill(4)).split(' ');
-  assert.equal(points.length, 32);
-  assert.equal(points[0], '0.00,2.00');
-  assert.equal(points[31], '240.00,2.00');
+test('thermometer follows room temperature independently of the fire and clears missing readings', async () => {
+  const f = fixture();
+  try {
+    assert.deepEqual(f.controller.state.temperature, { level: null, label: '等待读数' });
+    f.core.State.game!.temperature = { value: 0 };
+    f.tick(120);
+    assert.deepEqual(f.controller.state.temperature, { level: 0, label: 'freezing' });
+    f.core.State.game!.fire!.value = 4;
+    f.tick(120);
+    assert.equal(f.controller.state.temperature.level, 0);
+    f.core.State.game!.temperature.value = 3;
+    f.tick(120);
+    assert.deepEqual(f.controller.state.temperature, { level: 3, label: 'warm' });
+    f.core.replaceState(initialState());
+    f.tick(120);
+    assert.deepEqual(f.controller.state.temperature, { level: null, label: '等待读数' });
+  } finally { await f.dispose(); }
 });
