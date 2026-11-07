@@ -1,0 +1,16 @@
+{
+  "frames": {
+    "standing": {
+      "frame": { "x": 15, "y": 18, "w": 868, "h": 1514 },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": { "x": 0, "y": 0, "w": 868, "h": 1514 },
+      "sourceSize": { "w": 868, "h": 1514 }
+    }
+  },
+  "meta": {
+    "image": "woman-camera-balanced-v5.png",
+    "size": { "w": 1024, "h": 1536 },
+    "scale": "1"
+  }
+}

@@ -5,8 +5,8 @@ import {NightSky} from './night-sky';
 import {cleanFlamePixels} from '../domain/fire-light';
 import {cleanReferencePersonPixels,referencePersonMask} from '../domain/character-matte';
 import {blendSurfaceRepair} from '../domain/surface-repair';
-export type HoverCallback = (text: string) => void;
-export const defaultHover: HoverCallback = text => {const label=globalThis.document?.getElementById('resident-hover');if(label)label.textContent=text;};
+import {defaultHover,type HoverCallback} from '../scene-hover';
+export {defaultHover,type HoverCallback} from '../scene-hover';
 
 const DIRECTORY='/survival/assets/study-live-v1/';
 export const REFERENCE_LAYERS=Object.freeze({
@@ -139,7 +139,7 @@ export class ReferenceScene{
   this.nightSky.root.setPosition(extendedLeft,0).setScale(1/REFERENCE_SCALE);
   this.emissionRoot.add(this.nightSky.root);
   this.person=scene.add.image(378,632,personTexture(scene)).setOrigin(.5,1);this.root.add(this.person);
-  this.person.setInteractive({useHandCursor:false}).on('pointerover',()=>onHover('我')).on('pointerout',()=>onHover('炉边的影子慢慢多了起来。'));
+  this.person.setInteractive({useHandCursor:false}).on('pointerover',()=>onHover('我')).on('pointerout',()=>onHover(''));
   this.stove=scene.add.image(441,427,REFERENCE_LAYERS.stove.key).setOrigin(0,0);this.root.add(this.stove);
   // Flame ink ends at local row 111; keep its bottom at the barrel's rim.
   const flame=flameTexture(scene);
@@ -147,11 +147,11 @@ export class ReferenceScene{
   this.flare=scene.add.image(499,539,flame).setOrigin(.5,112/208).setBlendMode('ADD');this.emissionRoot.add(this.flare);
   this.embers=scene.add.graphics();this.smoke=scene.add.graphics();this.emissionRoot.add(this.embers);this.emissionRoot.add(this.smoke);
  }
- update({active=false,heat=0,background=.05,reveal=1}: {active?: boolean;heat?: number;background?: number;reveal?: number}={},seconds=0): void{
+ update({active=false,heat=0,background=.05,reveal=1,motion=true}: {active?: boolean;heat?: number;background?: number;reveal?: number;motion?: boolean}={},seconds=0): void{
   if(!this.ready||!this.root)return;
   this.root.setVisible(active);
   this.emissionRoot?.setVisible(active);
-  this.nightSky?.update(seconds,active);
+  this.nightSky?.update(seconds,active,motion);
   if(this.person.input)this.person.input.enabled=active;
   const t=Number.isFinite(seconds)?Math.max(0,seconds):0,h=Math.max(0,Math.min(1,Number(heat)||0));
   const emission=Math.sqrt(Math.max(0,Math.min(1,reveal)));

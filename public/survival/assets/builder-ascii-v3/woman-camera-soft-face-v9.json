@@ -1,0 +1,16 @@
+{
+  "frames": {
+    "standing": {
+      "frame": { "x": 12, "y": 10, "w": 874, "h": 1526 },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": { "x": 0, "y": 0, "w": 874, "h": 1526 },
+      "sourceSize": { "w": 874, "h": 1526 }
+    }
+  },
+  "meta": {
+    "image": "woman-camera-soft-face-v9.png",
+    "size": { "w": 1024, "h": 1536 },
+    "scale": "1"
+  }
+}

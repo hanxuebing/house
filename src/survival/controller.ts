@@ -3,10 +3,11 @@ import type { NativeRuntime, NativeLocation, NativeState } from '@district17/sur
 import { createInitialUiState, type SurvivalUiController, type SurvivalActionId, type TerminalDialog, type WorkspaceTask } from './ui/types';
 import { productionReadout } from './production';
 import { itemHelpDescriptions } from './hints/item-help';
-import { reconcileSociety } from './domain/society';
+import { memorialCount, reconcileSociety } from './domain/society';
 import { districtState, advanceDistrict, activeDay, prepareInteraction, localReaction, settlePrepared,
   decisionPayload, memorySummary, reportText } from './domain/interactions';
 import { checkJevConnection, requestReaction } from './domain/decision-client';
+import { isRecord } from './domain/types';
 import type { Resident, InteractionAction, NativeModuleName, SceneSnapshot } from './domain/types';
 import { actionView, controlNode, dispatchNative, hasLocation, nativeAway, nativeRequired, usesStarterFuel } from './native-controls';
 import { storyChapter } from './domain/story';
@@ -79,6 +80,8 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       population: core.State.game?.population || 0, fire: core.State.game?.fire?.value || 0,
       ignition,
       builder: core.State.game?.builder?.level ?? -1, buildings: core.State.game?.buildings || {},
+      deaths: memorialCount(core.State.emberSociety),
+      memorialSeed: isRecord(core.State.emberSociety) ? Number(core.State.emberSociety.seed) || 0 : 0,
       roster, away: module === 'world', module,
       location: module === 'world' && Array.isArray(core.World.curPos) ? { x: core.World.curPos[0], y: core.World.curPos[1] } : null,
       elapsed: data.elapsed, day: activeDay(core.State), options: state.display,
@@ -120,7 +123,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     state.production = productionReadout(core.State, key => core!.translate(key));
     state.actions.fire = actionView(controlNode(doc, 'fire', core), core, jquery, Number(core.State.game?.fire?.value) > 0 ? '添柴' : '点火', blocked);
     state.actions.gather = actionView(controlNode(doc, 'gather', core), core, jquery, '搜集', blocked);
-    state.actions.traps = actionView(controlNode(doc, 'traps', core), core, jquery, '感应陷阱', blocked);
+    state.actions.traps = actionView(controlNode(doc, 'traps', core), core, jquery, '检查陷阱', blocked);
     const canPack = hasLocation(core.Path);
     state.actions.pack = { label: '背包 / 出发', state: canPack ? '整备 / 装备' : '未解锁', disabled: blocked || !canPack, progress: 0, cooling: false, title: '' };
     state.buildDisabled = blocked || !doc.querySelector('#buildBtns .button, #craftBtns .button, #buyBtns .button');

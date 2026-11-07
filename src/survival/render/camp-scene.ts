@@ -2,8 +2,10 @@ import Phaser from 'phaser';
 import{installPhosphorAscii,PHOSPHOR_DEFAULTS,type PhosphorController}from'./phosphor-ascii';
 import{installPixelFilters,type PixelCrtController}from'./pixel-filter';
 import{ShadowCrowd}from'./crowd';
+import{BuilderFigure}from'./builder-figure';
 import{campVisualState,advanceSceneClock,ambientFrame}from'../domain/scene-state';
 import{ReferenceScene,type HoverCallback}from'./reference-scene';
+import{CampMemorials,MEMORIAL_ATLAS}from'./memorials';
 import{CAMP_FRAME}from'./scene-frame';
 import{installCanvasFireLight,installRadialFireLight,type RadialFireController}from'./radial-fire';
 import{FirstFireTransition}from'../domain/first-fire';
@@ -30,6 +32,7 @@ export function createCamp({snapshot,onSelect=()=>{},onError=console.error,onHov
   fire!: Phaser.GameObjects.Sprite;homes!: Phaser.GameObjects.Image[];reference!: ReferenceScene;crowd!: ShadowCrowd;
   ascii?: PhosphorController;crt?: PixelCrtController;
   ignition=new FirstFireTransition();
+  memorials!: CampMemorials;
 
   constructor(){super('District17Shelter');this.elapsed=0;this.lastSignature='';this.lastAmbient=-1;this.smokeAge=Infinity;this.lastHeat=0;}
   preload(): void{
@@ -37,10 +40,11 @@ export function createCamp({snapshot,onSelect=()=>{},onError=console.error,onHov
    this.load.atlas('phosphor-objects-v11',PHOSPHOR+'.png',PHOSPHOR+'.json');
    this.load.atlas('phosphor-hero-building-v13',HERO+'.png',HERO+'.json');
    this.load.atlas('machines','/assets/sprites/machines.png','/assets/sprites/machines.json');
+   CampMemorials.preload(this);
    ShadowCrowd.preload(this);
    ReferenceScene.preload(this);
    // The previous atlas remains a source-art fallback, never a second layer.
-   this.load.on('loaderror',(file: Phaser.Loader.File)=>{if(!ReferenceScene.isAsset(file.key)&&!['phosphor-objects-v11','phosphor-hero-building-v13'].includes(file.key))onError(new Error('Missing district asset: '+file.key));});
+   this.load.on('loaderror',(file: Phaser.Loader.File)=>{if(!ReferenceScene.isAsset(file.key)&&!BuilderFigure.isAsset(file.key)&&file.key!==MEMORIAL_ATLAS&&!['phosphor-objects-v11','phosphor-hero-building-v13'].includes(file.key))onError(new Error('Missing district asset: '+file.key));});
   }
   prop(group: Phaser.GameObjects.Container,frame: string,x: number,y: number,height: number,alpha=1,key=this.artKey): Phaser.GameObjects.Image{
    const sprite=this.add.image(x,y,key,frame).setOrigin(.5,1).setAlpha(alpha);
@@ -81,6 +85,7 @@ export function createCamp({snapshot,onSelect=()=>{},onError=console.error,onHov
    this.litWorld=this.add.container();
    this.reference=new ReferenceScene(this,onHover);
    if(this.reference.root)this.litWorld.add(this.reference.root);
+   this.memorials=new CampMemorials(this,onHover);this.litWorld.add(this.memorials.root);
    this.camp=this.add.container();this.litWorld.add(this.camp);
    this.homes=[[76,535,77,.27],[185,514,65,.23],[280,528,58,.19],[651,580,72,.2],[863,572,66,.17]].map(([x,y,h,a])=>this.prop(this.camp,'tarp-shelter',x,y,h,a).setTint(0xafe9f8).setVisible(false));
    this.generator=this.prop(this.camp,'generator',611,611,86,.56).setVisible(false);
@@ -144,7 +149,8 @@ export function createCamp({snapshot,onSelect=()=>{},onError=console.error,onHov
    if(this.fireField){this.fireField.active=this.referenceMode;this.fireField.enabled=this.referenceMode?1:0;this.fireField.heat=view.heat;this.fireField.time=seconds;this.fireField.reveal=reveal;}
    this.canvasFireLight?.(this.referenceMode,view.heat,seconds,reveal);
    this.litWorld.setAlpha(this.referenceMode&&!this.fireField&&!this.canvasFireLight?(.07+.93*view.heat*emission):1);
-   this.reference.update({active:this.referenceMode,heat:view.heat,background:view.background,reveal},seconds);
+   this.memorials.update(state.deaths,state.memorialSeed,campVisible);
+   this.reference.update({active:this.referenceMode,heat:view.heat,background:view.background,reveal,motion:view.motion},seconds);
    const element=typeof parent==='string'?globalThis.document?.getElementById(parent):parent;if(element?.dataset)element.dataset.art=this.referenceMode?'reference':'generated';
    const frame=ambientFrame(seconds);
    if(!campVisible&&(this.lastAmbient!==frame.tick||this.lastRemote!==[view.mode,view.location?.x,view.location?.y].join('|'))){this.drawRemote(state,view,seconds);this.lastRemote=[view.mode,view.location?.x,view.location?.y].join('|');}

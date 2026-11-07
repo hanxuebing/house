@@ -76,3 +76,11 @@ export function activityText(resident: Resident, state: ResidentActivity): strin
   if (state === 'idle') return '站在灯光下';
   return resident.category === 'boy' || resident.category === 'girl' ? '正在阅读、玩耍或照料植物' : '正在整理物品';
 }
+
+/** IDs are never reused; departures remain recorded across saves and arrivals. */
+export function memorialCount(value: unknown): number {
+  if (!isRecord(value) || !Array.isArray(value.roster)) return 0;
+  const nextId = Number(value.nextId);
+  if (!Number.isSafeInteger(nextId) || nextId < 1) return 0;
+  return Math.min(12, Math.max(0, nextId - 1 - value.roster.filter(isResident).length));
+}

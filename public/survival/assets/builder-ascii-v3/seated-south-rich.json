@@ -1,0 +1,32 @@
+{
+  "frames": {
+    "standing": {
+      "frame": {
+        "x": 66,
+        "y": 67,
+        "w": 1153,
+        "h": 1116
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 1153,
+        "h": 1116
+      },
+      "sourceSize": {
+        "w": 1153,
+        "h": 1116
+      }
+    }
+  },
+  "meta": {
+    "image": "seated-south-rich.png",
+    "size": {
+      "w": 1312,
+      "h": 1199
+    },
+    "scale": "1"
+  }
+}

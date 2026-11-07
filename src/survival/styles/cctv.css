@@ -1,0 +1,51 @@
+/* A display-only camera layer, outside Phaser's owned DOM and above camp imagery. */
+.game-stage .study-viewport .cctv-overlay {
+  grid-area: 1 / 1; position: absolute; inset: 0; overflow: hidden; z-index: 1;
+  pointer-events: none; user-select: none;
+  box-shadow: inset 0 0 75px 18px #0008;
+  background: repeating-linear-gradient(0deg, #0002 0 1px, transparent 1px 4px);
+}
+.game-stage .study-viewport[data-workspace-open="true"] .cctv-overlay { display: none; }
+.cctv-overlay::before {
+  content: ''; position: absolute; inset: 0; opacity: .09;
+  background-image: repeating-linear-gradient(117deg, transparent 0 3px, #b4dfb1 3px 4px, transparent 4px 9px);
+  background-size: 7px 11px; mix-blend-mode: soft-light;
+}
+.cctv-overlay::after {
+  content: ''; position: absolute; inset: -30% 0 0; opacity: 0;
+  background: linear-gradient(transparent 0 45%, #c9efbd09 49%, #c9efbd12 50%, transparent 55%);
+}
+.cctv-osd {
+  position: absolute; left: 20px; right: 20px; display: flex; justify-content: space-between; align-items: center;
+  color: #c1d6b5b3; font: 11px/1.4 Consolas, 'Courier New', monospace; letter-spacing: 1.6px;
+  text-shadow: 0 1px 3px #000, 1px 0 #789e7640;
+}
+.cctv-osd-top { top: 17px; }
+.cctv-osd-bottom { bottom: 17px; font-size: 9px; color: #b2c7a68c; }
+.cctv-channel { color: #a9c09b8c; }
+.cctv-record { display: flex; align-items: center; gap: 7px; }
+.cctv-record i { width: 5px; height: 5px; border-radius: 50%; background: #c18b6c; box-shadow: 0 0 5px #c18b6c55; }
+.cctv-reticle { position: absolute; inset: 42px 16px; opacity: .28; background:
+  linear-gradient(#b4cba4, #b4cba4) left top / 13px 1px,
+  linear-gradient(#b4cba4, #b4cba4) left top / 1px 13px,
+  linear-gradient(#b4cba4, #b4cba4) right top / 13px 1px,
+  linear-gradient(#b4cba4, #b4cba4) right top / 1px 13px,
+  linear-gradient(#b4cba4, #b4cba4) left bottom / 13px 1px,
+  linear-gradient(#b4cba4, #b4cba4) left bottom / 1px 13px,
+  linear-gradient(#b4cba4, #b4cba4) right bottom / 13px 1px,
+  linear-gradient(#b4cba4, #b4cba4) right bottom / 1px 13px;
+  background-repeat: no-repeat;
+}
+.cctv-overlay[data-motion="true"] .cctv-record i { animation: cctv-record-pulse 3.2s ease-in-out infinite; }
+@keyframes cctv-record-pulse {
+  0%, 100% { opacity: .28; }
+  50% { opacity: 1; }
+}
+.cctv-overlay[data-motion="true"]::after { opacity: 1; animation: cctv-sweep 12s linear infinite; }
+.cctv-overlay[data-motion="true"]::before { animation: cctv-grain 1.2s steps(3) infinite; }
+@keyframes cctv-sweep { from { transform: translateY(-65%); } to { transform: translateY(65%); } }
+@keyframes cctv-grain { to { background-position: 11px 7px; } }
+@media (prefers-reduced-motion: reduce) {
+  .cctv-overlay::before, .cctv-overlay::after, .cctv-overlay .cctv-record i { animation: none !important; }
+  .cctv-overlay::after { opacity: 0 !important; }
+}
