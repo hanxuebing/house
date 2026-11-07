@@ -1,0 +1,194 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInContext, type Context } from 'node:vm';
+import { Window } from 'happy-dom';
+import { initializeNativeCore, type NativeState, type EventDefinition } from '@district17/survival-engine';
+import { installEventSave } from '../src/survival/event-save';
+
+const read = (file: string) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+async function fixture(state?: NativeState) {
+  const window = new Window({ url: 'http://127.0.0.1:4177/', settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true } });
+  const doc = window.document as unknown as Document;
+  doc.body.innerHTML = '<div id="native-event-host"></div><div id="wrapper"><div id="saveNotify"></div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>';
+  runInContext(read('public/survival/lib/jquery.min.js'), window as unknown as Context);
+  runInContext(read('public/survival/lib/jquery.color-2.1.2.min.js'), window as unknown as Context);
+  const $ = runInContext('jQuery', window as unknown as Context) as JQueryStatic; $.fx.off = true;
+  const core = initializeNativeCore({ jquery: $, window: window as unknown as globalThis.Window, document: doc, eventHost: doc.getElementById('native-event-host')! });
+  for (const name of Object.keys(core.AudioEngine)) if (typeof core.AudioEngine[name as keyof typeof core.AudioEngine] === 'function') Reflect.set(core.AudioEngine, name, () => {});
+  core.AudioEngine.isAudioContextRunning = () => true; core.Engine.event = () => {}; core.Engine.isMobile = () => false;
+  let loaded = 0;
+  const event: EventDefinition = { title: '存档事件', scenes: {
+    start: { text: ['请选择'], buttons: { pay: { text: '购买课程', cost: { wood: 5 }, nextScene: { 1: 'learned' } } } },
+    learned: { text: ['已经学会'], onLoad() { loaded++; core.$SM.add('stores.meat', 2); }, reward: { bait: 3 }, buttons: { leave: { text: '离开', nextScene: 'end' } } },
+    fight: { combat: true, notification: '一只野兽', chara: 'T', enemy: 'beast', health: 20, atHealth: { '19': () => core.$SM.add('stores.wood', 1) }, damage: 2, hit: 1, attackDelay: 999, loot: { meat: { min: 4, max: 4, chance: 1 } } },
+    cache: { text: ['找到储备'], loot: { meat: { min: 4, max: 4, chance: 1 } }, buttons: { leave: { text: '离开', nextScene: 'end' } } },
+  } };
+  event.scenes.blast = { ...event.scenes.fight, explosion: 3 };
+  core.Events.Global.push(event);
+  const save = installEventSave(core, $, doc);
+  core.Engine.init({ state: state || { stores: { wood: 100, meat: 0, compass: 1 }, game: {} } });
+  save.restore();
+  return { window, doc, core, $, save, event, get loaded() { return loaded; },
+    snapshot() { core.Engine.saveGame(); return JSON.parse(window.localStorage.getItem('district17-survival-state-v1')!) as NativeState; },
+    async close() { save.dispose(); core.dispose(); await window.happyDOM.close(); },
+  };
+}
+
+test('purchase scene restores without paying twice, repeating onLoad or granting its reward again', async () => {
+  const first = await fixture(); let second: Awaited<ReturnType<typeof fixture>> | undefined;
+  try {
+    first.core.Events.startEvent(first.event);
+    first.$('#pay').click();
+    assert.equal(first.loaded, 1);
+    const state = first.snapshot(), wood = state.stores!.wood, meat = state.stores!.meat, bait = state.stores!.bait;
+    second = await fixture(state);
+    assert.equal(second.core.Events.activeScene, 'learned');
+    assert.equal(second.loaded, 0);
+    assert.equal(second.core.State.stores!.wood, wood);
+    assert.equal(second.core.State.stores!.meat, meat);
+    assert.equal(second.core.State.stores!.bait, bait);
+    assert.match(second.doc.querySelector('#description')!.textContent!, /已经学会/);
+    second.$('#leave').click(); await new Promise(resolve => setTimeout(resolve, 5));
+    assert.equal(second.core.Events.activeEvent(), null);
+    assert.equal(second.snapshot().district17Event, undefined);
+  } finally { await first.close(); await second?.close(); }
+});
+
+test('an already generated loot pile resumes its remainder without rerolling or duplicating items', async () => {
+  const first = await fixture(); let second: Awaited<ReturnType<typeof fixture>> | undefined;
+  try {
+    first.core.Path.outfit = {}; first.core.Events.startEvent(first.event); first.core.Events.loadScene('cache');
+    first.$('#take_meat').click();
+    assert.equal(first.$('#take_meat').data('numLeft'), 3);
+    const snapshot = first.snapshot();
+    second = await fixture(snapshot);
+    assert.equal(second.$('#take_meat').data('numLeft'), 3);
+    assert.equal(second.core.Events.activeScene, 'cache');
+    second.$('#take_meat').click();
+    assert.equal(second.$('#take_meat').data('numLeft'), 2);
+  } finally { await first.close(); await second?.close(); }
+});
+
+test('an active fight restores enemy hp and live actions while retaining the saved scene', async () => {
+  const first = await fixture(); let second: Awaited<ReturnType<typeof fixture>> | undefined;
+  try {
+    first.core.Path.outfit = { 'cured meat': 10 }; first.core.World.health = 8;
+    first.core.Events.startEvent(first.event); first.core.Events.loadScene('fight');
+    first.$('#enemy').data('hp', 11).data('status', 'shield');
+    const state = first.snapshot(); second = await fixture(state);
+    assert.equal(second.core.Events.activeScene, 'fight');
+    assert.equal(second.$('#enemy').data('hp'), 11);
+    assert.equal(second.$('#enemy').data('status'), 'shield');
+    assert.equal(second.$('#wanderer').data('hp'), 8);
+    assert.ok(second.doc.querySelector('#attack_fists'));
+    assert.equal(second.core.Engine.keyLock, true);
+  } finally { await first.close(); await second?.close(); }
+});
+
+test('unknown or malformed snapshots do not execute arbitrary event data', async () => {
+  const f = await fixture({ stores: { wood: 1 }, game: {}, district17Event: { version: 1, path: ['Global', '__proto__'], scene: 'start', module: 'Room', phase: 'story', loot: {}, fighters: {}, cooldowns: {} } });
+  try { assert.equal(f.core.Events.activeEvent(), null); assert.equal(f.core.State.district17Event, undefined); }
+  finally { await f.close(); }
+});
+
+
+test('a ranged or melee attack saved before impact lands exactly once after restore', async () => {
+  const first = await fixture(); let second: Awaited<ReturnType<typeof fixture>> | undefined;
+  try {
+    first.core.Path.outfit = { 'cured meat': 10 }; first.core.World.health = 8;
+    first.core.Events.startEvent(first.event); first.core.Events.loadScene('fight');
+    Reflect.set(first.core.World, 'getHitChance', () => 1); first.$.fx.off = false;
+    first.$('#attack_fists').click();
+    const state = first.snapshot(), saved = state.district17Event as { attacks: Array<{ phase: string }> };
+    assert.equal(saved.attacks[0]!.phase, 'pending');
+    const before = first.$('#enemy').data('hp'), wood = state.stores!.wood; second = await fixture(state);
+    await new Promise(resolve => setTimeout(resolve, 160));
+    assert.equal(second.$('#enemy').data('hp'), before - 1);
+    assert.equal(second.core.State.stores!.wood, wood + 1, 'the native threshold callback still runs');
+    second.core.Engine.saveGame();
+    assert.deepEqual((second.core.State.district17Event as { attacks: unknown[] }).attacks, []);
+  } finally { await first.close(); await second?.close(); }
+});
+
+test('an attack saved after impact resumes its callback without applying damage twice', async () => {
+  const first = await fixture(); let second: Awaited<ReturnType<typeof fixture>> | undefined;
+  try {
+    first.core.Path.outfit = { 'cured meat': 10 }; first.core.World.health = 8;
+    first.core.Events.startEvent(first.event); first.core.Events.loadScene('fight');
+    Reflect.set(first.core.World, 'getHitChance', () => 1); first.$.fx.off = false;
+    first.$('#attack_fists').click(); await new Promise(resolve => setTimeout(resolve, 130));
+    const state = first.snapshot(), saved = state.district17Event as { attacks: Array<{ phase: string }> };
+    assert.equal(saved.attacks[0]!.phase, 'landed');
+    const hp = first.$('#enemy').data('hp'), wood = state.stores!.wood; second = await fixture(state);
+    await new Promise(resolve => setTimeout(resolve, 140));
+    assert.equal(second.$('#enemy').data('hp'), hp);
+    assert.equal(second.core.State.stores!.wood, wood + 1);
+  } finally { await first.close(); await second?.close(); }
+});
+
+test('a saved dying enemy still explodes and cannot become free victory loot', async () => {
+  const first = await fixture(); let second: Awaited<ReturnType<typeof fixture>> | undefined;
+  try {
+    first.core.Path.outfit = { 'cured meat': 10 }; first.core.World.health = 8;
+    first.core.Events.startEvent(first.event); first.core.Events.loadScene('blast');
+    first.$('#enemy').data('hp', 0);
+    const state = first.snapshot(), saved = state.district17Event as { phase: string; explosionLeft: number };
+    assert.equal(saved.phase, 'explosion'); saved.explosionLeft = 5;
+    second = await fixture(state); await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(second.core.World.health, 5, 'restoration applies the unpaid explosion damage');
+  } finally { await first.close(); await second?.close(); }
+});
+
+test('zero player hp at a saved animation boundary follows death instead of reviving the fight', async () => {
+  const first = await fixture(); let second: Awaited<ReturnType<typeof fixture>> | undefined;
+  try {
+    first.core.Path.outfit = { 'cured meat': 10 }; first.core.World.health = 8;
+    first.core.Events.startEvent(first.event); first.core.Events.loadScene('fight');
+    first.$('#wanderer').data('hp', 0); first.core.World.health = 0;
+    second = await fixture(first.snapshot());
+    assert.equal(second.core.Events.activeEvent(), null);
+    assert.equal(second.core.World.dead, true);
+    assert.equal(second.core.State.district17Event, undefined);
+    assert.deepEqual(second.core.Path.outfit, {});
+  } finally { await first.close(); await second?.close(); }
+});
+
+test('victory loot and native healing remain usable after reload without rerolling the reward', async () => {
+  const first = await fixture(); let second: Awaited<ReturnType<typeof fixture>> | undefined;
+  try {
+    first.core.Path.outfit = { 'cured meat': 10 }; first.core.World.health = 8;
+    first.core.Events.startEvent(first.event); first.core.Events.loadScene('fight');
+    first.$('#enemy').data('hp', 0);
+    const state = first.snapshot(), saved = state.district17Event as { phase: string; loot: Record<string, number> };
+    assert.equal(saved.phase, 'victory'); assert.equal(saved.loot.meat, 4);
+    second = await fixture(state);
+    assert.equal(second.$('#take_meat').data('numLeft'), 4);
+    assert.ok(second.doc.querySelector('#leaveBtn'));
+    assert.ok(second.doc.querySelector('#healButtons #eat'));
+    second.$('#leaveBtn').click(); await new Promise(resolve => setTimeout(resolve, 5));
+    assert.equal(second.core.Events.activeEvent(), null);
+    assert.equal(second.event.scenes.fight!.buttons, undefined, 'synthetic exit must not change future copies of the encounter');
+  } finally { await first.close(); await second?.close(); }
+});
+
+test('expired temporary buffs clear after restore instead of becoming permanent', async () => {
+  const first = await fixture(); let second: Awaited<ReturnType<typeof fixture>> | undefined;
+  try {
+    first.core.Path.outfit = { 'cured meat': 10 }; first.core.World.health = 8;
+    first.core.Events.startEvent(first.event); first.core.Events.loadScene('fight');
+    const state = first.snapshot(), saved = state.district17Event as { fighters: Record<string, { status: string; statusLeft: number }> };
+    saved.fighters.enemy!.status = 'enraged'; saved.fighters.enemy!.statusLeft = 0;
+    second = await fixture(state); await new Promise(resolve => setTimeout(resolve, 5));
+    assert.equal(second.$('#enemy').data('status'), 'none');
+  } finally { await first.close(); await second?.close(); }
+});
+
+test('a past death does not prevent later camp purchases from being saved', async () => {
+  const f = await fixture();
+  try {
+    f.core.World.dead = true;
+    f.core.Events.startEvent(f.event);
+    assert.equal((f.snapshot().district17Event as { scene: string }).scene, 'start');
+  } finally { await f.close(); }
+});

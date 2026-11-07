@@ -42,6 +42,9 @@ export interface SurvivalUiState {
   actions: Record<QuickActionId, ActionView>;
   buildDisabled: boolean;
   workersDisabled: boolean;
+  saveAvailable: boolean;
+  saveMessage: string;
+  saveFailed: boolean;
   workspaceOpen: boolean;
   eventActive: boolean;
   workspaceRequired: boolean;
@@ -77,6 +80,7 @@ export interface SurvivalUiController {
   openDialog(kind: TerminalDialog): void;
   closeDialog(kind: TerminalDialog): void;
   confirmRestart(): void;
+  saveProgress(): boolean;
   setDisplay(patch: Partial<DisplaySettings>): void;
   setKeyDraft(value: string): void;
   applyKey(): void;
@@ -107,6 +111,7 @@ export function createInitialUiState(): SurvivalUiState {
       traps: action('感应陷阱'), pack: action('背包 / 出发'),
     },
     buildDisabled: true, workersDisabled: true,
+    saveAvailable: false, saveMessage: '', saveFailed: false,
     workspaceOpen: false, eventActive: false, workspaceRequired: false, workspaceTitle: '建设与制作', workspaceStatus: '点击展开',
     workspaceModule: 'room', workspaceTasks: [
       { id: 'room', label: '建设与制作', available: false },

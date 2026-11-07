@@ -538,3 +538,32 @@ test('thermometer follows room temperature independently of the fire and clears 
     assert.deepEqual(f.controller.state.temperature, { level: null, label: '等待读数' });
   } finally { await f.dispose(); }
 });
+
+test('manual save persists current State, verifies storage and never mutates progress or includes page-only credentials', async () => {
+  const f = fixture();
+  try {
+    f.core.State.stores!.wood = 137;
+    f.controller.setKeyDraft('manual-save-secret'); f.controller.applyKey();
+    const before = JSON.stringify(f.core.State), count = f.saves.length;
+    assert.equal(f.controller.state.saveAvailable, true);
+    assert.equal(f.controller.saveProgress(), true);
+    assert.equal(f.saves.length, count + 1);
+    assert.equal(f.window.localStorage.getItem('district17-survival-state-v1'), before);
+    assert.equal(JSON.stringify(f.core.State), before);
+    assert.equal(before.includes('manual-save-secret'), false);
+    assert.equal(f.controller.state.saveMessage, '已保存');
+    const native = f.core.Engine.saveGame;
+    f.core.Engine.saveGame = () => { throw Error('quota'); };
+    assert.equal(f.controller.saveProgress(), false);
+    assert.equal(f.controller.state.saveFailed, true);
+    assert.match(f.controller.state.saveMessage, /保存失败/);
+    f.core.Engine.saveGame = native;
+    f.core.Engine.GAME_OVER = true;
+    assert.equal(f.controller.saveProgress(), false);
+    assert.equal(f.saves.length, count + 1);
+    f.core.Engine.GAME_OVER = false;
+    f.controller.dispose();
+    assert.equal(f.controller.saveProgress(), false);
+    assert.equal(f.controller.state.saveAvailable, false);
+  } finally { await f.dispose(); }
+});

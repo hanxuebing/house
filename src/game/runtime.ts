@@ -8,6 +8,10 @@ import { installTerrainScreen } from '../survival/terrain-runtime';
 import { installFlightScreen } from '../survival/flight-runtime';
 import { installWorkspaceSize } from '../survival/workspace-size';
 import { installActionFeedback } from '../survival/action-feedback';
+import { installExpeditionSave } from '../survival/expedition-save';
+import { installEventSave } from '../survival/event-save';
+import { installFlightSave } from '../survival/flight-save';
+import { installAutosave } from '../survival/autosave';
 import type { SurvivalController } from '../survival/controller';
 
 export interface SurvivalRuntime {
@@ -41,7 +45,16 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
     native = core;
     lifecycle.registerCleanup(core.dispose);
     lifecycle.registerCleanup(installNativePolicy(core, document, () => controller.openDialog('restart')));
+    const expeditionSave = installExpeditionSave(core, jquery, document);
+    lifecycle.registerCleanup(expeditionSave.dispose);
+    const flightSave = installFlightSave(core, jquery, document);
+    lifecycle.registerCleanup(flightSave.dispose);
+    const eventSave = installEventSave(core, jquery, document);
+    lifecycle.registerCleanup(eventSave.dispose);
     core.Engine.init();
+    expeditionSave.restore();
+    flightSave.restore();
+    eventSave.restore();
     const notifications = document.getElementById('notifications'), logSlot = document.getElementById('scene-log-slot');
     if (notifications && logSlot) logSlot.append(notifications);
     document.querySelectorAll('.menu .menuBtn').forEach(node => { if (node.textContent === core.translate('share.')) node.remove(); });
@@ -51,6 +64,9 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
       lifecycle.registerCleanup(() => menu.remove());
     }
     controller.connect(core, jquery);
+    lifecycle.registerCleanup(installAutosave(core, document, () => {
+      controller.state.saveMessage = '自动保存失败，请重试'; controller.state.saveFailed = true;
+    }));
     if (lifecycle.isDisposed()) return;
     lifecycle.registerCleanup(installTerrainScreen(core, jquery, { ui: () => controller.state, onError: controller.reportError }));
     lifecycle.registerCleanup(installFlightScreen(core, jquery, { display: () => controller.state.display, onError: controller.reportError }));

@@ -111,6 +111,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     state.workspaceRequired = required;
     if (core.Engine.GAME_OVER) state.workspaceOpen = false;
     else if ((required && (!state.workspaceOpen || module !== lastModule)) || (module !== lastModule && [core.Path, core.Ship, core.Fabricator].some(task => task === module))) { state.workspaceOpen = true; focusWorkspace(); }
+    state.saveAvailable = !core.Engine.GAME_OVER && !(core.Engine.activeModule === core.Space && core.Space.done);
     lastModule = module;
     const blocked = state.eventActive || nativeAway(core);
     state.workspaceModule = moduleName();
@@ -243,6 +244,19 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     confirmRestart() {
       if (!core || disposed || state.dialog !== 'restart') return;
       closeDialog('restart');
+    saveProgress() {
+      if (!core || disposed || core.Engine.GAME_OVER || (core.Engine.activeModule === core.Space && core.Space.done)) return false;
+      try {
+        core.Engine.saveGame();
+        const saved = doc.defaultView?.localStorage.getItem('district17-survival-state-v1');
+        if (!saved || saved !== JSON.stringify(core.State)) throw new Error('Save was not written');
+        state.saveMessage = '已保存'; state.saveFailed = false;
+        return true;
+      } catch {
+        state.saveMessage = '保存失败，请重试'; state.saveFailed = true;
+        return false;
+      }
+    },
       core.Engine.deleteSave();
     },
     connect(runtime, vendor) {
@@ -306,7 +320,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     dispose() {
       if (disposed) return;
       if (state.dialog) closeDialog(state.dialog);
-      disposed = true; clearInterval(timer); cancelPending(); key = ''; state.key.draft = ''; state.key.configured = false; resetKeyCheck(); selected = null;
+      disposed = true; state.saveAvailable = false; clearInterval(timer); cancelPending(); key = ''; state.key.draft = ''; state.key.configured = false; resetKeyCheck(); selected = null;
       for (const cleanup of cleanups.reverse()) cleanup();
     },
   };

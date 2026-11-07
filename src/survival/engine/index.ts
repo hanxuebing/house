@@ -3135,7 +3135,9 @@ var Events = {
                     World.setWater(World.water - cost[store]);
                 }
                 else if (store === 'hp') {
-                    World.setHp(World.hp - cost[store]);
+                    World.setHp(World.health - cost[store]);
+                // Optional recipe fields must not turn carried supplies into NaN.
+                if (typeof cost[store] !== 'number' || !Number.isFinite(cost[store])) continue;
                 }
                 else {
                     costMod[store] = -cost[store];
@@ -3143,7 +3145,7 @@ var Events = {
             }
             if (Engine.activeModule == World) {
                 for (var k in costMod) {
-                    Path.outfit[k] += costMod[k];
+                    Path.outfit[k] = (Path.outfit[k] || 0) + costMod[k];
                 }
                 World.updateSupplies();
             }
@@ -6802,6 +6804,11 @@ var Space = {
         this.options = $.extend(this.options, options);
         // Create the Space panel
         this.panel = $('<div>').attr('id', "spacePanel")
+    _altitudeTimeout: undefined,
+    _asteroidTimeout: undefined,
+    ascentEndsAt: undefined,
+    nextAltitudeAt: undefined,
+    nextAsteroidAt: undefined,
             .addClass('location')
             .appendTo('#outerSlider');
         // Create the ship
@@ -6849,6 +6856,7 @@ var Space = {
             }
             else if (Space.altitude < 45) {
                 t = _("Thermosphere");
+        Space.shipX = Space.shipY = 350; Space.lastMove = null;
             }
             else if (Space.altitude < 60) {
                 t = _("Exosphere");
@@ -6888,7 +6896,8 @@ var Space = {
         a.animate({
             top: '740px'
         }, {
-            duration: Space.BASE_ASTEROID_SPEED - Math.floor(Math.random() * (Space.BASE_ASTEROID_SPEED * 0.65)),
+            duration,
+        if (Space.done) return;
             easing: 'linear',
             progress: function () {
                 // Collision detection
@@ -6899,7 +6908,7 @@ var Space = {
                     if (aY <= Space.shipY && aY + t.data('height') >= Space.shipY) {
                         // Collision
                         Engine.log('collision');
-                        t.remove();
+                        t.stop(true, false).remove();
                         Space.hull--;
                         Space.updateHull();
                         // play audio on asteroid hit
@@ -6908,25 +6917,7 @@ var Space = {
                         if (Space.altitude > 40) {
                             r += 6;
                             AudioEngine.playSound(AudioLibrary['ASTEROID_HIT_' + r]);
-                        }
-                        else if (Space.altitude > 20) {
-                            r += 4;
-                            AudioEngine.playSound(AudioLibrary['ASTEROID_HIT_' + r]);
-                        }
-                        else {
-                            r += 1;
-                            AudioEngine.playSound(AudioLibrary['ASTEROID_HIT_' + r]);
-                        }
-                        if (Space.hull === 0) {
-                            Space.crash();
-                        }
-                    }
-                }
-            },
-            complete: function () {
-                $(this).remove();
-            }
-        });
+        Space.animateAsteroid(a, Space.BASE_ASTEROID_SPEED - Math.floor(Math.random() * (Space.BASE_ASTEROID_SPEED * 0.65)));
         if (!noNext) {
             // Harder
             if (Space.altitude > 10) {
@@ -6943,9 +6934,41 @@ var Space = {
                 Space.createAsteroid(true);
             }
             if (!Space.done) {
-                Engine.setTimeout(Space.createAsteroid, 1000 - (Space.altitude * 10), true);
+                Space.scheduleAsteroid(1000 - (Space.altitude * 10));
             }
         }
+    },
+    scheduleAsteroid: function (delay?) {
+        clearTimeout(Space._asteroidTimeout);
+        const wait = Math.max(0, delay ?? 0);
+        Space.nextAsteroidAt = Date.now() + wait;
+        Space._asteroidTimeout = Engine.setTimeout(function () {
+            Space._asteroidTimeout = undefined; Space.nextAsteroidAt = undefined;
+            if (!Space.done) Space.createAsteroid();
+        }, wait, true);
+    },
+    animateAsteroid: function (a: JQuery, duration: number) {
+        a.data({ flightEndsAt: Date.now() + duration, flightDuration: duration });
+                        }
+                        else if (Space.altitude > 20) {
+                            r += 4;
+                            AudioEngine.playSound(AudioLibrary['ASTEROID_HIT_' + r]);
+                        }
+                        else {
+                if (Space.done || !this.isConnected) return;
+                            r += 1;
+                            AudioEngine.playSound(AudioLibrary['ASTEROID_HIT_' + r]);
+                        }
+                        if (Space.hull === 0) {
+                            Space.crash();
+                        }
+                    }
+                }
+            },
+            complete: function () {
+                $(this).remove();
+            }
+        });
     },
     moveShip: function () {
         var x = Space.ship.css('left');
@@ -6996,7 +7019,9 @@ var Space = {
         });
         Space.lastMove = Date.now();
     },
-    startAscent: function () {
+    startAscent: function (remaining?: number, skipInitialAsteroid = false, altitudeDelay = 1000) {
+        const duration = remaining ?? Space.FTB_SPEED;
+        Space.ascentEndsAt = Date.now() + duration;
         var body_color;
         var to_color;
         if (Engine.isLightsOff()) {
@@ -7010,7 +7035,7 @@ var Space = {
         $('body').addClass('noMask').css({ backgroundColor: body_color }).animate({
             backgroundColor: to_color
         }, {
-            duration: Space.FTB_SPEED,
+            duration,
             easing: 'linear',
             progress: function () {
                 var cur = $('body').css('background-color');
@@ -7021,22 +7046,27 @@ var Space = {
             complete: Space.endGame
         });
         Space.drawStars();
-        Space._timer = setInterval(function () {
+        clearInterval(Space._timer); clearTimeout(Space._altitudeTimeout);
+        const ascend = function () {
+            if (Space.done) return;
             Space.altitude += 1;
-            if (Space.altitude % 10 === 0) {
-                Space.setTitle();
-            }
-            if (Space.altitude > 60) {
-                clearInterval(Space._timer);
-            }
-        }, 1000);
+            Space.nextAltitudeAt = Date.now() + 1000;
+            if (Space.altitude % 10 === 0) Space.setTitle();
+            if (Space.altitude > 60) clearInterval(Space._timer);
+        };
+        Space.nextAltitudeAt = Date.now() + altitudeDelay;
+        Space._altitudeTimeout = setTimeout(function () {
+            ascend();
+            if (!Space.done && Space.altitude <= 60) Space._timer = setInterval(ascend, 1000);
+        }, altitudeDelay);
+        if (remaining !== undefined) body_color = $('body').css('background-color') || body_color;
         Space._panelTimeout = Engine.setTimeout(function () {
             if (Engine.isLightsOff())
                 $('#spacePanel, .menu, select.menuBtn').animate({ color: '#272823' }, 500, 'linear');
             else
                 $('#spacePanel, .menu, select.menuBtn').animate({ color: 'white' }, 500, 'linear');
-        }, Space.FTB_SPEED / 2, true);
-        Space.createAsteroid();
+        }, Math.max(0, duration - Space.FTB_SPEED / 2), true);
+        if (!skipInitialAsteroid) Space.createAsteroid();
     },
     drawStars: function (duration?) {
         var starsContainer = $('<div>').attr('id', 'starsContainer').appendTo('body');
@@ -7110,6 +7140,10 @@ var Space = {
             complete: function () {
                 Space.stars.remove();
                 Space.starsBack.remove();
+        delete State.district17Flight;
+        clearTimeout(Space._asteroidTimeout); clearTimeout(Space._altitudeTimeout);
+        Space.nextAsteroidAt = Space.nextAltitudeAt = Space.ascentEndsAt = undefined;
+        $('#spacePanel .asteroid').stop(true, false).remove();
                 Space.stars = Space.starsBack = null;
                 $('#starsContainer').remove();
                 $('body').attr('style', '');
@@ -7147,12 +7181,17 @@ var Space = {
         }
         delete Outside._popTimeout;
         AudioEngine.playBackgroundMusic(AudioLibrary.MUSIC_ENDING);
+        Engine.saveGame();
         $('#hullRemaining', Space.panel).animate({ opacity: 0 }, 500, 'linear');
         Space.ship.animate({
             top: '350px',
             left: '240px'
         }, 3000, 'linear', function () {
             Engine.setTimeout(function () {
+        delete State.district17Flight;
+        clearTimeout(Space._asteroidTimeout); clearTimeout(Space._altitudeTimeout);
+        Space.nextAsteroidAt = Space.nextAltitudeAt = Space.ascentEndsAt = undefined;
+        $('#spacePanel .asteroid').stop(true, false).remove();
                 Space.ship.animate({
                     top: '-100px'
                 }, 200, 'linear', function () {
@@ -7169,6 +7208,7 @@ var Space = {
                             container_color = '#000';
                         $('#starsContainer').animate({
                             opacity: 0,
+        Engine.saveGame();
                             'background-color': container_color
                         }, {
                             duration: 2000,

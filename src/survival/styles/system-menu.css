@@ -32,3 +32,9 @@
 }
 .game-stage .header-system .menu .menuBtn:hover { color: #e1f4d0; background: #142719; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .header-system > summary span { transition: none; } }
+
+.game-stage .header-save { position: relative; }
+.game-stage .header-save #port-save { padding-right: 126px; }
+.header-save-result { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #d7c28a; font-size: 11px; pointer-events: none; }
+.header-save-result[data-failed="true"] { color: #e5a582; }
+.game-stage .header-system-tools button:disabled { opacity: .45; cursor: default; }

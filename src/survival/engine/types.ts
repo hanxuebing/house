@@ -123,13 +123,29 @@ export interface WorldSystem extends NativeLocation {
 }
 export interface ShipSystem extends NativeLocation { reinforceHull(): void; upgradeEngine(): void; }
 export interface SpaceSystem extends NativeLocation {
-  readonly altitude?: number;
-  readonly hull?: number;
-  readonly done?: boolean;
-  showExpansionEnding(): Promise<void>;
+  altitude?: number;
+  hull?: number;
+  done?: boolean;
+  ship?: JQuery;
+  shipX?: number; shipY?: number; lastMove?: number | null;
+  up?: boolean; down?: boolean; left?: boolean; right?: boolean;
+  ascentEndsAt?: number; nextAltitudeAt?: number; nextAsteroidAt?: number;
+  FTB_SPEED: number;
   _shipTimer?: number;
   _volumeTimer?: number;
   _timer?: number;
+  _panelTimeout?: number; _altitudeTimeout?: number; _asteroidTimeout?: number;
+  startAscent(remaining?: number, skipInitialAsteroid?: boolean, altitudeDelay?: number): void;
+  scheduleAsteroid(delay: number): void;
+  animateAsteroid(asteroid: JQuery, duration: number): void;
+  createAsteroid(noNext?: boolean): void;
+  moveShip(): void;
+  lowerVolume(): void;
+  updateHull(): void;
+  setTitle(): void;
+  crash(): void;
+  endGame(): void;
+  showExpansionEnding(): Promise<void>;
 }
 export interface FabricatorSystem extends NativeLocation { fabricate(button: JQuery): void; }
 export interface ButtonOptions {
