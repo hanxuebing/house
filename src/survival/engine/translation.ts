@@ -40,6 +40,7 @@ export function createTranslator(): Translator {
     'land blows more often': '攻击命中率从80%提高到90%。',
     'melee weapons deal more damage': '近战武器伤害乘以1.5并向下取整，不强化徒手或远程武器。',
     'buy compass': '购买手持导航仪',
+    'eat meat': '吃口粮',
     'the world fades': '全军覆没，退回营地。再次出发需冷却120秒。',
     'the old compass is dented and dusty, but it looks to work.': '这台旧手持导航仪布满划痕和灰尘，但看起来还能用。',
   });
