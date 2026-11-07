@@ -11,7 +11,7 @@ body#survival-terminal #app { width: 100%; height: 100%; overflow: hidden; }
   background: radial-gradient(ellipse at 12% 0, #12231955, transparent 65%), #010603;
   border: 1px solid #294b31; isolation: isolate;
 }
-.game-stage .field-header { display: grid; grid-template-columns: 520px minmax(0, 1fr) 144px; align-items: center; margin: 0; padding: 0 0 12px; gap: 24px; }
+.game-stage .field-header { display: grid; grid-template-columns: max-content minmax(0, 1fr) 144px; align-items: center; margin: 0; padding: 0 0 12px; gap: 18px; }
 .game-stage .terminal-heading { display: grid; grid-template-columns: auto 1fr; align-items: end; gap: 5px 16px; }
 .game-stage .terminal-kicker { grid-column: 1 / -1; font-size: 9px; letter-spacing: 1.8px; margin: 0; }
 .game-stage .port-title { font-size: 27px; line-height: 1.2; margin: 0; letter-spacing: 4px; }
@@ -21,14 +21,12 @@ body#survival-terminal #app { width: 100%; height: 100%; overflow: hidden; }
 .game-stage .workspace-launch span { color: #98b486; font-size: 18px; }
 .field-shell.game-stage .play-layout.study-layout { display: grid; grid-template-columns: minmax(0, 1fr) 384px; grid-template-rows: minmax(0, 1fr); gap: 16px; min-height: 0; align-items: stretch; }
 .game-stage .study-layout .scene-card.study-viewport {
-  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 32px minmax(0, 1fr) 36px; min-height: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 0;
   width: 100%; max-width: none; height: 100%; margin: 0; top: auto; position: relative;
   grid-column: 1; grid-row: 1;
 }
-.game-stage .study-viewport .scene-top { grid-column: 1; grid-row: 1; padding: 7px 12px; font-size: 10px; align-items: center; }
-.game-stage .study-viewport #port-scene { grid-column: 1; grid-row: 2; width: 100%; height: 100%; min-height: 0; max-height: none; aspect-ratio: auto; }
+.game-stage .study-viewport #port-scene { grid-column: 1; grid-row: 1; width: 100%; height: 100%; min-height: 0; max-height: none; aspect-ratio: auto; }
 .game-stage .study-viewport #port-scene canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; max-height: none; margin: 0 !important; object-fit: fill; }
-.game-stage .study-viewport #resident-hover { grid-column: 1; grid-row: 3; min-height: 0; padding: 8px 12px; font-size: 11px; line-height: 1.6; }
 .game-stage .study-console { display: flex; flex-direction: column; grid-column: 2; grid-row: 1 / -1; max-width: none; width: auto; min-height: 0; padding: 20px; }
 .game-stage .console-title { padding: 0 0 14px; margin-bottom: 16px; }
 .game-stage .console-title h2 { font-size: 26px; letter-spacing: 3px; margin-bottom: 9px; }
@@ -80,9 +78,9 @@ body#survival-terminal #app { width: 100%; height: 100%; overflow: hidden; }
 }
 .game-stage .field-stocks:focus-visible { outline: 1px solid #8bc37b; outline-offset: 2px; }
 .game-stage .field-readout .field-status { flex-shrink: 0; padding: 0; margin: 0; border: 0; font-size: 12px; line-height: 1.8; color: #abc69f; }
-.game-stage .field-readout .scene-log.field-log { grid-row: auto; grid-column: auto; min-height: 0; height: 134px; margin: 0; padding: 0; border: 0; background: transparent; }
-.game-stage .field-log h2 { margin: 0 0 7px; padding-bottom: 5px; font-size: 11px; }
-.game-stage #scene-log-slot { height: 105px; overflow: auto; }
+.game-stage .field-readout .scene-log.field-log { display: flex; flex-direction: column; grid-row: auto; grid-column: auto; min-height: 0; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; }
+.game-stage .field-log h2 { flex-shrink: 0; margin: 0 0 7px; padding-bottom: 5px; font-size: 11px; }
+.game-stage #scene-log-slot { flex: 1; width: 100%; height: auto; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #475d47 #0a100d; }
 .game-stage .field-readout div#notifications { height: auto !important; max-height: none !important; overflow: visible !important; font-size: 12px; line-height: 1.7; }
 .game-stage .notification { margin-bottom: 7px !important; }
 
@@ -160,7 +158,7 @@ body#survival-terminal #app { width: 100%; height: 100%; overflow: hidden; }
 .game-stage .native-workspace-body #workers { left: 16px; width: 250px; }
 .game-stage .native-workspace-body .eventPanel { position: absolute; top: 50% !important; left: 50% !important; width: min(560px, calc(100vw - 80px)) !important; max-height: calc(100% - 32px); overflow: auto; transform: translate(-50%, -50%); z-index: 300; }
 
-.game-stage .field-context { --story-accent: #e2bc80; --story-ink: #bfceb6; --story-muted: #8aa180; position: relative; min-width: 0; margin: 0; z-index: 130; }
+.game-stage .field-context { --story-accent: #e2bc80; --story-ink: #bfceb6; --story-muted: #8aa180; position: relative; width: min(100%, 520px); min-width: 0; margin: 0; z-index: 130; }
 .chapter-record > summary { display: flex; align-items: center; gap: 14px; min-height: 50px; padding: 0 0 0 18px; border-left: 1px solid #486348; cursor: pointer; list-style: none; }
 .chapter-record > summary::-webkit-details-marker { display: none; }
 .chapter-number { color: var(--story-accent); font: 26px/1 Consolas, monospace; letter-spacing: -2px; opacity: .75; }
@@ -184,7 +182,16 @@ body#survival-terminal #app { width: 100%; height: 100%; overflow: hidden; }
 .game-stage .opening-record p { margin: 12px 0 0; color: var(--story-ink); font-size: 13px; line-height: 1.9; }
 .game-stage #port-error { position: absolute; bottom: 220px; left: 44px; z-index: 350; max-width: 1040px; padding: 12px; background: #160d07; border: 1px solid #ad8856; }
 
-/* Lists still accept wheel/touch/keyboard input, without visible scrollbars. */
-body#survival-terminal * { scrollbar-width: none; }
-body#survival-terminal *::-webkit-scrollbar { display: none; }
 body#survival-terminal dialog { max-height: calc(100dvh - 32px); overflow: auto; }
+
+/* Material deltas live outside the clipped grid and never affect row geometry. */
+.quantity-change {
+  position: fixed; inset: auto; z-index: 2147483000; margin: 0; padding: 0 2px;
+  width: max-content; max-width: calc(100vw - 8px); border: 0; background: #020905e8;
+  transform: translate(-100%, -100%); pointer-events: none;
+  font: 600 12px/17px Consolas, 'Microsoft YaHei', monospace;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.quantity-change[data-direction="increase"] { color: #8cda86; }
+.quantity-change[data-direction="decrease"] { color: #f18e82; }
+.quantity-change::backdrop { background: transparent; pointer-events: none; }

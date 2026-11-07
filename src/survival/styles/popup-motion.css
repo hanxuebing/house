@@ -39,13 +39,24 @@
 }
 .chapter-record[open]::details-content { opacity: 1; }
 .chapter-reading {
-  top: calc(100% + 10px);
-  width: min(100%, 620px);
-  max-height: 520px;
-  padding: 18px 22px;
+  box-sizing: border-box;
+  top: calc(100% + 6px);
+  width: min(560px, 100%);
+  max-height: min(420px, calc(100dvh - 140px));
+  padding: 12px 16px;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
-.chapter-reading h2 { margin-bottom: 12px; font-size: 19px; }
-.game-stage .chapter-prose p { margin-bottom: 8px; line-height: 1.85; }
+.game-stage .chapter-reading-label { margin-bottom: 3px; font-size: 9px; letter-spacing: 2px; }
+.chapter-reading h2 { margin-bottom: 9px; font-size: 17px; line-height: 1.4; letter-spacing: 1px; }
+.game-stage .chapter-prose p { margin-bottom: 7px; font-size: 13px; line-height: 1.75; letter-spacing: .3px; }
+.game-stage .chapter-prose p:last-child { margin-bottom: 0; }
+.game-stage .chapter-reading .opening-record { margin-top: 12px; padding-top: 9px; }
+.game-stage .chapter-reading .opening-record p { margin-top: 7px; font-size: 12px; line-height: 1.75; }
+
+@media (max-width: 600px) {
+  .chapter-reading { padding: 10px 12px; max-height: min(360px, calc(100dvh - 120px)); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   #survival-terminal dialog, .chapter-record::details-content { transition: none; translate: none; }

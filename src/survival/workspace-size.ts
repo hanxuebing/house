@@ -40,6 +40,14 @@ export function installWorkspaceSize(core: NativeRuntime): () => void {
 
     dialog.setAttribute('data-workspace-compact', '');
     const get = (selector: string) => scroll.querySelector<HTMLElement>(selector);
+    if (active === core.Outside && view.innerWidth > 700) {
+      const workers = get('#workers');
+      const top = workers && layoutTop(workers, card);
+      if (top !== null && top !== undefined && card.clientHeight > top) {
+        const height = `${Math.floor(card.clientHeight - top - 2)}px`;
+        if (dialog.style.getPropertyValue('--workers-list-height') !== height) dialog.style.setProperty('--workers-list-height', height);
+      }
+    }
     let bottom = layoutBottom(get('.workspace-empty'), dialog);
     for (const child of Array.from(panel.children)) {
       if (!(child instanceof HTMLElement) || child.id === 'storesContainer' || quickActions.has(child.id)) continue;
@@ -76,5 +84,6 @@ export function installWorkspaceSize(core: NativeRuntime): () => void {
     if (pending) view.cancelAnimationFrame(pending);
     dialog.removeAttribute('data-workspace-compact');
     dialog.style.removeProperty('--workspace-fit-card');
+    dialog.style.removeProperty('--workers-list-height');
   };
 }

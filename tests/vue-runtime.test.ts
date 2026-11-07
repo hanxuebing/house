@@ -82,7 +82,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     const calls = {
       actions: [] as SurvivalActionId[], opened: [] as TerminalDialog[], closed: [] as TerminalDialog[],
       keys: [] as string[], cleared: 0, checked: 0, proposals: [] as string[], interactions: [] as ResidentAction[],
-      toggles: [] as boolean[], tasks: [] as WorkspaceTask[], resets: 0,
+      toggles: [] as boolean[], tasks: [] as WorkspaceTask[], resets: 0, saves: 0,
     };
     let requiredWorkspace = false;
     const bridge: SurvivalUiController = {
@@ -94,6 +94,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         if (kind === 'key') state.key.draft = '';
         if (kind === 'resident') { state.resident.proposal = ''; state.resident.busy = false; }
       },
+      saveProgress() { calls.saves++; state.saveMessage = '已保存'; return true; },
       confirmRestart() { if (state.dialog === 'restart') { calls.resets++; bridge.closeDialog('restart'); } },
       setDisplay(patch) { Object.assign(state.display, patch); },
       setKeyDraft(value) { state.key.draft = value; },
@@ -133,10 +134,10 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       try {
         original.document.body.innerHTML = read('public/survival/index.html').match(/<body\b[^>]*>([\s\S]*?)<\/body>/)![1];
         const expectedIds = Array.from(original.document.querySelectorAll('[id]'), node => node.id);
-        const actualIds = Array.from(window.document.querySelectorAll('#app [id]'), node => node.id);
+        const actualIds = Array.from(window.document.querySelectorAll('#app [id], body > #resident-hover'), node => node.id);
         assert.equal(expectedIds.length, 59);
         assert.equal(new Set(actualIds).size, actualIds.length);
-        const removedIds = new Set(['field-open-full', 'field-open-workspace', 'port-settings', 'field-portrait', 'thermal-instrument',
+        const removedIds = new Set(['camp-caption', 'field-open-full', 'field-open-workspace', 'port-settings', 'field-portrait', 'thermal-instrument',
           'thermal-level', 'thermal-value', 'thermal-trace',
           ...Array.from(original.document.querySelectorAll('#display-dialog, #display-dialog [id]'), node => node.id)]);
         for (const id of expectedIds.filter(id => !removedIds.has(id))) assert.ok(actualIds.includes(id), id + ' must be preserved');
@@ -155,9 +156,14 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         assert.equal(get<HTMLElement>('native-workspace-body').tagName, 'SECTION');
         assert.equal(get<HTMLElement>('native-workspace-body').dataset.open, 'false');
         const text = (html: string) => html.replace(/\s+/g, '');
-        for (const id of ['survival-intro', 'resident-dialog', 'intel-dialog', 'port-status']) {
+        for (const id of ['intel-dialog', 'port-status']) {
           assert.equal(text(get<HTMLElement>(id).textContent!), text(original.document.getElementById(id)!.textContent!));
         }
+        assert.deepEqual(
+          Array.from(get<HTMLElement>('resident-dialog').querySelectorAll('button'), button => text(button.textContent!)),
+          Array.from(original.document.querySelectorAll('#resident-dialog button'), button => text(button.textContent!)),
+          'clarifying optional proposal copy preserves every resident action',
+        );
         const console = get<HTMLElement>('field-console');
         for (const id of ['field-fire', 'field-gather', 'field-pack', 'field-build', 'field-workers']) {
           assert.ok(console.contains(get<HTMLElement>(id)), id + ' belongs in the right action panel');
@@ -211,34 +217,81 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     });
 
     await t.test('header stories update by chapter, retain the prologue and isolate reading keys from gameplay', async () => {
-      const story = window.document.querySelector<HTMLDetailsElement>('.chapter-record')!;
-      const summary = story.querySelector('summary')!;
+      const launcher = window.document.querySelector<HTMLButtonElement>('.chapter-launch')!;
+      const reader = get<HTMLDialogElement>('chapter-reader');
       let gameplayKeys = 0;
       const onKey = () => gameplayKeys++;
       window.document.body.addEventListener('keydown', onKey);
       try {
-        story.open = true;
         state.story = { ...STORY_CHAPTERS.roads, paragraphs: ['<img src=x onerror=alert(1)>', ...STORY_CHAPTERS.roads.paragraphs] };
         await settle();
-        assert.ok(summary.textContent?.includes(STORY_CHAPTERS.roads.title));
+        launcher.click();
+        await settle();
+        assert.equal(reader.open, true);
+        assert.ok(launcher.textContent?.includes(STORY_CHAPTERS.roads.title));
         assert.equal(get<HTMLElement>('chapter-reading').querySelector('img'), null);
         assert.match(get<HTMLElement>('chapter-reading').textContent!, /<img src=x/);
-        assert.ok(get<HTMLElement>('chapter-reading').contains(get<HTMLElement>('survival-intro')));
-        summary.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-        summary.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-        assert.equal(story.open, false);
+        const entries = Array.from(reader.querySelectorAll<HTMLButtonElement>('.reader-directory button'));
+        assert.equal(entries.length, 5);
+        assert.equal(entries.some(entry => /一艘还能修好|灰色天幕/.test(entry.textContent!)), false);
+        assert.ok(reader.querySelector('#survival-intro'));
+        assert.match(reader.querySelector('[aria-current="page"]')!.textContent!, /走向城市的另一端/);
+        entries[0]!.click();
+        await settle();
+        assert.match(get<HTMLElement>('chapter-reading').textContent!, /SI的发展脱离了控制/);
+        entries[1]!.click();
+        await settle();
+        assert.match(get<HTMLElement>('chapter-reading').textContent!, /先让炉火亮起来/);
+        reader.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        reader.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await settle();
+        assert.equal(reader.open, false);
         assert.equal(gameplayKeys, 0);
-        assert.equal(window.document.activeElement, summary);
+        assert.equal(window.document.activeElement, launcher);
+        launcher.click();
+        await settle();
+        assert.match(reader.querySelector('[aria-current="page"]')!.textContent!, /走向城市的另一端/);
+        reader.querySelector<HTMLButtonElement>('[aria-label="关闭阅读面板"]')!.click();
+        assert.equal(reader.open, false);
       } finally {
+        reader.close();
         window.document.body.removeEventListener('keydown', onKey);
         state.story = STORY_CHAPTERS.shelter;
         await settle();
       }
     });
 
+    await t.test('camp camera overlay stays outside renderer DOM and disappears during departure and exploration', async () => {
+      const scene = get<HTMLElement>('port-scene');
+      const module = state.workspaceModule;
+      state.workspaceModule = 'room'; await settle();
+      const camera = window.document.querySelector<HTMLElement>('.cctv-overlay')!;
+      assert.ok(camera);
+      assert.equal(camera.getAttribute('aria-hidden'), 'true');
+      assert.equal(scene.contains(camera), false);
+      assert.match(camera.textContent!, /CAM 01.*REC/s);
+      state.display.reduced = true; await settle();
+      assert.equal(camera.dataset.motion, 'false');
+      state.display.reduced = false;
+      for (const task of ['path', 'world', 'space'] as const) {
+        state.workspaceModule = task; await settle();
+        assert.equal(window.document.querySelector('.cctv-overlay'), null);
+        assert.equal(get('port-scene'), scene, 'camera visibility never replaces the scene');
+      }
+      state.workspaceModule = module; await settle();
+    });
+
     await t.test('reactive terminal state updates do not overwrite renderer or native descendants', async () => {
       const main = get<HTMLElement>('main');
       const scene = get<HTMLElement>('port-scene');
+      const hover = get<HTMLElement>('resident-hover');
+      assert.equal(hover.parentElement, window.document.body, 'scene observations float outside the console and canvas');
+      assert.equal(hover.getAttribute('role'), 'tooltip');
+      assert.equal(hover.hidden, true);
+      assert.ok(get<HTMLElement>('port-status').closest('#field-console .console-context'));
+      assert.equal(window.document.querySelector('.field-readout #port-status'), null);
+      assert.equal(window.document.querySelector('.study-viewport #resident-hover'), null);
+      hover.textContent = '穿着旧外套的居民';
       const log = get<HTMLElement>('scene-log-slot');
       const thermometer = get<HTMLElement>('room-thermometer');
       const fire = get<HTMLElement>('fire-gauge');
@@ -263,7 +316,8 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       state.fire = { level: 2, label: '冒出火苗' };
       parentError.value = 'integration status';
       await settle();
-      assert.equal(get<HTMLElement>('camp-caption').textContent, state.caption);
+      assert.equal(window.document.querySelector('.scene-top'), null);
+      assert.equal(window.document.getElementById('camp-caption'), null);
       assert.equal(get<HTMLElement>('camp-count').textContent, '幸存者 8 / 80');
       assert.equal(get<HTMLElement>('field-wood').textContent, '1,782');
       assert.equal(get<HTMLElement>('field-food').textContent, '24');
@@ -284,6 +338,9 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       state.display.reduced = false;
       assert.equal(get<HTMLElement>('main'), main);
       assert.equal(get<HTMLElement>('port-scene'), scene);
+      assert.equal(get<HTMLElement>('resident-hover'), hover);
+      assert.equal(hover.textContent, '穿着旧外套的居民');
+      assert.equal(get<HTMLElement>('port-status').textContent, '等待下一次出发');
       assert.equal(get<HTMLElement>('scene-log-slot'), log);
       assert.equal(get<HTMLElement>('room-thermometer'), thermometer);
       assert.equal(scene.childElementCount, 1);
@@ -291,6 +348,27 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       get<HTMLElement>('native-test-control').click();
       assert.equal(nativeClicks, 1);
       parentError.value = '';
+    });
+
+    await t.test('scene observations hide when dialogs or task panels interrupt the camp', async () => {
+      const hover = get<HTMLElement>('resident-hover');
+      const prior = { dialog: state.dialog, workspaceOpen: state.workspaceOpen, workspaceModule: state.workspaceModule, eventActive: state.eventActive };
+      const show = () => { hover.textContent = '死去的同伴已找到栖身之所，安息吧...'; hover.hidden = false; };
+      try {
+        state.dialog = null; state.workspaceOpen = false; state.workspaceModule = 'room'; state.eventActive = false; await settle();
+        show(); state.dialog = 'intel'; await settle();
+        assert.equal(hover.hidden, true); assert.equal(hover.textContent, '');
+        state.dialog = null; await settle();
+        show(); state.workspaceOpen = true; await settle();
+        assert.equal(hover.hidden, true);
+        state.workspaceOpen = false; await settle();
+        show(); state.eventActive = true; await settle();
+        assert.equal(hover.hidden, true);
+        state.eventActive = false; await settle();
+        show(); state.workspaceModule = 'world'; await settle();
+        assert.equal(hover.hidden, true);
+        assert.equal(get<HTMLElement>('resident-hover'), hover, 'interruptions retain the renderer tooltip island');
+      } finally { Object.assign(state, prior); await settle(); }
     });
 
     await t.test('material counters flip on quantity changes, restart for fresh values and respect reduced motion', async () => {
@@ -405,6 +483,47 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(get<HTMLElement>('intel-list').querySelector('img'), null);
       assert.match(get<HTMLElement>('intel-list').textContent!, /<img src=x/);
       get<HTMLDialogElement>('intel-dialog').close(); await settle();
+    });
+
+    await t.test('resident busy, empty and long responses keep fixed reading regions and an optional proposal', async () => {
+      const stylesheet = window.document.createElement('style');
+      stylesheet.textContent = read('src/survival/styles/dialog-compact.css'); window.document.head.append(stylesheet);
+      try {
+        bridge.openDialog('resident'); await settle();
+        const dialog = get<HTMLElement>('resident-dialog'), memory = get<HTMLElement>('resident-memory'), result = get<HTMLElement>('resident-result'), proposal = get<HTMLElement>('resident-proposal');
+        assert.match(dialog.querySelector('.resident-proposal-options > summary')!.textContent!, /可不填/);
+        assert.equal((dialog.querySelector('.resident-proposal-options') as HTMLDetailsElement).open, false);
+        assert.match(get<HTMLElement>('resident-proposal-mode').textContent!, /未启用 AI.*固定规则/);
+        state.key.configured = true; await settle();
+        assert.match(get<HTMLElement>('resident-proposal-mode').textContent!, /已配置 Jev.*AI 判断居民态度/);
+        state.key.configured = false; await settle();
+        assert.equal(proposal.getAttribute('aria-describedby'), 'resident-proposal-mode resident-proposal-help');
+        assert.match(get<HTMLElement>('resident-proposal-help').textContent!, /留空也能使用下方按钮/);
+        const sizes = () => [memory, result, proposal].map(node => window.getComputedStyle(node).height);
+        const before = sizes(); assert.deepEqual(before, ['52px', '90px', '76px']);
+        for (const [busy, text] of [[true, '正在回应…'], [false, '这是一段比较长的交涉结果。'.repeat(40)], [false, '']] as const) {
+          state.resident.busy = busy; state.resident.result = text; state.resident.memory = text; await settle();
+          assert.deepEqual(sizes(), before);
+          assert.equal(window.getComputedStyle(result).display, 'block'); assert.equal(window.getComputedStyle(memory).display, 'block');
+          assert.equal(result.textContent, text); assert.equal(memory.textContent, text, 'long content remains fully readable by scrolling');
+        }
+        assert.equal(memory.tabIndex, 0); assert.equal(result.tabIndex, 0);
+        assert.equal(window.getComputedStyle(get<HTMLElement>('resident-leave')).whiteSpace, 'nowrap');
+      } finally { state.resident.busy = false; bridge.closeDialog('resident'); await settle(); stylesheet.remove(); }
+    });
+
+    await t.test('menu saves immediately and shows a persistent result without opening an export event', async () => {
+      const menu = get<HTMLDetailsElement>('terminal-system'); menu.open = true;
+      state.saveAvailable = false; await settle(); click('port-save'); assert.equal(calls.saves, 0);
+      state.saveAvailable = true; await settle(); click('port-save'); await settle();
+      assert.equal(calls.saves, 1);
+      assert.equal(window.document.querySelector('.header-save-result')!.textContent, '已保存');
+      assert.equal(menu.open, true);
+      assert.equal(state.dialog, null);
+      assert.equal(get<HTMLElement>('port-save').textContent, '立即保存');
+      state.saveFailed = true; state.saveMessage = '保存失败，请重试'; await settle();
+      assert.equal(window.document.querySelector('.header-save-result')!.getAttribute('data-failed'), 'true');
+      state.saveFailed = false; state.saveMessage = ''; menu.open = false;
     });
 
     await t.test('header system menu preserves native actions, supports keyboard activation and closes outside or on Escape', async () => {
@@ -791,6 +910,57 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(calls.resets, 1);
       assert.equal(dialog.open, false);
       assert.equal(state.workspaceOpen, false);
+    });
+
+    await t.test('large inventories page through every item while wood and food stay visible and quantities remain live', async () => {
+      const original = state.supplies;
+      try {
+        state.supplies = [{ key: 'wood', label: '废木材', quantity: '8' }, { key: 'cured meat', label: '口粮', quantity: '3' }, ...Array.from({ length: 48 }, (_, i) => ({ key: `test-stock-${i}`, label: `物品${i}`, quantity: String(i) }))];
+        await settle();
+        const grid = window.document.querySelector<HTMLElement>('.field-stocks')!;
+        assert.equal(grid.querySelectorAll('[data-resource]').length, 18);
+        assert.equal(grid.style.gridTemplateColumns, 'repeat(3, minmax(0, 1fr))');
+        const seen = new Set<string>();
+        for (let page = 0; page < 3; page++) {
+          assert.equal(get<HTMLElement>('field-wood').textContent, '8');
+          assert.equal(get<HTMLElement>('field-food').textContent, '3');
+          grid.querySelectorAll<HTMLElement>('[data-resource]').forEach(item => seen.add(item.dataset.resource!));
+          state.supplies[0]!.quantity = '8';
+          window.document.querySelector<HTMLButtonElement>('[aria-label="下一页物资"]')!.click(); await settle();
+        }
+        assert.equal(seen.size, 50, 'paging never drops late-game resources or equipment');
+        state.supplies[0]!.quantity = '12'; await settle();
+        assert.equal(get<HTMLElement>('field-wood').textContent, '12');
+        window.document.querySelector<HTMLButtonElement>('[aria-label="上一页物资"]')!.click(); await settle();
+        assert.match(grid.getAttribute('aria-label')!, /第3页/);
+        state.supplies = state.supplies.slice(0, 4); await settle();
+        assert.equal(window.document.querySelector('[aria-label="物资翻页"]'), null);
+        assert.equal(grid.querySelectorAll('[data-resource]').length, 4);
+      } finally { state.supplies = original; await settle(); }
+    });
+
+    await t.test('material deltas show signed latest changes for one second and clean up when the item disappears', async () => {
+      const original = state.supplies, quantity = original[0]!.quantity;
+      const wood = get<HTMLElement>('field-wood');
+      Object.defineProperty(wood, 'getBoundingClientRect', { configurable: true, value: () => ({ left: 100, right: 140, top: 500, bottom: 520, width: 40, height: 20 }) });
+      const delta = () => window.document.querySelector<HTMLElement>('.quantity-change');
+      try {
+        state.supplies[0]!.quantity = '1,800'; await settle();
+        const first = delta()!; assert.ok(first);
+        assert.equal(first.textContent, '+15'); assert.equal(first.dataset.direction, 'increase');
+        assert.equal(wood.textContent, '1,800', 'feedback must not become part of the quantity');
+        assert.equal(first.style.top, '497px');
+        await new Promise(resolve => setTimeout(resolve, 600));
+        state.supplies[0]!.quantity = '1,798'; await settle();
+        const second = delta()!;
+        assert.equal(second.textContent, '-2'); assert.equal(second.dataset.direction, 'decrease');
+        assert.equal(first.isConnected, false); assert.equal(window.document.querySelectorAll('.quantity-change').length, 1);
+        await new Promise(resolve => setTimeout(resolve, 500));
+        assert.equal(delta(), second, 'the next change restarts the one-second timer');
+        await new Promise(resolve => setTimeout(resolve, 550)); assert.equal(delta(), null);
+        state.supplies[0]!.quantity = '1,801'; await settle(); assert.equal(delta()!.textContent, '+3');
+        state.supplies = state.supplies.filter(item => item.key !== 'wood'); await settle(); assert.equal(delta(), null);
+      } finally { original[0]!.quantity = quantity; state.supplies = original; await settle(); }
     });
 
     assert.deepEqual(networkAttempts, []);

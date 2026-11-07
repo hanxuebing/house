@@ -24,5 +24,6 @@ onBeforeUnmount(() => {
 <template>
   <dialog id="native-event-dialog" ref="panel" aria-label="当前事件" @cancel.prevent @close="onClose">
     <div id="native-event-host" v-once></div>
+    <div id="native-event-hint" class="event-action-hint" aria-label="战斗行动说明"></div>
   </dialog>
 </template>

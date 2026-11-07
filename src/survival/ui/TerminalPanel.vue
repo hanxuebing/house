@@ -7,6 +7,13 @@ import type { QuickActionId, SurvivalUiController, WorkspaceTask } from './types
 const props = defineProps<{ bridge: SurvivalUiController }>();
 const campActions: QuickActionId[] = ['fire', 'gather', 'traps'];
 const visibleTasks = computed(() => props.bridge.state.workspaceTasks.filter(task => ['room', 'outside', 'path'].includes(task.id) || task.available));
+const taskIcons: Record<WorkspaceTask, string> = {
+  room: 'M4 20V10l8-6 8 6v10M8 20v-7h8v7M3 20h18M9 8h6',
+  outside: 'M8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8 1a2.5 2.5 0 1 0 0-5M2 20v-4a5 5 0 0 1 10 0v4m3-7a4 4 0 0 1 6 4v3M5 20v-4m4 4v-4',
+  path: 'M8 6V4h8v2M7 6h10l2 4v10H5V10l2-4Zm-2 6h14M8 16h8M8 6v3m8-3v3',
+  fabricator: 'M12 2v3M9 2h6M5 5h14v13H5V5Zm3 5h2m4 0h2M9 14h6M2 8v7m20-7v7M8 18v4m8-4v4',
+  ship: 'M12 3 5 15h14L12 3Zm-7 12-3 4h20l-3-4M9 19v3m6-3v3M10 11h4',
+};
 const taskIds: Record<WorkspaceTask, string> = { room: 'field-build', outside: 'field-workers', path: 'field-pack', fabricator: 'workspace-task-fabricator', ship: 'workspace-task-ship' };
 </script>
 
@@ -23,9 +30,12 @@ const taskIds: Record<WorkspaceTask, string> = { room: 'field-build', outside: '
     <div class="field-actions" role="group" aria-label="营地行动">
       <ActionButton v-for="id in campActions" :key="id" :action-id="id" :action="bridge.state.actions[id]" @activate="(id) => bridge.performAction(id)" />
     </div>
-    <nav class="workspace-tasks" aria-label="营地事务">
-      <button v-for="task in visibleTasks" :id="taskIds[task.id]" :key="task.id" type="button" aria-haspopup="dialog" :aria-controls="`camp-task-${task.id}`" :disabled="!task.available || bridge.state.workspaceRequired || bridge.state.eventActive" :aria-current="bridge.state.workspaceOpen && bridge.state.workspaceModule === task.id ? 'page' : undefined" @click="bridge.selectWorkspaceTask(task.id)">{{ task.label }}<span v-if="!task.available">未解锁</span></button>
+    <nav class="workspace-tasks" aria-label="营地事务" :data-advanced="visibleTasks.some(task => task.id === 'fabricator' || task.id === 'ship')">
+      <button v-for="task in visibleTasks" :id="taskIds[task.id]" :key="task.id" type="button" aria-haspopup="dialog" :aria-controls="`camp-task-${task.id}`" :disabled="!task.available || bridge.state.workspaceRequired || bridge.state.eventActive" :aria-current="bridge.state.workspaceOpen && bridge.state.workspaceModule === task.id ? 'page' : undefined" @click="bridge.selectWorkspaceTask(task.id)"><svg class="task-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="taskIcons[task.id]" /></svg><span class="task-name">{{ task.label }}</span><span v-if="!task.available">未解锁</span></button>
     </nav>
+    <section class="console-context" aria-label="行动提示">
+      <p id="port-status" class="port-status" aria-label="行动提示">{{ bridge.state.status }}</p>
+    </section>
   </aside>
 </template>
 

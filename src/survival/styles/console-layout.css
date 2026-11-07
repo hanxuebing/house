@@ -2,16 +2,21 @@
 .game-stage #field-console {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 56px 110px 120px minmax(0, 1fr);
-  gap: 12px;
-  align-content: start;
+  grid-template-rows: 48px 100px 112px minmax(0, 1fr) 40px;
+  gap: 8px;
+  padding: 12px 18px;
+  box-sizing: border-box;
+  height: 100%;
+  align-self: stretch;
+  align-content: stretch;
 }
 .game-stage #field-console > * { min-width: 0; margin: 0; }
-.game-stage #field-console .console-title { padding-bottom: 10px; }
+.game-stage #field-console .console-title { padding: 0 0 5px; }
+.game-stage #field-console .console-title h2 { margin: 0 0 3px; font-size: 20px; line-height: 24px; }
 .game-stage #field-console .console-subline { height: 15px; white-space: nowrap; }
 .game-stage #field-console #field-mode { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .game-stage #field-console #camp-count { flex-shrink: 0; }
-.game-stage #field-console .camp-instruments { box-sizing: border-box; height: 110px; }
+.game-stage #field-console .camp-instruments { box-sizing: border-box; height: 100px; padding-bottom: 8px; }
 .game-stage #field-console :is(.thermometer-reading, .gauge-reading) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -27,14 +32,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.game-stage #field-console .field-actions { grid-template-rows: 56px 54px; }
+.game-stage #field-console .field-actions { grid-template-rows: 54px 50px; gap: 8px; }
 .game-stage #field-console .field-action {
   box-sizing: border-box;
   height: 100%;
   min-height: 0;
   margin: 0;
   border-width: 1px;
-  padding: 7px;
+  padding: 5px 8px;
 }
 .game-stage #field-console :is(.field-action-label, .field-action-state) {
   overflow: hidden;
@@ -45,19 +50,43 @@
 .game-stage #field-console .field-action.primary .field-action-label { line-height: 24px; }
 .game-stage #field-console .field-action-state { height: 16px; line-height: 16px; margin-top: 0; }
 .game-stage #field-console .workspace-tasks {
-  grid-template-rows: repeat(3, 36px);
-  align-content: start;
-  gap: 7px;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  align-content: stretch;
+  gap: 6px;
   margin: 0;
-  padding-top: 10px;
+  padding-top: 6px;
 }
 .game-stage #field-console .workspace-tasks button {
   box-sizing: border-box;
   min-width: 0;
   min-height: 0;
-  height: 36px;
-  padding: 8px;
+  height: 100%;
+  padding: 5px 10px;
+  grid-column: 1 / -1;
+  gap: 10px;
+  font-size: 13px;
+  background: linear-gradient(100deg, #14271966, #06100922);
   border-width: 1px;
   white-space: nowrap;
 }
 .game-stage #field-console .workspace-tasks button span { flex-shrink: 0; }
+.game-stage #field-console .workspace-tasks .task-name { display: block; flex: 1; min-width: 0; font-size: inherit; text-align: left; }
+.game-stage #field-console .workspace-tasks .task-icon { flex: 0 0 18px; width: 18px; height: 18px; opacity: .75; }
+.game-stage #field-console .workspace-tasks[data-advanced="true"] { grid-template-rows: repeat(4, minmax(0, 1fr)); }
+.game-stage #field-console .workspace-tasks :is(#workspace-task-fabricator, #workspace-task-ship) { grid-column: auto; font-size: 12px; }
+.game-stage #field-console .workspace-tasks :is(#workspace-task-fabricator, #workspace-task-ship):last-child:nth-child(4) { grid-column: 1 / -1; }
+
+/* The remaining status row stays compact; task rows fill the panel's free height. */
+.game-stage #field-console .console-context {
+  display: grid; grid-template-rows: minmax(0, 1fr);
+  box-sizing: border-box; height: 100%; min-height: 0; padding-top: 7px;
+  border-top: 1px solid #315438;
+}
+.game-stage #field-console .console-context #port-status {
+  box-sizing: border-box; min-height: 0; margin: 0; padding: 0 0 0 8px;
+  border: 0; border-left: 2px solid #456044; background: transparent;
+  color: #b8cbaa; font: 11px/15px Consolas, 'Microsoft YaHei', monospace;
+  letter-spacing: 0; white-space: normal; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+.game-stage #field-console .console-context #port-status { color: #90a98a; border-left-color: #666247; }

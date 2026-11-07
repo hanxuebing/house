@@ -11,7 +11,7 @@
 }
 
 #key-dialog { --dialog-width: 420px; }
-#resident-dialog { --dialog-width: 460px; }
+#resident-dialog { --dialog-width: 460px; scrollbar-gutter: stable; overflow-anchor: none; }
 #intel-dialog { --dialog-width: 400px; }
 #display-dialog { --dialog-width: 410px; }
 
@@ -37,7 +37,9 @@
   line-height: 1.65;
 }
 
-:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog) :last-child:is(p, .actions) {
+/* Floating hints are teleported into dialogs; never key layout to the last node. */
+#key-dialog > .actions,
+#resident-dialog > #resident-leave + .small {
   margin-bottom: 0;
 }
 
@@ -59,7 +61,8 @@
 #key-dialog .actions form { margin: 0; }
 
 #resident-dialog #resident-proposal {
-  field-sizing: content;
+  field-sizing: fixed;
+  height: 76px;
   min-height: 62px;
   max-height: min(140px, 35dvh);
   overflow: auto;
@@ -76,8 +79,26 @@
   padding: 5px 8px;
 }
 
-#resident-dialog #resident-result { min-height: 0; }
-#resident-dialog #resident-result:empty { display: none; }
+/* Busy/result/remembered text changes inside reserved regions, never above the controls. */
+#resident-dialog #resident-memory {
+  display: block; box-sizing: border-box; height: 52px; min-height: 52px;
+  overflow-y: auto; scrollbar-gutter: stable; overflow-anchor: none;
+}
+#resident-dialog #resident-result {
+  display: block; box-sizing: border-box; height: 90px; min-height: 90px;
+  overflow-y: auto; scrollbar-gutter: stable; overflow-anchor: none;
+}
+#resident-dialog :is(#resident-memory, #resident-result):empty { display: block; }
+#resident-dialog #resident-proposal-help { margin: 5px 0 0; font-size: 11px; }
+#resident-dialog .resident-proposal-options { margin: 4px 0 8px; border-block: 1px solid #2c4731; }
+#resident-dialog .resident-proposal-options > summary { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; color: #aec2a2; cursor: pointer; font-size: 12px; list-style: none; }
+#resident-dialog .resident-proposal-options > summary::before { content: '›'; margin-right: 7px; color: #8eaa80; }
+#resident-dialog .resident-proposal-options[open] > summary::before { content: '⌄'; }
+#resident-dialog .resident-proposal-options > summary span { margin-left: auto; color: #c4b582; font-size: 10px; }
+#resident-dialog .resident-proposal-options > summary::-webkit-details-marker { display: none; }
+#resident-dialog #resident-proposal-fields { padding-bottom: 8px; }
+#resident-dialog #resident-proposal-mode { margin-bottom: 4px; }
+#resident-dialog #resident-leave { min-width: 124px; white-space: nowrap; }
 #resident-dialog #resident-leave + .small { margin-top: 7px; }
 
 #intel-dialog #intel-list {
@@ -121,4 +142,35 @@
 
 @media (max-width: 340px) {
   #resident-dialog .resident-actions { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Keep each event choice intact; floats wrap whole buttons onto the next row. */
+#native-event-dialog .eventPanel :is(button, .button, [role="button"]) {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+  min-width: max-content;
+}
+#native-event-dialog .eventPanel .tooltip {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Event buttons live outside .legacy-card; keep their native cooldown visible. */
+#native-event-dialog .eventPanel div.button > div.cooldown {
+  position: absolute;
+  left: 0;
+  top: auto;
+  bottom: 0;
+  height: 4px;
+  background: #a5fff0 !important;
+  opacity: 1;
+  z-index: 2;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  #native-event-dialog .eventPanel div.button > div.cooldown {
+    background: Highlight !important;
+  }
 }
