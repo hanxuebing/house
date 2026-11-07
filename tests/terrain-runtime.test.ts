@@ -92,7 +92,7 @@ test('terrain clicks delegate one bounded native movement with real discovery an
     assert.match(f.doc.querySelector('.terrain-pack')!.textContent!, /20|medicine|药/);
     f.core.World.curPos = [60, 30]; f.setHit([60, 30]);
     const edgeWater = f.core.World.water;
-    f.button('向东一步').click(); f.tick();
+    f.canvas.click(); f.tick();
     assert.deepEqual(f.core.World.curPos, [60, 30]);
     assert.equal(f.core.World.water, edgeWater, 'boundary clicks do not charge a move');
     assert.deepEqual(f.errors, []);
@@ -102,13 +102,13 @@ test('terrain clicks delegate one bounded native movement with real discovery an
 test('terrain inputs respect native locks, UI dialogs and death before the next paint', async () => {
   const f = fixture();
   try {
-    f.core.Engine.keyLock = true; f.canvas.click(); f.button('向北一步').click();
+    f.core.Engine.keyLock = true; f.setHit([30, 29]); f.canvas.click();
     assert.deepEqual(f.core.World.curPos, [30, 30]);
     f.core.Engine.keyLock = false; f.ui.dialog = 'display'; f.canvas.click();
     assert.deepEqual(f.core.World.curPos, [30, 30]);
     f.ui.dialog = null; f.core.World.dead = true; f.canvas.click();
     assert.deepEqual(f.core.World.curPos, [30, 30]);
-    f.core.World.dead = false; f.button('向北一步').click();
+    f.core.World.dead = false; f.canvas.click();
     assert.deepEqual(f.core.World.curPos, [30, 29]);
     assert.deepEqual(f.errors, []);
   } finally { await f.close(); }
@@ -170,14 +170,14 @@ test('motion preferences freeze time and cleanup removes the loop and all input 
     assert.equal(f.frames.at(-1)!.seconds, moving);
     f.ui.display.reduced = false; f.tick();
     assert.ok(f.frames.at(-1)!.seconds > moving);
-    const canvas = f.canvas, button = f.button('向东一步');
+    const canvas = f.canvas;
     f.stop();
     assert.equal(f.destroyed, 1);
     assert.equal(f.pending.size, 0);
     assert.equal(f.view.childElementCount, 0);
     assert.equal(f.doc.querySelector('.terrain-mode'), null);
     assert.equal(f.workspace.dataset.terrain, undefined);
-    canvas.click(); button.click(); f.tick();
+    canvas.click(); f.tick();
     assert.deepEqual(f.core.World.curPos, [30, 30]);
   } finally { f.core.dispose(); await f.window.happyDOM.close(); }
 });
@@ -267,7 +267,7 @@ test('player location stays on the map and follows movement independently of hov
     const location = f.doc.querySelector('.terrain-player-location')!;
     assert.ok(f.doc.querySelector('.terrain-map')!.contains(location));
     assert.match(location.textContent!, /我们.*营地.*X 30 \/ Y 30/);
-    f.button('向东一步').click(); f.tick();
+    f.canvas.click(); f.tick();
     assert.match(location.textContent!, /X 31 \/ Y 30/);
     const name = f.frames.at(-1)!.frame.cells[31][30]!.label;
     assert.equal(location.querySelector('.terrain-player-place')!.textContent, name);

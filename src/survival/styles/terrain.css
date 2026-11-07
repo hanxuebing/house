@@ -41,20 +41,17 @@
 .terrain-legend > span { display: flex; align-items: center; gap: 5px; min-height: 18px; padding: 1px 3px; white-space: nowrap; color: #abc3a7; background: #91ba9105; border-bottom: 1px solid #91ba9109; }
 .terrain-legend b { min-width: 32px; font-size: 11px; color: #d9cc9a; }
 .terrain-caveat { margin: 8px 0 0; font-size: 10px; line-height: 1.4; color: #8da68f; }
-.terrain-navigation { display: grid; grid-template-columns: 4fr 3fr; align-items: center; gap: 6px; border-bottom: 0; }
-.terrain-navigation h3, .terrain-navigation .terrain-help { grid-column: 1 / -1; }
+.terrain-navigation { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 8px; padding: 12px 0 8px; border-bottom: 0; }
 .terrain-navigation h3 { margin-bottom: 0; }
-.terrain-controls { display: flex; align-items: center; gap: 3px; }
-.terrain-navigation .terrain-controls button { flex: 1; }
+.terrain-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 6px; }
+.terrain-navigation .terrain-controls button { width: 100%; min-width: 0; margin: 0; }
 .game-stage .terrain-controls button { height: 29px; min-width: 25px; padding: 3px 5px; font-size: 12px; line-height: 20px; color: #b7dfb5; background: #06130c; border: 1px solid #36583d; }
 .game-stage .terrain-controls button[aria-pressed="true"] { color: #f3d391; border-color: #9d8959; background: #172015; }
 .game-stage .terrain-controls button:disabled { opacity: .35; cursor: default; }
-.terrain-help { color: #8eac95; white-space: nowrap; font-size: 10px; }
+.terrain-help { display: block; color: #8eac95; text-align: center; text-wrap: balance; font-size: 10px; line-height: 1.6; }
 @media (max-width: 700px) {
   .terrain-body { grid-template-columns: minmax(0, 1fr) 288px; }
   .terrain-inspector { padding-inline: 8px; }
-  .terrain-navigation { grid-template-columns: 1fr; }
-  .terrain-navigation .terrain-help { white-space: normal; }
 }
 
 /* Pointer labels stay inside the map and never intercept movement clicks. */

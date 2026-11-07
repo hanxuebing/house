@@ -29,8 +29,7 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
   canvas.tabIndex = 0; canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', '实时城市地形图。方向键或WASD移动，也可点击玩家周围的方向单步移动。');
   const tooltip = create('div', 'terrain-hover-name'); tooltip.hidden = true; tooltip.setAttribute('role', 'tooltip');
-  const help = create('span', 'terrain-help', 'WASD / 方向键 · 点击单步');
-  const controls = create('div', 'terrain-controls'); controls.setAttribute('role', 'group'); controls.setAttribute('aria-label', '探索方向');
+  const help = create('span', 'terrain-help', 'WASD / 方向键 · 点击地图移动');
   const zooms = create('div', 'terrain-controls'); zooms.setAttribute('role', 'group'); zooms.setAttribute('aria-label', '地图缩放');
   const body = create('div', 'terrain-body'), map = create('div', 'terrain-map');
   const inspector = create('aside', 'terrain-inspector'); inspector.setAttribute('aria-label', '探索补给、进度与地图图例');
@@ -53,7 +52,7 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
   inspector.append(create('p', 'terrain-caveat', '平安返营后保存探索发现。'));
   map.append(canvas, location, tooltip); body.append(map, inspector);
   const navigation = section(''); navigation.classList.add('terrain-navigation');
-  navigation.append(controls, zooms, help); view.append(body);
+  navigation.append(zooms, help); view.append(body);
   view.inert = true; view.setAttribute('aria-hidden', 'true');
   let display: TerrainDisplay;
   try { display = new TerrainDisplay(canvas); }
@@ -77,11 +76,6 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
     core.Engine.keyDown(jquery.Event('keydown', { which, keyCode: which }) as JQuery.KeyDownEvent);
     lastSample = -Infinity;
   };
-  const directionButtons: HTMLButtonElement[] = [];
-  for (const [label, code, title] of [['←', 37, '向西一步'], ['↑', 38, '向北一步'], ['↓', 40, '向南一步'], ['→', 39, '向东一步']] as const) {
-    const button = create('button', '', label); button.type = 'button'; button.title = title; button.setAttribute('aria-label', title);
-    listen(button, 'click', () => step(code)); controls.append(button); directionButtons.push(button);
-  }
   const zoomButtons: HTMLButtonElement[] = [];
   for (const value of [1, 2, 4]) {
     const button = create('button', '', value + '×'); button.type = 'button'; button.title = value === 1 ? '查看全图' : `放大 ${value} 倍`;
@@ -169,7 +163,6 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
       }
       if (!frame) return;
       display.draw(frame, elapsed, { motion, zoom, hover }); updateSupplies(); updateAnalysis(frame); updateTooltip();
-      const locked = blocked(); for (const button of directionButtons) button.disabled = locked;
     } catch (error) {
       failed = true; tooltip.hidden = true; workspace!.dataset.terrain = 'native'; view!.inert = true;
       view!.setAttribute('aria-hidden', 'true'); options.onError?.(error);
