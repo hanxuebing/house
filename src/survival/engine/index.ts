@@ -193,14 +193,25 @@ var Button = {
         }
         return el;
     } as unknown as NativeButtonConstructor,
+    showActionShortage: function (btn: JQuery) {
+        const event = document.createEvent('Event');
+        event.initEvent('survival:action-shortage', true, false);
+        btn[0]?.dispatchEvent(event);
+    },
     showPurchaseFeedback: function (btn: JQuery, result: 'success' | 'shortage') {
         const status = btn.children('.purchase-feedback');
+        if (result === 'shortage') {
+            clearTimeout(status.data('clearTimer'));
+            status.empty().removeData('clearTimer');
+            Button.showActionShortage(btn);
+            return;
+        }
         if (!status.length) return;
         clearTimeout(status.data('clearTimer'));
         status.empty().append($('<span>')
             .addClass('purchase-result')
             .attr('data-result', result)
-            .text(result === 'success' ? '✓ 已购买' : '物资不足'));
+            .text('✓ 已购买'));
         status.data('clearTimer', setTimeout(() => status.empty().removeData('clearTimer'), 1400));
     },
     saveCooldown: true,
@@ -3125,6 +3136,8 @@ var Events = {
                 delete cost.torch;
             }
             for (var store in cost) {
+                // Optional recipe fields must not turn carried supplies into NaN.
+                if (typeof cost[store] !== 'number' || !Number.isFinite(cost[store])) continue;
                 var num = Events.getQuantity(store);
                 if (num < cost[store]) {
                     // Too expensive
@@ -3136,8 +3149,6 @@ var Events = {
                 }
                 else if (store === 'hp') {
                     World.setHp(World.health - cost[store]);
-                // Optional recipe fields must not turn carried supplies into NaN.
-                if (typeof cost[store] !== 'number' || !Number.isFinite(cost[store])) continue;
                 }
                 else {
                     costMod[store] = -cost[store];
@@ -4366,6 +4377,7 @@ var Room = {
             var have = $SM.get('stores["' + k + '"]', true);
             if (have < cost[k]) {
                 Notifications.notify(Room, _("not enough " + k));
+                Button.showActionShortage($(buildBtn));
                 return false;
             }
             else {
@@ -5174,10 +5186,16 @@ var Outside = {
             AudioEngine.playBackgroundMusic(AudioLibrary.MUSIC_RAUCOUS_VILLAGE);
         }
     },
+    reportHarvest: function (action: 'gather' | 'traps', rewards: Record<string, number>) {
+        const event = document.createEvent('CustomEvent');
+        event.initCustomEvent('survival:harvest', false, false, { action, rewards });
+        document.dispatchEvent(event);
+    },
     gatherWood: function () {
         Notifications.notify(Outside, _("dry brush and dead branches litter the forest floor"));
         var gatherAmt = $SM.get('game.buildings["cart"]', true) > 0 ? 50 : 10;
         $SM.add('stores.wood', gatherAmt);
+        Outside.reportHarvest('gather', { wood: gatherAmt });
         AudioEngine.playSound(AudioLibrary.GATHER_WOOD);
     },
     checkTraps: function () {
@@ -5217,11 +5235,16 @@ var Outside = {
         drops['bait'] = -baitUsed;
         Notifications.notify(Outside, s);
         $SM.addM('stores', drops);
+        Outside.reportHarvest('traps', drops);
         AudioEngine.playSound(AudioLibrary.CHECK_TRAPS);
     },
     handleStateUpdates: function (e?) {
         if (e.category == 'stores') {
             Outside.updateVillage();
+        }
+        else if (e.stateName.indexOf('game.buildings') === 0) {
+            Outside.updateVillage();
+            Outside.updateTrapButton();
         }
         else if (e.stateName.indexOf('game.workers') === 0 || e.stateName.indexOf('game.population') === 0) {
             Outside.updateVillage();
@@ -6781,6 +6804,11 @@ var Space = {
     panel: undefined,
     _timer: undefined,
     _panelTimeout: undefined,
+    _altitudeTimeout: undefined,
+    _asteroidTimeout: undefined,
+    ascentEndsAt: undefined,
+    nextAltitudeAt: undefined,
+    nextAsteroidAt: undefined,
     starsBack: undefined,
     SHIP_SPEED: 3,
     BASE_ASTEROID_DELAY: 500,
@@ -6804,11 +6832,6 @@ var Space = {
         this.options = $.extend(this.options, options);
         // Create the Space panel
         this.panel = $('<div>').attr('id', "spacePanel")
-    _altitudeTimeout: undefined,
-    _asteroidTimeout: undefined,
-    ascentEndsAt: undefined,
-    nextAltitudeAt: undefined,
-    nextAsteroidAt: undefined,
             .addClass('location')
             .appendTo('#outerSlider');
         // Create the ship
@@ -6833,6 +6856,7 @@ var Space = {
             Space.down =
                 Space.left =
                     Space.right = false;
+        Space.shipX = Space.shipY = 350; Space.lastMove = null;
         Space.ship.css({
             top: '350px',
             left: '350px'
@@ -6856,7 +6880,6 @@ var Space = {
             }
             else if (Space.altitude < 45) {
                 t = _("Thermosphere");
-        Space.shipX = Space.shipY = 350; Space.lastMove = null;
             }
             else if (Space.altitude < 60) {
                 t = _("Exosphere");
@@ -6874,6 +6897,7 @@ var Space = {
         $('div#hullRemaining div.row_val', Space.panel).text(Space.hull + '/' + Ship.getMaxHull());
     },
     createAsteroid: function (noNext?) {
+        if (Space.done) return;
         var r = Math.random();
         var c;
         if (r < 0.2)
@@ -6893,30 +6917,6 @@ var Space = {
             xMax: x + a.width(),
             height: a.height()
         });
-        a.animate({
-            top: '740px'
-        }, {
-            duration,
-        if (Space.done) return;
-            easing: 'linear',
-            progress: function () {
-                // Collision detection
-                var t = $(this);
-                if (t.data('xMin') <= Space.shipX && t.data('xMax') >= Space.shipX) {
-                    var aY: string | number = t.css('top');
-                    aY = parseFloat(aY.substring(0, aY.length - 2));
-                    if (aY <= Space.shipY && aY + t.data('height') >= Space.shipY) {
-                        // Collision
-                        Engine.log('collision');
-                        t.stop(true, false).remove();
-                        Space.hull--;
-                        Space.updateHull();
-                        // play audio on asteroid hit
-                        // higher altitudes play higher frequency hits
-                        var r = Math.floor(Math.random() * 2);
-                        if (Space.altitude > 40) {
-                            r += 6;
-                            AudioEngine.playSound(AudioLibrary['ASTEROID_HIT_' + r]);
         Space.animateAsteroid(a, Space.BASE_ASTEROID_SPEED - Math.floor(Math.random() * (Space.BASE_ASTEROID_SPEED * 0.65)));
         if (!noNext) {
             // Harder
@@ -6949,13 +6949,36 @@ var Space = {
     },
     animateAsteroid: function (a: JQuery, duration: number) {
         a.data({ flightEndsAt: Date.now() + duration, flightDuration: duration });
+        a.animate({
+            top: '740px'
+        }, {
+            duration,
+            easing: 'linear',
+            progress: function () {
+                if (Space.done || !this.isConnected) return;
+                // Collision detection
+                var t = $(this);
+                if (t.data('xMin') <= Space.shipX && t.data('xMax') >= Space.shipX) {
+                    var aY: string | number = t.css('top');
+                    aY = parseFloat(aY.substring(0, aY.length - 2));
+                    if (aY <= Space.shipY && aY + t.data('height') >= Space.shipY) {
+                        // Collision
+                        Engine.log('collision');
+                        t.stop(true, false).remove();
+                        Space.hull--;
+                        Space.updateHull();
+                        // play audio on asteroid hit
+                        // higher altitudes play higher frequency hits
+                        var r = Math.floor(Math.random() * 2);
+                        if (Space.altitude > 40) {
+                            r += 6;
+                            AudioEngine.playSound(AudioLibrary['ASTEROID_HIT_' + r]);
                         }
                         else if (Space.altitude > 20) {
                             r += 4;
                             AudioEngine.playSound(AudioLibrary['ASTEROID_HIT_' + r]);
                         }
                         else {
-                if (Space.done || !this.isConnected) return;
                             r += 1;
                             AudioEngine.playSound(AudioLibrary['ASTEROID_HIT_' + r]);
                         }
@@ -7032,6 +7055,7 @@ var Space = {
             body_color = '#FFFFFF';
             to_color = '#000000';
         }
+        if (remaining !== undefined) body_color = $('body').css('background-color') || body_color;
         $('body').addClass('noMask').css({ backgroundColor: body_color }).animate({
             backgroundColor: to_color
         }, {
@@ -7059,7 +7083,6 @@ var Space = {
             ascend();
             if (!Space.done && Space.altitude <= 60) Space._timer = setInterval(ascend, 1000);
         }, altitudeDelay);
-        if (remaining !== undefined) body_color = $('body').css('background-color') || body_color;
         Space._panelTimeout = Engine.setTimeout(function () {
             if (Engine.isLightsOff())
                 $('#spacePanel, .menu, select.menuBtn').animate({ color: '#272823' }, 500, 'linear');
@@ -7117,6 +7140,10 @@ var Space = {
             return;
         Engine.keyLock = true;
         Space.done = true;
+        delete State.district17Flight;
+        clearTimeout(Space._asteroidTimeout); clearTimeout(Space._altitudeTimeout);
+        Space.nextAsteroidAt = Space.nextAltitudeAt = Space.ascentEndsAt = undefined;
+        $('#spacePanel .asteroid').stop(true, false).remove();
         clearInterval(Space._timer);
         clearInterval(Space._shipTimer);
         clearInterval(Space._volumeTimer);
@@ -7140,10 +7167,6 @@ var Space = {
             complete: function () {
                 Space.stars.remove();
                 Space.starsBack.remove();
-        delete State.district17Flight;
-        clearTimeout(Space._asteroidTimeout); clearTimeout(Space._altitudeTimeout);
-        Space.nextAsteroidAt = Space.nextAltitudeAt = Space.ascentEndsAt = undefined;
-        $('#spacePanel .asteroid').stop(true, false).remove();
                 Space.stars = Space.starsBack = null;
                 $('#starsContainer').remove();
                 $('body').attr('style', '');
@@ -7158,12 +7181,17 @@ var Space = {
         Button.cooldown($('#liftoffButton'));
         Engine.event('progress', 'crash');
         AudioEngine.playSound(AudioLibrary.CRASH);
+        Engine.saveGame();
     },
     endGame: function () {
         if (Space.done)
             return;
         Engine.event('progress', 'win');
         Space.done = true;
+        delete State.district17Flight;
+        clearTimeout(Space._asteroidTimeout); clearTimeout(Space._altitudeTimeout);
+        Space.nextAsteroidAt = Space.nextAltitudeAt = Space.ascentEndsAt = undefined;
+        $('#spacePanel .asteroid').stop(true, false).remove();
         clearInterval(Space._timer);
         clearInterval(Space._shipTimer);
         clearInterval(Space._volumeTimer);
@@ -7180,18 +7208,14 @@ var Space = {
             Room.TradeGoods[k].button = null;
         }
         delete Outside._popTimeout;
-        AudioEngine.playBackgroundMusic(AudioLibrary.MUSIC_ENDING);
         Engine.saveGame();
+        AudioEngine.playBackgroundMusic(AudioLibrary.MUSIC_ENDING);
         $('#hullRemaining', Space.panel).animate({ opacity: 0 }, 500, 'linear');
         Space.ship.animate({
             top: '350px',
             left: '240px'
         }, 3000, 'linear', function () {
             Engine.setTimeout(function () {
-        delete State.district17Flight;
-        clearTimeout(Space._asteroidTimeout); clearTimeout(Space._altitudeTimeout);
-        Space.nextAsteroidAt = Space.nextAltitudeAt = Space.ascentEndsAt = undefined;
-        $('#spacePanel .asteroid').stop(true, false).remove();
                 Space.ship.animate({
                     top: '-100px'
                 }, 200, 'linear', function () {
@@ -7208,7 +7232,6 @@ var Space = {
                             container_color = '#000';
                         $('#starsContainer').animate({
                             opacity: 0,
-        Engine.saveGame();
                             'background-color': container_color
                         }, {
                             duration: 2000,

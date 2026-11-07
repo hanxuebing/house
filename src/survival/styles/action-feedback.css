@@ -27,3 +27,22 @@
 @media (prefers-reduced-motion: reduce) {
   .action-result-float { animation-name: action-result-fade; }
 }
+
+.action-result-float[data-result="shortage"] { color: #efbd87; font-size: 14px; }
+
+.action-harvest-float {
+  display: grid;
+  gap: 3px;
+  box-sizing: border-box;
+  min-width: 160px;
+  max-width: min(260px, calc(100vw - 16px));
+  padding: 8px 12px;
+  background: #041008ed;
+  border: 1px solid #69885b;
+  border-left: 2px solid #e8c68e;
+  font: 12px/23px Consolas, 'Microsoft YaHei', monospace;
+}
+.action-harvest-item { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.action-harvest-item svg { width: 20px; height: 20px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.action-harvest-item > span { flex: 1; overflow-wrap: anywhere; }
+.action-harvest-item strong { color: #e8c68e; white-space: nowrap; font-weight: 700; }

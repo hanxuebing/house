@@ -70,6 +70,13 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
     const Vue = await import('vue');
     const resolve: ButtonHelpResolver = (target, originalTitle) => {
       resolved.push({ id: target.id, title: originalTitle });
+      if (target.id === 'owned-navigation') return { title: '手持导航仪', description: '最多拥有1个。', unavailableReasons: target.hasAttribute('disabled') ? ['已拥有1个，无需重复购买'] : [] };
+      if (target.id === 'combat-attack') return {
+        title: '射击', description: '使用步枪攻击当前敌人。',
+        costs: [{ key: 'bullets', label: '弹药', required: 1, available: Number(target.dataset.ammo ?? 2), missing: Number(target.dataset.ammo ?? 2) > 0 ? 0 : 1 }],
+        details: [target.hasAttribute('disabled') ? '冷却中：约1.0秒后可再次使用。' : '可立即使用。'],
+        unavailableReasons: target.hasAttribute('disabled') ? ['冷却中：约1.0秒后可再次使用。'] : [],
+      };
       if (target.id === 'cost-recipe') {
         const available = Number(target.dataset.available ?? 3);
         return { title: '临时住所', description: '扩建居住空间。',
@@ -120,17 +127,20 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
       const click = new window.MouseEvent('click', { bubbles: true, cancelable: true });
       first.dispatchEvent(click); await settle();
       assert.equal(clicked, 1); assert.equal(click.defaultPrevented, false);
-      assert.equal(hint(), null);
+      assert.ok(hint(), 'clicking keeps the hovered hint visible even during cooldown');
+      assert.match(hint()!.textContent!, /暂不可用/);
       assert.equal(first.getAttribute('title'), null, 'clicking must not restore the browser tooltip under the pointer');
-      assert.equal(first.getAttribute('aria-describedby'), 'existing  help');
+      assert.equal(first.getAttribute('aria-describedby'), 'existing  help'.trim() + ' ' + hintId);
       assert.equal(first.getAttribute('data-game-hint-managed'), 'true', 'the original cost popup stays suppressed after clicking');
       over(first, 'pointermove'); await wait(280); await settle();
-      assert.equal(hint(), null, 'small pointer movements after clicking must not reopen the hint');
+      assert.equal(hint()!.id, hintId, 'small pointer movements keep the same hint visible');
       const count = resolved.length;
       first.setAttribute('title', '燃材 2'); await settle();
       assert.equal(first.hasAttribute('title'), false, 'reactive cost updates must not leak a native tooltip after clicking');
-      assert.equal(resolved.length, count, 'dismissed popups must not poll the resolver');
+      assert.ok(resolved.length > count, 'visible popups refresh after cost changes');
+      assert.match(hint()!.textContent!, /燃材 2/);
       leave(first); await settle();
+      assert.equal(hint(), null, 'leaving hides the hint after clicking');
       assert.equal(first.getAttribute('title'), '燃材 2', 'leaving restores the latest original title');
       assert.equal(first.hasAttribute('data-game-hint-managed'), false);
       first.removeAttribute('disabled');
@@ -196,6 +206,101 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
       assert.equal(button.hasAttribute('aria-describedby'), false);
       assert.equal(dialog.querySelector('.game-button-hint'), null);
       dialog.remove();
+    });
+
+    await t.test('floating hints cannot change resident or Key footer margins when appended to the dialog', async () => {
+      const stylesheet = doc.createElement('style');
+      stylesheet.textContent = fs.readFileSync(path.join(root, 'src/survival/styles/dialog-compact.css'), 'utf8');
+      doc.head.append(stylesheet);
+      try {
+        for (const id of ['resident-dialog', 'key-dialog']) {
+          const dialog = doc.createElement('dialog'); dialog.id = id;
+          dialog.innerHTML = id === 'resident-dialog'
+            ? '<button id="resident-leave">返回</button><p class="small">物资与线索会实际结算。</p>'
+            : '<p>可选设置</p><div class="actions"><button id="key-fixed">本页启用</button></div>';
+          doc.body.append(dialog);
+          const button = dialog.querySelector('button')!, footer = dialog.lastElementChild!;
+          rect(button); dialog.showModal();
+          const before = window.getComputedStyle(footer).marginBottom;
+          button.focus(); button.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true })); await settle();
+          assert.ok(hint()); assert.equal(hint()!.parentElement, dialog);
+          assert.notEqual(dialog.lastElementChild, footer, 'the actual hint is appended after the footer');
+          assert.equal(window.getComputedStyle(footer).marginBottom, before, 'hint insertion never changes the centered panel height');
+          assert.equal(before, '0px');
+          dialog.close(); await settle();
+          assert.equal(window.getComputedStyle(footer).marginBottom, before);
+          dialog.remove();
+        }
+      } finally { stylesheet.remove(); }
+    });
+
+    await t.test('combat hints use one persistent footer without popovers and keep clicks, cooldown and keyboard help working', async () => {
+      const dialog = doc.createElement('dialog'); dialog.id = 'native-event-dialog';
+      dialog.innerHTML = '<div id="native-event-host"><div class="eventPanel"><div id="fight"></div><div id="buttons"><button id="combat-attack">射击</button><button id="meds">治疗</button></div></div></div><div id="native-event-hint"></div>';
+      doc.body.append(dialog);
+      const attack = dialog.querySelector<HTMLElement>('#combat-attack')!, heal = dialog.querySelector<HTMLElement>('#meds')!;
+      const dock = dialog.querySelector<HTMLElement>('#native-event-hint')!;
+      rect(attack); rect(heal, 130);
+      dialog.showModal();
+      over(attack); await settle();
+      const footer = dock.querySelector<HTMLElement>('[role="tooltip"]')!;
+      assert.ok(footer, 'combat hover appears immediately in the footer');
+      assert.equal(doc.querySelector('.game-button-hint'), null);
+      assert.equal(footer.hasAttribute('popover'), false);
+      assert.match(footer.textContent!, /弹药×1（现有2）/);
+      assert.ok(attack.getAttribute('aria-describedby')?.includes(footer.id));
+      let clicks = 0;
+      attack.addEventListener('click', () => { clicks++; attack.setAttribute('disabled', ''); attack.dataset.ammo = '1'; });
+      attack.click(); await settle();
+      assert.equal(clicks, 1);
+      assert.match(footer.querySelector('.event-disabled-reasons')!.textContent!, /冷却中/);
+      assert.equal(footer.querySelector('.combat-action-help__state'), null, 'the reason is not repeated in non-red details');
+      assert.match(footer.textContent!, /现有1/);
+      over(heal); await settle();
+      assert.match(dock.textContent!, /meds/);
+      assert.equal(dock.querySelectorAll('[role="tooltip"]').length, 1);
+      // The footer remains readable if a long explanation needs scrolling.
+      attack.removeAttribute('disabled'); over(attack); await settle();
+      attack.dispatchEvent(new window.MouseEvent('pointerout', { bubbles: true, relatedTarget: dock }));
+      over(dock); dock.dispatchEvent(new window.Event('scroll', { bubbles: false })); await settle();
+      assert.ok(dock.querySelector('[role="tooltip"]'));
+      leave(dock); await settle(); assert.equal(dock.children.length, 0);
+      heal.focus(); heal.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true })); await settle();
+      assert.ok(dock.querySelector('[role="tooltip"]'));
+      heal.remove(); await settle();
+      assert.equal(dock.children.length, 0, 'native fight redraw clears removed targets immediately');
+      assert.equal(heal.hasAttribute('aria-describedby'), false);
+      over(attack); await settle(); dialog.close(); await settle();
+      assert.equal(dock.children.length, 0); assert.equal(attack.hasAttribute('aria-describedby'), false);
+      dialog.remove();
+    });
+
+    await t.test('unavailable event reasons appear in the red reason element and disappear as soon as the action is enabled', async () => {
+      const dialog = doc.createElement('dialog');
+      dialog.innerHTML = '<div class="eventPanel"><button id="owned-navigation" disabled>购买手持导航仪</button></div>';
+      doc.body.append(dialog); const button = dialog.querySelector('button')!; rect(button);
+      dialog.showModal(); over(button); await wait(270); await settle();
+      assert.match(hint()!.querySelector('.event-disabled-reasons')!.textContent!, /已拥有1个，无需重复购买/);
+      button.removeAttribute('disabled'); await settle();
+      assert.equal(hint()!.querySelector('.event-disabled-reasons'), null);
+      dialog.close(); await settle(); dialog.remove();
+    });
+
+    await t.test('job-name hints escape the clipped worker column into the dialog top layer', async () => {
+      const dialog = doc.createElement('dialog');
+      dialog.innerHTML = '<div style="overflow:hidden;height:40px"><div id="workers" style="overflow:auto"><div id="job-hunter" class="workerRow"><span class="row_key">回收员</span><div class="tooltip">生食 +0.5</div></div></div></div>';
+      doc.body.append(dialog); dialog.showModal();
+      const row = dialog.querySelector<HTMLElement>('.workerRow')!, label = row.querySelector('.row_key')!;
+      rect(dialog, 20, 30, 360, 180);
+      rect(row, 40, 170, 190, 30);
+      over(label); await wait(270); await settle();
+      assert.ok(hint()); assert.equal(hint()!.parentElement, dialog);
+      assert.equal(hint()!.getAttribute('popover'), 'manual');
+      assert.equal(hint()!.closest('#workers'), null);
+      assert.ok(parseFloat(hint()!.style.top) >= 30);
+      assert.ok(parseFloat(hint()!.style.top) + 96 <= 210, 'job help stays above the inventory, inside the dialog');
+      assert.equal(row.getAttribute('data-game-hint-managed'), 'true');
+      leave(row); dialog.close(); await settle(); dialog.remove();
     });
 
     await t.test('recipe hover shows live costs, stock and precise shortages without adding permanent content', async () => {

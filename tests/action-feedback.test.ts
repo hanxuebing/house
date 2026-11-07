@@ -86,7 +86,7 @@ test('shortage, cold, building limits and disabled native buttons do not show su
       const before = JSON.stringify(state);
       hut.element.click(); await game.flush();
       assert.equal(JSON.stringify(game.native.State), before, scenario + ' retains resources and building count');
-      assert.equal(game.floats().length, 0, scenario + ' does not produce a success float');
+      assert.deepEqual(game.floats().map(node => node.textContent), scenario === 'shortage' ? ['物资不足'] : [], scenario + ' only reports an actual resource shortage');
       assert.equal(hut.calls, scenario === 'disabled' ? 0 : 1);
     } finally { await game.close(); }
   }
@@ -95,8 +95,9 @@ test('shortage, cold, building limits and disabled native buttons do not show su
     const medicine = game.button('medicine', 'buyBtns');
     medicine.element.click(); await game.flush();
     assert.deepEqual(game.native.State.stores, { scales: 49, teeth: 30 });
-    assert.equal(game.floats().length, 0);
-    assert.equal(medicine.element.querySelector('.purchase-result')?.getAttribute('data-result'), 'shortage');
+    assert.deepEqual(game.floats().map(node => node.textContent), ['物资不足']);
+    assert.equal(medicine.element.querySelector('.purchase-result'), null);
+    assert.doesNotMatch(medicine.element.textContent!, /物资不足/);
   } finally { await game.close(); }
 });
 
@@ -207,4 +208,86 @@ test('dialog close, scroll and disposal clean up floats and a pending fallback c
     assert.equal(stopped.native.State.game?.buildings?.hut, 1);
     assert.equal(stopped.floats().length, 0, 'the disposed microtask fallback does not create new feedback');
   } finally { await stopped.close(); }
+});
+
+
+test('shortage feedback refreshes above the button, fades away and retains all native actions', async () => {
+  const game = host({ state: { stores: { wood: 99 }, game: { buildings: {}, temperature: { value: 3 } } }, motion: () => false });
+  try {
+    const hut = game.button('hut', 'buildBtns');
+    hut.element.click(); await game.flush();
+    const first = game.floats()[0];
+    assert.equal(first.textContent, '物资不足');
+    assert.equal(first.dataset.result, 'shortage');
+    assert.equal(first.dataset.motion, 'false');
+    assert.equal(first.getAttribute('role'), 'status');
+    hut.element.click(); await game.flush();
+    assert.equal(first.isConnected, false);
+    assert.equal(game.floats().length, 1);
+    assert.equal(hut.calls, 2);
+    assert.equal(game.native.State.stores?.wood, 99);
+    await new Promise(resolve => setTimeout(resolve, ACTION_FEEDBACK_DURATION + 50));
+    assert.equal(game.floats().length, 0);
+    game.native.State.stores!.wood = 100;
+    hut.element.click(); await game.flush();
+    assert.deepEqual(game.floats().map(node => node.textContent), ['+1']);
+    assert.equal(game.native.State.game?.buildings?.hut, 1);
+  } finally { await game.close(); }
+});
+
+test('gathering shows the actual cart-dependent harvest with icon, label and count once per action', async () => {
+  for (const cart of [0, 1]) {
+    const game = host({ state: { stores: { wood: 7 }, game: { buildings: { cart }, temperature: { value: 3 } } } });
+    try {
+      const anchor = game.document.createElement('button'); anchor.id = 'field-gather';
+      game.document.body.append(anchor);
+      const button = new game.native.Button.Button({ id: 'gatherButton', text: '搜集', cooldown: 10000, click: game.native.Outside.gatherWood });
+      game.document.body.append(button[0]);
+      button[0].click();
+      const panel = game.floats()[0];
+      assert.ok(panel.classList.contains('action-harvest-float'));
+      const reward = panel.querySelector<HTMLElement>('[data-resource="wood"]')!;
+      assert.ok(reward.querySelector('svg path')?.getAttribute('d'));
+      assert.equal(reward.querySelector('span')?.textContent, game.native.translate('wood'));
+      assert.equal(reward.querySelector('strong')?.textContent, cart ? '+50' : '+10');
+      assert.equal(game.native.State.stores?.wood, cart ? 57 : 17);
+      button[0].click(); await game.flush();
+      assert.equal(game.floats().length, 1, 'cooldown clicks do not report a second harvest');
+      assert.equal(game.native.State.stores?.wood, cart ? 57 : 17);
+      assert.equal(panel.style.getPropertyValue('--action-result-duration'), '2400ms');
+      game.dispose();
+      assert.equal(panel.isConnected, false);
+    } finally { await game.close(); }
+  }
+});
+
+test('trap harvest lists only actual positive drops and excludes the consumed bait and background income', async () => {
+  const game = host({ state: { stores: { bait: 3, wood: 1 }, game: { buildings: { trap: 3 }, temperature: { value: 3 } } }, motion: () => false });
+  const originalRandom = Math.random;
+  try {
+    const anchor = game.document.createElement('button'); anchor.id = 'field-traps';
+    game.document.body.append(anchor);
+    let roll = 0;
+    const rolls = [0.1, 0.6, 0.8, 0.9, 0.95, 0.999];
+    Math.random = () => rolls[roll++ % rolls.length];
+    game.native.Outside.checkTraps();
+    Math.random = originalRandom;
+    const panel = game.floats()[0];
+    assert.ok(panel);
+    assert.equal(panel.dataset.motion, 'false');
+    const rows = Array.from(panel.querySelectorAll<HTMLElement>('.action-harvest-item'));
+    assert.ok(rows.length > 1);
+    assert.equal(rows.reduce((total, row) => total + Number(row.querySelector('strong')!.textContent!.slice(1)), 0), 6);
+    for (const row of rows) {
+      const key = row.dataset.resource!;
+      assert.notEqual(key, 'bait');
+      assert.equal(row.querySelector('strong')?.textContent, `+${game.native.State.stores?.[key]}`);
+      assert.equal(row.querySelector('span')?.textContent, game.native.translate(key));
+      assert.ok(row.querySelector('svg path'));
+    }
+    assert.equal(game.native.State.stores?.bait, 0);
+    game.native.$SM.add('stores.wood', 5);
+    assert.equal(game.floats().length, 1, 'unrelated stock changes do not create harvest feedback');
+    assert.equal(panel.querySelector('[data-resource="wood"]'), null);
+  } finally { Math.random = originalRandom; await game.close(); }
 });

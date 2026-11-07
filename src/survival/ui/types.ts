@@ -108,7 +108,7 @@ export function createInitialUiState(): SurvivalUiState {
     buildings: [],
     actions: {
       fire: action('点火', '等待终端'), gather: action('搜集'),
-      traps: action('感应陷阱'), pack: action('背包 / 出发'),
+      traps: action('检查陷阱'), pack: action('背包 / 出发'),
     },
     buildDisabled: true, workersDisabled: true,
     saveAvailable: false, saveMessage: '', saveFailed: false,

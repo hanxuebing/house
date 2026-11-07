@@ -1,6 +1,9 @@
+import { inventoryIconPath } from './inventory-icons';
 import type { NativeRuntime, NativeState } from '@district17/survival-engine';
 
 export const ACTION_FEEDBACK_DURATION = 1200;
+export const HARVEST_FEEDBACK_DURATION = 2400;
+interface HarvestReward { key: string; amount: number }
 const actionSelector = '#buildBtns > .button, #craftBtns > .button, #buyBtns > .button';
 const count = (value: unknown): number => typeof value === 'number' && Number.isFinite(value) ? value : 0;
 const quantity = (state: NativeState, item: string): number => count(state.stores?.[item]) + count(state.game?.buildings?.[item]);
@@ -39,22 +42,46 @@ export function installActionFeedback(core: NativeRuntime, {
     element.remove();
   };
   const clear = () => Array.from(floats.keys()).forEach(remove);
-  const show = (attempt: Attempt, amount: number) => {
+  const show = (attempt: Pick<Attempt, 'button' | 'left' | 'top'>, message: string, shortage = false, rewards?: HarvestReward[]) => {
     if (!attempt.button.isConnected || doc.hidden) return;
     const dialog = attempt.button.closest('dialog');
     if (dialog && !dialog.open) return;
     const element = doc.createElement('span');
     element.className = 'action-result-float';
-    element.textContent = `+${amount}`;
-    element.setAttribute('aria-hidden', 'true');
+    element.textContent = message;
+    element.dataset.result = shortage ? 'shortage' : 'success';
+    if (rewards) {
+      element.classList.add('action-harvest-float');
+      for (const reward of rewards) {
+        const row = doc.createElement('span');
+        row.className = 'action-harvest-item';
+        row.dataset.resource = reward.key;
+        const icon = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        icon.setAttribute('viewBox', '0 0 24 24');
+        icon.setAttribute('aria-hidden', 'true');
+        const path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', inventoryIconPath(reward.key));
+        icon.append(path);
+        const name = doc.createElement('span');
+        name.textContent = core.translate(reward.key);
+        const amount = doc.createElement('strong');
+        amount.textContent = `+${reward.amount.toLocaleString('zh-CN')}`;
+        row.append(icon, name, amount);
+        element.append(row);
+      }
+    }
+    if (shortage || rewards) { element.setAttribute('role', 'status'); }
+    else element.setAttribute('aria-hidden', 'true');
     element.setAttribute('popover', 'manual');
     element.dataset.motion = String(motion());
-    element.style.left = `${Math.max(16, Math.min(attempt.left, view.innerWidth - 16))}px`;
-    element.style.top = `${Math.max(4, attempt.top - 22)}px`;
-    element.style.setProperty('--action-result-duration', `${ACTION_FEEDBACK_DURATION}ms`);
+    const edge = rewards ? Math.min(140, view.innerWidth / 2) : 16;
+    element.style.left = `${Math.max(edge, Math.min(attempt.left, view.innerWidth - edge))}px`;
+    element.style.top = `${Math.max(4, attempt.top - (rewards ? rewards.length * 26 + 20 : 22))}px`;
+    const duration = rewards ? HARVEST_FEEDBACK_DURATION : ACTION_FEEDBACK_DURATION;
+    element.style.setProperty('--action-result-duration', `${duration}ms`);
     (dialog ?? doc.body).append(element);
     if (typeof element.showPopover === 'function') element.showPopover();
-    floats.set(element, { timer: view.setTimeout(() => remove(element), ACTION_FEEDBACK_DURATION), button: attempt.button });
+    floats.set(element, { timer: view.setTimeout(() => remove(element), duration), button: attempt.button });
   };
   const settle = (attempt: Attempt) => {
     if (attempt.settled) return;
@@ -66,7 +93,7 @@ export function installActionFeedback(core: NativeRuntime, {
     if (pending.get(attempt.button) === attempt) pending.delete(attempt.button);
     if (disposed || core.State !== attempt.state) return;
     const gained = quantity(core.State, attempt.item) - attempt.before;
-    if (gained > 0) show(attempt, gained);
+    if (gained > 0) show(attempt, `+${gained}`);
   };
   const capture = (event: Event) => {
     const source = event.target;
@@ -87,6 +114,30 @@ export function installActionFeedback(core: NativeRuntime, {
     attempt.confirmation = view.setTimeout(() => settle(attempt), 0);
     confirmations.add(attempt.confirmation);
   };
+  const harvest = (event: Event) => {
+    const detail = (event as CustomEvent<{ action: string; rewards: Record<string, number> }>).detail;
+    if (disposed || !detail || !['gather', 'traps'].includes(detail.action)) return;
+    const button = doc.getElementById(`field-${detail.action}`) ?? doc.getElementById(detail.action === 'gather' ? 'gatherButton' : 'trapsButton');
+    if (!button) return;
+    const rewards = Object.entries(detail.rewards || {}).flatMap(([key, amount]) =>
+      typeof amount === 'number' && Number.isFinite(amount) && amount > 0 ? [{ key, amount }] : []);
+    if (!rewards.length) return;
+    for (const [element, feedback] of floats) {
+      if (feedback.button === button && element.classList.contains('action-harvest-float')) remove(element);
+    }
+    const bounds = button.getBoundingClientRect();
+    show({ button, left: bounds.left + bounds.width / 2, top: bounds.top }, '', false, rewards);
+  };
+  const shortage = (event: Event) => {
+    const button = event.target as HTMLElement | null;
+    if (!button?.matches('.button') || disposed) return;
+    // Repeated failed clicks refresh one message rather than stacking text.
+    for (const [element, feedback] of floats) {
+      if (feedback.button === button && element.dataset.result === 'shortage') remove(element);
+    }
+    const bounds = button.getBoundingClientRect();
+    show({ button, left: bounds.left + bounds.width / 2, top: bounds.top }, '物资不足', true);
+  };
   const bubble = (event: Event) => {
     const attempt = attempts.get(event);
     if (attempt) settle(attempt);
@@ -101,6 +152,8 @@ export function installActionFeedback(core: NativeRuntime, {
     for (const [element, feedback] of floats) if (target.contains(feedback.button)) remove(element);
   };
   const visibility = () => { if (doc.hidden) clear(); };
+  doc.addEventListener('survival:harvest', harvest);
+  doc.addEventListener('survival:action-shortage', shortage, true);
   doc.addEventListener('click', capture, true);
   doc.addEventListener('click', bubble);
   doc.addEventListener('close', close, true);
@@ -110,6 +163,8 @@ export function installActionFeedback(core: NativeRuntime, {
 
   return () => {
     disposed = true;
+    doc.removeEventListener('survival:harvest', harvest);
+    doc.removeEventListener('survival:action-shortage', shortage, true);
     doc.removeEventListener('click', capture, true);
     doc.removeEventListener('click', bubble);
     doc.removeEventListener('close', close, true);

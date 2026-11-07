@@ -59,3 +59,28 @@
   .game-button-hint { border: 1px solid CanvasText; color: CanvasText; background: Canvas; box-shadow: none; }
   .game-button-hint__title, .game-button-hint__details, .game-button-hint__shortage, .game-button-hint__costs tr[data-missing="true"] { color: CanvasText; }
 }
+
+/* Combat help belongs below the whole action panel, never above another button.
+   Reserve the rail before hover so short/long help cannot move the fight controls. */
+#native-event-hint { display: none; }
+#native-event-dialog[open]:has(.eventPanel :is(#fight, #healButtons)) { display: flex; flex-direction: column; }
+#native-event-dialog:has(.eventPanel :is(#fight, #healButtons)) #native-event-host { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+#native-event-dialog:has(.eventPanel :is(#fight, #healButtons)) #native-event-hint {
+  display: block; box-sizing: border-box; flex: 0 0 72px; height: 72px; min-height: 72px;
+  padding: 7px 12px; border: 1px solid #45653f; border-top-color: #617b4d;
+  background: #061009; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
+}
+.combat-action-help { margin: 0; color: #b5c9a9; font: 12px/19px Consolas, 'Microsoft YaHei', monospace; overflow-wrap: anywhere; }
+.combat-action-help strong { color: #e8c68e; font-weight: 600; }
+.combat-action-help__costs { color: #c7d6b5; font-variant-numeric: tabular-nums; }
+.combat-action-help__state { color: #d6bc8d; }
+/* Native weapon labels can own their own damage/cost tooltip even while cooling. */
+#native-event-dialog:has(.eventPanel :is(#fight, #healButtons)) .button .tooltip { display: none !important; }
+
+.game-button-hint__title:last-child { margin-bottom: 0; }
+
+/* Disabled event actions use the same red reason in a floating hint or fight rail. */
+.event-disabled-reasons { color: #f09a9a; font-weight: 500; }
+.game-button-hint__unavailable { margin: 0 0 6px; }
+.game-button-hint__costs tr[data-missing="true"] { color: #f09a9a; }
+@media (forced-colors: active) { .event-disabled-reasons { color: CanvasText; } }

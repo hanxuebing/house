@@ -12,7 +12,7 @@ import { districtState, prepareInteraction, settlePrepared, interactionStatus } 
 
 const words = (help: ButtonHelp | null): string => {
   assert.ok(help);
-  return [help.title, help.description, ...(help.details ?? [])].join(' ');
+  return [help.title, help.description, ...(help.details ?? []), ...(help.unavailableReasons ?? [])].join(' ');
 };
 function host(state: NativeState = { stores: {}, game: {} }) {
   const window = new TestWindow({ url: 'http://127.0.0.1:4177/survival/' });
@@ -198,11 +198,12 @@ test('real native costs use the expedition outfit in the world, and cooldown sta
   } finally { await game.close(); }
 });
 
-test('new menu, task panels and production summaries explain their actual purpose and material-free controls', async () => {
+test('task panels and production summaries explain their actual purpose and material-free controls', async () => {
   const game = host();
   try {
+    assert.equal(game.resolve(game.element('<details id="terminal-system"><summary id="terminal-system-toggle">菜单</summary><button>情报记录</button></details>', 'summary')), null);
+    assert.equal(game.resolve(game.document.querySelector('button')!), null);
     const cases = [
-      ['terminal-system-toggle', /存档.*重新开始/],
       ['workspace-task-fabricator', /高密度合金.*蓝图/],
       ['workspace-task-ship', /检查船体.*引擎/],
       ['workspace-close', /关闭.*面板.*保留/],
@@ -336,7 +337,7 @@ test('settings, menus, ending and import confirmation distinguish consequences w
     const ending = game.element('<span class="endGameOption">重新开始</span>', 'span');
     assert.match(words(game.resolve(ending)), /清除当前本局进度/);
     const menu = game.element('<span class="menuBtn">重启</span>', 'span');
-    assert.match(words(game.resolve(menu)), /打开重新开始的确认/);
+    assert.equal(game.resolve(menu), null, 'menu entries do not show hover hints');
     const active = { title: game.native.translate('Export / Import'), scenes: { confirm: { buttons: {} }, inputImport: { buttons: {} } } };
     Reflect.set(game.native.Events, 'eventStack', [active]);
     game.native.Events.activeScene = 'confirm';
@@ -401,5 +402,94 @@ test('inventory uses shared hints with quantity and building effects without act
     target.removeAttribute('data-inventory-description');
     assert.equal(game.resolve(target)?.details?.[0], '当前库存：3');
     assert.equal(game.resolve(target)?.costs, undefined);
+  } finally { await game.close(); }
+});
+
+
+test('map zoom hints contain only the selected scale action', async () => {
+  const game = host();
+  try {
+    for (const [label, title] of [['1×', '查看全图'], ['2×', '放大 2 倍'], ['4×', '放大 4 倍']]) {
+      const target = game.element(`<div class="terrain-controls" aria-label="地图缩放"><button>${label}</button></div>`);
+      assert.deepEqual(game.resolve(target), { title, description: '' });
+    }
+  } finally { await game.close(); }
+});
+
+
+test('compass purchase explains the owned limit using the same name as inventory without suggesting more materials are needed', async () => {
+  const game = host({ stores: { compass: 1, fur: 0, scales: 0, teeth: 0 } });
+  try {
+    assert.equal(game.native.translate('buy compass'), '购买手持导航仪');
+    assert.equal(game.native.translate('compass'), '手持导航仪');
+    for (const direction of ['east', 'west', 'north', 'south', 'northeast', 'northwest', 'southeast', 'southwest']) {
+      const text = game.native.translate('the compass points ' + direction);
+      assert.match(text, /^手持导航仪指向/);
+      assert.doesNotMatch(text, /罗盘|离线定位器/);
+    }
+    assert.match(game.native.translate('the old compass is dented and dusty, but it looks to work.'), /手持导航仪/);
+    assert.doesNotMatch(itemHelpDescriptions.compass!, /罗盘|离线定位器/);
+    const before = JSON.stringify(game.native.State);
+    for (const html of [
+      '<div class="eventPanel"><button id="buyCompass" disabled>购买手持导航仪</button></div>',
+      '<div id="buyBtns"><button buildThing="compass" disabled>手持导航仪</button></div>',
+    ]) {
+      const help = game.resolve(game.element(html));
+      assert.match(words(help), /已拥有1个.*无需重复购买/);
+      assert.match(words(help), /行囊与出发/);
+      assert.equal(help?.costs, undefined);
+      assert.doesNotMatch(words(help), /物资不足|还缺/);
+    }
+    assert.equal(JSON.stringify(game.native.State), before);
+    game.native.State.stores!.compass = 0;
+    const help = game.resolve(game.element('<div class="eventPanel"><button id="buyCompass">购买手持导航仪</button></div>'));
+    assert.match(words(help), /获得后开放行囊与出发/);
+    assert.doesNotMatch(words(help), /已拥有/);
+  } finally { await game.close(); }
+});
+
+test('Master lessons explain the actual permanent benefit, one-choice limit and paid lodging without executing choices', async () => {
+  const game = host({ stores: { 'cured meat': 100, fur: 100, torch: 1 }, character: { perks: {} }, game: {} });
+  try {
+    const master = game.native.Events.Room.find(event => event.title === game.native.translate('The Master'))!;
+    assert.ok(master);
+    Reflect.set(game.native.Events, 'eventStack', [master]);
+    const before = JSON.stringify(game.native.State);
+    game.native.Events.activeScene = 'start';
+    const agree = game.resolve(game.element('<div class="eventPanel"><button id="agree">同意</button></div>'));
+    assert.match(words(agree), /留宿费用.*永久战斗技能.*闪避、命中和近战伤害/);
+    assert.match(words(agree), /只支付一次.*不会退还/);
+    game.native.Events.activeScene = 'agree';
+    const lessons = [
+      ['evasion', '避实就虚', /80%降至64%/],
+      ['precision', '精密', /80%提高到90%/],
+      ['force', '野蛮人', /提高50%.*向下取整.*骨枪2→3/],
+    ] as const;
+    for (const [id, title, effect] of lessons) {
+      assert.equal(master.scenes.agree!.buttons![id]!.text, title);
+      const help = game.resolve(game.element(`<div class="eventPanel"><button id="${id}">${title}</button></div>`));
+      assert.equal(help?.title, title);
+      assert.match(words(help), effect);
+      assert.match(words(help), /只能学一项.*无需再次支付材料.*死亡不会丢失/);
+      assert.doesNotMatch(help?.description ?? '', /沿当前分支推进|结束宗师/);
+    }
+    const noLesson = game.resolve(game.element('<div class="eventPanel"><button id="nothing">不学了</button></div>'));
+    assert.match(words(noLesson), /不学习技能.*不会退还/);
+    assert.equal(JSON.stringify(game.native.State), before, 'reading a skill choice never pays the fee or grants the perk');
+  } finally { await game.close(); }
+});
+
+
+test('hovering a job name exposes its complete per-person income without changing assignment', async () => {
+  const game = host({ stores: {}, game: { population: 8, workers: { hunter: 3 } } });
+  try {
+    const target = game.element('<div id="workers"><div class="workerRow" key="hunter"><div class="row_key">回收员</div><div class="tooltip"><div class="storeRow"><div class="row_key">生食</div><div class="row_val">+0.5 /10秒</div></div><div class="storeRow"><div class="row_key">纤维</div><div class="row_val">+0.5 /10秒</div></div></div></div></div>', '.workerRow');
+    const before = JSON.stringify(game.native.State);
+    const help = game.resolve(target)!;
+    assert.equal(help.title, '回收员');
+    assert.equal(help.costs, undefined, 'income is a readout, not an action cost');
+    assert.match(help.description, /每人收支.*生食.*0.5.*纤维.*0.5/);
+    assert.match(help.details!.join(' '), /当前人数：3人/);
+    assert.equal(JSON.stringify(game.native.State), before);
   } finally { await game.close(); }
 });

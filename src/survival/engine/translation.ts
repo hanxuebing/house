@@ -29,6 +29,19 @@ export function createTranslator(): Translator {
     }
   );
   translate.translate = translate;
-  translate.setTranslation(storyTranslations);
+  // Keep current action labels aligned with inventory without rewriting the
+  // preserved source dictionaries used for migration and translation audits.
+  translate.setTranslation({
+    ...Object.fromEntries(Object.entries(storyTranslations).map(([source, label]) => [
+      source, label.replaceAll('离线定位器', '手持导航仪').replaceAll('罗盘', '手持导航仪')
+        .replaceAll('机件', '旧零件').replaceAll('隔热片', '金属薄片'),
+    ])),
+    'dodge attacks more effectively': '敌人普通攻击命中率乘以0.8。',
+    'land blows more often': '攻击命中率从80%提高到90%。',
+    'melee weapons deal more damage': '近战武器伤害乘以1.5并向下取整，不强化徒手或远程武器。',
+    'buy compass': '购买手持导航仪',
+    'the world fades': '全军覆没，退回营地。再次出发需冷却120秒。',
+    'the old compass is dented and dusty, but it looks to work.': '这台旧手持导航仪布满划痕和灰尘，但看起来还能用。',
+  });
   return translate;
 }

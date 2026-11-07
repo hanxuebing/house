@@ -5,6 +5,7 @@ export interface ButtonHelp {
   title: string;
   description: string;
   details?: string[];
+  unavailableReasons?: string[];
   costs?: Array<{ key?: string; label: string; required: number; available?: number; missing?: number }>;
 }
 export type ButtonHelpResolver = (target: HTMLElement, originalTitle?: string) => ButtonHelp | null;
@@ -13,4 +14,4 @@ export interface ButtonHelpContext {
   ui?: SurvivalUiState;
   jquery?: JQueryStatic;
 }
-export const HELP_TARGET_SELECTOR = '[data-inventory-hint], button, .button, .menuBtn, .headerButton, .upBtn, .dnBtn, .upManyBtn, .dnManyBtn, .take-all-button, summary, [role="button"], .endGameOption, #dropMenu>div[id^="drop_"], #no_drop, input[type="checkbox"], input[type="range"]';
+export const HELP_TARGET_SELECTOR = '[data-inventory-hint], button, .button, .menuBtn, .headerButton, .upBtn, .dnBtn, .upManyBtn, .dnManyBtn, #workers .workerRow, .take-all-button, summary, [role="button"], .endGameOption, #dropMenu>div[id^="drop_"], #no_drop, input[type="checkbox"], input[type="range"]';
