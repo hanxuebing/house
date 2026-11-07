@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import {fireField,RADIAL_FIRE_FRAME} from '../domain/radial-fire';
+import {fireField,radialFireFalloff,RADIAL_FIRE_FRAME} from '../domain/radial-fire';
 
 const NODE_NAME='District17RadialFire';
 export const RADIAL_FIRE_FRAGMENT=`
@@ -20,7 +20,9 @@ void main(){
  // Full camera logical pixels preserve a circle under every viewport scale.
  vec2 point=vec2(outTexCoord.x,1.0-outTexCoord.y)*frameSize;
  float near=clamp(1.0-length(point-lightCenter)/max(radius,1.0),0.0,1.0);
- float falloff=near*near*(3.0-2.0*near);
+ float core=near*near*(3.0-2.0*near);
+ float shoulder=1.0-core;
+ float falloff=core+.6*core*shoulder*shoulder*shoulder;
  float illumination=ambient+intensity*falloff;
  // Warm only existing source ink. Black/transparent pixels cannot turn into
  // an additive rectangular veil, and character geometry is never resampled.
@@ -91,7 +93,7 @@ export function installCanvasFireLight(scene:Phaser.Scene,surfaces:Phaser.GameOb
   const x=field.centerX*scale,y=field.centerY*scale;
   const gradient=ctx.createRadialGradient(x,y,0,x,y,radius*scale);
   for(let step=0;step<=16;step++){
-   const near=1-step/16,falloff=near*near*(3-2*near);
+   const near=1-step/16,falloff=radialFireFalloff(near);
    const exposure=255*Math.min(1,field.ambient+intensity*falloff),warm=field.warmth*falloff;
    gradient.addColorStop(step/16,`rgb(${Math.round(exposure)}, ${Math.round(exposure*(1-.2*warm))}, ${Math.round(exposure*(1-.45*warm))})`);
   }

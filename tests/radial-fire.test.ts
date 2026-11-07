@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
-import {fireField,radialFireLightAt,RADIAL_FIRE_FRAME} from '../src/survival/domain/radial-fire';
+import {fireField,radialFireFalloff,radialFireLightAt,RADIAL_FIRE_FRAME} from '../src/survival/domain/radial-fire';
 
 test('fire field is circular in logical camera pixels and fades continuously to the same ambient in every direction',()=>{
  const field=fireField(.75,3.4);
@@ -42,7 +42,7 @@ test('the surface filter uses a full logical frame independent of filter texture
  const Phaser={Filters:{Controller},Renderer:{WebGL:{RenderNodes:{BaseFilterShader:Shader}}}};
  const code=ts.transpileModule(readFileSync(new URL('../src/survival/render/radial-fire.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
  const exports:Record<string,unknown>={};
- new Function('require','module','exports',code)((name:string)=>name==='phaser'?{__esModule:true,default:Phaser}:{fireField,RADIAL_FIRE_FRAME},{exports},exports);
+ new Function('require','module','exports',code)((name:string)=>name==='phaser'?{__esModule:true,default:Phaser}:{fireField,radialFireFalloff,RADIAL_FIRE_FRAME},{exports},exports);
  const install=exports.installRadialFireLight as (scene:unknown,surfaces:unknown)=>{enabled:number|boolean;heat:number;time:number;reveal:number}|null;
  const active:unknown[]=[],surfaces={enableFilters(){return this;},filterCamera:{},filters:{internal:{add:(value:unknown)=>active.push(value)}},filtersFocusContext:false,filtersAutoFocus:false};
  const scene={game:{renderer:{gl:{},renderNodes:{hasNode:(key:string)=>constructors.has(key),addNodeConstructor:(key:string,value:unknown)=>constructors.set(key,value)}}}};
@@ -59,4 +59,17 @@ test('the surface filter uses a full logical frame independent of filter texture
  assert.match(node.source,/gl_FragColor=source;return/);assert.doesNotMatch(node.source,/sourceColor\(.*[+-].*uv/);
  assert.equal(install({game:{renderer:{gl:null}}},surfaces),null);
  assert.equal(install(scene,{}),null);
+});
+
+test('distant light stays subtle and ordered by distance, with an unchanged center and cutoff',()=>{
+ const field=fireField(1,0);
+ let previous=Infinity;
+ for(let distance=0;distance<=field.radius+20;distance+=2){
+  const light=radialFireLightAt(field.centerX+distance,field.centerY,1,0);
+  assert.ok(light<=previous+1e-12);previous=light;
+ }
+ assert.equal(radialFireFalloff(0),0);assert.equal(radialFireFalloff(1),1);
+ const near=.1,old=near*near*(3-2*near),next=radialFireFalloff(near);
+ assert.ok(next>old);assert.ok(next<.05);
+ assert.equal(radialFireLightAt(field.centerX+field.radius,field.centerY,1),field.ambient);
 });
