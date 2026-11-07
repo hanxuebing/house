@@ -1,0 +1,29 @@
+.action-result-float {
+  position: fixed;
+  inset: auto;
+  width: max-content;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  color: #c1e7ac;
+  font: 700 16px/20px Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #010503;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: action-result-rise var(--action-result-duration, 1200ms) ease-out both;
+}
+.action-result-float::backdrop { background: transparent; pointer-events: none; }
+@keyframes action-result-rise {
+  0% { opacity: 1; translate: 0 0; }
+  55% { opacity: .85; }
+  100% { opacity: 0; translate: 0 -30px; }
+}
+@keyframes action-result-fade { from { opacity: 1; } to { opacity: 0; } }
+.action-result-float[data-motion="false"] { animation-name: action-result-fade; }
+@media (prefers-reduced-motion: reduce) {
+  .action-result-float { animation-name: action-result-fade; }
+}
