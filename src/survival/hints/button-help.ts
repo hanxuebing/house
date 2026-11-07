@@ -246,6 +246,12 @@ function hasNoMaterialCost(target: HTMLElement): boolean {
 export function createButtonHelpResolver(readContext: () => ButtonHelpContext): ButtonHelpResolver {
   return (target, originalTitle): ButtonHelp | null => {
     const context = readContext(), label = labelOf(target), real = resolvedNativeNode(target, context);
+    if (target.hasAttribute('data-inventory-hint')) {
+      const key = target.dataset.inventoryHint || '';
+      return { title: target.dataset.inventoryLabel || key,
+        description: target.dataset.inventoryDescription || itemHelpDescriptions[key] || '营地库存物资，可用于建设、制作、交换或出行整备。',
+        details: [`${target.hasAttribute('data-building') ? '已建数量' : '当前库存'}：${target.dataset.inventoryQuantity || '0'}`] };
+    }
     let help = modernHelp(target, context) ?? nativeHelp(target, context, label);
     if (!help) {
       if (!label && !target.id) return null;

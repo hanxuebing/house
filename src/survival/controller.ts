@@ -2,6 +2,7 @@ import { nextTick, reactive } from 'vue';
 import type { NativeRuntime, NativeLocation, NativeState } from '@district17/survival-engine';
 import { createInitialUiState, type SurvivalUiController, type SurvivalActionId, type TerminalDialog, type WorkspaceTask } from './ui/types';
 import { productionReadout } from './production';
+import { itemHelpDescriptions } from './hints/item-help';
 import { reconcileSociety } from './domain/society';
 import { districtState, advanceDistrict, activeDay, prepareInteraction, localReaction, settlePrepared,
   decisionPayload, memorySummary, reportText } from './domain/interactions';
@@ -132,6 +133,10 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     state.mode = modes[moduleName()];
     state.story = storyChapter(core.State, moduleName());
     const stores = core.State.stores || {}, number = (key: string) => Number.isFinite(Number(stores[key])) ? Math.max(0, Math.floor(Number(stores[key]))).toLocaleString('zh-CN') : '—';
+    state.buildings = Object.entries(core.State.game?.buildings || {})
+      .filter(([, count]) => typeof count === 'number' && Number.isFinite(count) && count > 0)
+      .map(([key, count]) => ({ key, label: core!.translate(key), quantity: Math.floor(Number(count)).toLocaleString('zh-CN'),
+        description: itemHelpDescriptions[key] || '已建成的营地设施。' }));
     state.supplies = [...new Set(['wood', 'cured meat', ...Object.keys(stores)])].map(key => ({
       key, label: core!.translate(key), quantity: Object.hasOwn(stores, key) ? number(key) : key === 'wood' ? '0' : '—',
     }));

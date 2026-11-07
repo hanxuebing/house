@@ -215,6 +215,23 @@ test('supplies follow all saved resources, depleted stocks and save replacement'
   } finally { await f.dispose(); }
 });
 
+test('building readout follows built counts and save replacement without changing progress', async () => {
+  const f = fixture();
+  try {
+    f.core.State.game.buildings = { hut: 3, workshop: 1, trap: 0 };
+    f.tick();
+    assert.deepEqual(f.controller.state.buildings.map(({ key, quantity }) => ({ key, quantity })), [
+      { key: 'hut', quantity: '3' }, { key: 'workshop', quantity: '1' },
+    ]);
+    assert.match(f.controller.state.buildings[0].description, /4名幸存者/);
+    assert.equal(f.core.State.game.buildings.hut, 3);
+    f.core.replaceState(initialState());
+    f.tick();
+    assert.deepEqual(f.controller.state.buildings.map(building => building.key), ['hut']);
+    assert.equal(f.controller.state.buildings[0].quantity, '1');
+  } finally { await f.dispose(); }
+});
+
 test('startup readout distinguishes starter fuel from a depleted wood inventory', async () => {
   const f = fixture();
   try {

@@ -38,6 +38,7 @@ export interface SurvivalUiState {
   mode: string;
   story: StoryChapter;
   supplies: Array<{ key: string; label: string; quantity: string }>;
+  buildings: Array<{ key: string; label: string; quantity: string; description: string }>;
   actions: Record<QuickActionId, ActionView>;
   buildDisabled: boolean;
   workersDisabled: boolean;
@@ -100,6 +101,7 @@ export function createInitialUiState(): SurvivalUiState {
     mode: 'SIGNAL / SHELTER',
     story: STORY_CHAPTERS.shelter,
     supplies: [{ key: 'wood', label: '废木材', quantity: '—' }, { key: 'cured meat', label: '口粮', quantity: '—' }],
+    buildings: [],
     actions: {
       fire: action('点火', '等待终端'), gather: action('搜集'),
       traps: action('感应陷阱'), pack: action('背包 / 出发'),

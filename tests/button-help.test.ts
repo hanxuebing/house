@@ -389,3 +389,17 @@ test('resolving every modern action and a native event is read-only and never in
     assert.deepEqual(state.district17, { unnormalized: 'keep' });
   } finally { globalThis.fetch = originalFetch; await game.close(); }
 });
+
+test('inventory uses shared hints with quantity and building effects without action costs', async () => {
+  const game = host();
+  try {
+    const target = game.element('<div data-inventory-hint="hut" data-inventory-label="避难棚" data-building="hut" data-inventory-quantity="3" data-inventory-description="每座容纳4名幸存者"></div>', '[data-inventory-hint]');
+    assert.deepEqual(game.resolve(target), { title: '避难棚', description: '每座容纳4名幸存者', details: ['已建数量：3'] });
+    target.removeAttribute('data-building');
+    target.dataset.inventoryHint = 'bait';
+    target.dataset.inventoryLabel = '诱饵';
+    target.removeAttribute('data-inventory-description');
+    assert.equal(game.resolve(target)?.details?.[0], '当前库存：3');
+    assert.equal(game.resolve(target)?.costs, undefined);
+  } finally { await game.close(); }
+});
