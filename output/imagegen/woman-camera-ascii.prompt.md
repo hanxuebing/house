@@ -1,0 +1,12 @@
+# Woman and camera — extracted ASCII artwork
+
+Tool: built-in `imagegen`, with transparent background enabled.
+
+Input 1 (edit target): `/Users/hanxuebing/Downloads/_ (1).jpeg`.
+Input 2 (style reference only): `public/survival/assets/study-live-v1/person.png`.
+
+The original photo is unchanged. This is an independent image deliverable and is not installed as the game's character.
+
+## Prompt
+
+Use case: background-extraction and style-transfer. Image1 is the EDIT TARGET. Isolate ONLY the adult woman and the small camera she is holding, including its wrist strap. Remove the red chair completely, window, walls, wood ledge, floor, rug, loose object on her lap, cast shadows and all other surroundings. Preserve the woman's identity, original seated pose, head/gaze toward screen-right, long side braid, pale rolled-sleeve button shirt, denim skirt, white socks and shoes, hand positions and leg angles. Do not redesign her outfit or change proportions. Keep the visible original lower crop if needed rather than inventing missing body parts. Image2 is ONLY the rendering STYLE reference: coarse phosphor ASCII character art from the game. Redraw the extracted woman and camera as an independent ASCII-art cutout, formed by clearly visible upright monospace bitmap letters, digits and punctuation, not a normal painted/photo person with text sprinkled on top. Use a rich balanced palette of uppercase/lowercase Latin letters, digits0–9 and symbols @ # $ % & * + = : ; . , / backslash | ( ) [ ], not mostly repeated8s. About45–60 glyph rows for the visible full figure, with larger readable character marks, varied density, broken contour clusters and transparent gaps. Cool off-white/pale cyan monochrome ink with subtle dim gray-cyan marks, not vivid pink/blue/red clothing. Let character density describe her face, braid, shirt folds, skirt, camera and legs without solid opaque underpainting. Keep her face and silhouette recognizable but understated, mysterious and artistic. Output one portrait-oriented transparent-alpha PNG cutout. Every non-character area, including space around limbs and between glyphs, should be transparent. No scenery, no chair fragments, no floor or cast shadow, no fog/halo, no labels, border, words, extra people, or neon outlines. Keep the camera as ASCII marks in the same style. Avoid blown-out white blobs; preserve separate readable glyphs and restrained brightness.
