@@ -1,0 +1,19 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>远空轨迹 · 循环慢放</title><style>body{margin:0;background:#010603;color:#b8cfae;font:13px monospace}nav{padding:12px 24px}button{background:#0c1b10;border:1px solid #365339;color:#bfceb6;padding:7px 14px}#port-scene{position:relative;margin:0 24px;width:calc(100vw - 48px);height:calc(100vh - 64px);overflow:hidden}</style><body><nav><button id="replay">重新播放演示</button> <span id="status">载入后将在天空划过一次</span></nav><div id="port-scene"></div><script type="module">
+import {distantTrailFrame} from '/src/survival/domain/distant-trails.ts';
+import {createCamp} from '/src/survival/render/camp-scene.ts';
+const state={fire:3,builder:4,population:0,roster:[],module:'room',options:{ascii:true,motion:true,background:.05}};
+const game=createCamp({snapshot:()=>state,onError:console.error});
+const overlay=document.createElement('canvas');overlay.style.cssText='position:fixed;pointer-events:none;z-index:10';document.body.append(overlay);
+const ctx=overlay.getContext('2d');let started=performance.now();
+const samples=[],ids=new Set();
+for(let t=18;t<1800;t+=.025){const f=distantTrailFrame(t,41);if(!f||ids.has(f.id))continue;const p=(f.x-f.startX)/(f.endX-f.startX);if(p>.35&&p<.55&&f.alpha>.16){samples.push({time:t,depth:f.depth});ids.add(f.id);}}
+samples.sort((a,b)=>a.depth-b.depth);
+document.getElementById('replay').onclick=()=>{started=performance.now();};
+function draw(now){requestAnimationFrame(draw);const source=document.querySelector('#port-scene canvas');if(!source||!samples.length)return;const r=source.getBoundingClientRect();overlay.style.left=r.left+'px';overlay.style.top=r.top+'px';overlay.style.width=r.width+'px';overlay.style.height=r.height+'px';overlay.width=Math.round(r.width*2);overlay.height=Math.round(r.height*2);ctx.setTransform(overlay.width/1506,0,0,overlay.height/640,0,0);ctx.clearRect(0,0,1506,640);
+const elapsed=(now-started)/1000,index=Math.floor(elapsed/9)%samples.length,phase=elapsed%9,t=samples[index].time-.6+(phase<7?phase/3:4),f=distantTrailFrame(t,41);
+document.getElementById('status').textContent='循环慢放 · '+(samples[index].depth>.65?'较近':samples[index].depth<.35?'远处':'中远处')+'轨迹 · 细框标明位置（演示亮度 ×2）';
+if(!f)return;ctx.strokeStyle='rgba(146,170,118,.55)';ctx.lineWidth=1;ctx.strokeRect(f.x-28,f.y-18,56,36);
+ctx.lineWidth=f.width;for(let i=0;i<7;i++){let a=i/7,b=(i+1)/7;ctx.strokeStyle='rgba(190,202,191,'+(f.alpha*(.15+.85*b)*1.7)+')';ctx.beginPath();ctx.moveTo(f.tailX+(f.x-f.tailX)*a,f.tailY+(f.y-f.tailY)*a);ctx.lineTo(f.tailX+(f.x-f.tailX)*b,f.tailY+(f.y-f.tailY)*b);ctx.stroke();}ctx.fillStyle='rgba(210,218,203,'+(f.alpha*2)+')';ctx.fillRect(f.x,f.y,1+f.depth*1.5,1+f.depth*.6);
+if(f.burst){ctx.fillStyle='rgba(216,198,173,'+(f.burst.alpha*2)+')';ctx.fillRect(f.x-1,f.y-1,3,3);for(const q of f.burst.fragments){ctx.strokeStyle='rgba(190,202,191,'+(q.alpha*2)+')';ctx.beginPath();ctx.moveTo(q.tailX,q.tailY);ctx.lineTo(q.x,q.y);ctx.stroke();}}
+}requestAnimationFrame(draw);
+</script></body></html>
