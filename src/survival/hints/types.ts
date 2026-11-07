@@ -5,6 +5,7 @@ export interface ButtonHelp {
   title: string;
   description: string;
   details?: string[];
+  costs?: Array<{ key?: string; label: string; required: number; available?: number; missing?: number }>;
 }
 export type ButtonHelpResolver = (target: HTMLElement, originalTitle?: string) => ButtonHelp | null;
 export interface ButtonHelpContext {

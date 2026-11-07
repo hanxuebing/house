@@ -1,6 +1,7 @@
 import type { NativeRuntime } from '@district17/survival-engine';
 import { usesStarterFuel } from '../native-controls';
 import type { ButtonHelp, ButtonHelpContext, ButtonHelpResolver } from './types';
+import { itemHelpDescriptions } from './item-help';
 
 const clean = (value: string | null | undefined): string => (value ?? '').replace(/\s+/g, ' ').trim();
 const numeric = (value: unknown): number | undefined => {
@@ -9,7 +10,7 @@ const numeric = (value: unknown): number | undefined => {
 };
 const record = (value: unknown): Record<string, unknown> | undefined => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 const numberField = (value: unknown, key: string): number | undefined => numeric(record(value)?.[key]);
-const RESOURCE_KEYS = ['wood', 'fur', 'meat', 'cured meat', 'bait', 'scales', 'teeth', 'leather', 'iron', 'coal', 'sulphur', 'steel', 'bullets', 'energy cell', 'alien alloy', 'torch', 'medicine', 'hypo', 'stim', 'charm', 'water', 'hp'];
+const RESOURCE_KEYS = ['wood', 'fur', 'meat', 'cured meat', 'bait', 'scales', 'teeth', 'leather', 'cloth', 'iron', 'coal', 'sulphur', 'steel', 'bullets', 'energy cell', 'alien alloy', 'torch', 'medicine', 'hypo', 'stim', 'charm', 'water', 'hp', ...Object.keys(itemHelpDescriptions)];
 
 /** Read a detached clone: native tooltip costs and cooldowns must not become the title. */
 function labelOf(target: HTMLElement): string {
@@ -72,13 +73,13 @@ function rowHelp(target: HTMLElement, context: ButtonHelpContext): ButtonHelp | 
     const population = numeric(context.native?.State.game?.population);
     const workers = context.native?.State.game?.workers;
     const gatherers = population === undefined ? undefined : Math.max(0, population - Object.values(workers ?? {}).reduce<number>((sum, count) => sum + (numeric(count) ?? 0), 0));
-    if (increase && gatherers !== undefined) details.push(`当前可调配采集员：${gatherers}人；这次最多增加${Math.min(amount, gatherers)}人。`);
+    if (increase && gatherers !== undefined) details.push(`当前可调配收集员：${gatherers}人；这次最多增加${Math.min(amount, gatherers)}人。`);
     if (!increase && assigned !== undefined) details.push(`当前该工种：${assigned}人；这次最多调回${Math.min(amount, assigned)}人。`);
     const production = [...row.querySelectorAll('.tooltip .storeRow')].map(node => `${clean(node.querySelector('.row_key')?.textContent)} ${clean(node.querySelector('.row_val')?.textContent)}`.trim()).filter(Boolean);
     if (production.length) details.push('该工种的生产与消耗：' + production.join('；') + '。');
     return { title: `${increase ? '增加' : '减少'}${amount}名${name}`, description: increase
-      ? `从采集员中最多调配${amount}人改做${name}；人数不足时只调配现有可用人数。`
-      : `最多让${amount}名${name}回到采集员岗位；不会超过这个工种现有的人数。`, details };
+      ? `从收集员中最多调配${amount}人改做${name}；人数不足时只调配现有可用人数。`
+      : `最多让${amount}名${name}回到收集员岗位；不会超过这个工种现有的人数。`, details };
   }
   const carried = numeric(context.native?.Path.outfit?.[key]) ?? 0;
   const stocked = numeric(context.native?.State.stores?.[key]);
@@ -90,25 +91,19 @@ function rowHelp(target: HTMLElement, context: ButtonHelpContext): ButtonHelp | 
   details: [...details, '这一步是出发前的装载分配；点击出发时才从营地库存扣除实际携带的物资。'] };
 }
 
-const itemDescriptions: Record<string, string> = {
-  hut: '扩建居住空间，让更多幸存者有地方落脚。', cart: '制作搬运车，提高手动搜集废木材的收获量。',
-  trap: '布置感应陷阱，之后可检查随机收获；已有诱饵可增加捕获机会。', lodge: '建设狩猎设施，逐步开放相应居民分工。',
-  'trading post': '建设交易设施，开放以现有物资换取其他物品的入口。', tannery: '建设材料加工设施，开放相应生产分工。',
-  smokehouse: '建设食物加工设施，开放把原料加工为出行口粮的分工。', workshop: '建设工坊，开放工具、武器与装备升级的制作。',
-  steelworks: '建设钢材加工设施，开放钢材生产分工。', armoury: '建设弹药加工设施，开放相应生产分工。',
-  compass: '获得定位器后可开启出发准备与城市探索。', torch: '准备照明工具，供需要光源的探索路线使用。',
-  rucksack: '制作背包，扩大出行行囊容量。', wagon: '制作搬运装备，扩大出行行囊容量。', convoy: '组建运输装备，扩大出行行囊容量。',
-  waterskin: '制作储水装备，提高外出时可携带的饮水量。', cask: '升级储水装备，提高外出续航。', 'water tank': '升级储水装备，提高外出续航。',
-  'l armour': '制作护具，提高外出时的最大生命值。', 'i armour': '制作护具，提高外出时的最大生命值。', 's armour': '制作护具，提高外出时的最大生命值。',
-};
-
 function modernHelp(target: HTMLElement, context: ButtonHelpContext): ButtonHelp | null {
   const id = target.id;
   const staticHelp: Record<string, ButtonHelp> = {
     'flight-mode': { title: '切换飞行视图', description: '在线框飞行与原字符飞行之间切换。两种视图显示同一次飞行。' },
+    'terminal-system-toggle': { title: '终端菜单', description: '展开或收起情报记录、可选 Jev 设置，以及存档、重新开始等终端功能。' },
+    'workspace-close': { title: '关闭当前面板', description: '关闭当前建设、分工或整备面板，返回它的入口；保留人手分配、物资与行囊配置。' },
+    'workspace-task-fabricator': { title: '自动制造', description: '打开自动制造面板，利用高密度合金制作高级装备；部分配方需要先找到对应蓝图。' },
+    'workspace-task-ship': { title: '运输艇整备', description: '打开运输艇面板，检查船体、升级引擎，并在准备完成后选择起飞。' },
+    'restart-cancel': { title: '保留当前进度', description: '取消重新开始，关闭确认窗口并继续这一局。' },
+    'restart-confirm': { title: '确认重新开始', description: '清除当前本局进度并重新载入游戏；若要保留这一局，先取消并导出存档。' },
     'field-open-workspace': { title: '打开操作台', description: '打开操作面板，查看已解锁的建设、分工、行囊和地图。' },
     'field-build': { title: '建设与制作', description: '展开建设区域，查看当前可建造的设施、可制作物品和真实材料费用。' },
-    'field-workers': { title: '街区与分工', description: '打开街区分工，调配采集员与其他工种；各岗位的原料消耗和产出显示在对应行。' },
+    'field-workers': { title: '居民与分工', description: '打开居民分工，调配收集员与其他工种；各岗位的原料消耗和产出显示在对应行。' },
     'field-pack': { title: '背包与出发准备', description: '打开行囊，分配口粮、工具和武器；确认装载后再点击出发。' },
     'port-intel': { title: '城市情报', description: '查看从居民处交换的路线与返营核验记录；记录不会直接揭开地图迷雾。' },
     'port-key': { title: '可选 Jev', description: '打开智脑 Key 设置，为主动交涉启用可选模型判断；不配置也能完整游玩。' },
@@ -121,6 +116,11 @@ function modernHelp(target: HTMLElement, context: ButtonHelpContext): ButtonHelp
     'port-background': { title: '信号底色', description: '调整场景的背景保留程度，方便在字符轮廓与背景可读性之间选择。' },
   };
   if (staticHelp[id]) return { ...staticHelp[id], details: [...(staticHelp[id].details ?? [])] };
+  if (target.classList.contains('terrain-mode')) return { title: '切换城市地图视图', description: '在地形指挥屏与原字符地图之间切换；位置、迷雾、补给和探索进度共用同一次出行。' };
+  if (target.closest('.terrain-controls')) return target.closest('[aria-label="地图缩放"]')
+    ? { title: clean(target.title) || '地图缩放', description: '调整地形图的显示倍率并跟随当前位置；不会移动角色或消耗补给。' }
+    : { title: clean(target.getAttribute('aria-label')) || '移动一步', description: '向该方向尝试移动一步；沿用城市探索的路线、战斗与补给规则。', details: ['移动可能消耗口粮和饮水，实际消耗按当前步数与角色能力结算。'] };
+  if (target.matches('.production-resource > summary')) return { title: '查看生产来源', description: '展开或收起这项资源的产出与消耗来源。净变化统一按每10秒显示，各来源保留自己的生产周期。', details: ['这是当前分工的收支估算；原料不足时对应生产会暂停。'] };
   const action = target.getAttribute('data-resident-action');
   if (action === 'offer') return { title: '分出一份口粮', description: '提出分出1份食物，优先使用口粮，没有口粮时使用可用食物；对方接受后才实际扣除。', details: ['接受后会留下少量旧物并改善关系；回应不同，回报也可能不同。', '已接受过这份食物的居民不能反复领取赠食。'] };
   if (action === 'explain') return { title: '谈谈处境', description: '说明来意，不支付物资；对方愿意倾听时会增加信任，为之后交换路线创造条件。', details: ['同一位居民已经听过的说明不能反复用于增加关系。'] };
@@ -178,7 +178,7 @@ function nativeHelp(target: HTMLElement, context: ButtonHelpContext, label: stri
       ? [initialFuel ? '当前已达4档，使用炉旁备用柴重置火力衰退的倒计时。' : '当前已达4档：仍会消耗1份废木材，重置火力衰退的倒计时。', temperatureHelp]
       : [temperatureHelp] };
   }
-  if (id === 'gatherButton' || id === 'field-gather') return { title: '搜集旧区物资', description: '手动到附近搜集废木材，收获立即进入营地库存；再次搜集需要等待按钮冷却。', details: ['已有搬运车时，单次手动搜集量会提高。'] };
+  if (id === 'gatherButton' || id === 'field-gather') return { title: '搜集旧区物资', description: '手动到附近搜集废木材，收获立即进入营地库存；再次搜集需要等待按钮冷却。', details: ['已有手推车时，单次手动搜集量会提高。'] };
   if (id === 'trapsButton' || id === 'field-traps') return { title: '检查感应陷阱', description: '检查已布置陷阱的随机收获，物资进入营地库存；已有诱饵时会使用部分诱饵增加收获机会。' };
   if (id === 'embarkButton') return { title: '出发探索', description: '按当前行囊配置扣除营地库存，带着口粮、工具和武器进入城市地图。', details: ['行囊至少要有1份口粮才能出发；路上会消耗补给，平安返营才保留新发现和带回物资。'] };
   if (id === 'reinforceButton') return { title: '加固船体', description: '按所列费用消耗合金，提高运输艇的船体强度，为最后的飞行做准备。' };
@@ -193,11 +193,14 @@ function nativeHelp(target: HTMLElement, context: ButtonHelpContext, label: stri
   if (id.startsWith('all_take_')) return { title: label || '尽量拾取这一项', description: '尽量把这一项剩余物资装入行囊；实际可装数量受剩余数量和承重限制。' };
   if (id.startsWith('take_')) return { title: label || '拾取物资', description: '尝试把这一项物资装入行囊；空间不足时可选择丢弃其他物品腾出位置。' };
   if (id.startsWith('location_') || target.classList.contains('headerButton')) return { title: label || '切换地点', description: `切换到“${label || '这个地点'}”操作区域，继续管理该处已经解锁的行动。` };
-  if (id.startsWith('fabricate_') || target.hasAttribute('fabricateThing')) return { title: label || '制造物品', description: `使用自动制造机把所列材料加工为${label || '这项物品'}；实际产量与解锁条件按当前配方执行。` };
+  if (id.startsWith('fabricate_') || target.hasAttribute('fabricateThing')) {
+    const item = target.getAttribute('fabricateThing') || id.slice(10).replace(/-/g, ' ');
+    return { title: label || native?.translate(item) || item, description: itemHelpDescriptions[item] || `使用自动制造机制作${label || item}；需要满足当前配方的材料与蓝图条件。` };
+  }
   if (id.startsWith('build_') || target.hasAttribute('buildThing')) {
     const item = target.getAttribute('buildThing') || id.slice(6).replace(/-/g, ' ');
-    if (target.closest('#buyBtns')) return { title: label || native?.translate(item) || item, description: `按所列物资费用换取${label || native?.translate(item) || item}，成功交易后进入营地库存。` };
-    return { title: label || native?.translate(item) || item, description: itemDescriptions[item] || (target.closest('#craftBtns') ? `按当前配方制作${label || item}，成功后进入营地库存。` : `消耗所列材料建设${label || item}，完成后用于街区发展与后续行动。`) };
+    if (target.closest('#buyBtns')) return { title: label || native?.translate(item) || item, description: itemHelpDescriptions[item] || `按所列物资费用换取${label || native?.translate(item) || item}，成功交易后进入营地库存。` };
+    return { title: label || native?.translate(item) || item, description: itemHelpDescriptions[item] || (target.closest('#craftBtns') ? `按当前配方制作${label || item}，成功后进入营地库存。` : `消耗所列材料建设${label || item}，完成后用于街区发展与后续行动。`) };
   }
   if (target.classList.contains('endGameOption')) {
     if (/重|restart/i.test(label)) return { title: label || '重新开始', description: '重新开始一局，清除当前本局进度；继承数据按原来的结局与重开规则处理。' };
@@ -228,6 +231,17 @@ function recipeLimit(target: HTMLElement, context: ButtonHelpContext): string | 
   return maximum !== undefined && current >= maximum ? `已达到当前数量上限（${current}/${maximum}）。` : undefined;
 }
 
+/** Only explicit UI navigation and read-only display controls are known to be free. */
+function hasNoMaterialCost(target: HTMLElement): boolean {
+  return ['field-build', 'field-workers', 'field-pack', 'workspace-task-fabricator', 'workspace-task-ship',
+    'workspace-close', 'terminal-system-toggle', 'flight-mode', 'port-intel', 'port-key', 'key-apply', 'key-clear',
+    'key-check', 'resident-leave', 'port-ascii', 'port-motion', 'port-background', 'restart-cancel', 'gatherButton',
+    'field-gather', 'no_drop'].includes(target.id)
+    || target.matches('summary, .headerButton, .terrain-mode, .workerRow .upBtn, .workerRow .dnBtn, .workerRow .upManyBtn, .workerRow .dnManyBtn, .outfitRow .upBtn, .outfitRow .dnBtn, .outfitRow .upManyBtn, .outfitRow .dnManyBtn')
+    || !!target.closest('.terrain-controls[aria-label="地图缩放"]')
+    || target.getAttribute('data-resident-action') === 'explain';
+}
+
 /** The resolver only observes DOM/state. It never normalizes saves or prepares an interaction. */
 export function createButtonHelpResolver(readContext: () => ButtonHelpContext): ButtonHelpResolver {
   return (target, originalTitle): ButtonHelp | null => {
@@ -243,15 +257,21 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
     const isFire = ['lightButton', 'stokeButton', 'field-fire'].includes(target.id);
     const initialFire = isFire && !!context.native && usesStarterFuel(context.native);
     const costs = initialFire ? [] : costsOf(real, context.native);
+    const costRows = costs.map(cost => {
+      const available = cost.key ? inventoryAmount(context, cost.key) : undefined;
+      return { key: cost.key, label: cost.label, required: cost.amount, ...(available === undefined ? {} : {
+        available, missing: Math.max(0, cost.amount - available),
+      }) };
+    });
     const costCaption = costs.map(cost => `${cost.label} ${cost.amount}`).join('；');
     const comparableCost = (value: string) => value.replace(/^费用\s*[:：]?\s*/, '').replace(/[\s/；;、，,:：]+/g, '').replace(/[。.]$/, '');
     if (preservedTitle && preservedTitle !== help.title && (!costCaption || comparableCost(preservedTitle) !== comparableCost(costCaption))) details.push('原提示：' + preservedTitle);
     if (costs.length) details.push('费用：' + costCaption + '。');
-    const shortage = costs.flatMap(cost => {
-      const have = cost.key ? inventoryAmount(context, cost.key) : undefined;
-      return have !== undefined && have < cost.amount ? [`${cost.label}需要${cost.amount}，现有${have}`] : [];
+    const shortage = costRows.flatMap(cost => {
+      return cost.missing !== undefined && cost.missing > 0 ? [`${cost.label}需要${cost.required}，现有${cost.available}，还缺${cost.missing}`] : [];
     });
     if (shortage.length) details.push('物资不足：' + shortage.join('；') + '。');
+    if (!costs.length && (initialFire || hasNoMaterialCost(target))) details.push(initialFire ? '使用炉旁备用柴，无需营地物资。' : '无需消耗物资。');
     const rawRemaining = numeric(context.native?.State.cooldown?.[real.id]);
     const remaining = rawRemaining === undefined ? undefined : rawRemaining / (context.native?.Engine.options.doubleTime ? 2 : 1);
     const cooling = (remaining ?? 0) > 0 || meta(context, real, 'onCooldown') === true || target.dataset.cooling === 'true';
@@ -269,6 +289,9 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
       if (target.id === 'embarkButton' && (numeric(context.native?.Path.outfit?.['cured meat']) ?? 0) <= 0) details.push('尚不能出发：先向行囊装入至少1份口粮。');
       if (target.id === 'liftoffButton' && context.native && (numeric(context.native.State.game?.spaceShip?.hull) ?? 0) <= 0) details.push('尚不能起飞：先加固船体。');
       if (target.hasAttribute('data-resident-action') && context.ui?.resident.busy) details.push('交涉正在处理，等本次回应结束后再选择。');
+      if (target.id === 'workspace-close' && context.ui?.workspaceRequired) details.push('探索或飞行尚未结束，先完成当前行动或平安返营。');
+      if (target.id === 'workspace-task-fabricator' && !context.native?.Fabricator.tab) details.push('自动制造尚未解锁，需要先在城市中找到并带回制造装置。');
+      if (target.id === 'workspace-task-ship' && !context.native?.Ship.tab) details.push('运输艇整备尚未解锁，需要先在城市中找到并确认运输艇。');
       if (['field-fire', 'field-gather', 'field-traps', 'field-pack', 'field-build', 'field-workers'].includes(target.id)) {
         if (context.native?.Events.activeEvent()) details.push('当前事件尚未结束，先处理事件面板。');
         else if (context.native && (context.native.Engine.activeModule === context.native.World || context.native.Engine.activeModule === context.native.Space)) details.push('外出探索或飞行中，暂时不能使用营地行动。');
@@ -279,6 +302,6 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
       if (!cooling && !shortage.length && details.length === reasonsBefore) details.push('当前暂不可用；可能仍需满足此行动的解锁、数量或场景条件。');
     }
     if (real.matches('[buildThing]') && !real.closest('#buyBtns') && numeric(context.native?.State.game?.temperature?.value) !== undefined && Number(context.native?.State.game?.temperature?.value) <= 1) details.push('温度仍在寒冷档或更低，先让屋内暖到温和档，才能建设与制作。');
-    return { ...help, details: [...new Set(details.map(clean).filter(Boolean))] };
+    return { ...help, ...(costRows.length ? { costs: costRows } : {}), details: [...new Set(details.map(clean).filter(Boolean))] };
   };
 }

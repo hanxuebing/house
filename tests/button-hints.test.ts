@@ -70,6 +70,16 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
     const Vue = await import('vue');
     const resolve: ButtonHelpResolver = (target, originalTitle) => {
       resolved.push({ id: target.id, title: originalTitle });
+      if (target.id === 'cost-recipe') {
+        const available = Number(target.dataset.available ?? 3);
+        return { title: '临时住所', description: '扩建居住空间。',
+          costs: [
+            { key: 'wood', label: '废木材', required: 10, available, missing: Math.max(0, 10 - available) },
+            { key: 'steel', label: '钢材', required: 2, available: 2, missing: 0 },
+          ],
+          details: ['费用：废木材 10；钢材 2。', ...(available < 10 ? [`物资不足：废木材需要10，现有${available}，还缺${10 - available}。`] : []), '先让屋内暖到温和档。'],
+        };
+      }
       return {
         title: target.id || 'button', description: '<img src=x onerror=alert(1)>',
         details: [originalTitle || '无旧title', target.hasAttribute('disabled') ? '暂不可用' : '可以操作', 'cost:' + (target.dataset.cost || '1')],
@@ -186,6 +196,37 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
       assert.equal(button.hasAttribute('aria-describedby'), false);
       assert.equal(dialog.querySelector('.game-button-hint'), null);
       dialog.remove();
+    });
+
+    await t.test('recipe hover shows live costs, stock and precise shortages without adding permanent content', async () => {
+      const dialog = doc.createElement('dialog');
+      dialog.innerHTML = '<div id="cost-recipe" class="button disabled" role="button" tabindex="0" data-available="3">临时住所</div>';
+      doc.body.append(dialog);
+      const button = dialog.querySelector<HTMLElement>('#cost-recipe')!;
+      rect(button, 180, 180, 100, 25);
+      dialog.showModal();
+      button.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true })); await settle();
+      assert.equal(hint()!.getAttribute('popover'), 'manual');
+      assert.equal(hint()!.parentElement, dialog);
+      assert.equal(hint()!.dataset.shortage, 'true');
+      const rows = hint()!.querySelectorAll('tbody tr');
+      assert.deepEqual(Array.from(rows[0].children, cell => cell.textContent), ['废木材', '10', '3', '7']);
+      assert.equal(rows[0].getAttribute('data-missing'), 'true');
+      assert.equal(rows[1].getAttribute('data-missing'), 'false');
+      assert.match(hint()!.querySelector('.game-button-hint__shortage')!.textContent!, /物资不足：废木材还缺7/);
+      assert.doesNotMatch(hint()!.querySelector('.game-button-hint__details')!.textContent!, /费用：|物资不足：/);
+      assert.match(hint()!.querySelector('.game-button-hint__details')!.textContent!, /温和档/);
+      button.dataset.available = '20';
+      await wait(240); await settle();
+      assert.equal(hint()!.dataset.shortage, 'false');
+      assert.equal(hint()!.querySelector('.game-button-hint__shortage'), null);
+      assert.deepEqual(Array.from(hint()!.querySelector('tbody tr')!.children, cell => cell.textContent), ['废木材', '10', '20', '—']);
+      leave(button); await settle();
+      button.blur();
+      button.dispatchEvent(new window.FocusEvent('focusout', { bubbles: true, relatedTarget: doc.body })); await settle();
+      assert.equal(hint(), null);
+      assert.equal(button.textContent, '临时住所', 'the action and panel keep their compact original content');
+      dialog.close(); dialog.remove();
     });
 
     await t.test('endgame/drop rows and checkbox/range controls match, private inputs never become targets', async () => {

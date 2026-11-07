@@ -3,14 +3,16 @@
   z-index: 2147483000;
   box-sizing: border-box;
   width: max-content;
+  margin: 0;
+  inset: auto;
   max-width: min(310px, calc(100vw - 20px));
   padding: 11px 13px;
-  color: #bfe0cd;
-  background: #030d12;
-  border: 1px solid #639c83;
-  border-left: 3px solid #eabb72;
+  color: #bfceb6;
+  background: #041008;
+  border: 1px solid #69885b;
+  border-left: 2px solid #e8c68e;
   box-shadow: 0 6px 22px #0009, 0 0 12px #6fb3a01a;
-  font-family: "Courier New", monospace;
+  font-family: Consolas, 'Microsoft YaHei', monospace;
   font-size: 12px;
   font-weight: normal;
   line-height: 1.65;
@@ -21,10 +23,11 @@
   overflow: hidden;
   pointer-events: none;
 }
+.game-button-hint::backdrop { background: transparent; backdrop-filter: none; pointer-events: none; }
 .game-button-hint__title {
   display: block;
   margin: 0 0 5px;
-  color: #ffd08b;
+  color: #e8c68e;
   font-size: 13px;
   font-weight: bold;
   line-height: 1.45;
@@ -33,11 +36,17 @@
 .game-button-hint__details {
   margin: 7px 0 0;
   padding: 6px 0 0;
-  border-top: 1px solid #315146;
-  color: #9fc6ba;
+  border-top: 1px solid #315438;
+  color: #9cb88f;
   list-style: none;
 }
 .game-button-hint__details > li { margin: 2px 0 0; padding: 0; }
+.game-button-hint__costs { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+.game-button-hint__costs th, .game-button-hint__costs td { padding: 4px 0 4px 10px; text-align: right; font-weight: 400; }
+.game-button-hint__costs th:first-child { padding-left: 0; text-align: left; }
+.game-button-hint__costs thead { color: #91aa82; border-top: 1px solid #315438; border-bottom: 1px solid #203c28; }
+.game-button-hint__costs tr[data-missing="true"] { color: #e8ba84; }
+.game-button-hint__shortage { margin: 8px 0 0; padding-top: 6px; border-top: 1px solid #58452e; color: #efbd87; font-size: 11px; }
 /* Suppress native popups until the pointer/focus leaves, including after a click.
    Worker/outfit arrows share their row's tooltip. Ordinary inventory hover keeps
    that tooltip when no managed action in the row owns the interaction. */
@@ -48,5 +57,5 @@
 }
 @media (forced-colors: active) {
   .game-button-hint { border: 1px solid CanvasText; color: CanvasText; background: Canvas; box-shadow: none; }
-  .game-button-hint__title, .game-button-hint__details { color: CanvasText; }
+  .game-button-hint__title, .game-button-hint__details, .game-button-hint__shortage, .game-button-hint__costs tr[data-missing="true"] { color: CanvasText; }
 }

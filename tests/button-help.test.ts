@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { Window as TestWindow } from 'happy-dom';
 import { initializeNativeCore, type NativeState } from '../src/survival/engine/dist/index.js';
 import { createButtonHelpResolver } from '../src/survival/hints/button-help';
+import { itemHelpDescriptions } from '../src/survival/hints/item-help';
 import type { ButtonHelp } from '../src/survival/hints/types';
 import { createInitialUiState } from '../src/survival/ui/types';
 import { reconcileSociety } from '../src/survival/domain/society';
@@ -49,10 +50,78 @@ test('hover title excludes nested native costs/cooldowns while preserving origin
     assert.equal(help?.title, '避难棚');
     assert.match(words(help), /费用：废木材 100/);
     assert.match(words(help), /物资不足：废木材需要100，现有3/);
+    assert.match(words(help), /还缺97/);
+    assert.deepEqual(help?.costs, [{ key: 'wood', label: '废木材', required: 100, available: 3, missing: 97 }]);
     assert.match(words(help), /原来的建造提示/);
     assert.match(words(help), /居住空间/);
     assert.equal(game.document.body.innerHTML, before);
     assert.equal(target.getAttribute('title'), '原来的建造提示');
+  } finally { await game.close(); }
+});
+
+test('cost rows read the real increasing native hut price without invoking recipe getters on hover', async () => {
+  const game = host({ stores: { wood: 20 }, game: { temperature: { value: 3 }, buildings: { hut: 0 } } });
+  try {
+    const catalog = Reflect.get(game.native.Room, 'Craftables') as Record<string, { cost(): Record<string, number> }>;
+    const nativeCost = catalog.hut.cost;
+    const section = game.document.createElement('div'); section.id = 'buildBtns'; game.document.body.append(section);
+    for (const [count, required] of [[0, 100], [2, 200], [5, 350]]) {
+      game.native.State.game!.buildings!.hut = count;
+      const actualCost = nativeCost();
+      assert.equal(actualCost.wood, required);
+      section.replaceChildren();
+      const button = new game.native.Button.Button({ id: 'build_hut', text: '避难棚', cost: actualCost });
+      button.attr('buildThing', 'hut').appendTo(section);
+      catalog.hut.cost = () => { throw Error('Resolving a hint must not call recipe costs'); };
+      const before = JSON.stringify(game.native.State);
+      const help = game.resolve(button[0]);
+      assert.deepEqual(help?.costs, [{ key: 'wood', label: game.native.translate('wood'), required, available: 20, missing: required - 20 }]);
+      assert.match(words(help), new RegExp(`还缺${required - 20}`));
+      assert.equal(JSON.stringify(game.native.State), before);
+      catalog.hut.cost = nativeCost;
+    }
+  } finally { await game.close(); }
+});
+
+test('cost rows resolve unseen materials to zero and keep unknown resources explicitly unknown', async () => {
+  const game = host({ stores: {}, game: {} });
+  try {
+    const target = game.element('<button buildThing="torch">照明工具<div class="tooltip"><div class="row_key"></div><div class="row_val">1</div><div class="row_key">未知样本</div><div class="row_val">3</div></div></button>');
+    target.querySelector('.row_key')!.textContent = game.native.translate('cloth');
+    const help = game.resolve(target);
+    assert.deepEqual(help?.costs, [
+      { key: 'cloth', label: game.native.translate('cloth'), required: 1, available: 0, missing: 1 },
+      { key: undefined, label: '未知样本', required: 3 },
+    ]);
+    assert.match(words(help), /现有0，还缺1/);
+    assert.doesNotMatch(words(help), /未知样本需要3，现有0/);
+  } finally { await game.close(); }
+});
+
+test('every native craft, trade and fabrication recipe has a concrete item effect', async () => {
+  const game = host();
+  try {
+    for (const [owner, catalogName, sectionId, attribute] of [
+      [game.native.Room, 'Craftables', 'craftBtns', 'buildThing'],
+      [game.native.Room, 'TradeGoods', 'buyBtns', 'buildThing'],
+      [game.native.Fabricator, 'Craftables', 'fabricateButtons', 'fabricateThing'],
+    ] as const) {
+      const catalog = Reflect.get(owner, catalogName) as Record<string, unknown>;
+      for (const key of Object.keys(catalog)) {
+        assert.ok(itemHelpDescriptions[key], key + ' has a verified purpose');
+        const section = game.document.createElement('div'); section.id = sectionId;
+        const target = game.document.createElement('button'); target.setAttribute(attribute, key); target.textContent = game.native.translate(key);
+        section.append(target); game.document.body.replaceChildren(section);
+        const help = game.resolve(target);
+        assert.equal(help?.description, itemHelpDescriptions[key]);
+        assert.doesNotMatch(help?.description ?? '', /加工为|完成后用于街区发展|按当前配方制作/);
+      }
+    }
+    assert.match(itemHelpDescriptions.rifle, /每次射击消耗1份弹药/);
+    assert.match(itemHelpDescriptions['kinetic armour'], /85.*护盾/);
+    assert.match(itemHelpDescriptions['cargo drone'], /110.*不叠加/);
+    assert.match(itemHelpDescriptions.hypo, /一批5份.*恢复30点/);
+    assert.match(itemHelpDescriptions.glowstone, /不会消耗火把/);
   } finally { await game.close(); }
 });
 
@@ -73,6 +142,7 @@ test('fire hints match real native 3/4 levels and still-paid stoking at the cap'
     assert.match(initial, /点到3档/);
     assert.match(initial, /炉旁备用柴/);
     assert.doesNotMatch(initial, /物资不足/);
+    assert.equal(game.resolve(target)?.costs, undefined, 'starter household fuel must not produce a camp inventory shortage');
   } finally { await game.close(); }
 });
 
@@ -120,6 +190,58 @@ test('real native costs use the expedition outfit in the world, and cooldown sta
     assert.match(description, /旧药品提示/);
     assert.equal(JSON.stringify(game.native.State), before);
     assert.equal(game.native.Path.outfit.medicine, 0);
+    assert.deepEqual(game.resolve(target)?.costs, [{ key: 'medicine', label: game.native.translate('medicine'), required: 1, available: 0, missing: 1 }]);
+    game.native.Path.outfit.medicine = 1;
+    assert.deepEqual(game.resolve(target)?.costs, [{ key: 'medicine', label: game.native.translate('medicine'), required: 1, available: 1, missing: 0 }]);
+    game.native.Engine.activeModule = game.native.Room;
+    assert.deepEqual(game.resolve(target)?.costs, [{ key: 'medicine', label: game.native.translate('medicine'), required: 1, available: 20, missing: 0 }]);
+  } finally { await game.close(); }
+});
+
+test('new menu, task panels and production summaries explain their actual purpose and material-free controls', async () => {
+  const game = host();
+  try {
+    const cases = [
+      ['terminal-system-toggle', /存档.*重新开始/],
+      ['workspace-task-fabricator', /高密度合金.*蓝图/],
+      ['workspace-task-ship', /检查船体.*引擎/],
+      ['workspace-close', /关闭.*面板.*保留/],
+    ] as const;
+    for (const [id, purpose] of cases) {
+      const target = game.element(`<button id="${id}">${id}</button>`);
+      const help = game.resolve(target);
+      assert.match(words(help), purpose);
+      assert.match(words(help), /无需消耗物资/);
+      assert.equal(help?.costs, undefined);
+    }
+    const production = game.element('<details class="production-resource"><summary>废木材 +3 / 10秒 来源</summary></details>', 'summary');
+    const help = game.resolve(production);
+    assert.match(words(help), /产出与消耗来源/);
+    assert.match(words(help), /每10秒/);
+    assert.doesNotMatch(words(help), /世界背景|幸存日记|完整操作台/);
+    const unknown = game.element('<button id="unexpected-action">处理样本</button>');
+    assert.doesNotMatch(words(game.resolve(unknown)), /无需消耗物资|免费/);
+  } finally { await game.close(); }
+});
+
+test('cost and item help stays read-only even when native getters and handlers would mutate state', async () => {
+  const state = frozen<NativeState>({ stores: { wood: 2 }, game: { buildings: { hut: 1 }, temperature: { value: 3 } } });
+  const game = host(state);
+  try {
+    const forbidden = () => { throw Error('Hints must never invoke gameplay getters or handlers'); };
+    game.native.Path.getFreeSpace = forbidden;
+    game.native.Path.getCapacity = forbidden;
+    game.native.World.getMaxHealth = forbidden;
+    game.native.Room.build = forbidden;
+    const catalog = Reflect.get(game.native.Room, 'Craftables') as Record<string, { cost(): unknown }>;
+    for (const recipe of Object.values(catalog)) recipe.cost = forbidden;
+    const target = game.element('<button buildThing="hut">避难棚<div class="tooltip"><div class="row_key">废木材</div><div class="row_val">150</div></div></button>');
+    const before = JSON.stringify(state), dom = game.document.body.innerHTML;
+    const help = game.resolve(target);
+    assert.equal(help?.costs?.[0].missing, 148);
+    assert.match(words(help), /居住空间/);
+    assert.equal(JSON.stringify(state), before);
+    assert.equal(game.document.body.innerHTML, dom);
   } finally { await game.close(); }
 });
 
@@ -129,7 +251,7 @@ test('worker +10 explains available gatherers and agrees with the original handl
     const target = game.element('<div class="workerRow" key="hunter"><div class="row_key">回收员</div><div class="upManyBtn"></div><div class="tooltip"><div class="storeRow"><div class="row_key">食物</div><div class="row_val">0.5 / 10秒</div></div></div></div>', '.upManyBtn');
     const description = words(game.resolve(target));
     assert.match(description, /最多调配10人/);
-    assert.match(description, /当前可调配采集员：2人/);
+    assert.match(description, /当前可调配收集员：2人/);
     assert.match(description, /这次最多增加2人/);
     assert.match(description, /生产与消耗：食物 0.5 \/ 10秒/);
     assert.doesNotMatch(description, /费用：|库存：/);
