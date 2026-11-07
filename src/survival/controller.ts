@@ -108,10 +108,10 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     if (!core || !jquery) return;
     const required = nativeRequired(core), module = core.Engine.activeModule;
     state.eventActive = !!core.Events.activeEvent();
+    state.saveAvailable = !core.Engine.GAME_OVER && !(core.Engine.activeModule === core.Space && core.Space.done);
     state.workspaceRequired = required;
     if (core.Engine.GAME_OVER) state.workspaceOpen = false;
     else if ((required && (!state.workspaceOpen || module !== lastModule)) || (module !== lastModule && [core.Path, core.Ship, core.Fabricator].some(task => task === module))) { state.workspaceOpen = true; focusWorkspace(); }
-    state.saveAvailable = !core.Engine.GAME_OVER && !(core.Engine.activeModule === core.Space && core.Space.done);
     lastModule = module;
     const blocked = state.eventActive || nativeAway(core);
     state.workspaceModule = moduleName();
@@ -241,9 +241,6 @@ export function createSurvivalController({ document: doc = globalThis.document, 
 
   return {
     state, snapshot, synchronize, selectResident, openDialog, closeDialog, interact,
-    confirmRestart() {
-      if (!core || disposed || state.dialog !== 'restart') return;
-      closeDialog('restart');
     saveProgress() {
       if (!core || disposed || core.Engine.GAME_OVER || (core.Engine.activeModule === core.Space && core.Space.done)) return false;
       try {
@@ -257,6 +254,9 @@ export function createSurvivalController({ document: doc = globalThis.document, 
         return false;
       }
     },
+    confirmRestart() {
+      if (!core || disposed || state.dialog !== 'restart') return;
+      closeDialog('restart');
       core.Engine.deleteSave();
     },
     connect(runtime, vendor) {
