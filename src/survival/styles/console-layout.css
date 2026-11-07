@@ -1,0 +1,63 @@
+/* State changes repaint the console without resizing its sibling tracks. */
+.game-stage #field-console {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 56px 110px 120px minmax(0, 1fr);
+  gap: 12px;
+  align-content: start;
+}
+.game-stage #field-console > * { min-width: 0; margin: 0; }
+.game-stage #field-console .console-title { padding-bottom: 10px; }
+.game-stage #field-console .console-subline { height: 15px; white-space: nowrap; }
+.game-stage #field-console #field-mode { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.game-stage #field-console #camp-count { flex-shrink: 0; }
+.game-stage #field-console .camp-instruments { box-sizing: border-box; height: 110px; }
+.game-stage #field-console :is(.thermometer-reading, .gauge-reading) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  flex-wrap: nowrap;
+  height: 28px;
+  font-size: 20px;
+  line-height: 28px;
+  white-space: nowrap;
+}
+.game-stage #field-console :is(.thermometer-reading, .gauge-reading) > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.game-stage #field-console .field-actions { grid-template-rows: 56px 54px; }
+.game-stage #field-console .field-action {
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  border-width: 1px;
+  padding: 7px;
+}
+.game-stage #field-console :is(.field-action-label, .field-action-state) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.game-stage #field-console .field-action-label { line-height: 22px; }
+.game-stage #field-console .field-action.primary .field-action-label { line-height: 24px; }
+.game-stage #field-console .field-action-state { height: 16px; line-height: 16px; margin-top: 0; }
+.game-stage #field-console .workspace-tasks {
+  grid-template-rows: repeat(3, 36px);
+  align-content: start;
+  gap: 7px;
+  margin: 0;
+  padding-top: 10px;
+}
+.game-stage #field-console .workspace-tasks button {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  height: 36px;
+  padding: 8px;
+  border-width: 1px;
+  white-space: nowrap;
+}
+.game-stage #field-console .workspace-tasks button span { flex-shrink: 0; }
