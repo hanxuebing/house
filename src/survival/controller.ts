@@ -1,6 +1,7 @@
 import { nextTick, reactive } from 'vue';
 import type { NativeRuntime, NativeLocation, NativeState } from '@district17/survival-engine';
-import { createInitialUiState, type SurvivalUiController, type SurvivalActionId, type TerminalDialog } from './ui/types';
+import { createInitialUiState, type SurvivalUiController, type SurvivalActionId, type TerminalDialog, type WorkspaceTask } from './ui/types';
+import { productionReadout } from './production';
 import { reconcileSociety } from './domain/society';
 import { districtState, advanceDistrict, activeDay, prepareInteraction, localReaction, settlePrepared,
   decisionPayload, memorySummary, reportText } from './domain/interactions';
@@ -89,11 +90,16 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   function travel(module: NativeLocation): void {
     if (core && hasLocation(module) && core.Engine.activeModule !== module) core.Engine.travelTo(module);
   }
+  function taskLocation(task: WorkspaceTask): NativeLocation | undefined {
+    if (!core) return;
+    return { room: core.Room, outside: core.Outside, path: core.Path, ship: core.Ship, fabricator: core.Fabricator }[task];
+  }
   function openWorkspace(module?: NativeLocation): void {
     if (core?.Engine.GAME_OVER || (module && !hasLocation(module))) return;
     state.workspaceOpen = true;
     // The body remains measured offscreen; Vue only reveals its existing nodes.
     if (module) travel(module);
+    syncActions();
     focusWorkspace();
   }
 
@@ -103,10 +109,13 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     state.eventActive = !!core.Events.activeEvent();
     state.workspaceRequired = required;
     if (core.Engine.GAME_OVER) state.workspaceOpen = false;
-    else if (required && (!state.workspaceOpen || module !== lastModule)) { state.workspaceOpen = true; focusWorkspace(); }
+    else if ((required && (!state.workspaceOpen || module !== lastModule)) || (module !== lastModule && [core.Path, core.Ship, core.Fabricator].some(task => task === module))) { state.workspaceOpen = true; focusWorkspace(); }
     lastModule = module;
     const blocked = state.eventActive || nativeAway(core);
-    state.workspaceHasSupplies = !nativeAway(core) && !!doc.querySelector('#storesContainer > :is(#stores, #weapons)');
+    state.workspaceModule = moduleName();
+    state.workspaceTasks = ([['room', '建设与制作'], ['outside', '居民与分工'], ['path', '行囊与出发'], ['fabricator', '自动制造'], ['ship', '运输艇']] as const)
+      .map(([id, label]) => ({ id, label, available: hasLocation(taskLocation(id)!) }));
+    state.production = productionReadout(core.State, key => core!.translate(key));
     state.actions.fire = actionView(controlNode(doc, 'fire', core), core, jquery, Number(core.State.game?.fire?.value) > 0 ? '添柴' : '点火', blocked);
     state.actions.gather = actionView(controlNode(doc, 'gather', core), core, jquery, '搜集', blocked);
     state.actions.traps = actionView(controlNode(doc, 'traps', core), core, jquery, '感应陷阱', blocked);
@@ -269,6 +278,11 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     clearKey() { cancelPending(); key = ''; state.key.draft = ''; state.key.configured = false; resetKeyCheck(); state.key.status = 'Key已清除，当前使用本地判断。'; },
     setProposal(value) { state.resident.proposal = value.slice(0, 240); },
     setWorkspaceOpen(open) { state.workspaceOpen = !!core && nativeRequired(core) ? true : open; syncActions(); },
+    selectWorkspaceTask(task) {
+      if (!core || disposed || core.Events.activeEvent() || nativeAway(core)) return;
+      const module = taskLocation(task);
+      if (module) openWorkspace(module);
+    },
     performAction(id: SurvivalActionId) {
       if (!core || !jquery || disposed) return;
       if (id === 'workspace') { openWorkspace(); return; }

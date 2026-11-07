@@ -285,7 +285,7 @@ test('modal lock restores prior lock, blocks background keyboard input and follo
   } finally { await f.dispose(); }
 });
 
-test('manual workspace opening and required modules retain all native panels', async () => {
+test('manual workspace opening and active expeditions retain all native panels', async () => {
   const f = fixture();
   try {
     assert.equal(f.controller.state.workspaceOpen, false);
@@ -293,7 +293,7 @@ test('manual workspace opening and required modules retain all native panels', a
     assert.equal(f.controller.state.workspaceOpen, true);
     f.controller.setWorkspaceOpen(false);
     assert.equal(f.controller.state.workspaceOpen, false);
-    for (const module of [f.core.Path, f.core.World, f.core.Ship, f.core.Space, f.core.Fabricator]) {
+    for (const module of [f.core.World, f.core.Space]) {
       f.core.Engine.activeModule = module; f.tick(120);
       assert.equal(f.controller.state.workspaceOpen, true, module.name);
       assert.equal(f.controller.state.workspaceStatus, '当前行动进行中');
@@ -305,6 +305,81 @@ test('manual workspace opening and required modules retain all native panels', a
     assert.equal(f.controller.state.workspaceRequired, false);
     assert.equal(f.controller.state.workspaceTitle, '建设与制作');
     f.controller.setWorkspaceOpen(false); assert.equal(f.controller.state.workspaceOpen, false);
+  } finally { await f.dispose(); }
+});
+
+test('camp preparation opens on native transitions but stays closed after returning to camp without changing the outfit', async () => {
+  const f = fixture();
+  try {
+    const outfit = { 'cured meat': 3, wood: 2 };
+    f.core.State.outfit = outfit;
+    f.core.Path.outfit = outfit;
+    const stores = structuredClone(f.core.State.stores);
+    for (const module of [f.core.Path, f.core.Ship, f.core.Fabricator]) {
+      f.core.Engine.activeModule = module; f.tick(120);
+      assert.equal(f.controller.state.workspaceOpen, true, module.name + ' opens on arrival');
+      assert.equal(f.controller.state.workspaceRequired, false, module.name + ' is preparation, not an expedition');
+      f.controller.setWorkspaceOpen(false);
+      f.tick(120); f.tick(120);
+      assert.equal(f.controller.state.workspaceOpen, false, module.name + ' does not force itself open again');
+      assert.deepEqual(f.core.State.outfit, { 'cured meat': 3, wood: 2 });
+      assert.equal(f.core.Path.outfit, outfit, 'closing preserves the engine-owned outfit');
+      assert.deepEqual(f.core.State.stores, stores, 'closing preparation neither pays nor refunds supplies');
+    }
+  } finally { await f.dispose(); }
+});
+
+test('task navigation immediately selects distinct modules, retains advanced entries and rejects locked or blocked travel', async () => {
+  const f = fixture();
+  try {
+    const tasks = [['outside', f.core.Outside, '居民与分工'], ['path', f.core.Path, '行囊整备'],
+      ['fabricator', f.core.Fabricator, '自动制造'], ['ship', f.core.Ship, '运输艇整备'], ['room', f.core.Room, '建设与制作']] as const;
+    for (const [task, module, title] of tasks) {
+      f.controller.selectWorkspaceTask(task);
+      assert.equal(f.core.Engine.activeModule, module);
+      assert.equal(f.controller.state.workspaceModule, task, 'UI selection updates before the next polling tick');
+      assert.equal(f.controller.state.workspaceTitle, title);
+      assert.equal(f.controller.state.workspaceOpen, true);
+      assert.equal(f.controller.state.workspaceTasks.find(candidate => candidate.id === task)?.available, true);
+    }
+    const shipTab = f.core.Ship.tab;
+    f.core.Ship.tab = undefined; f.tick(120);
+    assert.equal(f.controller.state.workspaceTasks.find(task => task.id === 'ship')?.available, false);
+    const travels = f.calls.travel.length;
+    f.controller.selectWorkspaceTask('ship');
+    assert.equal(f.calls.travel.length, travels);
+    assert.equal(f.core.Engine.activeModule, f.core.Room);
+    f.core.Ship.tab = shipTab;
+    f.core.Events.startEvent({ title: 'interruption', scenes: {} });
+    f.controller.selectWorkspaceTask('outside');
+    assert.equal(f.calls.travel.length, travels, 'events block task changes even before UI synchronization');
+    f.core.Events.endEvent();
+    for (const module of [f.core.World, f.core.Space]) {
+      f.core.Engine.activeModule = module; f.tick(120);
+      f.controller.selectWorkspaceTask('room');
+      assert.equal(f.core.Engine.activeModule, module, 'an expedition cannot be bypassed with task navigation');
+      assert.equal(f.calls.travel.length, travels);
+    }
+  } finally { await f.dispose(); }
+});
+
+test('division of labour exposes production sources while the shared readout retains all saved supplies', async () => {
+  const f = fixture();
+  try {
+    f.core.State.income = {
+      gatherer: { delay: 10, stores: { wood: 5 } },
+      furnace: { delay: 5, stores: { wood: -1 } },
+    };
+    f.controller.selectWorkspaceTask('room');
+    const supplies = structuredClone(Array.from(f.controller.state.supplies, supply => ({ ...supply })));
+    f.controller.selectWorkspaceTask('outside');
+    assert.deepEqual(f.controller.state.production, [{ key: 'wood', label: '废木材', net: '+3 / 10秒', sources: [
+      { label: 'gatherer', rate: '+5 / 10秒' }, { label: 'furnace', rate: '-1 / 5秒' },
+    ] }]);
+    for (const task of ['path', 'ship', 'fabricator', 'room'] as const) {
+      f.controller.selectWorkspaceTask(task);
+      assert.deepEqual(f.controller.state.supplies, supplies, task + ' preserves shared inventory quantities');
+    }
   } finally { await f.dispose(); }
 });
 

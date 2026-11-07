@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { SurvivalUiController } from './types';
 import StoryContext from './StoryContext.vue';
+import SystemMenu from './SystemMenu.vue';
 defineProps<{ bridge: SurvivalUiController }>();
 </script>
 
@@ -12,6 +13,6 @@ defineProps<{ bridge: SurvivalUiController }>();
       <p>核战之后。废弃都市。再撑过一天。</p>
     </div>
     <StoryContext :chapter="bridge.state.story" />
-    <button id="field-open-workspace" class="workspace-launch" aria-haspopup="dialog" aria-controls="native-workspace-body" :aria-expanded="bridge.state.workspaceOpen" @click="bridge.performAction('workspace')">操作台 <span aria-hidden="true">↗</span></button>
+    <SystemMenu :bridge="bridge" />
   </header>
 </template>

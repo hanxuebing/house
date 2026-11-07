@@ -8,7 +8,7 @@ import { parse, compileScript } from 'vue/compiler-sfc';
 import ts from 'typescript';
 import type { Component } from 'vue';
 import { createInitialUiState } from '../src/survival/ui/types';
-import type { ResidentAction, SurvivalActionId, SurvivalUiController, TerminalDialog } from '../src/survival/ui/types';
+import type { ResidentAction, SurvivalActionId, SurvivalUiController, TerminalDialog, WorkspaceTask } from '../src/survival/ui/types';
 import { STORY_CHAPTERS } from '../src/survival/domain/story';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -82,7 +82,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     const calls = {
       actions: [] as SurvivalActionId[], opened: [] as TerminalDialog[], closed: [] as TerminalDialog[],
       keys: [] as string[], cleared: 0, checked: 0, proposals: [] as string[], interactions: [] as ResidentAction[],
-      toggles: [] as boolean[], resets: 0,
+      toggles: [] as boolean[], tasks: [] as WorkspaceTask[], resets: 0,
     };
     let requiredWorkspace = false;
     const bridge: SurvivalUiController = {
@@ -104,6 +104,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       interact(action) { calls.interactions.push(action); },
       performAction(id) { calls.actions.push(id); if (id === 'workspace') state.workspaceOpen = true; },
       setWorkspaceOpen(open) { calls.toggles.push(open); state.workspaceOpen = requiredWorkspace || open; },
+      selectWorkspaceTask(task) { calls.tasks.push(task); state.workspaceOpen = true; },
     };
     const GameShell = componentLoader(Vue)('src/components/GameShell.vue');
     const parentError = Vue.ref('');
@@ -127,7 +128,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     };
     const click = (id: string) => get<HTMLElement>(id).click();
 
-    await t.test('gameplay entry points survive the requested removal of display settings and duplicate workspace access', async () => {
+    await t.test('gameplay entry points survive the requested removal of display settings and the generic workspace launcher', async () => {
       const original = new Window();
       try {
         original.document.body.innerHTML = read('public/survival/index.html').match(/<body\b[^>]*>([\s\S]*?)<\/body>/)![1];
@@ -135,7 +136,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         const actualIds = Array.from(window.document.querySelectorAll('#app [id]'), node => node.id);
         assert.equal(expectedIds.length, 59);
         assert.equal(new Set(actualIds).size, actualIds.length);
-        const removedIds = new Set(['field-open-full', 'port-settings', 'field-portrait', 'thermal-instrument',
+        const removedIds = new Set(['field-open-full', 'field-open-workspace', 'port-settings', 'field-portrait', 'thermal-instrument',
           'thermal-level', 'thermal-value', 'thermal-trace',
           ...Array.from(original.document.querySelectorAll('#display-dialog, #display-dialog [id]'), node => node.id)]);
         for (const id of expectedIds.filter(id => !removedIds.has(id))) assert.ok(actualIds.includes(id), id + ' must be preserved');
@@ -144,18 +145,52 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         assert.equal(window.document.getElementById('display-dialog'), null);
         assert.equal(window.document.querySelector('.port-credit'), null);
         assert.ok(window.document.querySelector('.field-header .field-context'));
-        assert.ok(window.document.querySelector('.field-header #field-open-workspace'));
-        assert.equal(window.document.querySelector('.play-layout #native-workspace-body'), null);
+        assert.equal(window.document.getElementById('field-open-workspace'), null);
+        assert.ok(window.document.querySelector('.field-header #terminal-system'));
+        assert.equal(get<HTMLElement>('terminal-system-toggle').getAttribute('aria-label'), '终端菜单');
+        assert.match(get<HTMLElement>('terminal-system-toggle').textContent!, /^菜单/);
+        assert.ok(window.document.querySelector('#camp-task-room #native-workspace-body'));
+        assert.equal(window.document.querySelector('#field-console #native-workspace-body'), null);
+        assert.equal(window.document.querySelector('.study-viewport #native-workspace-body'), null);
+        assert.equal(get<HTMLElement>('native-workspace-body').tagName, 'SECTION');
+        assert.equal(get<HTMLElement>('native-workspace-body').dataset.open, 'false');
         const text = (html: string) => html.replace(/\s+/g, '');
         for (const id of ['survival-intro', 'resident-dialog', 'intel-dialog', 'port-status']) {
           assert.equal(text(get<HTMLElement>(id).textContent!), text(original.document.getElementById(id)!.textContent!));
         }
         const console = get<HTMLElement>('field-console');
-        for (const id of ['field-fire', 'field-gather', 'field-pack', 'field-build', 'field-workers', 'port-key', 'terminal-menu-slot']) {
+        for (const id of ['field-fire', 'field-gather', 'field-pack', 'field-build', 'field-workers']) {
           assert.ok(console.contains(get<HTMLElement>(id)), id + ' belongs in the right action panel');
         }
+        assert.equal(console.querySelector('details, #terminal-menu-slot'), null, 'the entire system menu moved out of the camp panel');
+        assert.ok(console.querySelector('nav.workspace-tasks'));
+        assert.equal(window.document.querySelector('#native-workspace-body .workspace-tasks'), null);
+        assert.equal(console.querySelector('.field-links'), null);
+        assert.equal(window.document.getElementById('field-camp'), null);
+        const panelLabels: string[] = [];
+        for (const task of ['room', 'outside', 'path', 'fabricator', 'ship']) {
+          const dialog = get<HTMLDialogElement>(`camp-task-${task}`);
+          assert.equal(dialog.tagName, 'DIALOG');
+          assert.equal(dialog.open, false);
+          assert.equal(dialog.dataset.task, task);
+          const label = dialog.getAttribute('aria-label');
+          assert.ok(label, 'each independent task panel has an accessible name');
+          panelLabels.push(label);
+        }
+        assert.equal(new Set(panelLabels).size, 5, 'task panels have distinct names');
+        for (const [id, task] of [['field-build', 'room'], ['field-workers', 'outside'], ['field-pack', 'path']]) {
+          assert.equal(get<HTMLElement>(id).getAttribute('aria-haspopup'), 'dialog');
+          assert.equal(get<HTMLElement>(id).getAttribute('aria-controls'), `camp-task-${task}`);
+        }
+        for (const id of ['port-key', 'port-intel', 'terminal-menu-slot']) {
+          assert.ok(window.document.querySelector('.field-header')!.contains(get<HTMLElement>(id)), id + ' belongs in the header system menu');
+          assert.equal(window.document.querySelectorAll(`#${id}`).length, 1, 'system tools mount only once');
+        }
         const readout = window.document.querySelector('.field-readout')!;
-        for (const id of ['room-thermometer', 'field-wood', 'field-food', 'scene-log-slot']) {
+        for (const id of ['room-thermometer', 'fire-gauge']) {
+          assert.ok(console.querySelector('.camp-instruments')!.contains(get<HTMLElement>(id)), id + ' belongs in the camp instrument cluster');
+        }
+        for (const id of ['field-wood', 'field-food', 'scene-log-slot']) {
           assert.ok(readout.contains(get<HTMLElement>(id)), id + ' belongs in the lower information band');
         }
         assert.equal(readout.querySelector('.field-portrait, .thermal-instrument'), null);
@@ -300,9 +335,11 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       click('field-fire');
       assert.deepEqual(calls.actions, ['fire'], 'disabled action must not emit again');
       state.buildDisabled = false; state.workersDisabled = false; state.actions.pack.disabled = false;
+      state.workspaceTasks.forEach(task => { task.available = true; });
       await settle();
       click('field-build'); click('field-workers'); click('field-pack');
-      assert.deepEqual(calls.actions, ['fire', 'build', 'workers', 'pack']);
+      assert.deepEqual(calls.actions, ['fire'], 'task navigation is separate from the quick native actions');
+      assert.deepEqual(calls.tasks, ['room', 'outside', 'path']);
     });
 
     await t.test('native modal close events synchronize typed state exactly once', async () => {
@@ -315,7 +352,9 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     });
 
     await t.test('Key draft and apply/clear/cancel flow use Vue state without storing credentials', async () => {
+      get<HTMLDetailsElement>('terminal-system').open = true;
       click('port-key'); await settle();
+      assert.equal(get<HTMLDetailsElement>('terminal-system').open, false, 'opening a tool closes the system menu');
       assert.equal(get<HTMLDialogElement>('key-dialog').open, true);
       const input = get<HTMLInputElement>('port-api-key');
       assert.equal(get<HTMLButtonElement>('key-check').disabled, true);
@@ -360,7 +399,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(proposal.value, '');
       state.intel.visible = true; state.intel.status = '2条路线';
       state.intel.reports = [{ id: 'r1', text: '旧电站附近可能有废木材。' }, { id: 'r2', text: '<img src=x onerror=alert(1)>' }];
-      await settle(); click('port-intel'); await settle();
+      await settle(); get<HTMLDetailsElement>('terminal-system').open = true; click('port-intel'); await settle();
       assert.equal(get<HTMLDialogElement>('intel-dialog').open, true);
       assert.equal(get<HTMLElement>('intel-list').children.length, 2);
       assert.equal(get<HTMLElement>('intel-list').querySelector('img'), null);
@@ -368,52 +407,368 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       get<HTMLDialogElement>('intel-dialog').close(); await settle();
     });
 
-    await t.test('header workspace modal closes with button, Escape or backdrop and preserves the native DOM island', async () => {
+    await t.test('header system menu preserves native actions, supports keyboard activation and closes outside or on Escape', async () => {
+      const menu = get<HTMLDetailsElement>('terminal-system');
+      const toggle = get<HTMLElement>('terminal-system-toggle');
+      const slot = get<HTMLElement>('terminal-menu-slot');
+      const native = window.document.createElement('div'); native.className = 'menu';
+      const save = window.document.createElement('span'); save.className = 'menuBtn'; save.textContent = '导入 / 导出';
+      const restart = window.document.createElement('span'); restart.className = 'menuBtn'; restart.textContent = '新一局';
+      let saves = 0, restarts = 0, gameplayKeys = 0;
+      save.addEventListener('click', () => saves++); restart.addEventListener('click', () => restarts++);
+      native.append(save, restart); slot.append(native); await settle();
+      assert.equal(save.getAttribute('role'), 'button'); assert.equal(save.tabIndex, 0);
+      assert.equal(restart.getAttribute('role'), 'button'); assert.equal(restart.tabIndex, 0);
+      const onGameplayKey = () => gameplayKeys++;
+      window.document.body.addEventListener('keydown', onGameplayKey);
+      window.document.body.addEventListener('keyup', onGameplayKey);
+      try {
+        menu.open = true; save.focus();
+        save.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        toggle.dispatchEvent(new window.KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
+        assert.equal(saves, 1); assert.equal(menu.open, false); assert.equal(window.document.activeElement, toggle);
+        menu.open = true; restart.focus();
+        restart.dispatchEvent(new window.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+        assert.equal(restarts, 1); assert.equal(menu.open, false);
+        menu.open = true;
+        toggle.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        assert.equal(menu.open, false); assert.equal(window.document.activeElement, toggle);
+        assert.equal(gameplayKeys, 0, 'system menu keys do not reach the game controls');
+        menu.open = true;
+        window.document.body.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+        assert.equal(menu.open, false, 'outside clicks dismiss the menu');
+        menu.open = true; get<HTMLElement>('field-build').focus();
+        assert.equal(menu.open, false, 'tabbing away dismisses the menu');
+        state.intel.visible = false; await settle();
+        state.intel.visible = true; await settle();
+        assert.equal(get<HTMLElement>('terminal-menu-slot'), slot);
+        assert.equal(slot.firstElementChild, native, 'reactive header updates preserve the engine-owned menu');
+        assert.equal(window.document.querySelectorAll('#terminal-menu-slot').length, 1);
+      } finally {
+        window.document.body.removeEventListener('keydown', onGameplayKey);
+        window.document.body.removeEventListener('keyup', onGameplayKey);
+        menu.open = false;
+      }
+    });
+
+    await t.test('independent task dialogs close through controls, Escape, cancel or backdrop and resume after interruptions', async () => {
       calls.toggles.length = 0;
+      state.workspaceOpen = false; await settle();
       const main = get<HTMLElement>('main');
-      const launcher = get<HTMLButtonElement>('field-open-workspace');
+      const launcher = get<HTMLButtonElement>('field-build');
+      const scene = get<HTMLElement>('port-scene');
+      const sceneSurface = window.document.querySelector<HTMLElement>('.scene-surface')!;
+      const hover = get<HTMLElement>('resident-hover');
+      const console = get<HTMLElement>('field-console');
       const nativeSupplies = window.document.createElement('div');
       nativeSupplies.id = 'storesContainer';
       main.append(nativeSupplies);
-      state.workspaceHasSupplies = true;
       launcher.focus();
-      click('field-open-workspace'); await settle();
-      const panel = get<HTMLDialogElement>('native-workspace-body');
-      assert.equal(panel.open, true);
-      assert.equal(launcher.getAttribute('aria-expanded'), 'true');
+      click('field-build'); await settle();
+      const panel = get<HTMLElement>('native-workspace-body');
+      const dialog = get<HTMLDialogElement>('camp-task-room');
+      assert.equal(panel.tagName, 'SECTION');
+      assert.equal(panel.dataset.open, 'true');
+      assert.equal(dialog.open, true);
+      assert.equal(dialog.contains(panel), true);
+      assert.equal(window.document.querySelectorAll('dialog[open]').length, 1, 'only the selected task panel opens');
+      assert.equal(sceneSurface.hasAttribute('inert'), false, 'camp tasks preserve the original scene beneath the modal');
+      assert.equal(sceneSurface.getAttribute('aria-hidden'), 'false');
+      assert.equal(console.contains(panel), false, 'task content has its own panel outside the right-side terminal');
+      assert.equal(window.document.querySelector('.study-viewport')!.contains(panel), false);
       assert.deepEqual(calls.toggles, [], 'controller-driven open must not feed back into its action');
       assert.equal(get<HTMLElement>('native-workspace-body').getAttribute('aria-hidden'), 'false');
       assert.equal(get<HTMLElement>('native-workspace-body').hasAttribute('inert'), false);
-      assert.equal(panel.dataset.suppliesOpen, 'false');
-      click('workspace-supplies'); await settle();
-      assert.equal(panel.dataset.suppliesOpen, 'true');
-      assert.equal(get<HTMLButtonElement>('workspace-supplies').getAttribute('aria-expanded'), 'true');
+      assert.equal(window.document.getElementById('workspace-supplies'), null);
+      assert.equal(window.document.getElementById('workspace-inventory'), null);
+      assert.equal(get<HTMLElement>('field-wood').textContent, '1,785');
       assert.equal(get<HTMLElement>('storesContainer'), nativeSupplies);
       click('workspace-close'); await settle();
       assert.deepEqual(calls.toggles, [false], 'native close must not dispatch a duplicate state change');
       assert.equal(state.workspaceOpen, false);
-      assert.equal(panel.open, false);
-      assert.equal(launcher.getAttribute('aria-expanded'), 'false');
+      assert.equal(dialog.open, false);
+      assert.equal(panel.dataset.open, 'false');
+      assert.equal(sceneSurface.hasAttribute('inert'), false);
+      assert.equal(sceneSurface.getAttribute('aria-hidden'), 'false');
       assert.equal(window.document.activeElement, launcher);
       assert.equal(get<HTMLElement>('main'), main);
+      assert.equal(get<HTMLElement>('port-scene'), scene);
+      assert.equal(get<HTMLElement>('resident-hover'), hover);
+      assert.equal(scene.childElementCount, 1, 'the running Phaser canvas is never recreated');
       assert.ok(get<HTMLElement>('native-test-control'));
-      click('field-open-workspace'); await settle();
-      assert.equal(panel.dataset.suppliesOpen, 'false');
+      click('field-build'); await settle();
+      window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await settle();
+      assert.equal(state.workspaceOpen, false);
+      assert.equal(dialog.open, false);
+      click('field-build'); await settle();
       const cancel = new window.Event('cancel', { cancelable: true });
-      panel.dispatchEvent(cancel); await settle();
+      dialog.dispatchEvent(cancel); await settle();
       assert.equal(cancel.defaultPrevented, true);
       assert.equal(state.workspaceOpen, false);
-      click('field-open-workspace'); await settle();
-      panel.dispatchEvent(new window.MouseEvent('click', { bubbles: true, clientX: -1, clientY: -1 })); await settle();
+      assert.equal(dialog.open, false);
+      click('field-build'); await settle();
+      dialog.dispatchEvent(new window.MouseEvent('click', { bubbles: true, clientX: -1, clientY: -1 })); await settle();
+      assert.equal(state.workspaceOpen, false, 'clicking outside the dialog bounds closes its task');
+      click('field-build'); await settle();
+      dialog.close(); await settle();
+      assert.equal(state.workspaceOpen, false, 'an external native close synchronizes task state');
+      click('field-build'); await settle();
+      state.dialog = 'intel'; await settle();
+      assert.equal(dialog.open, false, 'a system dialog temporarily hides the current task panel');
+      assert.equal(get<HTMLDialogElement>('intel-dialog').open, true);
+      assert.equal(state.workspaceOpen, true, 'synchronized modal hiding does not dismiss the task');
+      window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await settle();
+      assert.equal(state.workspaceOpen, true, 'a system dialog owns Escape while open');
+      state.dialog = null; await settle();
+      assert.equal(dialog.open, true, 'the same task panel resumes after the system dialog');
+      state.eventActive = true; await settle();
+      assert.equal(dialog.open, false, 'a native event temporarily hides the current task panel');
+      assert.equal(get<HTMLDialogElement>('native-event-dialog').open, true);
+      window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await settle();
+      assert.equal(state.workspaceOpen, true, 'native events cannot be bypassed by dismissing their underlying task');
+      state.eventActive = false; await settle();
+      assert.equal(dialog.open, true, 'the same task panel resumes after the native event');
+      assert.equal(get<HTMLElement>('native-workspace-body'), panel);
+      click('workspace-close'); await settle();
       assert.equal(state.workspaceOpen, false);
-      requiredWorkspace = true; state.workspaceRequired = true; state.workspaceOpen = true; await settle();
+      requiredWorkspace = true; state.workspaceRequired = true; state.workspaceModule = 'world'; state.workspaceOpen = true; await settle();
+      assert.equal(get<HTMLElement>('field-expedition-slot').contains(panel), true);
+      assert.equal(window.document.querySelectorAll('dialog[id^="camp-task-"][open]').length, 0);
+      assert.equal(sceneSurface.hasAttribute('inert'), true, 'expeditions replace the left scene');
+      assert.equal(sceneSurface.getAttribute('aria-hidden'), 'true');
       assert.equal(get<HTMLButtonElement>('workspace-close').disabled, true);
-      panel.dispatchEvent(new window.Event('cancel', { cancelable: true })); await settle();
+      window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await settle();
       assert.equal(state.workspaceOpen, true);
-      assert.equal(panel.open, true, 'a required action must not be hidden by Escape');
-      panel.close(); await settle();
-      assert.equal(panel.open, true, 'an externally closed required panel must reopen');
-      requiredWorkspace = false; state.workspaceRequired = false; state.workspaceOpen = false; await settle();
+      assert.equal(panel.dataset.open, 'true', 'an active expedition cannot be hidden');
+      requiredWorkspace = false; state.workspaceRequired = false; state.workspaceModule = 'room'; state.workspaceOpen = false; await settle();
+    });
+
+    await t.test('closing a task restores its own launcher when the previous build launcher kept focus', async () => {
+      const build = get<HTMLButtonElement>('field-build');
+      state.workspaceTasks.forEach(task => { task.available = true; });
+      for (const [task, triggerId, title] of [['outside', 'field-workers', '居民与分工'], ['path', 'field-pack', '行囊整备']] as const) {
+        for (const closeMethod of ['button', 'external'] as const) {
+          state.workspaceOpen = false; await settle();
+          build.focus();
+          assert.equal(window.document.activeElement, build, 'native mousedown may leave focus on the previous build launcher');
+          state.workspaceModule = task; state.workspaceTitle = title; state.workspaceOpen = true;
+          await settle();
+          const dialog = get<HTMLDialogElement>(`camp-task-${task}`);
+          assert.equal(dialog.open, true);
+          if (closeMethod === 'button') click('workspace-close');
+          else dialog.close();
+          await settle();
+          assert.equal(state.workspaceOpen, false);
+          assert.equal(dialog.open, false);
+          assert.equal(window.document.activeElement, get<HTMLButtonElement>(triggerId), task + ' restores its own launcher after ' + closeMethod + ' close');
+        }
+      }
+      state.workspaceModule = 'room'; state.workspaceTitle = '建设与制作';
+      await settle();
+    });
+
+    await t.test('pointer modal close suppresses launcher rings until keyboard navigation resumes', async () => {
+      state.workspaceTasks.forEach(task => { task.available = true; });
+      for (const [task, triggerId] of [['room', 'field-build'], ['outside', 'field-workers'], ['path', 'field-pack']] as const) {
+        const trigger = get<HTMLButtonElement>(triggerId);
+        trigger.dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true }));
+        state.workspaceModule = task; state.workspaceOpen = true;
+        await settle();
+        click('workspace-close'); await settle();
+        assert.equal(window.document.activeElement, trigger);
+        assert.equal(trigger.hasAttribute('data-pointer-restored'), true);
+        trigger.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+        assert.equal(trigger.hasAttribute('data-pointer-restored'), false);
+        state.workspaceOpen = true; await settle();
+        get<HTMLDialogElement>(`camp-task-${task}`).dispatchEvent(new window.Event('cancel', { cancelable: true }));
+        await settle();
+        assert.equal(window.document.activeElement, trigger);
+        assert.equal(trigger.hasAttribute('data-pointer-restored'), false);
+      }
+      state.workspaceModule = 'room'; await settle();
+    });
+
+    await t.test('task navigation retains native controls, resets scrolling and exposes production and advanced tasks', async () => {
+      calls.tasks.length = 0;
+      state.workspaceTasks = [
+        { id: 'room', label: '建设与制作', available: true },
+        { id: 'outside', label: '居民与分工', available: true },
+        { id: 'path', label: '行囊与出发', available: false },
+        { id: 'fabricator', label: '自动制造', available: false },
+        { id: 'ship', label: '运输艇', available: false },
+      ];
+      state.workspaceModule = 'room'; state.workspaceTitle = '建设与制作';
+      state.workspaceOpen = true;
+      await settle();
+      const panel = get<HTMLElement>('native-workspace-body');
+      const main = get<HTMLElement>('main');
+      const nativeButton = get<HTMLElement>('native-test-control');
+      const nativeStores = get<HTMLElement>('storesContainer');
+      const scroll = panel.querySelector<HTMLElement>('.workspace-scroll')!;
+      const console = get<HTMLElement>('field-console');
+      assert.ok(console.querySelector('.workspace-tasks'));
+      assert.equal(panel.querySelector('.workspace-tasks'), null, 'task selectors live only in the right-side terminal');
+      assert.equal(get<HTMLElement>('field-build').getAttribute('aria-current'), 'page');
+      assert.equal(get<HTMLElement>('field-workers').getAttribute('aria-current'), null);
+      assert.equal(get<HTMLButtonElement>('field-pack').disabled, true);
+      click('field-pack');
+      assert.deepEqual(calls.tasks, [], 'locked tasks cannot emit a navigation request');
+      assert.equal(window.document.getElementById('workspace-task-ship'), null);
+      assert.equal(window.document.getElementById('workspace-task-fabricator'), null);
+      scroll.scrollTop = 120; scroll.scrollLeft = 70;
+      click('field-workers');
+      assert.deepEqual(calls.tasks, ['outside']);
+      assert.equal(state.workspaceModule, 'room', 'the UI emits intent and waits for the controller');
+      state.workspaceModule = 'outside'; state.workspaceTitle = '居民与分工';
+      state.production = [{ key: 'wood', label: '废木材', net: '+3 / 10秒', sources: [
+        { label: '拾荒者', rate: '+5 / 10秒' }, { label: '熔炉', rate: '-1 / 5秒' },
+      ] }];
+      await settle();
+      assert.equal(panel.dataset.task, 'outside');
+      assert.equal(window.document.getElementById('workspace-inventory'), null);
+      assert.equal(window.document.getElementById('workspace-supplies'), null);
+      assert.equal(scroll.scrollTop, 0);
+      assert.equal(scroll.scrollLeft, 0);
+      assert.equal(get<HTMLElement>('field-workers').getAttribute('aria-current'), 'page');
+      const production = panel.querySelector<HTMLDetailsElement>('.production-resource')!;
+      assert.ok(production);
+      assert.match(production.querySelector('summary')!.textContent!, /废木材\+3 \/ 10秒/);
+      production.open = true;
+      assert.match(production.querySelector('dl')!.textContent!, /拾荒者\+5 \/ 10秒熔炉-1 \/ 5秒/);
+      assert.equal(get<HTMLElement>('main'), main);
+      assert.equal(get<HTMLElement>('native-test-control'), nativeButton);
+      assert.equal(get<HTMLElement>('storesContainer'), nativeStores);
+      state.workspaceTasks.forEach(task => { task.available = true; });
+      state.workspaceModule = 'path'; state.workspaceTitle = '行囊整备';
+      await settle();
+      assert.equal(window.document.querySelector('.production-resource'), null);
+      for (const id of ['field-pack', 'workspace-task-fabricator', 'workspace-task-ship']) {
+        click(id);
+      }
+      assert.deepEqual(calls.tasks, ['outside', 'path', 'fabricator', 'ship']);
+      assert.equal(get<HTMLElement>('field-pack').getAttribute('aria-current'), 'page');
+      assert.equal(get<HTMLButtonElement>('workspace-close').disabled, false, 'packing can return to camp');
+      state.workspaceRequired = true; await settle();
+      for (const id of ['field-build', 'field-workers', 'field-pack', 'workspace-task-fabricator', 'workspace-task-ship']) {
+        assert.equal(get<HTMLButtonElement>(id).disabled, true, 'required actions keep task navigation present but disabled');
+      }
+      const requests = calls.tasks.length;
+      click('field-build');
+      assert.equal(calls.tasks.length, requests);
+      state.workspaceRequired = false; state.eventActive = true; await settle();
+      assert.equal(get<HTMLButtonElement>('field-build').disabled, true, 'native events also prevent task switching');
+      state.eventActive = false;
+      state.workspaceRequired = false; state.workspaceOpen = false;
+      state.workspaceModule = 'room'; state.workspaceTitle = '建设与制作'; state.production = [];
+      await settle();
+      assert.equal(get<HTMLElement>('field-build').getAttribute('aria-current'), null, 'closed tasks do not masquerade as the selected view');
+    });
+
+    await t.test('independent task panels and expeditions share one engine island without replacing scenes or controls', async () => {
+      const panel = get<HTMLElement>('native-workspace-body');
+      const wrapper = get<HTMLElement>('wrapper');
+      const main = get<HTMLElement>('main');
+      const nativeButton = get<HTMLElement>('native-test-control');
+      const nativeStores = get<HTMLElement>('storesContainer');
+      const scene = get<HTMLElement>('port-scene');
+      const campCanvas = scene.querySelector('canvas');
+      const hover = get<HTMLElement>('resident-hover');
+      const console = get<HTMLElement>('field-console');
+      const taskPanels = new Map(['room', 'outside', 'path', 'fabricator', 'ship'].map(task => [task, get<HTMLDialogElement>(`camp-task-${task}`)]));
+      const sceneSurface = window.document.querySelector<HTMLElement>('.scene-surface')!;
+      const terrain = get<HTMLElement>('terrain-viewport');
+      const flight = get<HTMLElement>('flight-viewport');
+      const terrainCanvas = window.document.createElement('canvas');
+      const flightCanvas = window.document.createElement('canvas');
+      terrain.append(terrainCanvas); flight.append(flightCanvas);
+      let nativeClicks = 0;
+      const countClick = () => nativeClicks++;
+      nativeButton.addEventListener('click', countClick);
+      try {
+        for (const module of ['room', 'world', 'outside', 'space', 'path', 'world', 'fabricator', 'space', 'ship', 'room'] as const) {
+          const expedition = module === 'world' || module === 'space';
+          state.workspaceModule = module; state.workspaceRequired = expedition; state.workspaceOpen = true;
+          await settle();
+          const host = get<HTMLElement>(expedition ? 'field-expedition-slot' : `camp-task-${module}`);
+          assert.equal(host.contains(panel), true, module + ' moves into its intended host');
+          assert.equal(state.workspaceOpen, true, 'changing panel hosts does not accidentally close the active task');
+          assert.equal(console.contains(panel), false, 'camp task contents never occupy the narrow terminal');
+          assert.equal(sceneSurface.hasAttribute('inert'), expedition);
+          assert.equal(sceneSurface.getAttribute('aria-hidden'), String(expedition));
+          assert.equal(console.hasAttribute('data-task-open'), false);
+          assert.equal(window.document.getElementById('console-task-slot'), null);
+          for (const [task, taskPanel] of taskPanels) {
+            assert.equal(get<HTMLDialogElement>(`camp-task-${task}`), taskPanel, 'each task keeps its own persistent dialog');
+            assert.equal(taskPanel.open, !expedition && task === module, 'only the current camp panel is open');
+          }
+          assert.equal(window.document.querySelector('.study-viewport')!.contains(panel), expedition);
+          assert.equal(get<HTMLElement>('native-workspace-body'), panel);
+          assert.equal(get<HTMLElement>('wrapper'), wrapper);
+          assert.equal(get<HTMLElement>('main'), main);
+          assert.equal(get<HTMLElement>('native-test-control'), nativeButton);
+          assert.equal(get<HTMLElement>('storesContainer'), nativeStores);
+          assert.equal(get<HTMLElement>('port-scene'), scene);
+          assert.equal(scene.querySelector('canvas'), campCanvas);
+          assert.equal(get<HTMLElement>('resident-hover'), hover);
+          assert.equal(terrain.querySelector('canvas'), terrainCanvas);
+          assert.equal(flight.querySelector('canvas'), flightCanvas);
+          assert.equal(window.document.querySelectorAll('#native-workspace-body').length, 1);
+          assert.equal(window.document.querySelectorAll('#wrapper').length, 1);
+        }
+        nativeButton.click();
+        assert.equal(nativeClicks, 1, 'native handlers survive repeated cross-host moves exactly once');
+        state.workspaceModule = 'world'; state.workspaceRequired = true; state.eventActive = true;
+        await settle();
+        assert.equal(get<HTMLElement>('field-expedition-slot').contains(panel), true);
+        assert.equal(panel.hasAttribute('inert'), true, 'native events temporarily gate the expedition controls');
+        assert.equal(sceneSurface.hasAttribute('inert'), false, 'events can reveal the camp background');
+        state.eventActive = false; state.workspaceModule = 'room'; state.workspaceRequired = false;
+        await settle();
+        assert.equal(get<HTMLElement>('camp-task-room').contains(panel), true);
+        assert.equal(get<HTMLDialogElement>('camp-task-room').open, true);
+        nativeButton.click();
+        assert.equal(nativeClicks, 2);
+      } finally {
+        nativeButton.removeEventListener('click', countClick);
+        state.eventActive = false; state.workspaceRequired = false; state.workspaceModule = 'room'; state.workspaceOpen = false;
+        await settle();
+      }
+    });
+
+    await t.test('every task uses the persistent bottom inventory and omits the removed inventory controls', async () => {
+      const readout = window.document.querySelector<HTMLElement>('.field-readout')!;
+      const stocks = readout.querySelector<HTMLElement>('.field-stocks')!;
+      const wood = get<HTMLElement>('field-wood');
+      const food = get<HTMLElement>('field-food');
+      const nativeStores = get<HTMLElement>('storesContainer');
+      state.production = [{ key: 'wood', label: '废木材', net: '+3 / 10秒', sources: [
+        { label: '拾荒者', rate: '+5 / 10秒' }, { label: '熔炉', rate: '-1 / 5秒' },
+      ] }];
+      for (const module of ['room', 'outside', 'path', 'fabricator', 'ship', 'world', 'space'] as const) {
+        state.workspaceModule = module;
+        state.workspaceRequired = module === 'world' || module === 'space';
+        state.workspaceOpen = true;
+        await settle();
+        const expedition = module === 'world' || module === 'space';
+        assert.equal(get<HTMLElement>(expedition ? 'field-expedition-slot' : `camp-task-${module}`).contains(get<HTMLElement>('native-workspace-body')), true);
+        assert.equal(window.document.getElementById('workspace-supplies'), null, module + ' has no inventory toggle');
+        assert.equal(window.document.getElementById('workspace-inventory'), null, module + ' has no duplicate inventory section');
+        assert.equal(get<HTMLElement>('native-workspace-body').hasAttribute('data-supplies-open'), false);
+        assert.equal(readout.querySelector('.field-stocks'), stocks);
+        assert.equal(stocks.contains(wood), true);
+        assert.equal(stocks.contains(food), true);
+        assert.equal(stocks.closest('dialog'), null, 'the bottom inventory remains in the persistent readout');
+        assert.equal(wood.textContent, '1,785');
+        assert.equal(food.textContent, '24');
+        assert.equal(get<HTMLElement>('storesContainer'), nativeStores, 'the engine-owned stores node remains intact');
+        if (module === 'outside') {
+          assert.match(window.document.querySelector('.production-resource')!.textContent!, /废木材\+3 \/ 10秒/);
+        }
+      }
+      state.workspaceRequired = false; state.workspaceOpen = false;
+      state.workspaceModule = 'room'; state.production = [];
+      await settle();
     });
 
     await t.test('restart keeps the original terminal confirmation style and stays independent of the workspace', async () => {
@@ -423,7 +778,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(get<HTMLElement>('restart-title').textContent, '重开？');
       assert.equal(get<HTMLElement>('restart-question').textContent, '重开游戏？');
       assert.equal(dialog.closest('#native-workspace'), null);
-      assert.equal(get<HTMLDialogElement>('native-workspace-body').open, false);
+      assert.equal(get<HTMLElement>('native-workspace-body').dataset.open, 'false');
       click('restart-cancel'); await settle();
       assert.equal(dialog.open, false);
       assert.equal(calls.resets, 0);

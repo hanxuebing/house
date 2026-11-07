@@ -1,5 +1,8 @@
 /** Vue owns terminal UI state; the simulation/controller owns game rules. */
 import { STORY_CHAPTERS, type StoryChapter } from '../domain/story';
+import type { NativeModuleName } from '../domain/types';
+import type { ProductionResource } from '../production';
+export type WorkspaceTask = Exclude<NativeModuleName, 'world' | 'space'>;
 export type TerminalDialog = 'display' | 'key' | 'resident' | 'intel' | 'restart';
 export type QuickActionId = 'fire' | 'gather' | 'traps' | 'pack';
 export type SurvivalActionId = QuickActionId | 'build' | 'workers' | 'workspace';
@@ -41,8 +44,10 @@ export interface SurvivalUiState {
   workspaceOpen: boolean;
   eventActive: boolean;
   workspaceRequired: boolean;
-  workspaceHasSupplies: boolean;
   workspaceTitle: string;
+  workspaceModule: NativeModuleName;
+  workspaceTasks: Array<{ id: WorkspaceTask; label: string; available: boolean }>;
+  production: ProductionResource[];
   workspaceStatus: string;
   temperature: LevelReading;
   fire: LevelReading;
@@ -80,6 +85,7 @@ export interface SurvivalUiController {
   interact(action: ResidentAction): void | Promise<void>;
   performAction(id: SurvivalActionId): void;
   setWorkspaceOpen(open: boolean): void;
+  selectWorkspaceTask(task: WorkspaceTask): void;
 }
 
 const action = (label: string, state = '未解锁'): ActionView => ({
@@ -99,7 +105,12 @@ export function createInitialUiState(): SurvivalUiState {
       traps: action('感应陷阱'), pack: action('背包 / 出发'),
     },
     buildDisabled: true, workersDisabled: true,
-    workspaceOpen: false, eventActive: false, workspaceRequired: false, workspaceHasSupplies: false, workspaceTitle: '建设与制作', workspaceStatus: '点击展开',
+    workspaceOpen: false, eventActive: false, workspaceRequired: false, workspaceTitle: '建设与制作', workspaceStatus: '点击展开',
+    workspaceModule: 'room', workspaceTasks: [
+      { id: 'room', label: '建设与制作', available: false },
+      { id: 'outside', label: '居民与分工', available: false },
+      { id: 'path', label: '行囊与出发', available: false },
+    ], production: [],
     temperature: { level: null, label: '等待读数' },
     fire: { level: null, label: '等待读数' },
     display: { ascii: true, motion: true, background: 0.05, reduced: false },
