@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInContext, runInNewContext, type Context } from 'node:vm';
 import ts from 'typescript';
 import { Window } from 'happy-dom';
-import { initializeNativeCore } from '@district17/survival-engine';
+import { initializeNativeCore, type NativeState } from '@district17/survival-engine';
 import { createInitialUiState } from '../src/survival/ui/types';
 import { createTerrainModel, type TerrainFrame } from '../src/survival/domain/terrain';
 
@@ -12,7 +12,7 @@ const read = (file: string) => readFileSync(new URL('../' + file, import.meta.ur
 
 /** Exercise the real native rules and DOM integration. Only GPU-independent
  * drawing and the animation clock are replaced by observable browser fixtures. */
-function fixture() {
+function fixture(savedState?: NativeState) {
   const window = new Window({
     url: 'http://127.0.0.1:5184/',
     settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true },
@@ -29,19 +29,19 @@ function fixture() {
   core.AudioEngine.isAudioContextRunning = () => true;
   core.Engine.event = () => {};
   core.Engine.isMobile = () => false;
-  core.Engine.init(); core.Path.init();
+  core.Engine.init(savedState ? { state: savedState } : undefined); core.Path.init();
   core.Path.outfit = { 'cured meat': 20, medicine: 2, bullets: 3 };
   core.World.onArrival?.(); core.Engine.activeModule = core.World;
   // Keep the nearby moves reproducible without replacing native settlement.
   for (const [x, y] of [[31, 30], [30, 29], [30, 31], [29, 30]]) core.World.state!.map![x][y] = '.';
 
   const ui = createInitialUiState(); ui.workspaceOpen = true;
-  const frames: Array<{ frame: TerrainFrame; seconds: number; motion?: boolean }> = [];
+  const frames: Array<{ frame: TerrainFrame; seconds: number; motion?: boolean; zoom?: number }> = [];
   const errors: unknown[] = [];
   const pending = new Map<number, (now: number) => void>();
   let nextId = 0, destroyed = 0, hit: [number, number] | null = [31, 30];
   class Display {
-    draw(frame: TerrainFrame, seconds: number, options: { motion?: boolean }) { frames.push({ frame, seconds, motion: options.motion }); }
+    draw(frame: TerrainFrame, seconds: number, options: { motion?: boolean; zoom?: number }) { frames.push({ frame, seconds, ...options }); }
     hitTest() { return hit; }
     destroy() { destroyed++; }
   }
@@ -74,7 +74,6 @@ function fixture() {
     workspace: doc.getElementById('native-workspace-body')!,
     view: doc.getElementById('terrain-viewport')!,
     canvas: doc.querySelector('canvas')!,
-    mode: doc.querySelector<HTMLButtonElement>('.terrain-mode')!,
     async close() { stop(); core.dispose(); await window.happyDOM.close(); },
   };
 }
@@ -126,7 +125,7 @@ test('native encounter panels remain reachable and the same expedition resumes a
     f.canvas.click(); f.tick();
     assert.deepEqual(f.core.World.curPos, [30, 30]);
     assert.equal(f.workspace.dataset.terrain, 'native');
-    assert.equal(f.mode.hidden, true);
+    assert.equal(f.doc.querySelector('.terrain-mode'), null);
     assert.equal(f.view.getAttribute('aria-hidden'), 'true');
     assert.ok(f.doc.querySelector('#wrapper #event #buttons .button'), 'original event actions stay in their DOM island');
     const original = f.doc.querySelector('#event');
@@ -134,12 +133,8 @@ test('native encounter panels remain reachable and the same expedition resumes a
     assert.equal(original!.isConnected, false);
     assert.equal(f.workspace.dataset.terrain, 'active');
     assert.equal(f.core.World.state, expedition);
-    f.mode.click(); f.tick();
-    assert.equal(f.workspace.dataset.terrain, 'native');
-    assert.equal(f.doc.getElementById('map')!.isConnected, true);
-    f.mode.click(); f.tick();
-    assert.equal(f.workspace.dataset.terrain, 'active');
-    assert.equal(f.core.World.state, expedition, 'view switching never creates another expedition');
+    assert.equal(f.doc.querySelector('.terrain-mode'), null);
+    assert.equal(f.core.World.state, expedition, 'event closure resumes the same expedition');
     assert.deepEqual(f.errors, []);
   } finally { await f.close(); }
 });
@@ -154,7 +149,7 @@ test('safe return commits discovery, while death discards it and retires the ter
       f.tick();
       assert.equal(f.core.World.state, null);
       assert.equal(f.workspace.dataset.terrain, 'native');
-      assert.equal(f.mode.hidden, true);
+      assert.equal(f.doc.querySelector('.terrain-mode'), null);
       assert.equal(f.frames.length, drawn, 'retired expedition cannot paint a stale map');
       assert.equal(f.core.State.game!.world!.mask![0][0] === true, action === 'home');
       f.canvas.click();
@@ -180,9 +175,105 @@ test('motion preferences freeze time and cleanup removes the loop and all input 
     assert.equal(f.destroyed, 1);
     assert.equal(f.pending.size, 0);
     assert.equal(f.view.childElementCount, 0);
-    assert.equal(f.mode.isConnected, false);
+    assert.equal(f.doc.querySelector('.terrain-mode'), null);
     assert.equal(f.workspace.dataset.terrain, undefined);
     canvas.click(); button.click(); f.tick();
     assert.deepEqual(f.core.World.curPos, [30, 30]);
   } finally { f.core.dispose(); await f.window.happyDOM.close(); }
+});
+
+
+test('compact map inspector keeps gameplay information and omits cosmetic analysis without spending supplies', async () => {
+  const f = fixture();
+  try {
+    f.tick();
+    assert.equal(f.frames.at(-1)!.zoom, 2);
+    assert.equal(f.doc.querySelector('.terrain-mode'), null);
+    assert.equal(f.doc.querySelector('#terrain-mode-slot button'), null);
+    assert.equal(f.doc.querySelector('.terrain-title'), null);
+    assert.equal(f.view.firstElementChild?.className, 'terrain-body');
+    assert.equal(f.doc.querySelector('.terrain-footer'), null);
+    for (const selector of ['.terrain-health', '.terrain-pack', '.terrain-capacity', '.terrain-controls', '.terrain-help']) {
+      assert.ok(f.doc.querySelector('.terrain-inspector')!.contains(f.doc.querySelector(selector)));
+    }
+    const position = [...f.core.World.curPos], water = f.core.World.water;
+    const full = Array.from(f.doc.querySelectorAll('button')).find(button => button.textContent === '1×')!;
+    full.click(); f.tick();
+    assert.equal(f.frames.at(-1)!.zoom, 1);
+    const frame = f.frames.at(-1)!.frame;
+    assert.match(f.doc.querySelector('.terrain-coverage')!.textContent!, new RegExp(`${frame.visible} / ${frame.total}`));
+    assert.match(f.doc.querySelector('.terrain-coordinates')!.textContent!, /X 30 \/ Y 30/);
+    for (const selector of ['.terrain-stats', '.terrain-distribution', '.terrain-profile', '.terrain-sample']) {
+      assert.equal(f.doc.querySelector(selector), null, selector + ' is display-only and removed');
+    }
+    assert.equal(f.doc.querySelectorAll('.terrain-legend > span').length, 12);
+    assert.match(f.doc.querySelector('.terrain-caveat')!.textContent!, /平安返营/);
+    const inspectorContent = f.doc.querySelector('.terrain-inspector')!.innerHTML;
+    f.setHit([0, 0]); f.canvas.dispatchEvent(new f.window.MouseEvent('pointermove', { bubbles: true })); f.tick();
+    assert.equal(f.doc.querySelector('.terrain-readout'), null);
+    assert.match(f.doc.querySelector('.terrain-hover-name')!.textContent!, /未探索/);
+    assert.equal(f.doc.querySelector('.terrain-inspector')!.innerHTML, inspectorContent, 'map hover does not change sidebar content or layout');
+    assert.deepEqual(f.core.World.curPos, position);
+    assert.equal(f.core.World.water, water, 'view changes never move the player or consume supplies');
+  } finally { await f.close(); }
+});
+
+
+test('map zoom is saved without movement and restores after loading the save', async () => {
+  const f = fixture(); let reloaded: ReturnType<typeof fixture> | undefined;
+  try {
+    const position = [...f.core.World.curPos], water = f.core.World.water;
+    const button = Array.from(f.doc.querySelectorAll('button')).find(button => button.textContent === '4×')!;
+    button.click(); f.tick();
+    const saved = JSON.parse(f.window.localStorage.getItem('district17-survival-state-v1')!) as NativeState;
+    assert.equal(saved.config?.terrainZoom, 4);
+    assert.deepEqual(f.core.World.curPos, position); assert.equal(f.core.World.water, water);
+    reloaded = fixture(saved); reloaded.tick();
+    assert.equal(reloaded.frames.at(-1)!.zoom, 4);
+    assert.equal(Array.from(reloaded.doc.querySelectorAll('button')).find(button => button.textContent === '4×')!.getAttribute('aria-pressed'), 'true');
+  } finally { await reloaded?.close(); await f.close(); }
+});
+
+
+test('map hover names identify us, respect fog and dismiss without moving', async () => {
+  const f = fixture();
+  try {
+    const tooltip = f.doc.querySelector<HTMLElement>('.terrain-hover-name')!;
+    const position = [...f.core.World.curPos], water = f.core.World.water;
+    assert.equal(tooltip.hidden, true);
+    assert.match(f.doc.querySelector('.terrain-legend')!.textContent!, /@我们/);
+    f.setHit([30, 30]);
+    f.canvas.dispatchEvent(new f.window.MouseEvent('pointermove', { clientX: 200, clientY: 150 }));
+    assert.equal(tooltip.hidden, false);
+    assert.match(tooltip.textContent!, /我们.*营地.*X 30 \/ Y 30/);
+    f.setHit([0, 0]);
+    f.canvas.dispatchEvent(new f.window.MouseEvent('pointermove'));
+    assert.equal(tooltip.textContent, '未探索 · X 0 / Y 0');
+    f.canvas.dispatchEvent(new f.window.MouseEvent('pointerleave'));
+    assert.equal(tooltip.hidden, true);
+    f.setHit([30, 30]);
+    f.canvas.dispatchEvent(new f.window.MouseEvent('pointermove'));
+    f.core.Engine.keyLock = true; f.tick();
+    assert.equal(tooltip.hidden, true);
+    assert.deepEqual(f.core.World.curPos, position);
+    assert.equal(f.core.World.water, water);
+  } finally { await f.close(); }
+});
+
+
+test('player location stays on the map and follows movement independently of hover', async () => {
+  const f = fixture();
+  try {
+    const location = f.doc.querySelector('.terrain-player-location')!;
+    assert.ok(f.doc.querySelector('.terrain-map')!.contains(location));
+    assert.match(location.textContent!, /我们.*营地.*X 30 \/ Y 30/);
+    f.button('向东一步').click(); f.tick();
+    assert.match(location.textContent!, /X 31 \/ Y 30/);
+    const name = f.frames.at(-1)!.frame.cells[31][30]!.label;
+    assert.equal(location.querySelector('.terrain-player-place')!.textContent, name);
+    f.setHit([0, 0]); f.canvas.dispatchEvent(new f.window.MouseEvent('pointermove')); f.tick();
+    assert.match(location.textContent!, /X 31 \/ Y 30/);
+    f.canvas.dispatchEvent(new f.window.MouseEvent('pointerleave'));
+    assert.match(location.textContent!, /X 31 \/ Y 30/);
+  } finally { await f.close(); }
 });

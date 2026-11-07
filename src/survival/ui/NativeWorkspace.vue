@@ -49,7 +49,7 @@ onBeforeUnmount(() => panel.value?.ownerDocument.removeEventListener('keydown', 
   <section id="native-workspace-body" ref="panel" class="native-workspace-body" :data-open="bridge.state.workspaceOpen" :data-task="bridge.state.workspaceModule" :data-required="bridge.state.workspaceRequired" :data-event-active="bridge.state.eventActive" tabindex="-1" aria-labelledby="workspace-title" :aria-hidden="!bridge.state.workspaceOpen || bridge.state.eventActive" :inert="!bridge.state.workspaceOpen || bridge.state.eventActive">
     <div class="workspace-heading">
       <div class="workspace-note"><h2 id="workspace-title">{{ bridge.state.workspaceTitle }}</h2><span id="workspace-state" class="workspace-state">{{ bridge.state.workspaceRequired ? '当前行动进行中' : taskCopy.label }}</span></div>
-      <div id="terrain-mode-slot" v-once></div><div id="flight-mode-slot" v-once></div>
+      <div id="flight-mode-slot" v-once></div>
       <div class="workspace-actions">
         <button id="workspace-close" :disabled="bridge.state.workspaceRequired" :aria-label="bridge.state.workspaceRequired ? '行动进行中' : '关闭当前面板'" @click="requestClose">{{ bridge.state.workspaceRequired ? '行动中' : '关闭' }} ×</button>
       </div>
@@ -60,7 +60,8 @@ onBeforeUnmount(() => panel.value?.ownerDocument.removeEventListener('keydown', 
     <div ref="scroll" class="workspace-scroll overflow-x-auto">
       <p v-if="taskCopy.description" class="workspace-context">{{ taskCopy.description }}</p>
       <p v-if="!bridge.state.workspaceRequired && bridge.state.buildDisabled && bridge.state.workspaceTitle === '建设与制作'" class="workspace-empty">还没有可建设的项目。先用右侧行动栏点火、搜集；解锁后，设施与制作会出现在这里。</p>
-      <section class="legacy-card" aria-label="生存行动与城市地图">
+      <section class="legacy-card" :aria-label="bridge.state.workspaceModule === 'outside' ? '岗位分配' : '生存行动与城市地图'">
+        <h3 v-if="bridge.state.workspaceModule === 'outside'" class="workers-heading">岗位分配</h3>
         <div class="control-index" aria-hidden="true"><span>02 / SURVIVAL CONTROL</span><span>LOCAL TERMINAL</span></div>
         <!-- The native 700px slider, generated panels and map remain one DOM island. -->
         <div id="wrapper" v-once><div id="saveNotify" role="status">已保存</div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>
