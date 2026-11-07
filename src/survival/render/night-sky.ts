@@ -1,18 +1,11 @@
 import Phaser from 'phaser';
 import { GLYPHS } from '../domain/phosphor-glyphs';
 import { nightSkyFrame } from '../domain/night-sky';
+import { distantTrailFrame, type DistantTrail } from '../domain/distant-trails';
 import { scanLight,SCAN_SEGMENTS } from '../domain/scan-light';
 
-// Conservative silhouette of the panorama, in the wide camera's screen space.
-// Stars stay in open sky; an aircraft fades behind the ruined right-hand roof.
-const skyline = [[0,405],[190,382],[280,380],[338,305],[390,190],[429,313],[530,345],[635,337],[700,270],[750,195],[855,183],[938,123],[1007,58],[1026,8],[1067,73],[1146,11],[1196,13],[1228,143],[1330,229],[1410,270],[1506,341]] as const;
-export function skyCeiling(x: number): number {
-  for (let i=1;i<skyline.length;i++) {
-    const a=skyline[i-1]!,b=skyline[i]!;
-    if (x<=b[0]) return a[1]+(b[1]-a[1])*Math.max(0,(x-a[0])/(b[0]-a[0]));
-  }
-  return skyline[skyline.length-1]![1];
-}
+import { skyCeiling } from '../domain/skyline';
+export { skyCeiling } from '../domain/skyline';
 const glyphs=new Map(GLYPHS);
 type Star = ReturnType<typeof nightSkyFrame>['stars'][number];
 
@@ -22,6 +15,9 @@ export class NightSky {
   readonly stars: Phaser.GameObjects.Graphics;
   readonly beams: Phaser.GameObjects.Graphics;
   readonly aircraft: Phaser.GameObjects.Graphics;
+  readonly trails: Phaser.GameObjects.Graphics;
+  private readonly trailGlow: Phaser.GameObjects.Image;
+  private lastMotion=true;
   private readonly starGlows=new Map<number,Phaser.GameObjects.Image>();
   private readonly droneGlows: Phaser.GameObjects.Image[]=[];
   private readonly groundGlows: Phaser.GameObjects.Image[]=[];
@@ -34,6 +30,7 @@ export class NightSky {
     this.beams=scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
     this.stars=scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
     this.aircraft=scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+    this.trails=scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
     this.root.add(this.beams);
     const glow=(color:number) => {
       const light=scene.add.image(0,0,'district-soft-light').setTint(color).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
@@ -41,7 +38,8 @@ export class NightSky {
     };
     for(const star of nightSkyFrame(0,seed).stars) if(this.inSky(star)&&star.size>1.1) this.starGlows.set(star.id,glow(star.color));
     for(let i=0;i<3;i++) { this.droneGlows.push(glow(0xff91cf));this.groundGlows.push(glow(0xffedf8)); }
-    this.root.add([this.stars,this.aircraft]);
+    this.trailGlow=glow(0xb7cbd1);
+    this.root.add([this.stars,this.trails,this.aircraft]);
   }
   private inSky(star:Star):boolean { return star.y+24<skyCeiling(star.x); }
   private glyph(char:string,x:number,y:number,color:number,alpha:number,size=1,angle=0):void {
@@ -52,15 +50,44 @@ export class NightSky {
       this.aircraft.fillRect(Math.round(x+dx*c-dy*s),Math.round(y+dx*s+dy*c),Math.max(.7,size),Math.max(.7,size));
     }
   }
-  update(seconds:number,active:boolean):void {
+  private distantTrail(trail:DistantTrail|null):void {
+    const g=this.trails;
+    this.trailGlow.setVisible(false);
+    if(!trail)return;
+    const open=(x:number,y:number)=>y>=6&&y<skyCeiling(x)-12;
+    if(trail.alpha>0&&open(trail.x,trail.y)){
+      // A thin, fading return rather than a bright laser or a large particle fan.
+      for(let i=0;i<7;i++){
+        const a=i/7,b=(i+1)/7;
+        const ax=trail.tailX+(trail.x-trail.tailX)*a,ay=trail.tailY+(trail.y-trail.tailY)*a;
+        const bx=trail.tailX+(trail.x-trail.tailX)*b,by=trail.tailY+(trail.y-trail.tailY)*b;
+        if(open(ax,ay)&&open(bx,by))g.lineStyle(trail.width,trail.color,trail.alpha*(.15+.85*b)*.85).lineBetween(ax,ay,bx,by);
+      }
+      g.fillStyle(trail.color,trail.alpha).fillRect(Math.round(trail.x),Math.round(trail.y),1+trail.depth*1.5,.8+trail.depth*.7);
+      this.trailGlow.setPosition(trail.x,trail.y).setTint(trail.color).setDisplaySize(10+trail.depth*13,8+trail.depth*9).setAlpha(trail.alpha*.16).setVisible(true);
+    }
+    const burst=trail.burst;
+    if(burst&&open(burst.x,burst.y)){
+      // An occasional distant breakup: no shockwave, ground light, sound or screen flash.
+      const size=.9+trail.depth+Math.sin(burst.progress*Math.PI)*1.5;
+      g.fillStyle(0xd8c6ad,burst.alpha).fillRect(burst.x-size/2,burst.y-size/2,size,size);
+      this.trailGlow.setPosition(burst.x,burst.y).setTint(0xc6b29b).setDisplaySize(15+burst.progress*9,13+burst.progress*7).setAlpha(burst.alpha*.26).setVisible(true);
+      for(const fragment of burst.fragments){
+        if(open(fragment.x,fragment.y)&&open(fragment.tailX,fragment.tailY))g.lineStyle(.8,trail.color,fragment.alpha*.75).lineBetween(fragment.tailX,fragment.tailY,fragment.x,fragment.y);
+      }
+    }
+  }
+  update(seconds:number,active:boolean,motion=true):void {
     this.root.setVisible(active);
     if(!active)return;
     seconds=Number.isFinite(seconds)?Math.max(0,seconds):0;
     const tick=Math.floor(seconds*24);
-    if(tick===this.lastTick)return;
-    this.lastTick=tick;
+    if(tick===this.lastTick&&motion===this.lastMotion)return;
+    this.lastTick=tick;this.lastMotion=motion;
     const frame=nightSkyFrame(seconds,this.seed);
-    this.stars.clear();this.beams.clear();this.aircraft.clear();
+    this.stars.clear();this.beams.clear();this.aircraft.clear();this.trails.clear();
+    this.trails.setVisible(motion);
+    this.distantTrail(motion?distantTrailFrame(seconds,this.seed):null);
     for(const star of frame.stars){
       if(!this.inSky(star))continue;
       const size=Math.max(1,star.size),glow=this.starGlows.get(star.id);
