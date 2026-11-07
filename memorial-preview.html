@@ -1,0 +1,14 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>墓碑 · 主场景预览</title>
+<style>body{margin:0;background:#01040c;color:#ade7ef;font:14px monospace}nav{height:56px;display:flex;align-items:center;gap:20px;padding:0 24px}button{background:#09151e;color:#ade7ef;border:1px solid #365966;padding:8px 15px;cursor:pointer}#port-scene{width:100vw;height:calc(100vh - 56px)}small{opacity:.65}</style>
+<nav><span>墓碑 · 主场景实际渲染</span><button id="low">微火</button><button id="high">旺火</button><small>演示 12 块 · 不读取或修改存档</small></nav><div id="port-scene"></div>
+<p id="resident-hover" class="scene-hover-tooltip" role="tooltip" aria-label="场景观察" hidden></p>
+<script type="module">
+import "/src/survival/styles/scene-hover.css";
+import {installSceneHover} from "/src/survival/scene-hover.ts";
+installSceneHover(document.getElementById("port-scene"),document.getElementById("resident-hover"));
+import {createCamp} from '/src/survival/render/camp-scene.ts';
+const state={fire:4,builder:4,population:0,deaths:12,memorialSeed:42,roster:[],module:'room',options:{ascii:true,motion:true,background:.05}};
+window.memorialPreview=createCamp({snapshot:()=>state,onError:console.error});
+document.getElementById('low').onclick=()=>state.fire=1;
+document.getElementById('high').onclick=()=>state.fire=4;
+</script></html>
