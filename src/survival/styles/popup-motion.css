@@ -28,6 +28,8 @@
 #port-scene::after { box-shadow: none; }
 
 #survival-terminal #native-event-dialog { width: min(480px, calc(100vw - 28px)); }
+/* Event artwork and choices close together without a second exit transition. */
+#survival-terminal #native-event-dialog:not([open]) { transition: none; }
 #native-event-dialog .eventPanel { display: flow-root; padding: 15px 17px !important; }
 #native-event-dialog .eventTitle { margin-bottom: 9px; padding-bottom: 7px; font-size: 17px; }
 #native-event-dialog #description:not(:has(.fighter)) { min-height: 0; }

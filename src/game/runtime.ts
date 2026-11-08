@@ -46,7 +46,7 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
     const jquery = await loadNativeVendors(cancellation.signal);
     if (lifecycle.isDisposed()) return;
     const eventHost = document.getElementById('native-event-host') ?? undefined;
-    const core = initializeNativeCore({ jquery, window, document, eventHost });
+    const core = initializeNativeCore({ jquery, window, document, eventHost, onEventEnd: controller.synchronize });
     native = core;
     lifecycle.registerCleanup(core.dispose);
     lifecycle.registerCleanup(installNativePolicy(core, document, () => controller.openDialog('restart')));

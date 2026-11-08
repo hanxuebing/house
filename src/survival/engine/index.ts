@@ -11,7 +11,7 @@ import { createTranslator } from './translation.js';
 import {readStatePath,writeStatePath,removeStatePath} from './state-path.js';
 export type * from './types.js';
 
-export interface InitializeNativeOptions { jquery: JQueryStatic; window?: Window; document?: Document; eventHost?: HTMLElement; }
+export interface InitializeNativeOptions { jquery: JQueryStatic; window?: Window; document?: Document; eventHost?: HTMLElement; onEventEnd?: () => void; }
 interface DispatchTopic { publish(value: unknown): void; subscribe(callback: (value: unknown) => void): void; unsubscribe(callback: (value: unknown) => void): void; }
 interface SurvivalJQuery extends JQueryStatic { Dispatch(id: string): DispatchTopic; }
 interface NativeButtonConstructor { new(options?:ButtonOptions):JQuery; (options?:ButtonOptions):JQuery; }
@@ -3334,21 +3334,23 @@ var Events = {
         Events._eventTimeout = Engine.setTimeout(Events.triggerEvent, nextEvent * 60 * 1000);
     },
     endEvent: function () {
+        const event = Events.activeEvent();
+        if (!event) return;
         AudioEngine.stopEventMusic();
-        Events.eventPanel().animate({ opacity: 0 }, Events._PANEL_FADE, 'linear', function () {
-            Events.eventPanel().remove();
-            Events.activeEvent().eventPanel = null;
-            Events.eventStack.shift();
-            Engine.log(Events.eventStack.length + ' events remaining');
-            Engine.keyLock = false;
-            Engine.tabNavigation = true;
-            Button.saveCooldown = true;
-            if (Events.BLINK_INTERVAL) {
-                Events.stopTitleBlink();
-            }
-            // Force refocus on the body. I hate you, IE.
-            $('body').focus();
-        });
+        // Cancel a pending entrance too, so closing never queues behind it.
+        event.eventPanel.stop(true, false).remove();
+        event.eventPanel = null;
+        Events.eventStack.shift();
+        Engine.log(Events.eventStack.length + ' events remaining');
+        Engine.keyLock = false;
+        Engine.tabNavigation = true;
+        Button.saveCooldown = true;
+        if (Events.BLINK_INTERVAL) {
+            Events.stopTitleBlink();
+        }
+        // Force refocus on the body. I hate you, IE.
+        $('body').focus();
+        options.onEventEnd?.();
     },
     handleStateUpdates: function (e?) {
         if ((e.category == 'stores' || e.category == 'income') && Events.activeEvent() != null) {

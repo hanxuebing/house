@@ -13,13 +13,13 @@ const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../.
 const original = path.join(project, 'public/survival');
 const read = relative => fs.readFileSync(path.join(original, relative), 'utf8');
 
-function host() {
+function host(options = {}) {
   const window = new Window({ url: 'http://127.0.0.1:4177/survival/' });
   window.document.write('<!doctype html><html><body><div id="wrapper"><div id="saveNotify"></div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div></body></html>');
   // Only unchanged third-party vendor libraries execute as JavaScript.
   window.eval(read('lib/jquery.min.js'));
   window.eval(read('lib/jquery.color-2.1.2.min.js'));
-  const runtime = initializeNativeCore({ jquery: window.jQuery, window, document: window.document });
+  const runtime = initializeNativeCore({ jquery: window.jQuery, window, document: window.document, ...options });
   // Match the shipped city adapter: audio files are not bundled, marketing is disabled.
   for (const name of Object.keys(runtime.AudioEngine)) if (typeof runtime.AudioEngine[name] === 'function') runtime.AudioEngine[name] = () => {};
   runtime.AudioEngine.isAudioContextRunning = () => true;
@@ -30,6 +30,38 @@ function host() {
     async close() { runtime.dispose(); await window.happyDOM.close(); },
   };
 }
+
+test('closing an event cancels its entrance and synchronizes the UI without waiting for a fade', async () => {
+  let notifications = 0;
+  const game = host({ onEventEnd() {
+    notifications++;
+    assert.equal(game.runtime.Events.activeEvent(), null, 'notify after the event is removed');
+    assert.equal(game.window.document.querySelector('.eventPanel'), null);
+    assert.equal(game.runtime.Engine.keyLock, false);
+  } });
+  try {
+    const { runtime: rt, $ } = game;
+    rt.Engine.init();
+    const event = { title: '关闭测试', scenes: { start: { text: ['事件内容'], buttons: {} } } };
+    for (let i = 0; i < 2; i++) {
+      rt.Events.startEvent(event);
+      const panel = rt.Events.eventPanel();
+      const state = structuredClone(rt.State);
+      assert.equal(panel[0].isConnected, true);
+      rt.Events.endEvent();
+      assert.equal(notifications, i + 1, 'UI updates in the same call, before the polling interval');
+      assert.equal(panel[0].isConnected, false);
+      assert.equal(panel.is(':animated'), false, 'no entrance or exit animation remains queued');
+      assert.equal($.queue(panel[0], 'fx').length, 0);
+      assert.equal(event.eventPanel, null);
+      assert.equal(rt.Engine.tabNavigation, true);
+      assert.equal(rt.Button.saveCooldown, true);
+      assert.deepEqual(rt.State, state, 'closing retains resources and save data');
+    }
+    rt.Events.endEvent();
+    assert.equal(notifications, 2, 'repeated closing does not repeat cleanup');
+  } finally { await game.close(); }
+});
 
 test('new compiled TS factory has no ready side effect; explicit init and real fire action work', async () => {
   const game = host();
