@@ -158,6 +158,41 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     };
     const click = (id: string) => get<HTMLElement>(id).click();
 
+    await t.test('event artwork changes and stops motion without replacing native controls', async () => {
+      const host = get<HTMLElement>('native-event-host');
+      const choice = window.document.createElement('button');
+      choice.textContent = '继续事件';
+      let choices = 0;
+      choice.addEventListener('click', () => { choices++; });
+      host.append(choice);
+      state.eventIllustration = 'fire'; state.eventActive = true; await settle();
+      const art = window.document.querySelector<HTMLElement>('.event-illustration')!;
+      assert.equal(art.dataset.kind, 'fire');
+      assert.equal(art.dataset.motion, 'true');
+      assert.equal(art.getAttribute('aria-hidden'), 'true');
+      assert.equal(host.contains(art), false, 'artwork stays outside the engine save observer');
+      assert.ok(art.querySelector('.flame'));
+      assert.match(art.querySelector('img')!.getAttribute('src')!, /event-scenes-v2\/fire\.jpg$/);
+      state.eventIllustration = 'supplies'; state.display.motion = false; await settle();
+      assert.equal(art.dataset.kind, 'supplies');
+      assert.equal(art.dataset.motion, 'false');
+      assert.equal(art.querySelector('.flame'), null);
+      assert.match(art.querySelector('img')!.getAttribute('src')!, /event-scenes-v2\/supplies\.jpg$/);
+      assert.equal(host.firstChild, choice, 'native choices retain their DOM identity and handlers');
+      choice.click(); assert.equal(choices, 1);
+      art.querySelector('img')!.dispatchEvent(new window.Event('error')); await settle();
+      assert.equal(art.style.display, 'none', 'unavailable artwork never blocks native event choices');
+      assert.equal(host.firstChild, choice);
+      state.eventIllustration = 'swamp'; await settle();
+      assert.notEqual(art.style.display, 'none', 'the next scene retries its own artwork');
+      assert.equal(art.querySelectorAll('.scene-ripple').length, 3);
+      state.display.motion = true; state.display.reduced = true; await settle();
+      assert.equal(art.dataset.motion, 'false');
+      state.eventActive = false; state.eventIllustration = null; state.display.reduced = false; await settle();
+      assert.equal(window.document.querySelector('.event-illustration'), null, 'closed events leave no running artwork');
+      choice.remove();
+    });
+
     await t.test('gameplay entry points survive the requested removal of display settings and the generic workspace launcher', async () => {
       const original = new Window();
       try {

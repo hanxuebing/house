@@ -2,6 +2,7 @@
 import { STORY_CHAPTERS, type StoryChapter } from '../domain/story';
 import type { NativeModuleName } from '../domain/types';
 import type { ProductionResource } from '../production';
+import type { EventIllustrationKind } from './event-illustration';
 export type WorkspaceTask = Exclude<NativeModuleName, 'world' | 'space'>;
 export type TerminalDialog = 'display' | 'key' | 'resident' | 'intel' | 'restart' | 'sound';
 export type QuickActionId = 'fire' | 'gather' | 'traps' | 'pack';
@@ -67,6 +68,7 @@ export interface SurvivalUiState {
   saveFailed: boolean;
   workspaceOpen: boolean;
   eventActive: boolean;
+  eventIllustration: EventIllustrationKind | null;
   workspaceRequired: boolean;
   workspaceTitle: string;
   workspaceModule: NativeModuleName;
@@ -138,7 +140,7 @@ export function createInitialUiState(): SurvivalUiState {
     },
     buildDisabled: true, workersDisabled: true,
     saveAvailable: false, saveMessage: '', saveFailed: false,
-    workspaceOpen: false, eventActive: false, workspaceRequired: false, workspaceTitle: '建设与制作', workspaceStatus: '点击展开',
+    workspaceOpen: false, eventActive: false, eventIllustration: null, workspaceRequired: false, workspaceTitle: '建设与制作', workspaceStatus: '点击展开',
     workspaceModule: 'room', workspaceTasks: [
       { id: 'room', label: '建设与制作', available: false },
       { id: 'outside', label: '居民与分工', available: false },

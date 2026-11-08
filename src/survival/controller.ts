@@ -11,6 +11,7 @@ import { isRecord } from './domain/types';
 import type { Resident, InteractionAction, NativeModuleName, SceneSnapshot } from './domain/types';
 import { actionView, controlNode, dispatchNative, hasLocation, nativeAway, nativeRequired, usesStarterFuel } from './native-controls';
 import { STORY_OPENING_LOG, storyChapter } from './domain/story';
+import { eventIllustration } from './ui/event-illustration';
 import { openingGuidance } from './opening-guidance';
 
 const TEMPERATURE_LABELS = ['freezing', 'cold', 'mild', 'warm', 'hot'] as const;
@@ -142,7 +143,9 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     const required = nativeRequired(core), module = core.Engine.activeModule;
     state.musicCue = state.departurePhase === 'finishing' ? 'silent'
       : module === core.Space ? 'departure' : core.Engine.GAME_OVER ? 'silent' : 'gameplay';
-    state.eventActive = !!core.Events.activeEvent();
+    const activeEvent = core.Events.activeEvent();
+    state.eventActive = !!activeEvent;
+    state.eventIllustration = eventIllustration(activeEvent || null, activeEvent?.scenes?.[core.Events.activeScene || ''], core.translate);
     state.saveAvailable = !core.Engine.GAME_OVER && !(core.Engine.activeModule === core.Space && core.Space.done);
     state.workspaceRequired = required;
     if (core.Engine.GAME_OVER) state.workspaceOpen = false;
