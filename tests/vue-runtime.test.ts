@@ -15,6 +15,28 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
 type VueApi = typeof import('vue');
 
+test('broadcast atlas keeps the original still frame and fits every sprite cell', () => {
+  const window = new Window();
+  try {
+    const styles = parse(read('src/survival/ui/EmergencyBroadcast.vue')).descriptor.styles.map(style => style.content).join('\n');
+    const style = window.document.createElement('style');
+    style.textContent = styles;
+    window.document.head.append(style);
+    window.document.body.innerHTML = '<section class="emergency-broadcast" data-motion="false"><div class="broadcast-presenter"></div></section>';
+    const presenter = window.document.querySelector<HTMLElement>('.broadcast-presenter')!;
+    const still = window.getComputedStyle(presenter);
+    const [columns, rows] = still.backgroundSize.split(' ').map(value => Number.parseFloat(value) / 100);
+    assert.ok(columns! > 1 && rows! > 1, 'the atlas contains mouth frames and multiple delivery states');
+    const assetUrl = still.backgroundImage.match(/url\(["']?([^"')]+)["']?\)/)![1]!;
+    const atlas = fs.readFileSync(path.join(root, 'public', assetUrl.slice(1)));
+    assert.equal(atlas.subarray(1, 4).toString(), 'PNG');
+    assert.equal(atlas.readUInt32BE(16), columns! * Number.parseFloat(still.width));
+    assert.equal(atlas.readUInt32BE(20), rows! * Number.parseFloat(still.height));
+    assert.equal(still.animation, 'none', 'disabling motion stops both mouth and delivery animations');
+    assert.equal(still.backgroundPosition, '0px 0px', 'the first frame of the original row remains visible');
+  } finally { window.close(); }
+});
+
 /** Compile actual SFC script+template and recursively load their real component imports. */
 function componentLoader(Vue: VueApi) {
   const cache = new Map<string, Record<string, unknown>>();
@@ -216,6 +238,152 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       await settle();
     });
 
+    await t.test('header follows camp, city exploration and escape from home while preparation and returns keep the camp identity', async () => {
+      const original = state.workspaceModule;
+      const title = window.document.querySelector<HTMLHeadingElement>('.port-title')!;
+      const plate = window.document.querySelector<HTMLElement>('.terminal-heading')!;
+      const cases = [
+        ['room', '14号线高+园站', 'camp'], ['outside', '14号线高+园站', 'camp'],
+        ['path', '14号线高+园站', 'camp'], ['world', '城市探索', 'city'],
+        ['path', '14号线高+园站', 'camp'], ['world', '城市探索', 'city'],
+        ['room', '14号线高+园站', 'camp'], ['fabricator', '14号线高+园站', 'camp'],
+        ['ship', '14号线高+园站', 'camp'], ['space', '逃离家园', 'space'],
+        ['ship', '14号线高+园站', 'camp'], ['space', '逃离家园', 'space'],
+      ] as const;
+      try {
+        for (const [module, expectedTitle, scene] of cases) {
+          state.workspaceModule = module; await settle();
+          assert.equal(title.getAttribute('aria-label'), expectedTitle);
+          assert.equal(title.title, expectedTitle);
+          assert.equal(plate.dataset.scene, scene);
+          assert.equal(!!plate.querySelector('.station-launch-effect'), scene === 'space', 'rocket exhaust appears only during flight');
+          if (scene === 'camp') assert.equal(plate.querySelector('.station-name')!.textContent, '高+园站');
+          else assert.equal(plate.querySelector('.station-name')!.textContent, expectedTitle);
+          assert.equal(window.document.querySelector('.port-title'), title, 'scene changes update the existing title');
+        }
+      } finally {
+        state.workspaceModule = original; await settle();
+      }
+    });
+
+    await t.test('flight exhaust and camp noise follow motion preferences and keep the full accessible title', async () => {
+      const original = { module: state.workspaceModule, display: { ...state.display } };
+      try {
+        state.workspaceModule = 'space'; state.display.motion = true; state.display.reduced = false; await settle();
+        const exhaust = window.document.querySelector<HTMLElement>('.station-launch-effect')!;
+        assert.ok(exhaust);
+        assert.equal(exhaust.getAttribute('aria-hidden'), 'true');
+        assert.equal(exhaust.dataset.motion, 'true');
+        assert.equal(window.document.querySelector('.port-title')!.getAttribute('aria-label'), '逃离家园');
+        state.display.reduced = true; await settle(); assert.equal(exhaust.dataset.motion, 'false');
+        state.display.reduced = false; state.display.motion = false; await settle(); assert.equal(exhaust.dataset.motion, 'false');
+        state.display.motion = true; await settle(); assert.equal(exhaust.dataset.motion, 'true');
+        state.workspaceModule = 'room'; await settle();
+        const camp = window.document.querySelector<HTMLElement>('.terminal-heading')!;
+        assert.equal(camp.dataset.motion, 'true');
+        state.display.reduced = true; await settle(); assert.equal(camp.dataset.motion, 'false');
+        state.display.reduced = false; state.display.motion = false; await settle(); assert.equal(camp.dataset.motion, 'false');
+      } finally {
+        state.workspaceModule = original.module; Object.assign(state.display, original.display); await settle();
+      }
+    });
+
+    await t.test('emergency broadcast keeps action guidance between the story and menu and respects motion preferences', async () => {
+      const broadcast = window.document.querySelector<HTMLElement>('.field-header > section.emergency-broadcast');
+      assert.ok(broadcast);
+      assert.equal(broadcast.getAttribute('aria-label'), '应急广播');
+      assert.ok(broadcast.previousElementSibling?.matches('.field-context'));
+      assert.equal(broadcast.nextElementSibling, get<HTMLElement>('terminal-system'));
+      assert.equal(window.document.querySelectorAll('#port-status').length, 1);
+      const status = get<HTMLElement>('port-status');
+      assert.ok(broadcast.contains(status));
+      assert.equal(status.tagName, 'P');
+      assert.equal(status.getAttribute('role'), 'status');
+      assert.equal(status.getAttribute('aria-live'), 'polite');
+      assert.equal(status.title, state.status);
+      assert.equal(status.textContent, state.status);
+      const presenter = broadcast.querySelector('.broadcast-presenter');
+      assert.ok(presenter?.closest('[aria-hidden="true"]'), 'decorative presenter is hidden from assistive technology');
+      assert.equal(window.document.querySelector('#field-console .console-context'), null);
+      const original = { ...state.display };
+      try {
+        state.display.motion = true; state.display.reduced = false; await settle();
+        assert.equal(broadcast.dataset.motion, 'true');
+        state.display.reduced = true; await settle();
+        assert.equal(broadcast.dataset.motion, 'false');
+        state.display.reduced = false; state.display.motion = false; await settle();
+        assert.equal(broadcast.dataset.motion, 'false');
+        state.display.motion = true; await settle();
+        assert.equal(broadcast.dataset.motion, 'true');
+      } finally {
+        Object.assign(state.display, original); await settle();
+      }
+    });
+
+    await t.test('broadcast playback keeps one timer, stops while hidden or motion-off and cleans up on unmount', async () => {
+      const previousMotion = state.display.motion;
+      state.display.motion = false; await settle();
+      const originalSetTimeout = window.setTimeout;
+      const originalClearTimeout = window.clearTimeout;
+      const originalVisibility = Object.getOwnPropertyDescriptor(window.document, 'visibilityState');
+      const pending = new Map<number, () => void>();
+      let timerId = 0;
+      window.setTimeout = ((handler: () => void) => { pending.set(++timerId, handler); return timerId; }) as typeof window.setTimeout;
+      window.clearTimeout = ((id: number) => { pending.delete(id); }) as typeof window.clearTimeout;
+      const setVisibility = (value: 'visible' | 'hidden') => {
+        Object.defineProperty(window.document, 'visibilityState', { configurable: true, value });
+        window.document.dispatchEvent(new window.Event('visibilitychange'));
+      };
+      const target = window.document.createElement('div');
+      window.document.body.append(target);
+      const motion = Vue.ref(true);
+      const Broadcast = componentLoader(Vue)('src/survival/ui/EmergencyBroadcast.vue');
+      let isolated: ReturnType<typeof Vue.createApp> | undefined;
+      try {
+        setVisibility('visible');
+        isolated = Vue.createApp({ setup: () => () => Vue.h(Broadcast, { status: '播报测试', motion: motion.value }) });
+        isolated.mount(target); await Vue.nextTick();
+        const presenter = target.querySelector<HTMLElement>('.broadcast-presenter')!;
+        const isNeutral = () => presenter.style.backgroundPosition.split(' ').every(value => Number.parseFloat(value) === 0);
+        assert.equal(pending.size, 1);
+        assert.ok(isNeutral(), 'playback starts on the shared neutral frame');
+        const observed = new Set([presenter.style.backgroundPosition]);
+        for (let index = 0; index < 12; index++) {
+          const [id, callback] = pending.entries().next().value!;
+          pending.delete(id); callback(); await Vue.nextTick();
+          observed.add(presenter.style.backgroundPosition);
+          assert.equal(pending.size, 1, 'advancing a frame never adds a second playback timer');
+        }
+        assert.ok(observed.size > 1, 'the timer advances the rendered sprite');
+        motion.value = false; await Vue.nextTick();
+        assert.equal(pending.size, 0);
+        assert.ok(isNeutral(), 'motion-off immediately restores the original still frame');
+        motion.value = true; await Vue.nextTick();
+        assert.equal(pending.size, 1);
+        setVisibility('hidden'); await Vue.nextTick();
+        assert.equal(pending.size, 0);
+        assert.ok(isNeutral());
+        setVisibility('visible'); await Vue.nextTick();
+        assert.equal(pending.size, 1);
+        assert.ok(isNeutral(), 'visible playback restarts from neutral without catching up missed frames');
+        const staleCallback = pending.values().next().value!;
+        isolated.unmount(); isolated = undefined;
+        assert.equal(pending.size, 0);
+        staleCallback();
+        assert.equal(pending.size, 0, 'a stale callback cannot restart playback after unmount');
+        setVisibility('hidden'); setVisibility('visible');
+        assert.equal(pending.size, 0, 'visibility listeners are removed on unmount');
+      } finally {
+        isolated?.unmount();
+        target.remove();
+        window.setTimeout = originalSetTimeout;
+        window.clearTimeout = originalClearTimeout;
+        if (originalVisibility) Object.defineProperty(window.document, 'visibilityState', originalVisibility);
+        else Reflect.deleteProperty(window.document, 'visibilityState');
+        state.display.motion = previousMotion; await settle();
+      }
+    });
+
     await t.test('header stories update by chapter, retain the prologue and isolate reading keys from gameplay', async () => {
       const launcher = window.document.querySelector<HTMLButtonElement>('.chapter-launch')!;
       const reader = get<HTMLDialogElement>('chapter-reader');
@@ -288,7 +456,8 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(hover.parentElement, window.document.body, 'scene observations float outside the console and canvas');
       assert.equal(hover.getAttribute('role'), 'tooltip');
       assert.equal(hover.hidden, true);
-      assert.ok(get<HTMLElement>('port-status').closest('#field-console .console-context'));
+      assert.ok(get<HTMLElement>('port-status').closest('.field-header .emergency-broadcast'));
+      assert.equal(window.document.querySelector('#field-console #port-status'), null);
       assert.equal(window.document.querySelector('.field-readout #port-status'), null);
       assert.equal(window.document.querySelector('.study-viewport #resident-hover'), null);
       hover.textContent = '穿着旧外套的居民';
@@ -341,6 +510,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(get<HTMLElement>('resident-hover'), hover);
       assert.equal(hover.textContent, '穿着旧外套的居民');
       assert.equal(get<HTMLElement>('port-status').textContent, '等待下一次出发');
+      assert.equal(get<HTMLElement>('port-status').title, '等待下一次出发');
       assert.equal(get<HTMLElement>('scene-log-slot'), log);
       assert.equal(get<HTMLElement>('room-thermometer'), thermometer);
       assert.equal(scene.childElementCount, 1);

@@ -33,9 +33,6 @@ const taskIds: Record<WorkspaceTask, string> = { room: 'field-build', outside: '
     <nav class="workspace-tasks" aria-label="营地事务" :data-advanced="visibleTasks.some(task => task.id === 'fabricator' || task.id === 'ship')">
       <button v-for="task in visibleTasks" :id="taskIds[task.id]" :key="task.id" type="button" aria-haspopup="dialog" :aria-controls="`camp-task-${task.id}`" :disabled="!task.available || bridge.state.workspaceRequired || bridge.state.eventActive" :aria-current="bridge.state.workspaceOpen && bridge.state.workspaceModule === task.id ? 'page' : undefined" @click="bridge.selectWorkspaceTask(task.id)"><svg class="task-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="taskIcons[task.id]" /></svg><span class="task-name">{{ task.label }}</span><span v-if="!task.available">未解锁</span></button>
     </nav>
-    <section class="console-context" aria-label="行动提示">
-      <p id="port-status" class="port-status" aria-label="行动提示">{{ bridge.state.status }}</p>
-    </section>
   </aside>
 </template>
 

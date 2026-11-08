@@ -2,7 +2,7 @@
 .game-stage #field-console {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 48px 100px 112px minmax(0, 1fr) 40px;
+  grid-template-rows: 48px 100px 112px minmax(0, 1fr);
   gap: 8px;
   padding: 12px 18px;
   box-sizing: border-box;
@@ -75,18 +75,3 @@
 .game-stage #field-console .workspace-tasks[data-advanced="true"] { grid-template-rows: repeat(4, minmax(0, 1fr)); }
 .game-stage #field-console .workspace-tasks :is(#workspace-task-fabricator, #workspace-task-ship) { grid-column: auto; font-size: 12px; }
 .game-stage #field-console .workspace-tasks :is(#workspace-task-fabricator, #workspace-task-ship):last-child:nth-child(4) { grid-column: 1 / -1; }
-
-/* The remaining status row stays compact; task rows fill the panel's free height. */
-.game-stage #field-console .console-context {
-  display: grid; grid-template-rows: minmax(0, 1fr);
-  box-sizing: border-box; height: 100%; min-height: 0; padding-top: 7px;
-  border-top: 1px solid #315438;
-}
-.game-stage #field-console .console-context #port-status {
-  box-sizing: border-box; min-height: 0; margin: 0; padding: 0 0 0 8px;
-  border: 0; border-left: 2px solid #456044; background: transparent;
-  color: #b8cbaa; font: 11px/15px Consolas, 'Microsoft YaHei', monospace;
-  letter-spacing: 0; white-space: normal; overflow: hidden;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-}
-.game-stage #field-console .console-context #port-status { color: #90a98a; border-left-color: #666247; }

@@ -1,0 +1,28 @@
+{
+  "generator": "built-in image_gen",
+  "prompt": "Use case: stylized-concept. Asset type: production 2D game animation spritesheet for a tiny emergency television news panel in a dark green phosphor-terminal survival game. Create ONE transparent PNG sprite sheet containing exactly EIGHT frames in a perfectly regular FOUR COLUMNS by TWO ROWS grid, each equal square slot, read left-to-right top-to-bottom. Subject: the exact same fictional adult East Asian female newsreader, age about 35, neat chin-length dark bob hair, serious calm expression, pale collared blouse and dark tailored jacket, front-facing head-and-shoulders portrait as if addressing a television camera. Consistent face, eye position, hair, shoulders, outfit, scale, centered placement and bottom baseline in every frame. Only lips, jaw and a subtle eyelid blink change. Frame sequence: lips together; mouth slightly open; mouth wide open speaking A; mouth narrow speaking E; round O; mouth slightly open; lips together with one blink; mouth half open. Crisp low-resolution pixel-art clusters and stippled ASCII-like hatching, restrained 6-color desaturated sage green phosphor palette with cream-green highlights and very dark green shadows. Face remains human, readable and dignified, not made of giant letters. NO warm skin colors, NO neon cyberpunk pink or blue. Each portrait must fill about 85 percent of its square cell, top of head fully inside, shoulders cropped at the cell bottom, no drift between frames. Fixed camera and framing. Transparent empty space around each bust, genuinely transparent background. No backgrounds, no studio scenery, no border, no text, no labels, no logos, no frame numbers, no grid lines, no props. This is an animation asset, not a poster. Keep each frame aligned exactly for a steady talking loop at 8 frames per second.",
+  "source": "anchor-source.png",
+  "runtime": "anchor-talking.png",
+  "layout": {
+    "columns": 8,
+    "rows": 1,
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frameCount": 8
+  },
+  "playback": {
+    "durationMs": 1000,
+    "loop": true
+  },
+  "processing": "Generated as one 4×2 sheet, packed into a strip and normalized with sprite-pipeline using one shared scale and a bottom-center anchor.",
+  "states": [
+    "closed",
+    "slightly-open",
+    "open-a",
+    "narrow-e",
+    "round-o",
+    "slightly-open",
+    "blink",
+    "half-open"
+  ]
+}
