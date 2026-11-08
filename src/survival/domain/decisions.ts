@@ -97,10 +97,14 @@ export function prepareInteraction(state: SurvivalState,residentId: number,actio
 export function localReaction(resident: Resident,action: string,proposal='',seed=1,state: SurvivalState | null=null): Reaction{
  const memory=state?relation(districtState(state),resident.id):{trust:0};if(action==='offer'||action==='followup'||action==='explain')return'assist';return memory.trust>=2||unit(seed+resident.id*127)>.42?'assist':'exchange';
 }
-export function reportText(report: RouteReport): string{
+export function reportDetails(report: RouteReport): { landmark: string; route: string }{
  const dx=report.x-30,dy=report.y-30,heading=(dy<0?'北':dy>0?'南':'')+(dx<0?'西':dx>0?'东':''),distance=Math.abs(dx)+Math.abs(dy);
  const where=report.detail==='precise'?`${dx===0?'':dx<0?'西'+(-dx)+'格':'东'+dx+'格'}${dx&&dy?'、':''}${dy===0?'':dy<0?'北'+(-dy)+'格':'南'+dy+'格'}`:`${heading||'炉火附近'}，约${Math.max(1,Math.floor(distance/5)*5)}至${Math.floor(distance/5)*5+5}步`;
- return`${LANDMARKS[report.tile]} · 相对炉火：${where} · ${report.verified?'已平安返营核验':'未经核实，准备好补给再出发'}`;
+ return{landmark:LANDMARKS[report.tile],route:where};
+}
+export function reportText(report: RouteReport): string{
+ const {landmark,route}=reportDetails(report);
+ return`${landmark} · 相对炉火：${route} · ${report.verified?'已平安返营核验':'未经核实，准备好补给再出发'}`;
 }
 export function memorySummary(state: SurvivalState,residentId: number): string{
  const data=districtState(state),memory=relation(data,residentId),reports=data.reports.filter(r=>r.sourceId===residentId);

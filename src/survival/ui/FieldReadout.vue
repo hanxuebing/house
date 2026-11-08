@@ -4,6 +4,8 @@ import InventoryIcon from './InventoryIcon.vue';
 import QuantityCounter from './QuantityCounter.vue';
 import type { SurvivalUiController } from './types';
 const props = defineProps<{ bridge: SurvivalUiController }>();
+const intelPending = computed(() => props.bridge.state.intel.visible && props.bridge.state.workspaceModule === 'world'
+  && props.bridge.state.intel.reports.some(report => !report.verified));
 const materialPage = ref(0);
 const pinnedSupplies = computed(() => props.bridge.state.supplies.filter(item => ['wood', 'cured meat'].includes(item.key)));
 const otherSupplies = computed(() => props.bridge.state.supplies.filter(item => !['wood', 'cured meat'].includes(item.key)));
@@ -54,11 +56,28 @@ const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.bui
         </section>
       </div>
     </div>
-    <div class="scene-log field-log"><h2>FIELD LOG <span>街区记录</span></h2><div id="scene-log-slot" v-once tabindex="0" aria-label="街区记录，可用方向键翻阅"></div></div>
+    <div class="scene-log field-log">
+      <div class="field-log-heading">
+        <h2>FIELD LOG <span>街区记录</span></h2>
+        <button id="port-intel" type="button" class="intel-launch" :hidden="!bridge.state.intel.visible" :data-pending="intelPending" :data-animated="intelPending && bridge.state.display.motion && !bridge.state.display.reduced" :aria-label="intelPending ? '情报记录，有未核验路线' : undefined" aria-haspopup="dialog" aria-controls="intel-dialog" @click="bridge.openDialog('intel')" @keydown.stop @keyup.stop>情报记录 <span aria-hidden="true">↗</span></button>
+      </div>
+      <div id="scene-log-slot" v-once tabindex="0" aria-label="街区记录，可用方向键翻阅"></div>
+    </div>
   </section>
 </template>
 
 <style scoped>
+.field-log-heading { --intel-accent: #dfc394; --intel-border: #4b6246; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; min-height: 28px; gap: 10px; margin-bottom: 7px; padding-bottom: 5px; border-bottom: 1px solid #416b40; }
+.game-stage .field-log-heading h2 { min-width: 0; margin: 0; padding: 0; border: 0; }
+.intel-launch { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; gap: 8px; min-height: 28px; margin: 0; padding: 4px 8px; border: 1px solid var(--intel-border); background: #0c1b10; color: var(--intel-accent); font-size: 11px; line-height: 18px; cursor: pointer; }
+.intel-launch[hidden] { display: none; }
+.intel-launch:hover { background: #182619; border-color: var(--intel-accent); }
+.intel-launch:focus-visible { outline: 2px solid var(--intel-accent); outline-offset: 2px; }
+.intel-launch[data-pending="true"] { --intel-border: #bf7160; box-shadow: 0 0 8px #e5a56433; }
+.intel-launch[data-animated="true"]::after { content: ''; position: absolute; inset: -2px; padding: 2px; background: conic-gradient(from var(--intel-sweep), transparent 0deg 220deg, #d86651 280deg, #ffe6ac 325deg, transparent 355deg); mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; pointer-events: none; animation: intel-perimeter 2.8s linear infinite; }
+@property --intel-sweep { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+@keyframes intel-perimeter { to { --intel-sweep: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .intel-launch[data-animated="true"]::after { display: none; animation: none; } }
 .inventory-groups { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); flex: 1; min-height: 0; gap: 18px; }
 .inventory-group { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .inventory-group h2 { display: flex; justify-content: space-between; margin: 0 0 5px; padding-bottom: 5px; border-bottom: 1px solid #315438; color: #b6d4ab; font-size: 11px; font-weight: 500; letter-spacing: 1px; }

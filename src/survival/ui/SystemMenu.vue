@@ -58,7 +58,6 @@ onBeforeUnmount(() => {
           <button id="port-save" :disabled="!bridge.state.saveAvailable" @click="bridge.saveProgress()">立即保存</button>
           <span class="header-save-result" role="status" :data-failed="bridge.state.saveFailed">{{ bridge.state.saveMessage }}</span>
         </div>
-        <button id="port-intel" :hidden="!bridge.state.intel.visible" aria-haspopup="dialog" @click="openTool('intel')">情报记录</button>
         <button id="port-key" aria-haspopup="dialog" @click="openTool('key')">Jev · 可选</button>
       </div>
       <div ref="nativeMenu" id="terminal-menu-slot" v-once @click.capture="nativeAction"></div>

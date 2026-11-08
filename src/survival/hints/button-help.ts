@@ -112,7 +112,7 @@ function modernHelp(target: HTMLElement, context: ButtonHelpContext): ButtonHelp
     'field-build': { title: '建设与制作', description: '展开建设区域，查看当前可建造的设施、可制作物品和真实材料费用。' },
     'field-workers': { title: '居民与分工', description: '打开居民分工，调配收集员与其他工种；各岗位的原料消耗和产出显示在对应行。' },
     'field-pack': { title: '背包与出发准备', description: '打开行囊，分配口粮、工具和武器；确认装载后再点击出发。' },
-    'port-intel': { title: '城市情报', description: '查看从居民处交换的路线与返营核验记录；记录不会直接揭开地图迷雾。' },
+    'port-intel': { title: '城市情报', description: '查看居民提供的路线，可筛选已核验与未核验记录；情报不会直接揭开地图迷雾。' },
     'port-key': { title: '可选 Jev', description: '打开智脑 Key 设置，为主动交涉启用可选模型判断；不配置也能完整游玩。' },
     'key-apply': { title: '本页启用 Key', description: '将输入的 Key 留在当前页面内存，用于之后主动发起的交涉。', details: ['不会写入游戏存档；刷新页面后需重新输入。', '模型调用会使用相应智脑账户额度；连接失败回到本地判断。'] },
     'key-clear': { title: '清除 Key', description: '清空本页启用的 Key 与输入草稿，后续交涉使用本地判断。' },

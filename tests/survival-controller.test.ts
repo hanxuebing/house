@@ -418,10 +418,14 @@ test('no-Key interactions settle locally, charge one real cost and verify discov
     assert.equal(data.reports[0].verified, false);
     assert.equal(f.core.State.game!.world!.mask![32][30], false, 'asking for a route must not reveal native fog');
     assert.equal(f.controller.state.intel.reports.length, 1);
+    assert.deepEqual(f.controller.state.intel.reports[0], {
+      id: data.reports[0].id, landmark: '旧公寓', route: data.reports[0].detail === 'precise' ? '东2格' : '东，约1至5步', verified: false,
+    });
     assert.match(f.controller.state.intel.status, /0条已返营核验/);
     f.core.State.game!.world!.mask![32][30] = true;
     f.tick();
     assert.equal(districtState(f.core.State).reports[0].verified, true);
+    assert.equal(f.controller.state.intel.reports[0]!.verified, true, 'the displayed verification state follows the saved report');
     assert.match(f.controller.state.intel.status, /1条已返营核验/);
     assert.match(f.controller.state.resident.memory, /1条已核验/);
     assert.equal(requests, 0);

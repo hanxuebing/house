@@ -5,7 +5,7 @@ import { productionReadout } from './production';
 import { itemHelpDescriptions } from './hints/item-help';
 import { memorialCount, reconcileSociety } from './domain/society';
 import { districtState, advanceDistrict, activeDay, prepareInteraction, localReaction, settlePrepared,
-  decisionPayload, memorySummary, reportText } from './domain/interactions';
+  decisionPayload, memorySummary, reportDetails, reportText } from './domain/interactions';
 import { checkJevConnection, requestReaction } from './domain/decision-client';
 import { isRecord } from './domain/types';
 import type { Resident, InteractionAction, NativeModuleName, SceneSnapshot } from './domain/types';
@@ -178,7 +178,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     if (selected && !roster.some(resident => resident.id === selected?.id)) closeDialog('resident');
     if (selected) state.resident.memory = memorySummary(run, selected.id);
     state.intel.visible = !!run.game?.world?.map || data.reports.length > 0;
-    state.intel.reports = data.reports.map(report => ({ id: report.id, text: reportText(report) }));
+    state.intel.reports = data.reports.map(report => ({ id: report.id, ...reportDetails(report), verified: report.verified }));
     state.intel.status = data.reports.length ? `${data.reports.length}条路线，${data.reports.filter(report => report.verified).length}条已返营核验。情报不改变迷雾；实地发现仍按原探索规则保存。`
       : '还没有记录。城市图解锁后，可以向熟悉街道的人交换路线。';
   }

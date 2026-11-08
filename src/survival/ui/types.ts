@@ -69,7 +69,7 @@ export interface SurvivalUiState {
   intel: {
     visible: boolean;
     status: string;
-    reports: Array<{ id: string; text: string }>;
+    reports: Array<{ id: string; landmark: string; route: string; verified: boolean }>;
   };
   dialog: TerminalDialog | null;
 }

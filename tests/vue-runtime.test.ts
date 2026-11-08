@@ -178,9 +178,13 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         assert.equal(get<HTMLElement>('native-workspace-body').tagName, 'SECTION');
         assert.equal(get<HTMLElement>('native-workspace-body').dataset.open, 'false');
         const text = (html: string) => html.replace(/\s+/g, '');
-        for (const id of ['intel-dialog', 'port-status']) {
-          assert.equal(text(get<HTMLElement>(id).textContent!), text(original.document.getElementById(id)!.textContent!));
-        }
+        assert.equal(text(get<HTMLElement>('port-status').textContent!), text(original.document.getElementById('port-status')!.textContent!));
+        assert.equal(get<HTMLElement>('intel-title').textContent, original.document.getElementById('intel-title')!.textContent);
+        assert.deepEqual(
+          Array.from(get<HTMLElement>('intel-dialog').querySelectorAll('button'), button => text(button.textContent!)),
+          Array.from(original.document.querySelectorAll('#intel-dialog button'), button => text(button.textContent!)),
+          'structured intel and filtering preserve the title and close controls',
+        );
         assert.deepEqual(
           Array.from(get<HTMLElement>('resident-dialog').querySelectorAll('button'), button => text(button.textContent!)),
           Array.from(original.document.querySelectorAll('#resident-dialog button'), button => text(button.textContent!)),
@@ -210,11 +214,16 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
           assert.equal(get<HTMLElement>(id).getAttribute('aria-haspopup'), 'dialog');
           assert.equal(get<HTMLElement>(id).getAttribute('aria-controls'), `camp-task-${task}`);
         }
-        for (const id of ['port-key', 'port-intel', 'terminal-menu-slot']) {
+        for (const id of ['port-key', 'terminal-menu-slot']) {
           assert.ok(window.document.querySelector('.field-header')!.contains(get<HTMLElement>(id)), id + ' belongs in the header system menu');
           assert.equal(window.document.querySelectorAll(`#${id}`).length, 1, 'system tools mount only once');
         }
         const readout = window.document.querySelector('.field-readout')!;
+        assert.ok(readout.querySelector('.field-log-heading')!.contains(get<HTMLElement>('port-intel')), 'intel is directly accessible beside the field log');
+        assert.equal(window.document.querySelector('#terminal-system #port-intel'), null);
+        assert.equal(window.document.querySelectorAll('#port-intel').length, 1);
+        assert.equal(get<HTMLElement>('port-intel').getAttribute('aria-controls'), 'intel-dialog');
+        assert.equal(get<HTMLElement>('port-intel').getAttribute('aria-haspopup'), 'dialog');
         for (const id of ['room-thermometer', 'fire-gauge']) {
           assert.ok(console.querySelector('.camp-instruments')!.contains(get<HTMLElement>(id)), id + ' belongs in the camp instrument cluster');
         }
@@ -646,13 +655,108 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(state.dialog, null);
       assert.equal(proposal.value, '');
       state.intel.visible = true; state.intel.status = '2条路线';
-      state.intel.reports = [{ id: 'r1', text: '旧电站附近可能有废木材。' }, { id: 'r2', text: '<img src=x onerror=alert(1)>' }];
-      await settle(); get<HTMLDetailsElement>('terminal-system').open = true; click('port-intel'); await settle();
+      state.intel.reports = [
+        { id: 'r1', landmark: '旧电站', route: '东2格', verified: false },
+        { id: 'r2', landmark: '<img src=x onerror=alert(1)>', route: '<svg onload=alert(1)>', verified: true },
+      ];
+      await settle();
+      assert.equal(get<HTMLElement>('port-intel').hidden, false);
+      assert.equal(get<HTMLDetailsElement>('terminal-system').open, false);
+      let gameplayKeys = 0;
+      const onGameplayKey = () => gameplayKeys++;
+      window.document.body.addEventListener('keydown', onGameplayKey);
+      window.document.body.addEventListener('keyup', onGameplayKey);
+      try {
+        for (const key of ['Enter', ' ', 'ArrowRight']) {
+          get<HTMLElement>('port-intel').dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true }));
+          get<HTMLElement>('port-intel').dispatchEvent(new window.KeyboardEvent('keyup', { key, bubbles: true }));
+        }
+        assert.equal(gameplayKeys, 0, 'intel launcher keys do not reach the game controls');
+      } finally {
+        window.document.body.removeEventListener('keydown', onGameplayKey);
+        window.document.body.removeEventListener('keyup', onGameplayKey);
+      }
+      click('port-intel'); await settle();
       assert.equal(get<HTMLDialogElement>('intel-dialog').open, true);
       assert.equal(get<HTMLElement>('intel-list').children.length, 2);
       assert.equal(get<HTMLElement>('intel-list').querySelector('img'), null);
+      assert.equal(get<HTMLElement>('intel-list').querySelector('svg'), null);
       assert.match(get<HTMLElement>('intel-list').textContent!, /<img src=x/);
+      assert.match(get<HTMLElement>('intel-list').textContent!, /<svg onload/);
+      assert.deepEqual(Array.from(get<HTMLElement>('intel-list').querySelectorAll<HTMLElement>('.intel-verification'), status => [status.dataset.verified, status.textContent]), [
+        ['false', '未核验'], ['true', '已核验'],
+      ]);
       get<HTMLDialogElement>('intel-dialog').close(); await settle();
+    });
+
+    await t.test('pending intel glows only during map exploration and respects motion preferences', async () => {
+      const original = { module: state.workspaceModule, intel: structuredClone(Vue.toRaw(state.intel)), display: { ...state.display } };
+      const launcher = get<HTMLElement>('port-intel');
+      const assertCue = (pending: boolean, animated: boolean) => {
+        assert.equal(launcher.dataset.pending === 'true', pending);
+        assert.equal(launcher.dataset.animated === 'true', animated);
+      };
+      try {
+        state.intel.visible = true;
+        state.intel.reports = [{ id: 'pending-route', landmark: '旧公寓', route: '东2格', verified: false }];
+        state.display.motion = true; state.display.reduced = false;
+        state.workspaceModule = 'room'; await settle(); assertCue(false, false);
+        state.workspaceModule = 'path'; await settle(); assertCue(false, false);
+        state.workspaceModule = 'world'; await settle(); assertCue(true, true);
+        state.workspaceModule = 'room'; await settle(); assertCue(false, false);
+        assert.equal(state.intel.reports[0]!.verified, false, 'returning to camp stops the cue even when intel remains unverified');
+        state.workspaceModule = 'world'; await settle(); assertCue(true, true);
+        state.display.motion = false; await settle(); assertCue(true, false);
+        state.display.motion = true; state.display.reduced = true; await settle(); assertCue(true, false);
+        state.display.reduced = false; await settle(); assertCue(true, true);
+        state.intel.reports[0]!.verified = true; await settle(); assertCue(false, false);
+        state.intel.reports = []; await settle(); assertCue(false, false);
+        state.intel.reports = [{ id: 'hidden-route', landmark: '旧公寓', route: '东2格', verified: false }];
+        state.intel.visible = false; await settle(); assertCue(false, false);
+      } finally {
+        state.workspaceModule = original.module; state.intel = original.intel; Object.assign(state.display, original.display); await settle();
+      }
+    });
+
+    await t.test('intel checkboxes filter both verification states without changing stored records', async () => {
+      const original = structuredClone(Vue.toRaw(state.intel));
+      const unverified = { id: 'route-pending', landmark: '旧公寓', route: '东2格', verified: false };
+      const verified = { id: 'route-confirmed', landmark: '燃料堆场', route: '北5格', verified: true };
+      const rowNames = () => Array.from(get<HTMLElement>('intel-list').children, row => row.textContent!);
+      const all = get<HTMLInputElement>('intel-filter-all');
+      const unchecked = get<HTMLInputElement>('intel-filter-unverified');
+      const checked = get<HTMLInputElement>('intel-filter-verified');
+      try {
+        state.intel.reports = [unverified, verified]; bridge.openDialog('intel'); await settle();
+        assert.equal(all.checked, true); assert.equal(all.indeterminate, false);
+        assert.equal(unchecked.checked, true); assert.equal(checked.checked, true);
+        assert.equal(rowNames().length, 2);
+        click('intel-filter-verified'); await settle();
+        assert.equal(rowNames().length, 1); assert.match(rowNames()[0]!, /旧公寓.*未核验/);
+        assert.equal(all.checked, false); assert.equal(all.indeterminate, true);
+        click('intel-filter-unverified'); await settle();
+        assert.equal(rowNames().length, 0); assert.equal(all.indeterminate, false);
+        assert.match(get<HTMLElement>('intel-empty').textContent!, /勾选|选择/);
+        click('intel-filter-verified'); await settle();
+        assert.equal(rowNames().length, 1); assert.match(rowNames()[0]!, /燃料堆场.*已核验/);
+        state.intel.reports[0]!.verified = true; await settle();
+        assert.equal(rowNames().length, 2, 'newly verified intel enters the selected verified filter immediately');
+        state.intel.reports[0]!.verified = false; await settle();
+        click('intel-filter-all'); await settle();
+        assert.equal(all.checked, true); assert.equal(unchecked.checked, true); assert.equal(checked.checked, true);
+        assert.equal(rowNames().length, 2);
+        assert.deepEqual(Array.from(state.intel.reports, report => ({ ...report })), [unverified, verified], 'filters never modify verification state or remove reports');
+        click('intel-filter-verified'); await settle();
+        state.intel.reports = [verified]; await settle();
+        assert.equal(rowNames().length, 0);
+        assert.match(get<HTMLElement>('intel-empty').textContent!, /没有|暂无|无符合/);
+        state.intel.reports = []; await settle();
+        assert.match(get<HTMLElement>('intel-empty').textContent!, /还没有|暂无|尚无/);
+      } finally {
+        // Restore the default presentation for the remaining component tests.
+        if (!all.checked) { click('intel-filter-all'); await settle(); }
+        bridge.closeDialog('intel'); state.intel = original; await settle();
+      }
     });
 
     await t.test('resident busy, empty and long responses keep fixed reading regions and an optional proposal', async () => {
