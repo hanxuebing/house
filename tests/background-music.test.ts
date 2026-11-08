@@ -356,7 +356,8 @@ test('the source keeps the exact musical period after resampled decoding', async
 });
 
 test('decoder prefixes are excluded at both native and resampled rates using the source reference', async t => {
-  for (const [rate, prefixFrames] of [[SOURCE_RATE, 576], [48000, 1203]]) {
+  // Include the wasteland MP3's circular codec guard plus encoder delay.
+  for (const [rate, prefixFrames] of [[SOURCE_RATE, 576], [48000, 1203], [SOURCE_RATE, 2641], [48000, 2875]]) {
     await t.test(`${rate}Hz / ${prefixFrames} prefix frames`, async () => {
       const game = host({ buffer: audioBuffer(rate, prefixFrames, true) });
       try {

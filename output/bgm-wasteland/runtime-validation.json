@@ -1,0 +1,37 @@
+{
+  "assetSha256": "205f454b4b3229bb7f3566db3d831d80d48a9aab9195f9dcfb3f3d8838db55dc",
+  "runtimeLoopRegionChecks": [
+    {
+      "sampleRate": 44100,
+      "trimmedEncoderFrames": 0,
+      "start": 0.05988662131519274,
+      "end": 54.91702947845805,
+      "duration": 54.857142857142854,
+      "passed": true
+    },
+    {
+      "sampleRate": 44100,
+      "trimmedEncoderFrames": 1105,
+      "start": 0.034829931972789115,
+      "end": 54.89197278911565,
+      "duration": 54.857142857142854,
+      "passed": true
+    },
+    {
+      "sampleRate": 48000,
+      "trimmedEncoderFrames": 0,
+      "start": 0.059895833333333336,
+      "end": 54.91704166666667,
+      "duration": 54.857145833333334,
+      "passed": true
+    },
+    {
+      "sampleRate": 48000,
+      "trimmedEncoderFrames": 1203,
+      "start": 0.034833333333333334,
+      "end": 54.891979166666665,
+      "duration": 54.857145833333334,
+      "passed": true
+    }
+  ]
+}
