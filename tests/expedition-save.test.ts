@@ -5,6 +5,7 @@ import { runInContext, type Context } from 'node:vm';
 import { Window } from 'happy-dom';
 import { initializeNativeCore, type NativeState, type NativeRuntime } from '@district17/survival-engine';
 import { installExpeditionSave, EXPEDITION_SAVE_KEY } from '../src/survival/expedition-save';
+import { createSurvivalController } from '../src/survival/controller';
 const read = (name: string) => readFileSync(new URL('../public/survival/lib/' + name, import.meta.url), 'utf8');
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 type MutableWorld = NativeRuntime['World'] & { foodMove: number; waterMove: number; fightMove: number; starvation: boolean; thirst: boolean; danger: boolean; seenAll: boolean; usedOutposts: Record<string, boolean> };
@@ -69,6 +70,71 @@ test('saving and booting restores the complete expedition without paying twice o
     assert.equal(reloaded.core.State.stores!['cured meat'], 34);
   } finally { await reloaded?.close(); await f.close(); }
 });
+
+for (const resume of [false, true]) {
+  test(`safe return closes preparation after ${resume ? 'restoring' : 'starting'} an expedition and preserves manual access and settlement`, async () => {
+    const f = fixture(); let reloaded: ReturnType<typeof fixture> | undefined;
+    let controller: ReturnType<typeof createSurvivalController> | undefined;
+    try {
+      if (!resume) {
+        controller = createSurvivalController({ document: f.doc, autoTick: false, clock: () => 0 });
+        controller.connect(f.core, f.jquery);
+      }
+      embark(f);
+      f.world.state!.mask![0][0] = true;
+      f.world.state!.map![38][35] = 'H!';
+      f.core.Path.outfit = { 'cured meat': 14, medicine: 1, steel: 6 };
+      f.core.Engine.saveGame();
+      assert.ok(f.saved()[EXPEDITION_SAVE_KEY]);
+      if (resume) {
+        reloaded = fixture(f.saved());
+        controller = createSurvivalController({ document: reloaded.doc, autoTick: false, clock: () => 0 });
+        controller.connect(reloaded.core, reloaded.jquery);
+      }
+      const active = reloaded ?? f;
+      assert.ok(controller);
+      controller.synchronize();
+      assert.equal(active.core.Engine.activeModule, active.world);
+      assert.equal(controller.state.workspaceOpen, true, 'ongoing exploration displays its controls');
+      assert.equal(controller.state.workspaceRequired, true);
+      controller.setWorkspaceOpen(false);
+      assert.equal(controller.state.workspaceOpen, true, 'exploration cannot be hidden before returning');
+      assert.notEqual(active.core.State.game!.world!.mask![0][0], true, 'discoveries stay uncommitted until return');
+      assert.equal(active.core.State.stores!.steel, 0);
+
+      active.world.goHome();
+      controller.synchronize();
+      assert.equal(active.core.Engine.activeModule, active.core.Path, 'native settlement still returns to Path');
+      assert.equal(controller.state.workspaceModule, 'path');
+      assert.equal(controller.state.workspaceRequired, false);
+      assert.equal(controller.state.workspaceOpen, false, 'safe return leaves preparation closed');
+      controller.synchronize(); controller.synchronize();
+      assert.equal(controller.state.workspaceOpen, false, 'later polling does not reopen preparation');
+      assert.equal(active.world.state, null);
+      assert.equal(active.core.State[EXPEDITION_SAVE_KEY], undefined);
+      assert.equal(active.saved()[EXPEDITION_SAVE_KEY], undefined);
+      assert.equal(active.core.State.game!.world!.mask![0][0], true);
+      assert.equal(active.core.State.game!.world!.map![38][35], 'H!');
+      assert.equal(active.core.State.stores!.steel, 6, 'real carried loot is deposited once');
+      assert.equal(active.core.State.stores!['cured meat'], 34, 'unused supplies return to camp');
+
+      const stores = clone(active.core.State.stores);
+      const outfit = active.core.Path.outfit, outfitContents = clone(outfit);
+      const savedOutfit = clone(active.core.State.outfit);
+      controller.performAction('pack');
+      assert.equal(controller.state.workspaceOpen, true, 'the pack action still opens preparation');
+      controller.setWorkspaceOpen(false);
+      controller.selectWorkspaceTask('path');
+      assert.equal(controller.state.workspaceOpen, true, 'the task entry still opens preparation');
+      controller.synchronize();
+      assert.equal(controller.state.workspaceOpen, true, 'polling respects a manual reopen');
+      assert.equal(active.core.Path.outfit, outfit, 'UI navigation retains the native outfit object');
+      assert.deepEqual(active.core.Path.outfit, outfitContents);
+      assert.deepEqual(active.core.State.outfit, savedOutfit);
+      assert.deepEqual(active.core.State.stores, stores, 'UI navigation never pays or refunds supplies');
+    } finally { controller?.dispose(); await reloaded?.close(); await f.close(); }
+  });
+}
 
 test('movement autosaves after supply consumption and discovery finish, including no-notification moves', async () => {
   const f = fixture(); let reloaded: ReturnType<typeof fixture> | undefined;

@@ -114,6 +114,8 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     state.saveAvailable = !core.Engine.GAME_OVER && !(core.Engine.activeModule === core.Space && core.Space.done);
     state.workspaceRequired = required;
     if (core.Engine.GAME_OVER) state.workspaceOpen = false;
+    // Safe return settles in Path; leave preparation available without opening it.
+    else if (lastModule === core.World && module === core.Path) state.workspaceOpen = false;
     else if ((required && (!state.workspaceOpen || module !== lastModule)) || (module !== lastModule && [core.Path, core.Ship, core.Fabricator].some(task => task === module))) { state.workspaceOpen = true; focusWorkspace(); }
     lastModule = module;
     const blocked = state.eventActive || nativeAway(core);
