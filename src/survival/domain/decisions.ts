@@ -75,7 +75,7 @@ export function interactionStatus(state: SurvivalState,residentId: number,action
  }
  if(action==='explain')return memory.explained?{ok:false,reason:'对方已经听过你的打算。试着交换路线，或兑现之前的互助。'}:{ok:true,cost:{}};
  if(action==='scout'){
-  if(!mapData(state))return{ok:false,reason:'先按原有流程准备定位器与出行装备，城市图展开后才能核对路线。'};
+  if(!mapData(state))return{ok:false,reason:'先按原有流程准备手持导航仪与出行装备，城市图展开后才能核对路线。'};
   if(memory.trust<1)return{ok:false,reason:'先说明自己的来意，或分一点食物，让对方相信你会回来。'};
   if(data.reports.length>=8)return{ok:false,reason:'本册记录已满（8条），其余路线可以继续自行探索。'};
   if(data.reports.filter(r=>r.sourceId===residentId).length>=2)return{ok:false,reason:'对方知道的两条路线已经记下。其余地方可以继续自行探索。'};

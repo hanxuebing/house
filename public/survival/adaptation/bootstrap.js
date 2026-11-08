@@ -123,7 +123,7 @@
    if(!existed||previousPopulation!==roster.length)Engine.saveGame();
    byId('camp-count').textContent='幸存者 '+roster.length+' / 80';
    const view=snapshot();byId('camp-caption').textContent='灾后第'+view.day+'日 · '+(view.away?'带着补给走进废城':'第17街区 · 炉火与避难处');
-   byId('port-status').textContent=view.module==='world'?'方向键 / WASD探索城市。每一步消耗补给，平安回来才保存新发现。':view.module==='path'?'准备口粮、饮水、背包和装备。再想想，这一趟最想带回什么。':view.module==='space'?'地面缩成一片灰色。最后一段路，靠你自己飞过去。':roster.length?'安排生产，修好能用的东西。你可以与灯下的人交涉，交换真实路线，再带着见闻回来。':'先让火活下去，再捡一点燃材。陌生人会沿着灯光找来。';
+   byId('port-status').textContent=view.module==='world'?'方向键 / WASD探索城市。每一步消耗补给，平安回来才保存新发现。':view.module==='path'?'准备口粮、饮水、背包和装备。再想想，这一趟最想带回什么。':view.module==='space'?'地面缩成一片灰色。最后一段路，靠你自己飞过去。':roster.length?'安排生产，修好能用的东西。你可以与灯下的人交涉，交换真实路线，再带着见闻回来。':'先照看好炉火，再去捡些燃材。陌生人会沿着灯光找来。';
    if(selected&&!roster.some(resident=>resident.id===selected.id))byId('resident-dialog').close();
    if(selected&&byId('resident-memory'))byId('resident-memory').textContent=memorySummary(State,selected.id);
    renderIntel();

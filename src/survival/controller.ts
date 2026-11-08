@@ -11,6 +11,7 @@ import { isRecord } from './domain/types';
 import type { Resident, InteractionAction, NativeModuleName, SceneSnapshot } from './domain/types';
 import { actionView, controlNode, dispatchNative, hasLocation, nativeAway, nativeRequired, usesStarterFuel } from './native-controls';
 import { storyChapter } from './domain/story';
+import { openingGuidance } from './opening-guidance';
 
 const TEMPERATURE_LABELS = ['freezing', 'cold', 'mild', 'warm', 'hot'] as const;
 const FIRE_LABELS = ['dead', 'smoldering', 'flickering', 'burning', 'roaring'] as const;
@@ -126,7 +127,12 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     if (core?.Engine.GAME_OVER || (module && !hasLocation(module))) return;
     state.workspaceOpen = true;
     // The body remains measured offscreen; Vue only reveals its existing nodes.
-    if (module) travel(module);
+    if (module) {
+      // Opening construction is the replacement for visiting the native room
+      // tab, including its pending builder introduction when already at camp.
+      if (module === core?.Room && core.Engine.activeModule === module) module.onArrival?.();
+      else travel(module);
+    }
     syncActions();
     focusWorkspace();
   }
@@ -152,6 +158,9 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     state.actions.fire = actionView(controlNode(doc, 'fire', core), core, jquery, Number(core.State.game?.fire?.value) > 0 ? '添柴' : '点火', blocked);
     state.actions.gather = actionView(controlNode(doc, 'gather', core), core, jquery, '搜集', blocked);
     state.actions.traps = actionView(controlNode(doc, 'traps', core), core, jquery, '检查陷阱', blocked);
+    state.opening = openingGuidance(core, doc.defaultView?.performance.now() ?? performance.now());
+    state.actions.gather.unlock = state.opening.gather;
+    state.actions.traps.unlock = state.opening.traps;
     const canPack = hasLocation(core.Path);
     state.actions.pack = { label: '背包 / 出发', state: canPack ? '整备 / 装备' : '未解锁', disabled: blocked || !canPack, progress: 0, cooling: false, title: '' };
     state.buildDisabled = blocked || !doc.querySelector('#buildBtns .button, #craftBtns .button, #buyBtns .button');
@@ -200,7 +209,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       : view.module === 'space' ? '地面缩成一片灰色。最后一段路，靠你自己飞过去。'
       : usesStarterFuel(core) ? '开局点火和添柴使用炉旁备用柴。开放搜集后，炉火改用营地库存里的废木材。'
       : roster.length ? '安排生产，修好能用的东西。你可以与灯下的人交涉，交换真实路线，再带着见闻回来。'
-      : '先让火活下去，再捡一点废木材。陌生人会沿着灯光找来。';
+      : '先照看好炉火，再去捡些废木材。陌生人会沿着灯光找来。';
     if (selected && !roster.some(resident => resident.id === selected?.id)) closeDialog('resident');
     if (selected) state.resident.memory = memorySummary(run, selected.id);
     state.intel.visible = !!run.game?.world?.map || data.reports.length > 0;

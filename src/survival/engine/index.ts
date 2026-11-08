@@ -250,7 +250,13 @@ var Button = {
                     if (!$SM.get(id)) {
                         return;
                     }
-                    start = Math.min($SM.get(id), cd);
+                    var remaining = Number($SM.get(id));
+                    if (!Number.isFinite(remaining) || remaining <= 0) {
+                        Button.clearCooldown(btn);
+                        $SM.remove(id);
+                        return;
+                    }
+                    start = Math.min(remaining, cd);
                     left = (start / cd).toFixed(4);
                     break;
                 default:
@@ -270,11 +276,13 @@ var Button = {
             if (Engine.options.doubleTime) {
                 time /= 2;
             }
+            // An expired/very short animation (or disabled jQuery effects) may
+            // finish synchronously. Set the lock before its completion callback.
+            btn.addClass('disabled');
+            btn.data('onCooldown', true);
             $('div.cooldown', btn).width(left * 100 + "%").animate({ width: '0%' }, time * 1000, 'linear', function () {
                 Button.clearCooldown(btn, true);
             });
-            btn.addClass('disabled');
-            btn.data('onCooldown', true);
         }
     },
     clearCooldown: function (btn?, cooldownEnded?) {
@@ -3407,6 +3415,16 @@ var Room = {
     _BUILDER_STATE_DELAY: 0.5 * 60 * 1000, // time between builder state updates
     _STOKE_COOLDOWN: 10, // cooldown to stoke the fire
     _NEED_WOOD_DELAY: 15 * 1000, // from when the stranger shows up, to when you need wood
+    openingTimers: {} as NonNullable<NativeRuntime['Room']['openingTimers']>,
+    scheduleOpening: function (kind: 'warmth' | 'builder' | 'gather', callback: () => void, delay: number) {
+        const duration = Engine.options.doubleTime ? delay / 2 : delay;
+        const timer = { dueAt: window.performance.now() + duration, duration };
+        Room.openingTimers[kind] = timer;
+        return Engine.setTimeout(() => {
+            if (Room.openingTimers[kind] === timer) delete Room.openingTimers[kind];
+            callback();
+        }, delay);
+    },
     buttons: {},
     Craftables: {
         'trap': {
@@ -3890,6 +3908,7 @@ var Room = {
     init: function (options?) {
         this.options = $.extend(this.options, options);
         Room.pathDiscovery = Boolean($SM.get('stores["compass"]'));
+        Room.openingTimers = {};
         if (Engine._debug) {
             this._ROOM_WARM_DELAY = 5000;
             this._BUILDER_STATE_DELAY = 5000;
@@ -3939,7 +3958,7 @@ var Room = {
         Room.updateIncomeView();
         Room.updateBuildButtons();
         Room._fireTimer = Engine.setTimeout(Room.coolFire, Room._FIRE_COOL_DELAY);
-        Room._tempTimer = Engine.setTimeout(Room.adjustTemp, Room._ROOM_WARM_DELAY);
+        Room._tempTimer = Room.scheduleOpening('warmth', Room.adjustTemp, Room._ROOM_WARM_DELAY);
         /*
          * Builder states:
          * 0 - Approaching
@@ -3949,10 +3968,12 @@ var Room = {
          * 4 - Helping
          */
         if ($SM.get('game.builder.level') >= 0 && $SM.get('game.builder.level') < 3) {
-            Room._builderTimer = Engine.setTimeout(Room.updateBuilderState, Room._BUILDER_STATE_DELAY);
+            Room._builderTimer = Room.scheduleOpening('builder', Room.updateBuilderState, Room._BUILDER_STATE_DELAY);
         }
-        if ($SM.get('game.builder.level') == 1 && $SM.get('stores.wood', true) < 0) {
-            Engine.setTimeout(Room.unlockForest, Room._NEED_WOOD_DELAY);
+        // Wood is absent until gathering opens. Restore the pending unlock even
+        // if the builder recovered further before this save was reloaded.
+        if ($SM.get('game.builder.level') >= 1 && $SM.get('stores.wood') === undefined) {
+            Room.scheduleOpening('gather', Room.unlockForest, Room._NEED_WOOD_DELAY);
         }
         Engine.setTimeout($SM.collectIncome, 1000);
         Notifications.notify(Room, _("the room is {0}", Room.TempEnum.fromInt($SM.get('game.temperature.value')).text));
@@ -3974,6 +3995,7 @@ var Room = {
             });
             Room.updateIncomeView();
             Notifications.notify(Room, _("the stranger is standing by the fire. she says she can help. says she builds things."));
+            Room.updateBuildButtons();
         }
         Engine.moveStoresView(null, transition_diff);
         Room.setMusic();
@@ -4081,7 +4103,7 @@ var Room = {
         if ($SM.get('game.fire.value') > 1 && $SM.get('game.builder.level') < 0) {
             $SM.set('game.builder.level', 0);
             Notifications.notify(Room, _("the light from the fire spills from the windows, out into the dark"));
-            Engine.setTimeout(Room.updateBuilderState, Room._BUILDER_STATE_DELAY);
+            Room._builderTimer = Room.scheduleOpening('builder', Room.updateBuilderState, Room._BUILDER_STATE_DELAY);
         }
         window.clearTimeout(Room._fireTimer);
         Room._fireTimer = Engine.setTimeout(Room.coolFire, Room._FIRE_COOL_DELAY);
@@ -4119,9 +4141,12 @@ var Room = {
         if ($SM.get('game.temperature.value') != old) {
             Room.changed = true;
         }
-        Room._tempTimer = Engine.setTimeout(Room.adjustTemp, Room._ROOM_WARM_DELAY);
+        Room._tempTimer = Room.scheduleOpening('warmth', Room.adjustTemp, Room._ROOM_WARM_DELAY);
     },
     unlockForest: function () {
+        // A delayed/restored callback must never reset an existing stockpile or
+        // register another outside panel and production subscription.
+        if ($SM.get('stores.wood') !== undefined) return;
         $SM.set('stores.wood', 4);
         Outside.init();
         Notifications.notify(Room, _("the wind howls outside"));
@@ -4133,7 +4158,7 @@ var Room = {
         if (lBuilder === 0) {
             Notifications.notify(Room, _("a ragged stranger stumbles through the door and collapses in the corner"));
             lBuilder = $SM.setget('game.builder.level', 1);
-            Engine.setTimeout(Room.unlockForest, Room._NEED_WOOD_DELAY);
+            Room.scheduleOpening('gather', Room.unlockForest, Room._NEED_WOOD_DELAY);
         }
         else if (lBuilder < 3 && $SM.get('game.temperature.value') >= Room.TempEnum.Warm.value) {
             var msg: string | number = "";
@@ -4151,7 +4176,7 @@ var Room = {
             }
         }
         if (lBuilder < 3) {
-            Engine.setTimeout(Room.updateBuilderState, Room._BUILDER_STATE_DELAY);
+            Room._builderTimer = Room.scheduleOpening('builder', Room.updateBuilderState, Room._BUILDER_STATE_DELAY);
         }
         Engine.saveGame();
     },

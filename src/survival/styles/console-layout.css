@@ -75,3 +75,31 @@
 .game-stage #field-console .workspace-tasks[data-advanced="true"] { grid-template-rows: repeat(4, minmax(0, 1fr)); }
 .game-stage #field-console .workspace-tasks :is(#workspace-task-fabricator, #workspace-task-ship) { grid-column: auto; font-size: 12px; }
 .game-stage #field-console .workspace-tasks :is(#workspace-task-fabricator, #workspace-task-ship):last-child:nth-child(4) { grid-column: 1 / -1; }
+
+/* Opening guidance stays inside existing controls, preserving the playfield. */
+.game-stage #field-console {
+  --guide-accent: #f7d293;
+  --unlock-accent: #b4cf8b;
+}
+.game-stage #field-console .field-action.first-ignition {
+  border: 2px solid var(--guide-accent);
+  box-shadow: 0 0 0 3px #efbd7233, 0 0 22px #efbd7255;
+}
+.game-stage #field-console .first-ignition[data-motion="true"] { animation: ignition-beacon 1.8s ease-in-out infinite; }
+.game-stage #field-console .first-ignition .field-action-state { font-weight: 700; opacity: 1; }
+.ignition-arrow { display: inline-block; font-weight: 700; }
+.game-stage #field-console .workspace-tasks button { position: relative; overflow: hidden; }
+.game-stage #field-console .workspace-tasks .task-copy { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; text-align: left; }
+.game-stage #field-console .workspace-tasks .task-name { flex: none; }
+.game-stage #field-console .task-unlock { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--unlock-accent); font-size: 11px; font-weight: 400; line-height: 15px; font-variant-numeric: tabular-nums; }
+.game-stage #field-console .workspace-tasks button:disabled:has(.task-unlock) { opacity: 1; color: #91ad89; }
+.game-stage #field-console .field-action-state { font-variant-numeric: tabular-nums; }
+.game-stage #field-console .unlock-meter { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #29402c; pointer-events: none; }
+.unlock-meter i { display: block; height: 100%; background: var(--unlock-accent); }
+@keyframes ignition-beacon {
+  0%, 100% { box-shadow: 0 0 0 3px #efbd7233, 0 0 12px #efbd7233; }
+  50% { box-shadow: 0 0 0 4px #efbd7266, 0 0 25px #efbd7280; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-stage #field-console .first-ignition[data-motion="true"] { animation: none; }
+}

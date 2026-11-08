@@ -9,6 +9,21 @@ export type SurvivalActionId = QuickActionId | 'build' | 'workers' | 'workspace'
 export type ResidentAction = 'offer' | 'explain' | 'scout' | 'followup';
 export type DeparturePhase = 'idle' | 'flying' | 'cruising' | 'finishing';
 
+export interface UnlockView {
+  label: string;
+  detail: string;
+  /** Completed fraction. Absent for conditions that cannot be timed. */
+  progress?: number;
+}
+
+export interface OpeningGuidance {
+  firstIgnition: boolean;
+  gather?: UnlockView;
+  construction?: UnlockView;
+  traps?: UnlockView;
+  exploration?: UnlockView;
+}
+
 export interface ActionView {
   label: string;
   state: string;
@@ -17,6 +32,7 @@ export interface ActionView {
   progress: number;
   cooling: boolean;
   title: string;
+  unlock?: UnlockView;
 }
 
 export interface DisplaySettings {
@@ -41,6 +57,7 @@ export interface SurvivalUiState {
   supplies: Array<{ key: string; label: string; quantity: string }>;
   buildings: Array<{ key: string; label: string; quantity: string; description: string }>;
   actions: Record<QuickActionId, ActionView>;
+  opening: OpeningGuidance;
   buildDisabled: boolean;
   workersDisabled: boolean;
   saveAvailable: boolean;
@@ -112,6 +129,7 @@ export function createInitialUiState(): SurvivalUiState {
     story: STORY_CHAPTERS.shelter,
     supplies: [{ key: 'wood', label: '废木材', quantity: '—' }, { key: 'cured meat', label: '口粮', quantity: '—' }],
     buildings: [],
+    opening: { firstIgnition: false },
     actions: {
       fire: action('点火', '等待终端'), gather: action('搜集'),
       traps: action('检查陷阱'), pack: action('背包 / 出发'),

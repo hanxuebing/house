@@ -76,6 +76,11 @@ export interface EngineSystem {
 }
 export interface RoomSystem extends NativeLocation {
   _STOKE_COOLDOWN: number;
+  /** Live opening timers; presentation metadata only, never serialized in State. */
+  openingTimers?: Partial<Record<'warmth' | 'builder' | 'gather', { dueAt: number; duration: number }>>;
+  _ROOM_WARM_DELAY?: number;
+  _BUILDER_STATE_DELAY?: number;
+  _NEED_WOOD_DELAY?: number;
   lightFire(button?: JQuery): void;
   stokeFire(button?: JQuery): void;
   coolFire(): void;

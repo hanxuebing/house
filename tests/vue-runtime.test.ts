@@ -606,6 +606,39 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.deepEqual(calls.tasks, ['room', 'outside', 'path']);
     });
 
+    await t.test('opening guidance highlights ignition and replaces locked labels with live progress without changing entry points', async () => {
+      state.opening = {
+        firstIgnition: true,
+        construction: { label: '约 01:20 后开启', detail: '保持温暖，等待来客恢复', progress: .35 },
+        exploration: { label: '获得手持导航仪后开启', detail: '向B.W.O 安保或在交换站中购买手持导航仪' },
+      };
+      Object.assign(state.actions.fire, { label: '点火', disabled: false, cooling: false });
+      state.actions.gather.unlock = { label: '00:20 后开启', detail: '等待搜集开放', progress: .5 };
+      state.actions.gather.disabled = true;
+      await settle();
+      const fire = get<HTMLButtonElement>('field-fire'), gather = get<HTMLButtonElement>('field-gather'), build = get<HTMLButtonElement>('field-build');
+      assert.ok(fire.classList.contains('first-ignition'));
+      assert.match(fire.textContent!, /点击点火 · 开始求生/);
+      assert.match(gather.textContent!, /00:20 后开启/);
+      assert.equal(gather.querySelector<HTMLElement>('.unlock-meter i')!.style.width, '50%');
+      assert.equal(gather.disabled, true);
+      assert.equal(build.querySelector<HTMLElement>('.task-unlock')!.textContent, '约 01:20 后开启');
+      assert.equal(build.querySelector<HTMLElement>('.unlock-meter i')!.style.width, '35%');
+      assert.equal(build.disabled, false, 'existing construction entry remains reachable while recipes are pending');
+      assert.equal(get<HTMLElement>('field-pack').querySelector('.unlock-meter'), null, 'exploration has a condition instead of a fabricated timer');
+      state.display.reduced = true; await settle();
+      assert.equal(fire.dataset.motion, 'false');
+      state.opening.firstIgnition = false;
+      state.opening.construction = undefined;
+      state.actions.gather.unlock = undefined;
+      state.actions.gather.disabled = false;
+      await settle();
+      assert.equal(fire.classList.contains('first-ignition'), false);
+      assert.equal(gather.querySelector('.unlock-meter'), null);
+      assert.equal(build.querySelector('.task-unlock'), null);
+      state.opening = { firstIgnition: false }; state.display.reduced = false;
+    });
+
     await t.test('native modal close events synchronize typed state exactly once', async () => {
       bridge.openDialog('intel'); await settle();
       const dialog = get<HTMLDialogElement>('intel-dialog');

@@ -445,6 +445,11 @@ test('compass purchase explains the owned limit using the same name as inventory
     const help = game.resolve(game.element('<div class="eventPanel"><button id="buyCompass">购买手持导航仪</button></div>'));
     assert.match(words(help), /获得后开放行囊与出发/);
     assert.doesNotMatch(words(help), /已拥有/);
+    const locked = game.resolve(game.element('<button id="field-pack" disabled>行囊与出发</button>'));
+    assert.match(words(locked), /手持导航仪/);
+    assert.match(words(locked), /B\.W\.O 安保/);
+    assert.match(words(locked), /交换站/);
+    assert.doesNotMatch(words(locked), /定位器|贸易站/);
   } finally { await game.close(); }
 });
 

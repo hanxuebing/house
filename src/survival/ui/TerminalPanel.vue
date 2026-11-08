@@ -2,6 +2,7 @@
 import ActionButton from './ActionButton.vue';
 import RoomThermometer from './RoomThermometer.vue';
 import FireGauge from './FireGauge.vue';
+import UnlockProgress from './UnlockProgress.vue';
 import { computed } from 'vue';
 import type { QuickActionId, SurvivalUiController, WorkspaceTask } from './types';
 const props = defineProps<{ bridge: SurvivalUiController }>();
@@ -15,6 +16,13 @@ const taskIcons: Record<WorkspaceTask, string> = {
   ship: 'M12 3 5 15h14L12 3Zm-7 12-3 4h20l-3-4M9 19v3m6-3v3M10 11h4',
 };
 const taskIds: Record<WorkspaceTask, string> = { room: 'field-build', outside: 'field-workers', path: 'field-pack', fabricator: 'workspace-task-fabricator', ship: 'workspace-task-ship' };
+const taskUnlocks = computed(() => ({
+  room: props.bridge.state.opening.construction,
+  outside: props.bridge.state.opening.gather,
+  path: props.bridge.state.opening.exploration,
+  fabricator: undefined,
+  ship: undefined,
+}));
 </script>
 
 <template>
@@ -28,10 +36,15 @@ const taskIds: Record<WorkspaceTask, string> = { room: 'field-build', outside: '
       <FireGauge :reading="bridge.state.fire" :motion="bridge.state.display.motion && !bridge.state.display.reduced" />
     </div>
     <div class="field-actions" role="group" aria-label="营地行动">
-      <ActionButton v-for="id in campActions" :key="id" :action-id="id" :action="bridge.state.actions[id]" @activate="(id) => bridge.performAction(id)" />
+      <ActionButton v-for="id in campActions" :key="id" :action-id="id" :action="bridge.state.actions[id]" :guided="id === 'fire' && bridge.state.opening.firstIgnition" :motion="bridge.state.display.motion && !bridge.state.display.reduced" @activate="(id) => bridge.performAction(id)" />
     </div>
     <nav class="workspace-tasks" aria-label="营地事务" :data-advanced="visibleTasks.some(task => task.id === 'fabricator' || task.id === 'ship')">
-      <button v-for="task in visibleTasks" :id="taskIds[task.id]" :key="task.id" type="button" aria-haspopup="dialog" :aria-controls="`camp-task-${task.id}`" :disabled="!task.available || bridge.state.workspaceRequired || bridge.state.eventActive" :aria-current="bridge.state.workspaceOpen && bridge.state.workspaceModule === task.id ? 'page' : undefined" @click="bridge.selectWorkspaceTask(task.id)"><svg class="task-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="taskIcons[task.id]" /></svg><span class="task-name">{{ task.label }}</span><span v-if="!task.available">未解锁</span></button>
+      <button v-for="task in visibleTasks" :id="taskIds[task.id]" :key="task.id" type="button" aria-haspopup="dialog" :aria-controls="`camp-task-${task.id}`" :title="taskUnlocks[task.id]?.detail" :disabled="!task.available || bridge.state.workspaceRequired || bridge.state.eventActive" :aria-current="bridge.state.workspaceOpen && bridge.state.workspaceModule === task.id ? 'page' : undefined" @click="bridge.selectWorkspaceTask(task.id)">
+        <svg class="task-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="taskIcons[task.id]" /></svg>
+        <span class="task-copy"><span class="task-name">{{ task.label }}</span><small v-if="taskUnlocks[task.id]" class="task-unlock">{{ taskUnlocks[task.id]!.label }}</small></span>
+        <span v-if="!task.available && !taskUnlocks[task.id]">未解锁</span>
+        <UnlockProgress v-if="taskUnlocks[task.id]" :unlock="taskUnlocks[task.id]!" />
+      </button>
     </nav>
   </aside>
 </template>

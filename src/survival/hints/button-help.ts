@@ -1,6 +1,7 @@
 import { eventDisabledReasons } from './event-reasons';
 import type { NativeRuntime } from '@district17/survival-engine';
 import { usesStarterFuel } from '../native-controls';
+import { explorationUnlock } from '../opening-guidance';
 import type { ButtonHelp, ButtonHelpContext, ButtonHelpResolver } from './types';
 import { itemHelpDescriptions } from './item-help';
 
@@ -329,7 +330,7 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
         else if (context.native && (context.native.Engine.activeModule === context.native.World || context.native.Engine.activeModule === context.native.Space)) details.push('外出探索或飞行中，暂时不能使用营地行动。');
         else if (target.id === 'field-build' && !target.ownerDocument.querySelector('#buildBtns .button,#craftBtns .button,#buyBtns .button')) details.push('建设与制作尚未开放，继续发展避难处后再查看。');
         else if (target.id === 'field-workers' && !context.native?.Outside.tab) details.push('街区分工尚未开放，先让避难处发展并接纳幸存者。');
-        else if (target.id === 'field-pack' && !context.native?.Path.tab) details.push('出发准备尚未解锁，需要先获得定位器并开启城市探索。');
+        else if (target.id === 'field-pack' && !context.native?.Path.tab) details.push('出发准备尚未解锁。' + explorationUnlock(context.native).detail);
       }
       if (!cooling && !shortage.length && details.length === reasonsBefore) details.push('当前暂不可用；可能仍需满足此行动的解锁、数量或场景条件。');
     }

@@ -31,6 +31,7 @@ test('building the first trap unlocks its quick action immediately without visit
     assert.ok(f.doc.getElementById('trapsButton'));
     assert.equal(f.controller.state.actions.traps.disabled, false);
     assert.equal(f.controller.state.actions.traps.label, '检查陷阱');
+    f.$.fx.off = false; // This assertion exercises the actual timed cooldown.
     f.controller.performAction('traps');
     assert.equal(f.core.Engine.activeModule, f.core.Outside);
     assert.equal(f.controller.state.actions.traps.cooling, true);
