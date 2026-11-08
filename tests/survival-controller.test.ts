@@ -139,6 +139,170 @@ function fixture() {
   };
 }
 
+test('departure music follows actual Space entry, not ship preparation or the launch confirmation', async () => {
+  const f = fixture();
+  try {
+    f.core.Engine.activeModule = f.core.Ship;
+    f.tick(0);
+    assert.equal(f.controller.state.musicCue, 'gameplay');
+    assert.equal(f.controller.state.departurePhase, 'idle');
+    f.core.Events.startEvent({ title: '准备离开？', scenes: {} });
+    f.tick(0);
+    assert.equal(f.controller.state.musicCue, 'gameplay', 'the warning dialog is not takeoff');
+    f.core.Events.endEvent();
+    f.controller.setDeparturePhase('flying');
+    assert.equal(f.controller.state.departurePhase, 'flying');
+    assert.equal(f.controller.state.musicCue, 'gameplay', 'onArrival can run while Ship is still active');
+    f.core.Engine.activeModule = f.core.Space;
+    f.core.Space.done = false;
+    f.tick(0);
+    assert.equal(f.controller.state.musicCue, 'departure');
+    f.core.Space.done = true;
+    f.core.Engine.activeModule = f.core.Ship;
+    f.controller.setDeparturePhase('idle');
+    assert.equal(f.controller.state.musicCue, 'gameplay', 'a crash returns to the ordinary game music');
+    assert.equal(f.controller.state.departurePhase, 'idle');
+  } finally { await f.dispose(); }
+});
+
+test('cruise and native victory keep departure music until the adapter requests finishing', async () => {
+  const f = fixture();
+  try {
+    const progress = JSON.stringify(f.core.State), saves = f.saves.length;
+    f.core.Engine.activeModule = f.core.Space;
+    f.controller.setDeparturePhase('flying');
+    f.core.Space.done = true;
+    f.controller.setDeparturePhase('cruising');
+    assert.equal(f.controller.state.saveAvailable, false);
+    assert.equal(f.controller.state.musicCue, 'departure', 'cruise is independent of save availability');
+    f.core.Engine.GAME_OVER = true;
+    f.tick(0);
+    assert.equal(f.controller.state.musicCue, 'departure', 'native ending text must not cut off the departure track');
+    f.controller.setDeparturePhase('finishing');
+    assert.equal(f.controller.state.musicCue, 'silent');
+    f.tick(0);
+    assert.equal(f.controller.state.musicCue, 'silent', 'periodic synchronization cannot restart a finishing track');
+    assert.equal(JSON.stringify(f.core.State), progress);
+    assert.equal(f.saves.length, saves, 'playback phase changes never save game progress');
+    assert.equal(Object.hasOwn(f.core.State, 'musicCue'), false);
+    assert.equal(Object.hasOwn(f.core.State, 'departurePhase'), false);
+    f.core.replaceState(initialState());
+    f.tick(0);
+    assert.equal(f.controller.state.departurePhase, 'finishing', 'native end-game save cleanup keeps the terminal playback phase');
+    assert.equal(f.controller.state.musicCue, 'silent');
+  } finally { await f.dispose(); }
+});
+
+test('a restored Space module gets the departure cue and preserves an adapter phase supplied before connection', async () => {
+  const f = fixture();
+  f.controller.dispose();
+  const controller = createSurvivalController({ document: f.doc, clock: () => 0, autoTick: false });
+  try {
+    assert.equal(controller.state.musicCue, 'silent');
+    assert.equal(controller.state.departurePhase, 'idle');
+    controller.requestSoundChoice();
+    controller.setDeparturePhase('cruising');
+    assert.equal(controller.state.musicCue, 'silent', 'an unconnected controller cannot start a track');
+    const restored = initialState();
+    restored.district17 = { elapsed: 901.25 };
+    f.core.replaceState(restored);
+    const progress = JSON.stringify(restored);
+    f.core.Engine.activeModule = f.core.Space;
+    f.core.Space.done = true;
+    controller.connect(f.core, f.jquery);
+    assert.equal(controller.state.musicCue, 'departure');
+    assert.equal(controller.state.departurePhase, 'cruising');
+    assert.equal(controller.state.dialog, 'sound', 'restoring cruise still offers an unanswered sound choice');
+    for (let index = 0; index < 5; index++) {
+      const view = controller.snapshot();
+      assert.equal(view.elapsed, 901.25);
+      assert.equal(view.day, 4);
+    }
+    assert.equal(JSON.stringify(f.core.State), progress, 'restored cruise snapshots never normalize missing district fields');
+    controller.dispose();
+    assert.equal(controller.state.musicCue, 'silent');
+    assert.equal(controller.state.departurePhase, 'idle');
+    controller.setDeparturePhase('flying');
+    controller.synchronize();
+    assert.equal(controller.state.musicCue, 'silent', 'late adapter callbacks cannot restart a disposed player');
+    assert.equal(controller.state.departurePhase, 'idle');
+  } finally { controller.dispose(); await f.dispose(); }
+});
+
+test('cruise freezes district progress and saves while instruments update, without catching up afterward', async () => {
+  const f = fixture();
+  try {
+    f.core.Engine.saveGame();
+    const progress = JSON.stringify(f.core.State);
+    const saved = f.window.localStorage.getItem('district17-survival-state-v1');
+    const elapsed = districtState(f.core.State).elapsed, saves = f.saves.length;
+    f.core.Engine.activeModule = f.core.Space;
+    f.core.Space.done = true;
+    f.controller.setDeparturePhase('cruising');
+    for (let index = 0; index < 8; index++) {
+      f.tick(2_000);
+      assert.equal(f.controller.snapshot().elapsed, elapsed);
+    }
+    assert.equal(JSON.stringify(f.core.State), progress, 'waiting for music never settles district time or resident changes');
+    assert.equal(f.window.localStorage.getItem('district17-survival-state-v1'), saved);
+    assert.equal(f.saves.length, saves);
+    f.core.State.game!.temperature = { value: 2 };
+    f.core.State.game!.fire!.value = 4;
+    f.tick(1_000);
+    assert.deepEqual(f.controller.state.temperature, { level: 2, label: 'mild' });
+    assert.deepEqual(f.controller.state.fire, { level: 4, label: 'roaring' });
+    assert.equal(districtState(f.core.State).elapsed, elapsed);
+    f.core.Engine.activeModule = f.core.Ship;
+    f.controller.setDeparturePhase('idle');
+    f.tick(750);
+    assert.equal(districtState(f.core.State).elapsed, elapsed + .75, 'only time after cruise contributes to district progress');
+  } finally { await f.dispose(); }
+});
+
+test('finishing in Space never recreates district fields or a save after native state cleanup', async () => {
+  const f = fixture();
+  try {
+    f.core.Engine.activeModule = f.core.Space;
+    f.core.Space.done = true;
+    f.core.Engine.GAME_OVER = true;
+    f.controller.setDeparturePhase('finishing');
+    f.core.replaceState({});
+    f.window.localStorage.removeItem('district17-survival-state-v1');
+    const saves = f.saves.length;
+    for (let index = 0; index < 5; index++) {
+      f.tick(1_000);
+      const view = f.controller.snapshot();
+      assert.equal(view.elapsed, 0);
+      assert.equal(view.day, 1);
+    }
+    assert.deepEqual(f.core.State, {});
+    assert.equal(f.window.localStorage.getItem('district17-survival-state-v1'), null);
+    assert.equal(f.saves.length, saves);
+    assert.equal(f.controller.state.departurePhase, 'finishing');
+    assert.equal(f.controller.state.musicCue, 'silent');
+    assert.deepEqual(f.controller.state.temperature, { level: null, label: '等待读数' });
+    assert.deepEqual(f.controller.state.fire, { level: null, label: '等待读数' });
+  } finally { await f.dispose(); }
+});
+
+test('replacing a run outside Space clears its departure phase and ordinary game over stays silent', async () => {
+  const f = fixture();
+  try {
+    f.core.Engine.activeModule = f.core.Space;
+    f.controller.setDeparturePhase('finishing');
+    f.core.Engine.activeModule = f.core.Ship;
+    f.core.replaceState(initialState());
+    f.tick(0);
+    assert.equal(f.controller.state.departurePhase, 'idle');
+    assert.equal(f.controller.state.musicCue, 'gameplay');
+    f.core.Engine.GAME_OVER = true;
+    f.tick(0);
+    assert.equal(f.controller.state.musicCue, 'silent');
+    f.controller.setDeparturePhase('flying');
+    assert.equal(f.controller.state.musicCue, 'silent', 'phase alone cannot start departure music outside Space');
+  } finally { await f.dispose(); }
+});
+
 test('startup sound choice waits for connection, preserves progress and restores the previous keyboard lock', async () => {
   for (const keyLock of [false, true]) {
     const f = fixture();

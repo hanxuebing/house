@@ -1,4 +1,4 @@
-import { FLIGHT_FIELD, type FlightFrame, type FlightObstacle } from './flight-types';
+import { getFlightLayout, type FlightFrame, type FlightLayout, type FlightObstacle } from './flight-types';
 
 type Point = readonly [number, number];
 
@@ -110,18 +110,18 @@ function corridor(ctx: CanvasRenderingContext2D, size: number, y: number, scroll
   ctx.restore();
 }
 
-function fieldMarks(ctx: CanvasRenderingContext2D, size: number): void {
+function fieldMarks(ctx: CanvasRenderingContext2D, width: number, height: number): void {
   ctx.strokeStyle = '#a66d4b8f'; ctx.lineWidth = .9;
-  for (const [x, y, dx, dy] of [[12, 12, 1, 1], [size - 12, 12, -1, 1], [12, size - 12, 1, -1], [size - 12, size - 12, -1, -1]]) {
+  for (const [x, y, dx, dy] of [[12, 12, 1, 1], [width - 12, 12, -1, 1], [12, height - 12, 1, -1], [width - 12, height - 12, -1, -1]]) {
     trace(ctx, [[x + dx * 23, y], [x, y], [x, y + dy * 23]]); ctx.stroke();
   }
   ctx.strokeStyle = '#a07c5070';
   for (let i = 1; i < 20; i++) {
-    const at = size * i / 20, width = i % 5 === 0 ? 9 : 4;
-    segment(ctx, at, 0, at, width);
-    segment(ctx, at, size, at, size - width);
-    segment(ctx, 0, at, width, at);
-    segment(ctx, size, at, size - width, at);
+    const atX = width * i / 20, atY = height * i / 20, length = i % 5 === 0 ? 9 : 4;
+    segment(ctx, atX, 0, atX, length);
+    segment(ctx, atX, height, atX, height - length);
+    segment(ctx, 0, atY, length, atY);
+    segment(ctx, width, atY, width - length, atY);
   }
 }
 
@@ -140,19 +140,19 @@ function tubeGrain(ctx: CanvasRenderingContext2D, size: number, time: number, mo
   ctx.fillStyle = band; ctx.fillRect(0, y - 22, size, 27);
 }
 
-function drawObstacle(ctx: CanvasRenderingContext2D, obstacle: FlightObstacle, scale: number, motion: boolean): void {
+function drawObstacle(ctx: CanvasRenderingContext2D, obstacle: FlightObstacle, scaleX: number, scaleY: number, motion: boolean): void {
   const identity = obstacle.symbol.charCodeAt(0) || 35;
-  const w = Math.max(12, obstacle.width * scale), h = Math.max(13, obstacle.height * scale);
+  const w = Math.max(12, obstacle.width * scaleX), h = Math.max(13, obstacle.height * scaleY);
   const sides = 6 + identity % 3;
   const outline: Point[] = [];
   for (let i = 0; i < sides; i++) {
-    const angle = i / sides * Math.PI * 2;
+    // Rotate inside the projected native bounds, rather than rotating a stretched canvas.
+    const angle = i / sides * Math.PI * 2 + (motion ? obstacle.angle : 0);
     const radius = .74 + fract((identity + i * 7) * .618033989) * .25;
     outline.push([Math.cos(angle) * w / 2 * radius, Math.sin(angle) * h / 2 * radius]);
   }
   ctx.save();
-  ctx.translate((obstacle.x + obstacle.width / 2) * scale, (obstacle.y + obstacle.height / 2) * scale);
-  if (motion) ctx.rotate(obstacle.angle);
+  ctx.translate((obstacle.x + obstacle.width / 2) * scaleX, (obstacle.y + obstacle.height / 2) * scaleY);
   ctx.lineJoin = 'round';
   trace(ctx, outline, true);
   ctx.fillStyle = '#1c130f'; ctx.fill();
@@ -185,8 +185,8 @@ function engines(ctx: CanvasRenderingContext2D, boost: number, time: number): vo
   ctx.globalAlpha = 1;
 }
 
-function drawShip(ctx: CanvasRenderingContext2D, frame: FlightFrame, scale: number, launch: number, time: number): void {
-  const x = frame.x * scale, y = frame.y * scale;
+function drawShip(ctx: CanvasRenderingContext2D, frame: FlightFrame, scaleX: number, scaleY: number, launch: number, time: number): void {
+  const x = frame.x * scaleX, y = frame.y * scaleY;
   const boost = 1 - launch;
   if (frame.motion && launch < 1) {
     // The launch pad slips away beneath a craft still centred on its native position.
@@ -220,17 +220,21 @@ function drawShip(ctx: CanvasRenderingContext2D, frame: FlightFrame, scale: numb
   ctx.restore();
 }
 
-export function drawFlightScene(ctx: CanvasRenderingContext2D, frame: FlightFrame, motionTime: number): void {
-  const { x, y, size } = FLIGHT_FIELD;
-  const scale = size / GAME_SIZE;
+export function drawFlightScene(ctx: CanvasRenderingContext2D, frame: FlightFrame, motionTime: number, layout: FlightLayout = getFlightLayout()): void {
+  const { x, y, width, height } = layout.field;
+  const scaleX = width / GAME_SIZE, scaleY = height / GAME_SIZE;
+  const size = height;
   const time = frame.motion ? motionTime : 0;
   const launch = frame.motion ? easeOut(clamp(frame.elapsed / LAUNCH_SECONDS, 0, 1)) : 1;
   const orbit = frame.motion ? clamp(frame.altitude / 60, 0, 1) : 0;
   const horizonY = size * mix(.58, .34 - orbit * .08, launch);
   ctx.save();
-  ctx.beginPath(); ctx.rect(x, y, size, size); ctx.clip();
+  ctx.beginPath(); ctx.rect(x, y, width, height); ctx.clip();
   ctx.translate(x, y);
 
+  // The distant corridor expands independently of the ship and obstacle projection.
+  ctx.save();
+  ctx.scale(width / size, 1);
   ctx.fillStyle = '#090d0c'; ctx.fillRect(0, 0, size, size);
   stars(ctx, size, time);
   horizon(ctx, size, horizonY, 1 - orbit * .32);
@@ -239,12 +243,13 @@ export function drawFlightScene(ctx: CanvasRenderingContext2D, frame: FlightFram
   vignette.addColorStop(0, '#00000000'); vignette.addColorStop(1, '#020303a6');
   ctx.fillStyle = vignette; ctx.fillRect(0, 0, size, size);
   tubeGrain(ctx, size, time, frame.motion);
-  fieldMarks(ctx, size);
-  for (const obstacle of frame.obstacles) drawObstacle(ctx, obstacle, scale, frame.motion);
-  drawShip(ctx, frame, scale, launch, time);
+  ctx.restore();
+  fieldMarks(ctx, width, height);
+  for (const obstacle of frame.obstacles) drawObstacle(ctx, obstacle, scaleX, scaleY, frame.motion);
+  drawShip(ctx, frame, scaleX, scaleY, launch, time);
   if (frame.motion && frame.damage > 0) {
     ctx.strokeStyle = `rgba(245, 107, 63, ${clamp(frame.damage, 0, 1) * .75})`;
-    ctx.lineWidth = 3; ctx.strokeRect(2, 2, size - 4, size - 4);
+    ctx.lineWidth = 3; ctx.strokeRect(2, 2, width - 4, height - 4);
   }
   ctx.restore();
 }

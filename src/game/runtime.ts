@@ -10,6 +10,7 @@ import { installWorkspaceSize } from '../survival/workspace-size';
 import { installActionFeedback } from '../survival/action-feedback';
 import { installButtonAudio } from '../survival/button-audio';
 import { installBackgroundMusic } from '../survival/background-music';
+import { installDepartureSequence } from '../survival/departure-sequence';
 import { installExpeditionSave } from '../survival/expedition-save';
 import { installEventSave } from '../survival/event-save';
 import { installFlightSave } from '../survival/flight-save';
@@ -49,6 +50,13 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
     native = core;
     lifecycle.registerCleanup(core.dispose);
     lifecycle.registerCleanup(installNativePolicy(core, document, () => controller.openDialog('restart')));
+    const departure = installDepartureSequence(core, jquery, document, {
+      onPhase: phase => controller.setDeparturePhase(phase),
+      onSaveFailure: () => {
+        controller.state.saveMessage = '自动保存失败，请重试'; controller.state.saveFailed = true;
+      },
+    });
+    lifecycle.registerCleanup(departure.dispose);
     const expeditionSave = installExpeditionSave(core, jquery, document);
     lifecycle.registerCleanup(expeditionSave.dispose);
     const flightSave = installFlightSave(core, jquery, document);
@@ -59,6 +67,7 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
     expeditionSave.restore();
     flightSave.restore();
     eventSave.restore();
+    departure.synchronize();
     const notifications = document.getElementById('notifications'), logSlot = document.getElementById('scene-log-slot');
     if (notifications && logSlot) logSlot.append(notifications);
     document.querySelectorAll('.menu .menuBtn').forEach(node => { if (node.textContent === core.translate('share.')) node.remove(); });
@@ -69,13 +78,21 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
     }
     controller.connect(core, jquery);
     lifecycle.registerCleanup(installBackgroundMusic(document,
-      () => controller.state.sound.enabled, () => !core.Engine.GAME_OVER));
+      () => controller.state.sound.enabled, () => controller.state.musicCue !== 'silent',
+      () => controller.state.musicCue === 'departure' ? 'departure' : 'gameplay',
+      cue => { if (cue === 'departure') departure.musicEnded(); }));
     lifecycle.registerCleanup(installAutosave(core, document, () => {
       controller.state.saveMessage = '自动保存失败，请重试'; controller.state.saveFailed = true;
     }));
     if (lifecycle.isDisposed()) return;
     lifecycle.registerCleanup(installTerrainScreen(core, jquery, { ui: () => controller.state, onError: controller.reportError }));
-    lifecycle.registerCleanup(installFlightScreen(core, jquery, { display: () => controller.state.display, onError: controller.reportError }));
+    lifecycle.registerCleanup(installFlightScreen(core, jquery, {
+      display: () => controller.state.display,
+      phase: () => controller.state.departurePhase,
+      musicCompleted: departure.musicCompleted,
+      onRestart: () => controller.openDialog('restart'),
+      onError: controller.reportError,
+    }));
     lifecycle.registerCleanup(installWorkspaceSize(core));
     lifecycle.registerCleanup(installActionFeedback(core, { motion: () => controller.state.display.motion && !controller.state.display.reduced }));
     game = createCamp({ snapshot: controller.snapshot, onSelect: controller.selectResident, onError: controller.reportError });

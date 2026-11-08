@@ -1,10 +1,10 @@
 import { nextTick, reactive } from 'vue';
 import type { NativeRuntime, NativeLocation, NativeState } from '@district17/survival-engine';
-import { createInitialUiState, type SurvivalUiController, type SurvivalActionId, type TerminalDialog, type WorkspaceTask } from './ui/types';
+import { createInitialUiState, type DeparturePhase, type SurvivalUiController, type SurvivalActionId, type TerminalDialog, type WorkspaceTask } from './ui/types';
 import { productionReadout } from './production';
 import { itemHelpDescriptions } from './hints/item-help';
 import { memorialCount, reconcileSociety } from './domain/society';
-import { districtState, advanceDistrict, activeDay, prepareInteraction, localReaction, settlePrepared,
+import { DAY_SECONDS, districtState, advanceDistrict, prepareInteraction, localReaction, settlePrepared,
   decisionPayload, memorySummary, reportDetails, reportText } from './domain/interactions';
 import { checkJevConnection, requestReaction } from './domain/decision-client';
 import { isRecord } from './domain/types';
@@ -19,6 +19,7 @@ const SOUND_PREFERENCE_KEY = 'district17-sound-enabled-v1';
 export interface SurvivalController extends SurvivalUiController {
   connect(core: NativeRuntime, jquery: JQueryStatic): void;
   requestSoundChoice(): void;
+  setDeparturePhase(phase: DeparturePhase): void;
   synchronize(): void;
   snapshot(): SceneSnapshot;
   selectResident(resident: Resident): void;
@@ -91,7 +92,14 @@ export function createSurvivalController({ document: doc = globalThis.document, 
 
   function snapshot(): SceneSnapshot {
     if (!core) return { roster, options: state.display };
-    const module = moduleName(), data = districtState(core.State);
+    const module = moduleName();
+    const frozen = state.departurePhase === 'cruising' || state.departurePhase === 'finishing';
+    const savedElapsed = isRecord(core.State.district17) ? core.State.district17.elapsed : undefined;
+    // The renderer keeps requesting snapshots during departure. Read its clock
+    // without normalizing the run or recreating fields cleared by the ending.
+    const elapsed = frozen
+      ? typeof savedElapsed === 'number' && Number.isFinite(savedElapsed) ? Math.max(0, savedElapsed) : 0
+      : districtState(core.State).elapsed;
     return {
       population: core.State.game?.population || 0, fire: core.State.game?.fire?.value || 0,
       ignition,
@@ -100,7 +108,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       memorialSeed: isRecord(core.State.emberSociety) ? Number(core.State.emberSociety.seed) || 0 : 0,
       roster, away: module === 'world', module,
       location: module === 'world' && Array.isArray(core.World.curPos) ? { x: core.World.curPos[0], y: core.World.curPos[1] } : null,
-      elapsed: data.elapsed, day: activeDay(core.State), options: state.display,
+      elapsed, day: Math.floor(elapsed / DAY_SECONDS) + 1, options: state.display,
     };
   }
 
@@ -126,6 +134,8 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   function syncActions(): void {
     if (!core || !jquery) return;
     const required = nativeRequired(core), module = core.Engine.activeModule;
+    state.musicCue = state.departurePhase === 'finishing' ? 'silent'
+      : module === core.Space ? 'departure' : core.Engine.GAME_OVER ? 'silent' : 'gameplay';
     state.eventActive = !!core.Events.activeEvent();
     state.saveAvailable = !core.Engine.GAME_OVER && !(core.Engine.activeModule === core.Space && core.Space.done);
     state.workspaceRequired = required;
@@ -202,6 +212,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   function synchronize(): void {
     if (disposed || !core) return;
     if (lastState !== core.State) {
+      if (lastState && core.Engine.activeModule !== core.Space) state.departurePhase = 'idle';
       if (state.dialog) closeDialog(state.dialog);
       cancelPending(); roster = []; selected = null; lastState = core.State; lastDistrictSample = -Infinity;
       firstFireArmed = Number(core.State.game?.fire?.value || 0) <= 0 && Number(core.State.game?.builder?.level ?? -1) < 0;
@@ -209,9 +220,13 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     if (firstFireArmed && Number(core.State.game?.fire?.value) > 0) { firstFireArmed = false; ignition++; }
     if (core.Events.activeEvent() && state.dialog) closeDialog(state.dialog);
     syncActions();
-    if (doc.hidden) return;
     const now = clock();
-    if (now - lastDistrictSample >= 750) { syncDistrict(now); lastDistrictSample = now; }
+    const districtFrozen = state.departurePhase === 'cruising' || state.departurePhase === 'finishing';
+    // Waiting for the departure track must not advance gifts or rebuild a cleared
+    // ending save. Keep the sampling clocks current so this time is never caught up.
+    if (districtFrozen) { lastClock = now; lastDistrictSample = now; }
+    if (doc.hidden) return;
+    if (!districtFrozen && now - lastDistrictSample >= 750) { syncDistrict(now); lastDistrictSample = now; }
     const value = core.State.game?.temperature?.value;
     const level = value !== undefined && TEMPERATURE_LABELS[value] ? value : null;
     if (state.temperature.level !== level) {
@@ -264,6 +279,11 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   return {
     state, snapshot, synchronize, selectResident, openDialog, closeDialog, interact,
     requestSoundChoice() { soundPromptRequested = true; synchronize(); },
+    setDeparturePhase(phase) {
+      if (disposed) return;
+      state.departurePhase = phase;
+      synchronize();
+    },
     setSoundEnabled(enabled) {
       if (disposed) return;
       commitSoundPreference(enabled);
@@ -348,7 +368,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     dispose() {
       if (disposed) return;
       if (state.dialog) closeDialog(state.dialog);
-      disposed = true; state.saveAvailable = false; clearInterval(timer); cancelPending(); key = ''; state.key.draft = ''; state.key.configured = false; resetKeyCheck(); selected = null;
+      disposed = true; state.musicCue = 'silent'; state.departurePhase = 'idle'; state.saveAvailable = false; clearInterval(timer); cancelPending(); key = ''; state.key.draft = ''; state.key.configured = false; resetKeyCheck(); selected = null;
       for (const cleanup of cleanups.reverse()) cleanup();
     },
   };
