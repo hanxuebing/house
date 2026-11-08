@@ -97,7 +97,7 @@ function mark(graphics: Phaser.GameObjects.Graphics,char: string,x: number,y: nu
 // through the existing main camera unchanged while native systems keep running.
 export class ReferenceScene{
  readonly ready: boolean;
- lastHeat=0;
+ wasBurning=false;
  extinguishedAt: number | null=null;
  root: Phaser.GameObjects.Container | null=null;
  emissionRoot: Phaser.GameObjects.Container | null=null;
@@ -118,7 +118,7 @@ export class ReferenceScene{
  }
  static isAsset(key: string): boolean{return key===REFERENCE_REPAIR.key||key===REFERENCE_EXTENSION.key||Object.values(REFERENCE_LAYERS).some(layer=>layer.key===key);}
  constructor(scene: Phaser.Scene,onHover: HoverCallback=defaultHover){
-  this.ready=Object.values(REFERENCE_LAYERS).every(layer=>scene.textures.exists(layer.key));this.lastHeat=0;this.extinguishedAt=null;this.root=null;
+  this.ready=Object.values(REFERENCE_LAYERS).every(layer=>scene.textures.exists(layer.key));this.wasBurning=false;this.extinguishedAt=null;this.root=null;
   if(!this.ready)return;
   this.root=scene.add.container().setPosition(REFERENCE_OFFSET_X,0).setScale(REFERENCE_SCALE).setVisible(false);
   this.emissionRoot=scene.add.container().setPosition(REFERENCE_OFFSET_X,0).setScale(REFERENCE_SCALE).setVisible(false);
@@ -147,7 +147,7 @@ export class ReferenceScene{
   this.flare=scene.add.image(499,539,flame).setOrigin(.5,112/208).setBlendMode('ADD');this.emissionRoot.add(this.flare);
   this.embers=scene.add.graphics();this.smoke=scene.add.graphics();this.emissionRoot.add(this.embers);this.emissionRoot.add(this.smoke);
  }
- update({active=false,heat=0,background=.05,reveal=1,motion=true}: {active?: boolean;heat?: number;background?: number;reveal?: number;motion?: boolean}={},seconds=0): void{
+ update({active=false,heat=0,burning=heat>0,background=.05,reveal=1,motion=true}: {active?: boolean;heat?: number;burning?: boolean;background?: number;reveal?: number;motion?: boolean}={},seconds=0): void{
   if(!this.ready||!this.root)return;
   this.root.setVisible(active);
   this.emissionRoot?.setVisible(active);
@@ -155,7 +155,8 @@ export class ReferenceScene{
   if(this.person.input)this.person.input.enabled=active;
   const t=Number.isFinite(seconds)?Math.max(0,seconds):0,h=Math.max(0,Math.min(1,Number(heat)||0));
   const emission=Math.sqrt(Math.max(0,Math.min(1,reveal)));
-  if(this.lastHeat>0&&h===0)this.extinguishedAt=t;else if(h>0)this.extinguishedAt=null;this.lastHeat=h;
+  // Native extinction starts smoke immediately while the displayed light fades.
+  if(this.wasBurning&&!burning)this.extinguishedAt=t;else if(burning)this.extinguishedAt=null;this.wasBurning=burning;
   // All animation derives from Camp.elapsed, which freezes for both settings.
   const breath=1+Math.sin(t*1.45)*.0025,pulse=1+Math.sin(t*7.3)*.018;
   this.person.setScale(breath);

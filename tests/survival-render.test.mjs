@@ -204,10 +204,11 @@ test('typed fire intensity, extinguishing smoke, reduced motion and map/display 
  const game=createCamp({snapshot:()=>state}),scene=new game.config.scene(),env=rendererStub({gl:true});Object.assign(scene,env);scene.preload();scene.create();
  assert.equal(scene.reference.flare.visible,true);
  state={...state,fire:0};scene.update(100,100);
- assert.equal(scene.reference.flame.visible,false);assert.equal(scene.reference.flare.visible,false);assert.equal(scene.reference.stove.visible,true);
+ assert.equal(scene.reference.flame.visible,true,'light starts fading from the displayed heat');assert.equal(scene.reference.stove.visible,true);
  assert.ok(scene.reference.smoke.commands.some(([name])=>name==='fillRect'));
  const clock=scene.elapsed,smoke=clone(scene.reference.smoke.commands);
  state={...state,options:{...state.options,motion:false}};scene.update(200,100);
+ assert.equal(scene.reference.flame.visible,false);assert.equal(scene.reference.flare.visible,false);
  assert.equal(scene.elapsed,clock);assert.deepEqual(clone(scene.reference.smoke.commands),smoke);
  state={...state,options:{...state.options,motion:true,reduced:true}};scene.update(300,100);assert.equal(scene.elapsed,clock);
  state={...state,options:{...state.options,reduced:false}};
@@ -273,6 +274,42 @@ test('first-fire surface radius and emissive ink share one three-second reveal w
  state.fire=0;scene.update(3400,100);state.fire=3;scene.update(3500,100);assert.equal(scene.fireField.reveal,1);
  state.ignition=2;state.options.reduced=true;scene.update(3600,100);assert.equal(scene.fireField.reveal,1);
  env.eventHandlers.get('shutdown')();
+});
+
+test('stoking and cooling share one second of fire and surface exposure in WebGL and Canvas',()=>{
+ for(const gl of [true,false]){
+  const doc={hidden:false,getElementById:()=>null},runtime=loadRenderer({document:doc}),{createCamp}=runtime.load('camp-scene');
+  const state={fire:1,ignition:0,builder:4,population:0,roster:[],options:{ascii:true,motion:true}};
+  const game=createCamp({snapshot:()=>state}),scene=new game.config.scene(),env=rendererStub({gl});
+  if(gl){
+   const add=env.add.container;
+   env.add.container=(...args)=>{
+    const item=add(...args);item.enableFilters=()=>item;item.filterCamera=env.cameras.main;
+    item.filters={internal:{add:value=>env.filters.push(value)}};return item;
+   };
+  }
+  Object.assign(scene,env);scene.preload();scene.create();
+  const displayedHeat=()=>gl?scene.fireField.heat:(env.gradients.filter(g=>g.key==='study-live-fire-exposure').at(-1).args[5]*2-380)/360;
+  const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-10,`${actual} should equal ${expected}`);
+  let time=0;
+  const frame=()=>scene.update(time+=100,100);
+  const advance=frames=>{for(let i=0;i<frames;i++)frame();};
+  close(displayedHeat(),.25);
+  state.fire=3;const snapshot=clone(state);frame();close(displayedHeat(),.25);
+  advance(5);close(displayedHeat(),.5);
+  close(scene.reference.flame.alpha,(.5/.75)*(1+Math.sin(scene.elapsed*7.3)*.018));
+  doc.hidden=true;advance(10);close(displayedHeat(),.5);
+  doc.hidden=false;advance(5);close(displayedHeat(),.75);
+  assert.equal(scene.fireField?.reveal??1,1,'later stokes do not replay the opening');
+  assert.deepEqual(state,snapshot,'interpolation cannot change native fire or save data');
+  state.fire=2;frame();advance(5);close(displayedHeat(),.625);advance(5);close(displayedHeat(),.5);
+  state.fire=0;frame();close(displayedHeat(),.5);
+  assert.ok(scene.reference.smoke.commands.some(([name])=>name==='fillRect'),'native extinction still starts smoke immediately');
+  advance(10);close(displayedHeat(),0);assert.equal(scene.reference.flame.visible,false);
+  state.fire=4;state.options.reduced=true;frame();close(displayedHeat(),1);
+  state.fire=2;state.options.reduced=false;state.options.motion=false;frame();close(displayedHeat(),.5);
+  env.eventHandlers.get('shutdown')();
+ }
 });
 
 test('night effects share the scene clock, remain behind people, never intercept input and clean up with the plate',()=>{
