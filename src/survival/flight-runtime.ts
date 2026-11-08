@@ -8,7 +8,7 @@ interface FlightOptions {
   display(): DisplaySettings;
   phase?(): DeparturePhase;
   musicCompleted?(): boolean;
-  onRestart?(): void;
+  onSkip?(): void;
   onError(error: unknown): void;
 }
 
@@ -37,24 +37,22 @@ export function installFlightScreen(core: NativeRuntime, jquery: JQueryStatic, o
   status.setAttribute('aria-atomic', 'true');
   view.append(frameHolder, status);
 
-  const returnButton = document.createElement('button');
-  returnButton.id = 'flight-return';
-  returnButton.type = 'button';
-  returnButton.className = 'flight-return';
-  returnButton.setAttribute('aria-label', '重燃炉火，重新开始游戏');
-  returnButton.setAttribute('aria-haspopup', 'dialog');
-  returnButton.setAttribute('aria-controls', 'restart-dialog');
+  const skipButton = document.createElement('button');
+  skipButton.id = 'flight-skip';
+  skipButton.type = 'button';
+  skipButton.className = 'flight-return';
+  skipButton.setAttribute('aria-label', '跳过结束音乐，进入后续剧情');
   const returnMarkup = '<svg class="flight-return-ember" viewBox="0 0 24 28" aria-hidden="true"><path d="M13 2c2 6-3 7-1 12 1-3 4-4 5-7 0 5 5 8 4 12-1 5-5 7-9 7S3 23 3 18c0-5 4-7 5-12 0 4 1 5 2 6 0-5 4-6 3-10Z"/><path d="M12 17c2 3 4 4 3 6-1 2-5 2-6-1 0-2 2-3 3-5Z"/></svg><span class="flight-return-copy"><span class="flight-return-title">重燃炉火</span><span class="flight-return-caption" aria-hidden="true">开启新的一局</span></span><span class="flight-return-arrow" aria-hidden="true">↗</span>';
-  returnButton.innerHTML = returnMarkup;
-  returnButton.hidden = true;
-  const requestRestart = () => {
-    if (core.Engine.activeModule === core.Space && !core.Engine.GAME_OVER) options.onRestart?.();
+  skipButton.innerHTML = '<span class="flight-return-title">跳过</span><span class="flight-return-arrow" aria-hidden="true">↗</span>';
+  skipButton.hidden = true;
+  const requestSkip = () => {
+    if (core.Engine.activeModule === core.Space && !core.Engine.GAME_OVER && options.phase?.() === 'cruising') options.onSkip?.();
   };
-  returnButton.addEventListener('click', requestRestart);
-  const isolateReturnKey = (event: KeyboardEvent) => event.stopPropagation();
-  returnButton.addEventListener('keydown', isolateReturnKey);
-  returnButton.addEventListener('keyup', isolateReturnKey);
-  modeSlot.append(returnButton);
+  skipButton.addEventListener('click', requestSkip);
+  const isolateSkipKey = (event: KeyboardEvent) => event.stopPropagation();
+  skipButton.addEventListener('keydown', isolateSkipKey);
+  skipButton.addEventListener('keyup', isolateSkipKey);
+  modeSlot.append(skipButton);
 
   const endingAttributes = ['class', 'role', 'tabindex', 'aria-label', 'aria-haspopup', 'aria-controls', 'data-complete', 'data-animated'];
   let endingAction: { node: HTMLElement; html: string; attributes: Array<[string, string | null]>; key(event: KeyboardEvent): void } | undefined;
@@ -74,21 +72,21 @@ export function installFlightScreen(core: NativeRuntime, jquery: JQueryStatic, o
     if (node.dataset.animated !== moving) node.dataset.animated = moving;
   };
   const updateEndingAction = (complete: boolean, animated: boolean) => {
-    if (!complete || core.Engine.activeModule !== core.Space || !core.Engine.GAME_OVER) { restoreEndingAction(); return; }
+    if (core.Engine.activeModule !== core.Space || !core.Engine.GAME_OVER) { restoreEndingAction(); return; }
     if (!endingAction?.node.isConnected) {
       restoreEndingAction();
-      const node = Array.from(document.querySelectorAll<HTMLElement>('.centerCont .endGameOption'))
+      const node = document.getElementById('outro-restart') ?? Array.from(document.querySelectorAll<HTMLElement>('.centerCont .endGameOption'))
         .find(candidate => candidate.textContent?.trim() === core.translate('restart.'));
       if (!node) return;
       const key = (event: KeyboardEvent) => {
         event.stopPropagation();
-        if (event.type === 'keydown' && (event.key === 'Enter' || event.key === ' ')) {
+        if (node.tagName !== 'BUTTON' && event.type === 'keydown' && (event.key === 'Enter' || event.key === ' ')) {
           event.preventDefault(); if (!event.repeat) node.click();
         }
       };
       endingAction = { node, html: node.innerHTML, attributes: endingAttributes.map(name => [name, node.getAttribute(name)]), key };
       // Keep the native node and its original click/confirmation handler. Only
-      // its presentation follows the flight action once the real music ends.
+      // its presentation is shared by the epilogue and final score screen.
       node.classList.add('flight-return');
       node.innerHTML = returnMarkup;
       node.setAttribute('role', 'button'); node.tabIndex = 0;
@@ -96,7 +94,7 @@ export function installFlightScreen(core: NativeRuntime, jquery: JQueryStatic, o
       node.setAttribute('aria-haspopup', 'dialog'); node.setAttribute('aria-controls', 'restart-dialog');
       node.addEventListener('keydown', key); node.addEventListener('keyup', key);
     }
-    setGlow(endingAction.node, true, animated);
+    setGlow(endingAction.node, complete, animated);
   };
 
   let visible = false;
@@ -117,8 +115,8 @@ export function installFlightScreen(core: NativeRuntime, jquery: JQueryStatic, o
   document.addEventListener('keydown', preventScroll);
   const pauseGlow = () => {
     if (!document.hidden) return;
-    setGlow(returnButton, returnButton.dataset.complete === 'true', false);
-    if (endingAction) setGlow(endingAction.node, true, false);
+    setGlow(skipButton, skipButton.dataset.complete === 'true', false);
+    if (endingAction) setGlow(endingAction.node, endingAction.node.dataset.complete === 'true', false);
   };
   document.addEventListener('visibilitychange', pauseGlow);
 
@@ -149,8 +147,7 @@ export function installFlightScreen(core: NativeRuntime, jquery: JQueryStatic, o
     const complete = options.musicCompleted?.() ?? false;
     const settings = options.display();
     const motion = settings.motion && !settings.reduced;
-    returnButton.hidden = !active || (phase === 'finishing' && !complete) || !options.onRestart;
-    setGlow(returnButton, complete, complete && motion && !document.hidden && !returnButton.hidden);
+    skipButton.hidden = !active || phase !== 'cruising' || complete || !options.onSkip;
     updateEndingAction(complete, complete && motion && !document.hidden);
     const available = active && !core.Events.activeEvent() && !failed;
     visible = available;
@@ -217,10 +214,10 @@ export function installFlightScreen(core: NativeRuntime, jquery: JQueryStatic, o
     document.removeEventListener('keydown', preventScroll);
     document.removeEventListener('visibilitychange', pauseGlow);
     view.replaceChildren();
-    returnButton.removeEventListener('click', requestRestart);
-    returnButton.removeEventListener('keydown', isolateReturnKey);
-    returnButton.removeEventListener('keyup', isolateReturnKey);
-    returnButton.remove();
+    skipButton.removeEventListener('click', requestSkip);
+    skipButton.removeEventListener('keydown', isolateSkipKey);
+    skipButton.removeEventListener('keyup', isolateSkipKey);
+    skipButton.remove();
     restoreEndingAction();
     delete workspace.dataset.flight;
   };

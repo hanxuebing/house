@@ -231,6 +231,29 @@ test('music completion invokes the unchanged native ending once, preserving scor
   } finally { await game.close(); }
 });
 
+test('skip only advances the post-challenge cruise and settles the native ending once without claiming music EOF', async () => {
+  const game = fixture();
+  try {
+    game.sequence.skipMusic();
+    assert.equal(game.wins(), 0);
+    game.startFlight();
+    game.sequence.skipMusic();
+    assert.equal(game.phase, 'flying');
+    assert.equal(game.wins(), 0, 'skip cannot bypass the asteroid challenge');
+    game.advance(60000);
+    assert.equal(game.phase, 'cruising');
+    game.sequence.skipMusic();
+    assert.equal(game.phase, 'finishing');
+    assert.equal(game.wins(), 1);
+    assert.equal(game.sequence.musicCompleted(), false);
+    assert.equal(game.current(), undefined);
+    assert.equal(game.shipTimers(), 0);
+    game.sequence.skipMusic(); game.sequence.musicEnded(); game.sequence.synchronize();
+    assert.equal(game.wins(), 1, 'repeated clicks and late audio callbacks cannot settle twice');
+    assert.equal(game.sequence.musicCompleted(), false);
+  } finally { await game.close(); }
+});
+
 test('a finishing sequence stays latched when the native ending replaces State on the Space screen', async () => {
   const game = fixture();
   try {

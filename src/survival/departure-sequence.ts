@@ -7,16 +7,16 @@ interface DepartureOptions {
 }
 
 /** Keep the native sixty-second challenge intact, then wait in a steerable
- * cruise until its departure music ends. Native rewards/endings still settle
- * through the original endGame exactly once, never from a music shortcut. */
+ * cruise until its departure music ends or is explicitly skipped. Native
+ * rewards/endings still settle through the original endGame exactly once. */
 export function installDepartureSequence(
   core: NativeRuntime,
   jquery: JQueryStatic,
   doc: Document,
   options: DepartureOptions,
-): { synchronize(): void; musicEnded(): void; musicCompleted(): boolean; dispose(): void } {
+): { synchronize(): void; musicEnded(): void; skipMusic(): void; musicCompleted(): boolean; dispose(): void } {
   const view = doc.defaultView;
-  if (!view) return { synchronize() {}, musicEnded() {}, musicCompleted: () => false, dispose() {} };
+  if (!view) return { synchronize() {}, musicEnded() {}, skipMusic() {}, musicCompleted: () => false, dispose() {} };
   const space = core.Space;
   const nativeStartAscent = space.startAscent;
   const nativeEndGame = space.endGame;
@@ -27,6 +27,7 @@ export function installDepartureSequence(
   let flightStarted = false;
   let challengePassed = false;
   let musicFinished = false;
+  let musicSkipped = false;
   let finalizing = false;
   let ownedShipTimer: number | undefined;
 
@@ -43,7 +44,7 @@ export function installDepartureSequence(
   };
   const reset = () => {
     stopOwnedShipTimer();
-    flightStarted = challengePassed = musicFinished = finalizing = false;
+    flightStarted = challengePassed = musicFinished = musicSkipped = finalizing = false;
     run = core.State;
     setPhase('idle');
   };
@@ -81,11 +82,11 @@ export function installDepartureSequence(
     }
   };
   const finish = () => {
-    if (disposed || finalizing || !flightStarted || !challengePassed || !musicFinished || run !== core.State || !active()) return;
+    if (disposed || finalizing || !flightStarted || !challengePassed || (!musicFinished && !musicSkipped) || run !== core.State || !active()) return;
     finalizing = true;
     setPhase('finishing');
-    // These tweens recursively start another cycle. Stop them at the actual
-    // music-end boundary so removal cannot leave detached star loops alive.
+    // These tweens recursively start another cycle. Stop them when leaving
+    // cruise so removal cannot leave detached star loops alive.
     jquery('#stars, #starsBack').stop(true, false);
     // The real engine owns removal of the checkpoint, Score/Prestige, stars,
     // the nine-second departure choreography and optional expanded story.
@@ -163,6 +164,11 @@ export function installDepartureSequence(
 
   return {
     synchronize,
+    skipMusic() {
+      if (disposed || finalizing || phase !== 'cruising' || !challengePassed || run !== core.State || !active()) return;
+      musicSkipped = true;
+      finish();
+    },
     musicCompleted: () => !disposed && musicFinished,
     musicEnded() {
       if (disposed || finalizing || !flightStarted || run !== core.State || !active()) return;

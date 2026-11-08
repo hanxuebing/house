@@ -15,7 +15,7 @@ type DrawCall = { method: string; args: unknown[] };
 
 /** Only the browser drawing device and frame clock are replaced. The actual
  * flight renderer reads an explicit native contract; no flight rules run here. */
-function fixture(withRestart = true) {
+function fixture(withSkip = true) {
   const window = new Window({
     url: 'http://localhost:5173/',
     settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true },
@@ -56,7 +56,7 @@ function fixture(withRestart = true) {
   const pending = new Map<number, FrameRequestCallback>();
   let phase: DeparturePhase = 'flying';
   let musicComplete = false;
-  let restarts = 0, nextId = 0, now = 100;
+  let skips = 0, nextId = 0, now = 100;
   const display: DisplaySettings = { ascii: true, motion: true, background: .05, reduced: false };
   const module = { exports: {} as { installFlightScreen: typeof import('../src/survival/flight-runtime').installFlightScreen } };
   const compiled = ts.transpileModule(read('src/survival/flight-runtime.ts'), {
@@ -75,7 +75,7 @@ function fixture(withRestart = true) {
   }, { filename: 'flight-runtime.ts' });
   const stop = module.exports.installFlightScreen(core, jquery, {
     display: () => display, phase: () => phase, musicCompleted: () => musicComplete,
-    onRestart: withRestart ? () => { restarts++; } : undefined,
+    onSkip: withSkip ? () => { skips++; } : undefined,
     onError(error) { errors.push(error); },
   });
   const tick = (delta = 80) => {
@@ -92,8 +92,8 @@ function fixture(withRestart = true) {
     setHidden(value: boolean) { hidden = value; },
     get phase() { return phase; },
     failDrawing(error: Error) { drawingFailure = error; },
-    get restarts() { return restarts; },
-    returnButton: doc.getElementById('flight-return') as HTMLButtonElement,
+    get skips() { return skips; },
+    skipButton: doc.getElementById('flight-skip') as HTMLButtonElement,
     workspace: doc.getElementById('native-workspace-body')!,
     viewport: doc.getElementById('flight-viewport')!,
     async close() { stop(); await window.happyDOM.close(); },
@@ -136,7 +136,7 @@ test('flight fills its measured screen across resize without stretching or chang
     assert.ok(Math.abs(Number(transform.args[0]) - Number(transform.args[3])) < .002,
       'the main canvas scales uniformly so text and ship geometry retain their proportions');
 
-    assert.equal(f.returnButton.hidden, false);
+    assert.equal(f.skipButton.hidden, true, 'skip stays hidden during the asteroid challenge');
     Object.defineProperty(f.window, 'devicePixelRatio', { value: 4, configurable: true });
     assert.ok(f.tick().length > 0);
     assert.equal(canvas.width, 4800, 'high density displays retain the rendering budget of three pixels per CSS pixel');
@@ -148,154 +148,124 @@ test('flight fills its measured screen across resize without stretching or chang
   } finally { await f.close(); }
 });
 
-test('flight and cruise omit removed display controls while the ember action only requests confirmation', async () => {
+test('skip appears only after the asteroid challenge and never restarts the game', async () => {
   const f = fixture();
   try {
     const flying = f.tick();
-    assert.equal(f.doc.getElementById('flight-mode'), null, 'the removed character-flight switch is not mounted');
-    assert.equal(f.doc.querySelector('.flight-footer'), null, 'the removed duplicate status strip does not reserve a row');
+    assert.equal(f.skipButton.hidden, true);
+    f.skipButton.click();
+    assert.equal(f.skips, 0, 'a stale click cannot bypass the asteroid challenge');
+    assert.equal(f.doc.getElementById('flight-mode'), null);
+    assert.equal(f.doc.querySelector('.flight-footer'), null);
     const labels = flying.filter(call => call.method === 'fillText').map(call => String(call.args[0]));
-    for (const label of ['14号线高+园站', '//  ASCENT TELEMETRY', 'L14 / FLIGHT CONTROL', '原生飞行遥测', 'ASCENT / 700 × 700']) {
-      assert.equal(labels.includes(label), false, 'the removed title and technical labels stay absent: ' + label);
-    }
+    assert.equal(labels.includes('原生飞行遥测'), false);
     f.core.Space.done = true;
     f.setPhase('cruising');
     const saved = JSON.stringify(f.core.State);
     const first = f.tick();
     const second = f.tick();
-    assert.ok(first.some(call => call.method === 'fillText'), 'the actual instrument renderer runs');
-    assert.ok(second.some(call => call.method === 'fillRect'), 'the next cruise frame still paints');
-    assert.notDeepEqual(second, first, 'motion continues instead of repeating a frozen frame');
-    assert.ok(f.tick(65_000).length > 0, 'cruise still renders beyond the original sixty-second flight');
-    assert.equal(f.pending.size, 1, 'one animation frame remains scheduled');
-    assert.equal(f.workspace.dataset.flight, 'active');
-    assert.equal(f.doc.getElementById('flight-mode'), null, 'cruise does not recreate the removed view switch');
-    assert.equal(f.doc.querySelector('.flight-footer'), null, 'cruise does not recreate the removed bottom strip');
-    assert.equal(f.returnButton.hidden, false);
-    assert.match(f.returnButton.textContent!, /重燃炉火/);
-    assert.equal(f.returnButton.getAttribute('aria-label'), '重燃炉火，重新开始游戏');
-    f.returnButton.click();
-    assert.equal(f.restarts, 1);
-    assert.equal(JSON.stringify(f.core.State), saved, 'the return control does not clear or change progress');
-    assert.equal(f.core.Engine.activeModule, f.core.Space);
-    assert.equal(f.core.Space.done, true);
+    assert.notDeepEqual(second, first, 'the ending-music cruise still animates');
+    assert.equal(f.skipButton.hidden, false);
+    assert.equal(f.skipButton.textContent, '跳过↗');
+    assert.equal(f.skipButton.getAttribute('aria-label'), '跳过结束音乐，进入后续剧情');
+    assert.equal(f.skipButton.hasAttribute('aria-controls'), false);
+    assert.equal(f.doc.querySelector('.flight-return-ember'), null, 'the flight no longer offers a new game');
+    f.skipButton.click();
+    assert.equal(f.skips, 1);
+    assert.equal(JSON.stringify(f.core.State), saved, 'skip only asks the departure adapter to advance');
     let gameplayKeys = 0;
-    const leakedKey = () => { gameplayKeys++; };
-    f.doc.addEventListener('keydown', leakedKey);
-    f.doc.addEventListener('keyup', leakedKey);
+    const onKey = () => { gameplayKeys++; };
+    f.doc.addEventListener('keydown', onKey);
+    f.doc.addEventListener('keyup', onKey);
     for (const type of ['keydown', 'keyup']) {
-      f.returnButton.dispatchEvent(new f.window.KeyboardEvent(type, { key: 'ArrowRight', bubbles: true }));
+      f.skipButton.dispatchEvent(new f.window.KeyboardEvent(type, { key: 'ArrowRight', bubbles: true }));
     }
-    assert.equal(gameplayKeys, 0, 'return-button keys do not also steer the ship');
-    f.doc.removeEventListener('keydown', leakedKey);
-    f.doc.removeEventListener('keyup', leakedKey);
-    assert.ok(f.tick().length > 0, 'requesting confirmation does not stop the cruise renderer');
-    assert.equal(f.pending.size, 1);
+    assert.equal(gameplayKeys, 0);
+    f.doc.removeEventListener('keydown', onKey);
+    f.doc.removeEventListener('keyup', onKey);
     assert.deepEqual(f.errors, []);
   } finally { await f.close(); }
 });
 
-test('drawing failure preserves automatic native fallback and the new beginning action', async () => {
+test('drawing failure preserves the native flight and the cruise skip action', async () => {
   const f = fixture();
   try {
-    f.tick();
+    f.setPhase('cruising');
     const ship = f.doc.getElementById('ship');
     const saved = JSON.stringify(f.core.State);
     const failure = new Error('drawing device unavailable');
-    f.failDrawing(failure);
-    f.tick();
+    f.failDrawing(failure); f.tick();
     assert.deepEqual(f.errors, [failure]);
-    assert.equal(f.workspace.dataset.flight, 'native', 'the underlying flight remains playable if its canvas fails');
-    assert.equal(f.returnButton.hidden, false, 'the beginning action remains reachable in automatic fallback');
-    assert.equal(f.doc.getElementById('flight-mode'), null);
+    assert.equal(f.workspace.dataset.flight, 'native');
+    assert.equal(f.skipButton.hidden, false);
     assert.equal(f.doc.getElementById('ship'), ship);
-    f.returnButton.click();
-    assert.equal(f.restarts, 1);
+    f.skipButton.click();
+    assert.equal(f.skips, 1);
     assert.equal(JSON.stringify(f.core.State), saved);
-    assert.deepEqual(f.tick(), [], 'later frames do not repeatedly run the failed drawing device');
+    assert.deepEqual(f.tick(), []);
     assert.equal(f.errors.length, 1);
   } finally { await f.close(); }
 });
 
-test('return hides during finishing, outside Space, after game over and without a restart callback', async () => {
+test('skip hides and ignores stale clicks during finishing, outside Space and after game over', async () => {
   const f = fixture();
   try {
-    f.tick();
-    assert.equal(f.returnButton.hidden, false);
-    f.setPhase('finishing'); f.tick();
-    assert.equal(f.returnButton.hidden, true);
-    f.setPhase('cruising'); f.core.Space.done = true; f.tick();
-    assert.equal(f.returnButton.hidden, false);
+    f.setPhase('cruising'); f.tick();
+    assert.equal(f.skipButton.hidden, false);
+    f.setPhase('finishing'); f.setMusicComplete(true); f.tick();
+    assert.equal(f.skipButton.hidden, true);
+    f.skipButton.click();
+    assert.equal(f.skips, 0);
+    f.setPhase('cruising'); f.setMusicComplete(false); f.tick();
+    assert.equal(f.skipButton.hidden, false);
     f.core.Engine.activeModule = f.core.Room;
-    f.returnButton.click();
-    assert.equal(f.restarts, 0, 'leaving Space blocks a click before the next frame hides the control');
+    f.skipButton.click();
+    assert.equal(f.skips, 0);
     assert.deepEqual(f.tick(), []);
-    assert.equal(f.returnButton.hidden, true);
+    assert.equal(f.skipButton.hidden, true);
     f.core.Engine.activeModule = f.core.Space;
     f.core.Engine.GAME_OVER = true;
-    assert.deepEqual(f.tick(), []);
-    assert.equal(f.returnButton.hidden, true);
-    f.returnButton.click();
-    assert.equal(f.restarts, 0);
-    assert.deepEqual(f.errors, []);
+    f.skipButton.click(); f.tick();
+    assert.equal(f.skipButton.hidden, true);
+    assert.equal(f.skips, 0);
   } finally { await f.close(); }
-  const withoutRestart = fixture(false);
+  const withoutSkip = fixture(false);
   try {
-    withoutRestart.tick();
-    assert.equal(withoutRestart.returnButton.hidden, true);
-    assert.deepEqual(withoutRestart.errors, []);
-  } finally { await withoutRestart.close(); }
+    withoutSkip.setPhase('cruising'); withoutSkip.tick();
+    assert.equal(withoutSkip.skipButton.hidden, true);
+  } finally { await withoutSkip.close(); }
 });
 
-test('only the music-completion signal lights the ember action, with motion and visibility respected', async () => {
+test('the epilogue restart is styled after skipped music without replacing its native button behavior', async () => {
   const f = fixture();
   try {
-    f.setPhase('cruising'); f.core.Space.done = true;
-    const saved = JSON.stringify(f.core.State);
+    f.setPhase('finishing'); f.core.Engine.GAME_OVER = true;
+    const ending = f.doc.createElement('div'); ending.className = 'outroContainer';
+    ending.innerHTML = '<div class="outro">舱内的空气一点点耗尽。</div><div class="outro">这只救生舱很冷。</div><button id="outro-restart">重燃炉火</button>';
+    f.doc.body.append(ending);
+    const button = f.doc.getElementById('outro-restart')!;
+    let requests = 0;
+    button.addEventListener('click', () => { requests++; });
     f.tick();
-    assert.equal(f.returnButton.dataset.complete, 'false');
-    assert.equal(f.returnButton.dataset.animated, 'false');
-    f.tick(600_000);
-    assert.equal(f.returnButton.dataset.complete, 'false', 'elapsed flight time cannot masquerade as listening to the complete music');
-
+    assert.equal(f.skipButton.hidden, true);
+    assert.match(button.textContent!, /重燃炉火/);
+    assert.equal(button.dataset.complete, 'false', 'skipping never counts as natural music completion');
+    assert.equal(button.dataset.animated, 'false');
+    button.click();
+    assert.equal(requests, 1);
+    const key = new f.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    button.dispatchEvent(key);
+    assert.equal(key.defaultPrevented, false, 'real buttons keep browser keyboard activation');
+    assert.equal(requests, 1, 'the extra keyboard listener does not synthesize a duplicate click');
     f.setMusicComplete(true); f.tick();
-    assert.equal(f.returnButton.dataset.complete, 'true');
-    assert.equal(f.returnButton.dataset.animated, 'true');
-    assert.equal(f.phase, 'cruising', 'the presentation never changes the departure phase');
-    assert.equal(JSON.stringify(f.core.State), saved, 'the completion sheen never writes game progress');
+    assert.equal(button.dataset.animated, 'true');
     f.setDisplay({ reduced: true }); f.tick();
-    assert.equal(f.returnButton.dataset.complete, 'true', 'reduced motion retains the completion cue');
-    assert.equal(f.returnButton.dataset.animated, 'false');
-    f.setDisplay({ reduced: false, motion: false }); f.tick();
-    assert.equal(f.returnButton.dataset.animated, 'false');
-    f.setDisplay({ motion: true }); f.setHidden(true); f.tick();
-    assert.equal(f.returnButton.dataset.animated, 'false', 'a hidden page pauses the sheen');
-    f.setHidden(false); f.tick();
-    assert.equal(f.returnButton.dataset.animated, 'true');
-
-    f.setMusicComplete(false); f.setPhase('flying'); f.core.Space.done = false; f.tick();
-    assert.equal(f.returnButton.dataset.complete, 'false', 'a new flight does not inherit the previous music completion');
-    assert.equal(f.returnButton.dataset.animated, 'false');
-    assert.deepEqual(f.errors, []);
-  } finally { await f.close(); }
-});
-
-test('a completed track keeps the ember cue visible during the native departure until the ship is removed', async () => {
-  const f = fixture();
-  try {
-    f.setPhase('finishing'); f.tick();
-    assert.equal(f.returnButton.hidden, true, 'a phase label alone never unlocks the completion cue');
-    f.setMusicComplete(true); f.tick();
-    assert.equal(f.returnButton.hidden, false, 'natural music completion can light the existing action before the native departure finishes');
-    assert.equal(f.returnButton.dataset.complete, 'true');
-    assert.equal(f.returnButton.dataset.animated, 'true');
-    const saved = JSON.stringify(f.core.State);
-    f.returnButton.click();
-    assert.equal(f.restarts, 1);
-    assert.equal(JSON.stringify(f.core.State), saved, 'the ending cue still only requests confirmation');
-    f.doc.getElementById('ship')!.remove(); f.tick();
-    assert.equal(f.returnButton.hidden, true, 'the presentation does not keep a departed native ship alive');
-    assert.deepEqual(f.errors, []);
+    assert.equal(button.dataset.animated, 'false');
+    f.setDisplay({ reduced: false }); f.setHidden(true); f.tick();
+    assert.equal(button.dataset.animated, 'false');
+    ending.remove();
+    f.tick();
+    assert.equal(button.classList.contains('flight-return'), false, 'removing the epilogue releases its decoration');
   } finally { await f.close(); }
 });
 
@@ -334,7 +304,7 @@ test('the final native restart inherits the completed-track cue while retaining 
       }
     }
     assert.equal(nativeRestarts, 3, 'Enter and Space each activate the native option exactly once');
-    assert.equal(f.restarts, 0, 'the original ending action is not replaced with a second confirmation callback');
+    assert.equal(f.skips, 0, 'the final restart never invokes the flight skip callback');
     assert.equal(JSON.stringify(f.core.State), saved);
     f.setHidden(true); f.tick();
     assert.equal(restart.dataset.animated, 'false');
@@ -369,19 +339,19 @@ test('disposing the flight screen releases its frame, controls and keyboard list
     f.stop();
     assert.equal(f.pending.size, 0);
     assert.equal(f.viewport.childElementCount, 0);
-    assert.equal(f.doc.getElementById('flight-return'), null);
+    assert.equal(f.doc.getElementById('flight-skip'), null);
     assert.equal(f.doc.getElementById('flight-mode'), null);
     assert.equal(f.workspace.dataset.flight, undefined);
     const after = new f.window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
     f.doc.dispatchEvent(after);
     assert.equal(after.defaultPrevented, false, 'the removed flight screen no longer intercepts document keys');
-    f.returnButton.click();
-    assert.equal(f.restarts, 0, 'a retained detached return button has no live handler');
+    f.skipButton.click();
+    assert.equal(f.skips, 0, 'a retained detached return button has no live handler');
     let bubbled = 0;
     const onKey = () => { bubbled++; };
     f.doc.addEventListener('keyup', onKey);
-    f.doc.body.append(f.returnButton);
-    f.returnButton.dispatchEvent(new f.window.KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }));
+    f.doc.body.append(f.skipButton);
+    f.skipButton.dispatchEvent(new f.window.KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }));
     assert.equal(bubbled, 1, 'return-button key isolation is removed as well');
     f.doc.removeEventListener('keyup', onKey);
     assert.deepEqual(f.errors, []);

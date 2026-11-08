@@ -103,7 +103,8 @@ function rowHelp(target: HTMLElement, context: ButtonHelpContext): ButtonHelp | 
 function modernHelp(target: HTMLElement, context: ButtonHelpContext): ButtonHelp | null {
   const id = target.id;
   const staticHelp: Record<string, ButtonHelp> = {
-    'flight-return': { title: '重燃炉火', description: '让故事从最初的炉火重新开始。点击后先确认；确认后开始新的一局，取消则继续当前飞行与音乐。' },
+    'flight-skip': { title: '跳过', description: '跳过剩余的结束音乐，进入后续剧情与结算。' },
+    'outro-restart': { title: '重燃炉火', description: '让故事从最初的炉火重新开始。点击后先确认；确认后开始新的一局，取消则留在当前尾声。' },
     'workspace-close': { title: '关闭当前面板', description: '关闭当前建设、分工或整备面板，返回它的入口；保留人手分配、物资与行囊配置。' },
     'workspace-task-fabricator': { title: '自动制造', description: '打开自动制造面板，利用高密度合金制作高级装备；部分配方需要先找到对应蓝图。' },
     'workspace-task-ship': { title: '运输艇整备', description: '打开运输艇面板，检查船体、升级引擎，并在准备完成后选择起飞。' },
@@ -252,7 +253,7 @@ function recipeLimit(target: HTMLElement, context: ButtonHelpContext): string | 
 /** Only explicit UI navigation and read-only display controls are known to be free. */
 function hasNoMaterialCost(target: HTMLElement): boolean {
   return ['field-build', 'field-workers', 'field-pack', 'workspace-task-fabricator', 'workspace-task-ship',
-    'workspace-close', 'terminal-system-toggle', 'flight-return', 'port-intel', 'port-key', 'key-apply', 'key-clear',
+    'workspace-close', 'terminal-system-toggle', 'flight-skip', 'outro-restart', 'port-intel', 'port-key', 'key-apply', 'key-clear',
     'key-check', 'resident-leave', 'port-ascii', 'port-motion', 'port-background', 'restart-cancel', 'gatherButton',
     'field-gather', 'no_drop'].includes(target.id)
     || target.matches('summary, .headerButton, .workerRow .upBtn, .workerRow .dnBtn, .workerRow .upManyBtn, .workerRow .dnManyBtn, .outfitRow .upBtn, .outfitRow .dnBtn, .outfitRow .upManyBtn, .outfitRow .dnManyBtn')

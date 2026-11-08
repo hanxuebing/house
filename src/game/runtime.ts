@@ -90,7 +90,7 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
       display: () => controller.state.display,
       phase: () => controller.state.departurePhase,
       musicCompleted: departure.musicCompleted,
-      onRestart: () => controller.openDialog('restart'),
+      onSkip: departure.skipMusic,
       onError: controller.reportError,
     }));
     lifecycle.registerCleanup(installWorkspaceSize(core));
