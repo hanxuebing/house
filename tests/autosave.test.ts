@@ -36,3 +36,72 @@ test('autosave flushes idle progress and pagehide before disposal, isolates stor
     assert.equal(saves, 3); assert.equal(cleared, true); assert.equal(core.Engine.saveGame, original);
   } finally { stop(); window.removeEventListener('pagehide', hostCleanup); await window.happyDOM.close(); }
 });
+
+test('an import that writes storage before reload cannot be overwritten by the old runtime autosave', async () => {
+  const window = new Window();
+  const doc = window.document as unknown as Document;
+  const key = 'district17-survival-state-v1';
+  let interval: (() => void) | undefined, hidden = false, saves = 0, reloads = 0;
+  window.setInterval = ((callback: () => void) => { interval = callback; return 1; }) as typeof window.setInterval;
+  window.clearInterval = (() => {}) as typeof window.clearInterval;
+  Object.defineProperty(doc, 'hidden', { configurable: true, get: () => hidden });
+  const oldState = { location: 'camp', stores: { wood: 0 } };
+  const incomingState = { location: 'ship', stores: { wood: 100 } };
+  const engine = {
+    GAME_OVER: false,
+    saveGame() { saves++; window.localStorage.setItem(key, JSON.stringify(oldState)); },
+    // Native Engine.import64 writes decoded storage, then requests a reload.
+    // Its current in-memory State intentionally stays untouched until reload.
+    import64(code: string) {
+      assert.equal(this, engine);
+      window.localStorage.setItem(key, Buffer.from(code, 'base64').toString('utf8'));
+      window.dispatchEvent(new window.Event('pagehide'));
+      reloads++;
+    },
+  };
+  const originalImport = engine.import64;
+  const core = { Engine: engine } as unknown as NativeRuntime;
+  const stop = installAutosave(core, doc, () => assert.fail('No storage failure expected'));
+  try {
+    core.Engine.saveGame();
+    core.Engine.import64(Buffer.from(JSON.stringify(incomingState)).toString('base64'));
+    assert.equal(reloads, 1);
+    window.dispatchEvent(new window.Event('pagehide'));
+    interval!();
+    hidden = true; doc.dispatchEvent(new window.Event('visibilitychange'));
+    core.Engine.saveGame();
+    assert.deepEqual(JSON.parse(window.localStorage.getItem(key)!), incomingState);
+    assert.deepEqual(oldState, { location: 'camp', stores: { wood: 0 } });
+    assert.equal(saves, 1, 'navigation-period saves cannot flush the previous State');
+    stop();
+    assert.equal(core.Engine.import64, originalImport);
+  } finally { stop(); await window.happyDOM.close(); }
+});
+
+test('a rejected import preserves its error and restores normal saves for the current run', async () => {
+  const window = new Window();
+  const doc = window.document as unknown as Document;
+  let interval: (() => void) | undefined, saves = 0;
+  window.setInterval = ((callback: () => void) => { interval = callback; return 1; }) as typeof window.setInterval;
+  window.clearInterval = (() => {}) as typeof window.clearInterval;
+  const state = { stores: { wood: 1 } };
+  const failure = Error('Invalid imported save');
+  const engine = {
+    GAME_OVER: false,
+    saveGame() { saves++; window.localStorage.setItem('save', JSON.stringify(state)); },
+    import64(_code: string) { throw failure; },
+  };
+  const originalSave = engine.saveGame, originalImport = engine.import64;
+  const core = { Engine: engine } as unknown as NativeRuntime;
+  const stop = installAutosave(core, doc, () => assert.fail('Import errors must remain with the import caller'));
+  try {
+    assert.throws(() => core.Engine.import64('invalid'), error => error === failure);
+    state.stores.wood = 27;
+    interval!(); window.dispatchEvent(new window.Event('pagehide'));
+    assert.equal(saves, 2);
+    assert.equal(JSON.parse(window.localStorage.getItem('save')!).stores.wood, 27);
+    stop();
+    assert.equal(core.Engine.saveGame, originalSave);
+    assert.equal(core.Engine.import64, originalImport);
+  } finally { stop(); await window.happyDOM.close(); }
+});

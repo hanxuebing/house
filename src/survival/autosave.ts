@@ -5,14 +5,28 @@ export function installAutosave(core: NativeRuntime, doc: Document, onFailure: (
   const view = doc.defaultView;
   if (!view) return () => {};
   const original = core.Engine.saveGame;
+  const originalImport = core.Engine.import64;
   let disposed = false;
+  let importPending = false;
   const save = () => {
-    if (disposed) return;
+    if (disposed || importPending) return;
     try { original.call(core.Engine); }
     catch { onFailure(); }
   };
   // Storage failures should not interrupt an action halfway through settlement.
   core.Engine.saveGame = save;
+  // Native import writes incoming storage and reloads without replacing State.
+  // Until navigation commits, lifecycle/native saves must not restore that old
+  // State over the incoming progress. A rejected import leaves this run usable.
+  let importSave: typeof originalImport | undefined;
+  if (typeof originalImport === 'function') {
+    importSave = function (this: typeof core.Engine, ...args: Parameters<typeof originalImport>) {
+      importPending = true;
+      try { return originalImport.apply(this, args); }
+      catch (error) { importPending = false; throw error; }
+    };
+    core.Engine.import64 = importSave;
+  }
   // End-game code still saves score and prestige after GAME_OVER. Only our
   // periodic/lifecycle writes stop then, so native inheritance remains intact.
   const automatic = () => { if (!core.Engine.GAME_OVER) save(); };
@@ -26,5 +40,6 @@ export function installAutosave(core: NativeRuntime, doc: Document, onFailure: (
     doc.removeEventListener('visibilitychange', hide);
     view.removeEventListener('pagehide', automatic, true);
     if (core.Engine.saveGame === save) core.Engine.saveGame = original;
+    if (importSave && core.Engine.import64 === importSave) core.Engine.import64 = originalImport;
   };
 }
