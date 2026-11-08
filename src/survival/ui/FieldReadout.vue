@@ -36,7 +36,7 @@ const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.bui
               <button type="button" data-inventory-page aria-label="下一页物资" @click="changeMaterialPage(1)">›</button>
             </span>
           </span></h2>
-          <div class="field-stocks tabular-nums" tabindex="0" role="region" :aria-label="`营地物资，第${materialPage + 1}页，共${materialPages}页`" :style="{ gridTemplateColumns: `repeat(${materialColumns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${materialRows}, minmax(0, 1fr))` }">
+          <div class="field-stocks tabular-nums" tabindex="0" role="region" :aria-label="`营地物资，第${materialPage + 1}页，共${materialPages}页`" :style="{ gridTemplateColumns: `repeat(${materialColumns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${materialRows}, max-content)` }">
             <div v-for="supply in visibleSupplies" :key="supply.key" :data-resource="supply.key" :data-inventory-hint="supply.key" :data-inventory-label="supply.label" :data-inventory-quantity="supply.quantity" tabindex="0">
               <InventoryIcon :item="supply.key" />
               <span class="inventory-name">{{ supply.label }}</span><QuantityCounter :id="supply.key === 'wood' ? 'field-wood' : supply.key === 'cured meat' ? 'field-food' : undefined" :value="supply.quantity" :motion="bridge.state.display.motion && !bridge.state.display.reduced" />
@@ -45,7 +45,7 @@ const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.bui
         </section>
         <section class="inventory-group inventory-buildings" aria-labelledby="buildings-heading">
           <h2 id="buildings-heading">营地建筑与设施 <span>{{ bridge.state.buildings.length }} 类</span></h2>
-          <div class="building-stocks tabular-nums" tabindex="0" role="region" aria-label="已建营地建筑与设施" :style="{ gridTemplateColumns: `repeat(${buildingColumns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${buildingRows}, minmax(0, 1fr))` }">
+          <div class="building-stocks tabular-nums" tabindex="0" role="region" aria-label="已建营地建筑与设施" :style="{ gridTemplateColumns: `repeat(${buildingColumns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${buildingRows}, max-content)` }">
             <div v-for="building in bridge.state.buildings" :key="building.key" class="building-stock" :data-building="building.key" :data-inventory-hint="building.key" :data-inventory-label="building.label" :data-inventory-quantity="building.quantity" :data-inventory-description="building.description" tabindex="0">
               <InventoryIcon :item="building.key" building />
               <div class="building-copy"><span>{{ building.label }}</span></div>
@@ -84,9 +84,9 @@ const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.bui
 .inventory-group h2 > span:not(.inventory-heading-label) { color: #799573; font: 10px/1.5 Consolas, monospace; }
 .inventory-buildings { padding-left: 16px; border-left: 1px solid #374532; }
 .inventory-buildings h2 { color: #dfc394; border-color: #4b4934; }
-/* Entries keep one equal-width column; the final entry never spans spare cells. */
+/* Entries keep equal-width columns and compact rows, even with few items. */
 .game-stage .field-readout .field-stocks,
-.building-stocks { display: grid; flex: 1; min-height: 0; grid-auto-flow: column; grid-template-rows: repeat(6, minmax(0, 1fr)); align-content: stretch; gap: 3px 9px; overflow: visible; padding: 0; margin: 0; border: 0; }
+.building-stocks { display: grid; flex: 1; min-height: 0; grid-auto-flow: column; grid-template-rows: repeat(6, max-content); align-content: start; align-items: start; gap: 3px 9px; overflow: visible; padding: 0; margin: 0; border: 0; }
 .game-stage .field-readout .field-stocks, .building-stocks { grid-auto-flow: row; }
 .game-stage .field-readout .field-stocks { overflow: hidden; }
 .game-stage .field-stocks > div,
