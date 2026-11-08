@@ -61,6 +61,7 @@ export function installButtonHints({
   const id = 'game-button-hint-' + (++sequence);
   let candidate: ManagedTarget | null = null, view: ButtonHintView | null = null, popup: HTMLElement | null = null;
   let hovered: HTMLElement | null = null, focused: HTMLElement | null = null;
+  let awaitingInteraction = false;
   let pending: ReturnType<typeof setTimeout> | undefined, polling: ReturnType<typeof setInterval> | undefined;
   let sceneObserver: MutationObserver | undefined;
   let observer: MutationObserver | undefined, resize: ResizeObserver | undefined, disposed = false;
@@ -74,6 +75,7 @@ export function installButtonHints({
     try { return resolve(managed.element, managed.title ?? undefined); } catch { return null; }
   };
   const eligible = (target: HTMLElement): boolean => {
+    if (doc.hidden) return false;
     if (!target.isConnected || target.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
     const dialog = target.closest('dialog');
     if (dialog && !dialog.open) return false;
@@ -192,6 +194,7 @@ export function installButtonHints({
     polling = setInterval(refresh, 200);
   }
   const begin = (target: HTMLElement | null, immediate: boolean): void => {
+    if (awaitingInteraction) return;
     // Pointer moves within one control must not force layout on every event.
     if (target && candidate?.element === target) {
       if (immediate && !view) { clearTimeout(pending); show(); }
@@ -218,6 +221,8 @@ export function installButtonHints({
     if (immediate) show(); else pending = setTimeout(show, delay);
   };
   const pointer = (event: Event) => {
+    if (doc.hidden || (awaitingInteraction && event.type !== 'pointermove')) return;
+    awaitingInteraction = false;
     if (insideDock(event.target)) return;
     const mouse = event as PointerEvent;
     let target = locate(event.target);
@@ -246,11 +251,23 @@ export function installButtonHints({
   }, true);
   // Clicking keeps the hovered hint visible; mutations refresh its costs/state.
   // Moving away, closing a dialog or removing the target still dismisses it.
-  listen(doc, 'keydown', event => { if ((event as KeyboardEvent).key === 'Escape') dismiss(); }, true);
+  listen(doc, 'pointerdown', () => { if (!doc.hidden) awaitingInteraction = false; }, true);
+  listen(doc, 'keydown', event => {
+    if (doc.hidden) return;
+    awaitingInteraction = false;
+    if ((event as KeyboardEvent).key === 'Escape') dismiss();
+  }, true);
   listen(doc, 'scroll', event => { if (!insideDock(event.target)) dismiss(); }, true);
   listen(win, 'resize', () => refresh());
-  listen(win, 'blur', () => dismiss());
-  listen(doc, 'visibilitychange', () => { if (doc.hidden) dismiss(); });
+  // Browsers restore focus (and may emit pointerover) when returning to a tab.
+  // Resume help only after fresh pointer or keyboard input, keeping focus intact.
+  const suspend = () => {
+    awaitingInteraction = true;
+    hovered = null; focused = null;
+    dismiss();
+  };
+  listen(win, 'blur', suspend);
+  listen(doc, 'visibilitychange', () => { if (doc.hidden) suspend(); });
   // Closing a top-layer dialog hides its tooltip even if no pointer event follows.
   listen(doc, 'close', () => { if (view && candidate?.element.closest('dialog')?.open === false) dismiss(); }, true);
   return {

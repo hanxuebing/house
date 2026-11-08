@@ -178,6 +178,52 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
       first.dispatchEvent(new window.FocusEvent('focusout', { bubbles: true, relatedTarget: doc.body })); await settle(); assert.equal(hint(), null);
     });
 
+    await t.test('returning to the game waits for fresh input instead of reopening the restored focus hint', async () => {
+      first.removeAttribute('disabled');
+      const hidden = Object.getOwnPropertyDescriptor(doc, 'hidden');
+      try {
+        for (const hideTab of [false, true]) {
+          over(first); await wait(280); await settle(); assert.ok(hint());
+          if (hideTab) {
+            Object.defineProperty(doc, 'hidden', { configurable: true, value: true });
+            doc.dispatchEvent(new window.Event('visibilitychange'));
+            // A queued focus/hover event must not start a hint in the background.
+            first.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }));
+            over(first, 'pointermove'); await wait(280); await settle();
+            assert.equal(hint(), null);
+            Object.defineProperty(doc, 'hidden', { configurable: true, value: false });
+            doc.dispatchEvent(new window.Event('visibilitychange'));
+          } else window.dispatchEvent(new window.Event('blur'));
+          window.dispatchEvent(new window.Event('focus'));
+          first.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }));
+          over(first); await wait(280); await settle();
+          assert.equal(hint(), null, 'browser focus and hover restoration must not reopen help');
+          assert.equal(first.hasAttribute('data-game-hint-managed'), false);
+          assert.equal(first.getAttribute('aria-describedby'), 'existing help external-reference');
+
+          over(first, 'pointermove'); await wait(280); await settle();
+          assert.ok(hint(), 'fresh pointer movement still opens help');
+          window.dispatchEvent(new window.Event('blur'));
+          first.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }));
+          await settle(); assert.equal(hint(), null);
+          doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+          first.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }));
+          await settle(); assert.ok(hint(), 'keyboard navigation still opens help immediately');
+          leave(first); first.blur(); await settle();
+        }
+        // Leaving during the hover delay must cancel it as well.
+        over(first); window.dispatchEvent(new window.Event('blur'));
+        await wait(280); await settle(); assert.equal(hint(), null);
+        first.dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true }));
+        first.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }));
+        await settle(); assert.ok(hint(), 'a fresh click can focus a control normally');
+        leave(first); first.blur(); await settle();
+      } finally {
+        if (hidden) Object.defineProperty(doc, 'hidden', hidden);
+        else Reflect.deleteProperty(doc, 'hidden');
+      }
+    });
+
     await t.test('new disabled buttons use pointermove/elementFromPoint fallback and disappear on scroll/removal', async () => {
       const disabled = doc.createElement('button'); disabled.id = 'dynamic-disabled'; disabled.disabled = true;
       disabled.setAttribute('title', '仍需燃材'); doc.getElementById('controls')!.append(disabled); rect(disabled, 370, 210, 25, 25);
