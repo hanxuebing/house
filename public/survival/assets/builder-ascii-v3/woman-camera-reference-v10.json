@@ -1,0 +1,32 @@
+{
+  "frames": {
+    "standing": {
+      "frame": {
+        "x": 39,
+        "y": 28,
+        "w": 786,
+        "h": 1475
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 786,
+        "h": 1475
+      },
+      "sourceSize": {
+        "w": 786,
+        "h": 1475
+      }
+    }
+  },
+  "meta": {
+    "image": "woman-camera-reference-v10.png",
+    "size": {
+      "w": 1027,
+      "h": 1532
+    },
+    "scale": "1"
+  }
+}

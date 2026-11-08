@@ -1,0 +1,32 @@
+{
+  "frames": {
+    "standing": {
+      "frame": {
+        "x": 34,
+        "y": 35,
+        "w": 842,
+        "h": 1460
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 842,
+        "h": 1460
+      },
+      "sourceSize": {
+        "w": 842,
+        "h": 1460
+      }
+    }
+  },
+  "meta": {
+    "image": "woman-camera-protagonist-v11.png",
+    "size": {
+      "w": 1024,
+      "h": 1536
+    },
+    "scale": "1"
+  }
+}

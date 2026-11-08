@@ -1,0 +1,32 @@
+{
+  "frames": {
+    "standing": {
+      "frame": {
+        "x": 28,
+        "y": 9,
+        "w": 873,
+        "h": 1521
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 873,
+        "h": 1521
+      },
+      "sourceSize": {
+        "w": 873,
+        "h": 1521
+      }
+    }
+  },
+  "meta": {
+    "image": "woman-camera-volume-coarse-v13.png",
+    "size": {
+      "w": 1024,
+      "h": 1536
+    },
+    "scale": "1"
+  }
+}

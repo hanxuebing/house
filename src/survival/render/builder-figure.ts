@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GLYPH_RAMP, CELL_COLUMNS, CELL_ROWS } from '../domain/phosphor-glyphs';
+import { GLYPHS, GLYPH_RAMP, CELL_COLUMNS, CELL_ROWS } from '../domain/phosphor-glyphs';
 import type { HoverCallback } from './reference-scene';
 
 const DIRECTORY = '/survival/assets/builder-figure-v2/';
@@ -8,14 +8,18 @@ export interface BuilderFigureAsset {
   key: string; file: string; displayHeight: number; posture: 'standing' | 'seated'; ready: boolean;
   directory?: string;
   sceneAnchor?: Readonly<{ x: number; y: number }>;
-  /** Source artwork already consists of ASCII characters; never resample it into glyphs. */
+  /** Preserve authored ASCII directly unless characterCellFill explicitly requests a cell mosaic. */
   preRenderedAscii?: boolean;
+  /** Render body color and silhouette in whole character cells, with one bitmap glyph per cell. */
+  characterCellFill?: boolean;
+  /** More rows preserve pose details while retaining a uniform character-cell mosaic. */
+  characterCellRows?: number;
 }
 export const BUILDER_FIGURES: readonly BuilderFigureAsset[] = Object.freeze([
   { key: 'builder-standing-a-v2', file: 'standing-a', displayHeight: 174, posture: 'standing', ready: true },
   { key: 'builder-standing-b-v2', file: 'standing-b', displayHeight: 174, posture: 'standing', ready: true },
   { key: 'builder-seated-e-v2', file: 'seated-e', displayHeight: 118, posture: 'seated', ready: true },
-  { key: 'builder-ascii-camera-v9', file: 'woman-camera-soft-face-v9', directory: '/survival/assets/builder-ascii-v3/', displayHeight: 168, posture: 'seated', ready: true, preRenderedAscii: true, sceneAnchor: { x: 207, y: 611 } },
+  { key: 'builder-ascii-camera-v14', file: 'woman-camera-volume-dense-v14', directory: '/survival/assets/builder-ascii-v3/', displayHeight: 168, posture: 'seated', ready: true, preRenderedAscii: true, characterCellFill: true, characterCellRows: 36, sceneAnchor: { x: 207, y: 611 } },
 ]);
 export const BUILDER_FIGURE_HEIGHT = 174;
 
@@ -108,23 +112,91 @@ export function asciiBuilderPixels(source: Uint8ClampedArray, width: number, hei
   return output;
 }
 
+const CHARACTER_CELL_PALETTE = [
+  [15, 34, 40], [30, 55, 62], [52, 79, 85],
+  [81, 111, 116], [119, 148, 150], [163, 185, 184],
+] as const;
+const CHARACTER_CELL_ALPHABETS = [':+1X', 'XS03H', 'S08MW', '8#B@O'];
+const luminanceOf = (r: number, g: number, b: number): number => r * .2126 + g * .7152 + b * .0722;
+
+/** A character is the smallest shading/contour unit, rather than a source-art pixel.
+ * Each 12×16 cache cell contains one 5×7 bitmap glyph on a flat body-color block.
+ * The chosen row count determines its final size without restoring fine contours. */
+export function characterCellBuilderPixels(source: Uint8ClampedArray, width: number, height: number): Uint8ClampedArray {
+  const output = new Uint8ClampedArray(source.length);
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || source.length !== width * height * 4) return output;
+  const pixel = 2, cellWidth = CELL_COLUMNS * pixel, cellHeight = CELL_ROWS * pixel;
+  for (let y0 = 0; y0 < height; y0 += cellHeight) for (let x0 = 0; x0 < width; x0 += cellWidth) {
+    const x1 = Math.min(width, x0 + cellWidth), y1 = Math.min(height, y0 + cellHeight);
+    let covered = 0, alphaSum = 0;
+    const lightWeights = new Uint32Array(256);
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const index = (y * width + x) * 4, alpha = source[index + 3]!;
+      // Ignore transparent RGB and the source PNG's faint outer fringe.
+      if (alpha < 32) continue;
+      covered++; alphaSum += alpha;
+      lightWeights[Math.round(luminanceOf(source[index]!, source[index + 1]!, source[index + 2]!))]! += alpha;
+    }
+    if (covered / ((x1 - x0) * (y1 - y0)) < .35 || !alphaSum) continue;
+    // Preserve the underlying color plane when a minority of source pixels
+    // belong to the already-painted bright letters rather than body shading.
+    let light = 0, weight = 0;
+    while (light < 255) {
+      weight += lightWeights[light]!;
+      if (weight >= alphaSum / 2) break;
+      light++;
+    }
+    let shade = 0;
+    for (let i = 1; i < CHARACTER_CELL_PALETTE.length; i++) {
+      const candidate = CHARACTER_CELL_PALETTE[i]!, current = CHARACTER_CELL_PALETTE[shade]!;
+      if (Math.abs(luminanceOf(candidate[0], candidate[1], candidate[2]) - light)
+        < Math.abs(luminanceOf(current[0], current[1], current[2]) - light)) shade = i;
+    }
+    const body = CHARACTER_CELL_PALETTE[shade]!;
+    const ink = shade >= 4
+      ? body.map(value => Math.round(value * .65))
+      : [Math.min(230, body[0] + 48), Math.min(240, body[1] + 58), Math.min(240, body[2] + 58)];
+    const alphabet = CHARACTER_CELL_ALPHABETS[Math.min(3, Math.floor(light / 256 * 4))]!;
+    const cellX = x0 / cellWidth, cellY = y0 / cellHeight;
+    const character = alphabet[(cellX * 3 + cellY * 5) % alphabet.length]!;
+    const glyph = GLYPHS.find(([name]) => name === character)![1];
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const gx = Math.floor((x - x0) / pixel), gy = Math.floor((y - y0) / pixel);
+      const rgb = gx < 5 && gy < 7 && glyph[gy]![gx] === '1' ? ink : body;
+      const index = (y * width + x) * 4;
+      output[index] = rgb[0]!; output[index + 1] = rgb[1]!; output[index + 2] = rgb[2]!; output[index + 3] = 255;
+    }
+  }
+  return output;
+}
+
 function preparedTexture(scene: Phaser.Scene, asset: BuilderFigureAsset, ascii: boolean): { key: string; frame: string } {
-  const sourceKey = asset.key;
-  if (ascii && asset.preRenderedAscii) return { key: sourceKey, frame: 'standing' };
-  const manager = scene.textures, key = sourceKey + (ascii ? '-ascii-v1' : '-contour-v2');
+  const sourceKey = asset.key, cells = ascii && asset.characterCellFill;
+  if (ascii && asset.preRenderedAscii && !cells) return { key: sourceKey, frame: 'standing' };
+  const manager = scene.textures, key = sourceKey + (cells ? '-ascii-cells-v4' : ascii ? '-ascii-v1' : '-contour-v2');
   if (manager.exists(key)) return { key, frame: '__BASE' };
   if (typeof manager.get !== 'function') return { key: sourceKey, frame: 'standing' };
   let texture: Phaser.Textures.CanvasTexture | null = null;
   try {
     const source = manager.get(sourceKey), frame = source.get('standing');
-    const height = Math.round(asset.displayHeight * 2), width = Math.max(1, Math.round(frame.cutWidth / frame.cutHeight * height));
+    const height = cells ? Math.max(1, Math.round(asset.characterCellRows ?? asset.displayHeight / CELL_ROWS)) * CELL_ROWS * 2 : Math.round(asset.displayHeight * 2);
+    const width = cells
+      ? Math.max(1, Math.ceil(frame.cutWidth / frame.cutHeight * height / (CELL_COLUMNS * 2))) * CELL_COLUMNS * 2
+      : Math.max(1, Math.round(frame.cutWidth / frame.cutHeight * height));
     texture = manager.createCanvas(key, width, height);
     if (!texture) return { key: sourceKey, frame: 'standing' };
-    texture.context.imageSmoothingEnabled = false;
-    texture.context.drawImage(source.getSourceImage() as HTMLImageElement | HTMLCanvasElement, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, 0, 0, width, height);
+    // Average the source into the sampling canvas; the resulting cells/glyphs
+    // are subsequently painted as hard blocks and displayed with pixel filtering.
+    texture.context.imageSmoothingEnabled = !!cells;
+    const sampledWidth = cells ? Math.max(1, Math.round(frame.cutWidth / frame.cutHeight * height)) : width;
+    const sampleX = cells ? Math.floor((width - sampledWidth) / 2) : 0;
+    texture.context.drawImage(source.getSourceImage() as HTMLImageElement | HTMLCanvasElement, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, sampleX, 0, sampledWidth, height);
     const pixels = texture.context.getImageData(0, 0, width, height);
-    sketchBuilderAlpha(pixels.data, width, height);
-    if (ascii) pixels.data.set(asciiBuilderPixels(pixels.data, width, height));
+    if (cells) pixels.data.set(characterCellBuilderPixels(pixels.data, width, height));
+    else {
+      sketchBuilderAlpha(pixels.data, width, height);
+      if (ascii) pixels.data.set(asciiBuilderPixels(pixels.data, width, height));
+    }
     texture.context.putImageData(pixels, 0, 0); texture.refresh();
     return { key, frame: '__BASE' };
   } catch {
@@ -144,7 +216,7 @@ export class BuilderFigure {
   get anchor(): Readonly<{ x: number; y: number }> { return this.sceneAnchor; }
   get height(): number { return this.displayHeight; }
   get state(): 'idle' | 'rest' { return this.posture === 'seated' ? 'rest' : 'idle'; }
-  get activity(): string { return this.posture === 'seated' ? '坐着望向远处，呼吸平稳' : '自然站立，呼吸平稳'; }
+  get activity(): string { return this.posture === 'seated' ? '坐着望向远处，好像在思索什么...' : '自然站立，呼吸平稳'; }
 
   static preload(scene: Phaser.Scene): void {
     for (const asset of BUILDER_FIGURES.filter(asset => asset.ready)) {
@@ -173,14 +245,14 @@ export class BuilderFigure {
     if (!asset) { this.image.setVisible(false); return; }
     const current = asset.key + (referenceMode ? ':ascii' : ':contour');
     if (this.current !== current) { const texture = preparedTexture(this.scene, asset, referenceMode); this.image.setTexture(texture.key, texture.frame); this.current = current; }
-    // Preserve authored character brightness and gaps in directly generated ASCII art.
-    // The shared lit-world filter, rather than a flat tint fill, still provides fire warmth.
+    // Keep authored colors or derived character-cell tones. The shared lit-world
+    // filter, rather than a flat tint fill, still provides fire warmth.
     this.image.setTintMode(asset.preRenderedAscii && referenceMode ? Phaser.TintModes.MULTIPLY : Phaser.TintModes.FILL);
     this.displayHeight = asset.displayHeight; this.posture = asset.posture;
     // Align the seated hip with the slope; standing and fallback art keep their original ground.
     this.sceneAnchor = asset.sceneAnchor ?? DEFAULT_ANCHOR;
     const breath = builderBreathScale(seconds, motion, asset.posture);
-    const alpha = .5 + builderBreathPhase(seconds, motion) * .015;
+    const alpha = (asset.preRenderedAscii && referenceMode ? .9 : .5) + builderBreathPhase(seconds, motion) * .015;
     const y = builderBreathOffset(seconds, motion, asset.posture);
     const scale = asset.displayHeight / this.image.frame.realHeight;
     this.image.setVisible(true).setAlpha(alpha).setPosition(0, y).setScale(scale * breath.x, scale * breath.y);

@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>人物字符格预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:20px;background:#081418;color:#b9cccd;font:14px monospace;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;max-width:900px}
+figure{margin:0;min-width:0}figcaption{padding:10px 0;line-height:1.6}img,canvas{display:block;image-rendering:pixelated;width:100%;height:auto;max-height:640px;object-fit:contain;background:#020709}a{color:#a9d6da;display:inline-block;margin-left:8px}
+</style>
+<figure><img src="woman-character-cells-v15.png"><figcaption>上一版字符格</figcaption></figure>
+<figure><canvas id="cells"></canvas><figcaption>增加形体细节 · 保留字符格<a id="download" download="woman-character-cells-v18.png">下载人物 PNG</a></figcaption></figure>
+<script type="module">
+import { BUILDER_FIGURES, characterCellBuilderPixels } from '/src/survival/render/builder-figure.ts';
+const directory='/survival/assets/builder-ascii-v3/';
+const atlas=await fetch(directory+'woman-camera-volume-dense-v14.json').then(response=>response.json());
+const image=new Image();image.src=directory+atlas.meta.image;await image.decode();
+const frame=atlas.frames.standing.frame;
+const asset=BUILDER_FIGURES.find(asset=>asset.characterCellFill);
+const source=document.createElement('canvas');source.height=asset.characterCellRows*16;source.width=Math.ceil(frame.w/frame.h*source.height/12)*12;
+const context=source.getContext('2d');context.imageSmoothingEnabled=true;
+const sampledWidth=Math.round(frame.w/frame.h*source.height),sampleX=Math.floor((source.width-sampledWidth)/2);
+context.drawImage(image,frame.x,frame.y,frame.w,frame.h,sampleX,0,sampledWidth,source.height);
+const pixels=context.getImageData(0,0,source.width,source.height);
+pixels.data.set(characterCellBuilderPixels(pixels.data,source.width,source.height));
+context.putImageData(pixels,0,0);
+const canvas=document.querySelector('#cells');canvas.width=source.width*2;canvas.height=source.height*2;
+const output=canvas.getContext('2d');output.imageSmoothingEnabled=false;output.drawImage(source,0,0,canvas.width,canvas.height);
+document.querySelector('#download').href=canvas.toDataURL('image/png');
+</script>
