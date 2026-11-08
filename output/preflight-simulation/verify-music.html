@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>离港音乐验收</title>
+<body style="background:#061009;color:#e0c48b;font:16px/1.8 monospace;padding:40px">
+<h1>离港音乐 · 独立验收</h1>
+<p>独立的 localhost 存档，从巡航阶段开始，完整播放原离港音乐并验证结局流光。</p>
+<button id="start">开始独立验收</button><p id="status" role="status"></p>
+<script type="module">
+document.querySelector('#start').addEventListener('click', async () => {
+  const button = document.querySelector('#start'); button.disabled = true;
+  try {
+    if (location.hostname !== 'localhost' || location.port !== '5197') throw new Error('仅限独立 localhost:5197 验收入口。');
+    const key = 'district17-survival-state-v1';
+    if (localStorage.getItem(key)) throw new Error('此入口已有存档，保留现场，不覆盖。');
+    const response = await fetch('./save.json');
+    if (!response.ok) throw new Error('模拟存档不可用。');
+    const state = await response.json();
+    state.district17Flight = { version: 1, altitude: 59, hull: 20, shipX: 350, shipY: 575,
+      ascentRemaining: 0, altitudeRemaining: 1000, asteroidRemaining: 1000,
+      background: 'rgb(0, 0, 0)', asteroids: [] };
+    localStorage.setItem(key, JSON.stringify(state));
+    localStorage.setItem('district17-sound-enabled-v1', 'true');
+    location.replace('/');
+  } catch (error) {
+    document.querySelector('#status').textContent = String(error);
+    button.disabled = false;
+  }
+});
+</script>
+</html>

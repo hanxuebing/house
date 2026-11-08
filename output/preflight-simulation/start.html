@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>待起飞模拟</title>
+<style>
+  body { margin: 0; background: #0c1510; color: #dbe8c5; font: 16px/1.7 system-ui, sans-serif; }
+  main { max-width: 560px; margin: 12vh auto; padding: 28px; border: 1px solid #63734f; }
+  h1 { font-size: 24px; } p { color: #a6b69a; }
+  button, a { display: inline-block; margin: 8px 12px 8px 0; color: #e1eacb; font: inherit; }
+  button { padding: 10px 16px; border: 1px solid #879766; background: #24351f; cursor: pointer; }
+</style>
+<main>
+  <h1>地面流程完成 · 准备起飞</h1>
+  <p>地图、营地、装备和蓝图已经齐备。运输艇船体 20、推进器 10，保留最后的点火确认。</p>
+  <p>模拟仅在本机 5197 端口运行，使用独立存档。进入游戏后选择「运输艇」。</p>
+  <button id="load">载入待起飞模拟</button>
+  <a href="/">继续当前模拟</a>
+  <p id="status" role="status"></p>
+</main>
+<script type="module">
+  const button = document.querySelector('#load');
+  const status = document.querySelector('#status');
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      if (location.hostname !== '127.0.0.1' || location.port !== '5197') {
+        throw new Error('请通过 http://127.0.0.1:5197/output/preflight-simulation/start.html 打开，以保护其他入口的存档。');
+      }
+      const response = await fetch(new URL('./save.json', location.href));
+      if (!response.ok) throw new Error('模拟存档尚未就绪，请稍后再试。');
+      const state = await response.json();
+      if (!state.features?.location?.spaceShip || state.game?.spaceShip?.hull !== 20) {
+        throw new Error('模拟存档校验失败。');
+      }
+      const key = 'district17-survival-state-v1';
+      const previous = localStorage.getItem(key);
+      if (previous) localStorage.setItem('district17-preflight-backup-' + Date.now(), previous);
+      localStorage.setItem(key, JSON.stringify(state));
+      location.replace('/');
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : String(error);
+      button.disabled = false;
+    }
+  });
+</script>
+</html>
