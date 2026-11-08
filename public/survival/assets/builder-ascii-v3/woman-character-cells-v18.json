@@ -2,30 +2,30 @@
   "frames": {
     "standing": {
       "frame": {
-        "x": 28,
-        "y": 9,
-        "w": 873,
-        "h": 1521
+        "x": 0,
+        "y": 0,
+        "w": 672,
+        "h": 1152
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 873,
-        "h": 1521
+        "w": 672,
+        "h": 1152
       },
       "sourceSize": {
-        "w": 873,
-        "h": 1521
+        "w": 672,
+        "h": 1152
       }
     }
   },
   "meta": {
-    "image": "woman-camera-volume-coarse-v13.png",
+    "image": "woman-character-cells-v18.png",
     "size": {
-      "w": 1024,
-      "h": 1536
+      "w": 672,
+      "h": 1152
     },
     "scale": "1"
   }

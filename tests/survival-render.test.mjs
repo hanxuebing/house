@@ -345,7 +345,7 @@ test('typed crowd retains all eighty residents, eight representatives, frame-ali
  crowd.update(100,true,{builderLevel:4});assert.equal(crowd.records.size,82);assert.deepEqual(roster,before);
  assert.equal([...crowd.records.values()].filter(record=>record.resident.id>0&&record.group.visible).length,8);
  const player=crowd.records.get(-1),woman=crowd.records.get(0);
- assert.equal(player.height,210);assert.equal(woman.height,126);assert.equal(woman.state,'work');
+ assert.equal(player.height,210);assert.equal(woman.height,126);assert.equal(woman.state,'rest');
  assert.equal(player.underlay.tintMode,1);assert.equal(player.underlay.frame.name,player.sprite.frame.name);assert.equal(player.underlay.scaleX,player.sprite.scaleX);
  const seconds=crowd.seconds;crowd.reduced=true;crowd.update(100,true);assert.equal(crowd.seconds,seconds);assert.equal(player.sprite.anims.paused,true);
  crowd.update(100,false,{referenceMode:true});assert.equal(player.group.visible,false);assert.equal(crowd.records.get(1).referenceUnderlay.visible,true);
@@ -463,31 +463,30 @@ test('background representatives follow varied daily routines without spawning p
 });
 
 
-test('independent builder art keeps its scene anchor while gently breathing without new nodes or gameplay writes',()=>{
+test('the woman keeps the same seated texture through every story stage and view while preserving breathing, hover and identity',()=>{
  const runtime=loadRenderer(),{ShadowCrowd}=runtime.load('crowd'),{BUILDER_FIGURES}=runtime.load('builder-figure');
  const env=rendererStub(),hover=[],crowd=new ShadowCrowd(env,{onHover:text=>hover.push(text)});ShadowCrowd.preload(env);crowd.installAnimations();
- const builder={id:0,category:'adult-female',variant:'a',appearance:'袖口磨损、留着低马尾的女人'};
- const before=clone(builder);crowd.sync([builder]);crowd.update(0,false,{builderLevel:0,referenceMode:true});
- const record=crowd.records.get(0),standing=record.builderFigure.image;
- assert.equal(record.height,174);assert.equal(record.state,'idle');assert.equal(record.sprite.visible,false);assert.equal(record.sprite.input.enabled,false);
- assert.equal(record.underlay.visible,false);assert.equal(standing.originX,.5);assert.equal(standing.originY,1);
- assert.equal(standing.texture.key,BUILDER_FIGURES[0].key);assert.equal(standing.frame.realHeight,1575);
- assert.equal(record.group.x,219);assert.equal(record.group.y,567);assert.equal(standing.x,0);assert.equal(standing.y,0);
- assert.equal(standing.blendMode,runtime.Phaser.BlendModes.NORMAL);assert.equal(standing.tintMode,runtime.Phaser.TintModes.FILL);assert.ok(standing.alpha>=.48&&standing.alpha<=.52);
- const neutral=standing.scaleY,count=env.nodes.length;
- for(let frame=0;frame<12;frame++)crowd.update(100,true,{builderLevel:0,referenceMode:true});
- assert.notEqual(standing.scaleY,neutral);assert.ok(Math.abs(standing.frame.realHeight*standing.scaleY-174)<=174*.0045+.00001);
- assert.ok(Math.abs(standing.y)<=.8,'only the image drifts within the small standing amplitude');assert.equal(record.group.y,567);
- crowd.update(100,false,{builderLevel:4,referenceMode:true});
- const authored=BUILDER_FIGURES.find(asset=>asset.preRenderedAscii);
- const authoredAtlas=JSON.parse(fs.readFileSync(new URL('../public'+authored.directory+authored.file+'.json',import.meta.url),'utf8'));
- assert.equal(standing.texture.key,authored.key);assert.equal(standing.frame.realHeight,authoredAtlas.frames.standing.sourceSize.h);assert.equal(standing.frame.realHeight*standing.scaleY,168);assert.equal(record.state,'rest');
- assert.equal(record.group.x,207);assert.equal(record.group.y,611,'the seated hip rests on the left slope');
- assert.equal(standing.interactiveConfig.pixelPerfect,true);assert.equal(standing.interactiveConfig.alphaTolerance,32);
- crowd.update(100,false,{builderLevel:4,referenceMode:true});assert.equal(standing.frame.realHeight*standing.scaleY,168);assert.equal(standing.alpha,.9);
- assert.equal(env.nodes.length,count,'changing stages or breathing reuses one image');
- standing.handlers.get('pointerover')();assert.equal(hover.at(-1),'火边的女人 · 坐着望向远处，好像在思索什么...');
- assert.deepEqual(builder,before);crowd.destroy();assert.equal(crowd.root.destroyed,true);assert.equal(crowd.records.size,0);
+ const builder={id:0,category:'adult-female',variant:'a',appearance:'袖口磨损、留着低马尾的女人'},before=clone(builder);
+ crowd.sync([builder]);const record=crowd.records.get(0),image=record.builderFigure.image,count=env.nodes.length;
+ const authored=BUILDER_FIGURES.find(asset=>asset.ready),frameName=image.frameName,frameHeight=image.frame.realHeight;
+ const installed=fs.readFileSync(new URL('../public'+authored.directory+authored.file+'.png',import.meta.url));
+ assert.deepEqual(installed,fs.readFileSync(new URL('../output/character-cells/woman-character-cells-v18.png',import.meta.url)),'the active woman uses the approved character-cell PNG without changing its pixels');
+ for(const referenceMode of [true,false])for(const level of [0,1,2,3,4,10]){
+  crowd.update(0,false,{builderLevel:level,referenceMode});
+  assert.equal(image.texture.key,authored.key);assert.equal(image.frameName,frameName);assert.equal(image.frame.realHeight,frameHeight);assert.equal(record.height,168);assert.equal(record.state,'rest');
+  assert.equal(record.group.x,207);assert.equal(record.group.y,611);
+  assert.equal(image.frame.realHeight*image.scaleY,168);assert.equal(image.originX,.5);assert.equal(image.originY,1);
+  assert.equal(record.sprite.visible,false);assert.equal(record.sprite.input.enabled,false);assert.equal(record.underlay.visible,false);
+  assert.equal(image.tintMode,runtime.Phaser.TintModes.MULTIPLY);
+  assert.equal(image.alpha,.9);
+  const neutral=image.scaleY;crowd.update(100,true,{builderLevel:level,referenceMode});
+  assert.notEqual(image.scaleY,neutral);assert.ok(Math.abs(image.y)<=.35);assert.equal(record.group.y,611);
+  crowd.reduced=true;const seconds=crowd.seconds;crowd.update(100,true,{builderLevel:level,referenceMode});
+  assert.equal(crowd.seconds,seconds);assert.equal(image.scaleY,neutral);assert.equal(image.y,0);crowd.reduced=false;
+ }
+ assert.equal(image.interactiveConfig.pixelPerfect,true);assert.equal(image.interactiveConfig.alphaTolerance,32);
+ image.handlers.get('pointerover')();assert.equal(hover.at(-1),'火边的女人 · 坐着望向远处，好像在思索什么...');
+ assert.equal(env.nodes.length,count);assert.deepEqual(builder,before);crowd.destroy();assert.equal(crowd.root.destroyed,true);
 });
 
 
@@ -507,37 +506,19 @@ test('standing and seated builder motion shares a slow six-second rhythm and bec
 });
 
 
-test('missing seated builder art falls back to the standing set without changing the woman identity',()=>{
+test('missing seated art keeps the same woman resting in the crowd fallback at every stage',()=>{
  const runtime=loadRenderer(),{ShadowCrowd}=runtime.load('crowd'),{BUILDER_FIGURES}=runtime.load('builder-figure');
- const env=rendererStub({missingAtlases:BUILDER_FIGURES.filter(asset=>asset.posture==='seated').map(asset=>asset.key)}),crowd=new ShadowCrowd(env);ShadowCrowd.preload(env);crowd.installAnimations();
+ const env=rendererStub({missingAtlases:BUILDER_FIGURES.filter(asset=>asset.ready).map(asset=>asset.key)}),crowd=new ShadowCrowd(env);ShadowCrowd.preload(env);crowd.installAnimations();
  crowd.sync([{id:0,category:'adult-female',variant:'a',appearance:'同一位女人'}]);
- for(const level of [2,3,4]){
-  crowd.update(100,false,{builderLevel:level});const record=crowd.records.get(0);
-  assert.equal(record.builderFigure.image.texture.key,BUILDER_FIGURES[1].key);assert.equal(record.height,174);assert.equal(record.state,'idle');assert.equal(record.resident.appearance,'同一位女人');
+ for(const referenceMode of [true,false])for(const level of [0,1,2,3,4]){
+  crowd.update(100,false,{builderLevel:level,referenceMode});const record=crowd.records.get(0);
+  assert.equal(record.builderFigure,undefined);assert.equal(record.sprite.visible,true);assert.equal(record.state,'rest');
+  assert.match(record.sprite.animation,/-rest$/);assert.equal(record.resident.appearance,'同一位女人');
+  record.sprite.handlers.get('pointerover')();assert.equal(record.activity,'坐着望向远处，好像在思索什么...');
  }
  crowd.destroy();
 });
 
-
-test('builder sketch keeps a soft white contour and faint structural ink without a solid silhouette',()=>{
- const {sketchBuilderAlpha}=loadRenderer().load('builder-figure');
- const width=17,height=23,pixels=new Uint8ClampedArray(width*height*4);
- for(let y=3;y<20;y++)for(let x=3;x<14;x++){
-  const i=(y*width+x)*4,value=x<9?35:170;pixels.set([value,value,value,255],i);
- }
- const rgb=Array.from(pixels).filter((_value,index)=>index%4!==3);
- sketchBuilderAlpha(pixels,width,height);
- const alpha=(x,y)=>pixels[(y*width+x)*4+3]/255;
- assert.ok(alpha(3,10)>.7&&alpha(3,10)<=.83,'outer contour remains readable');
- assert.ok(alpha(4,10)>.6&&alpha(4,10)<.7,'second contour pixel is softer');
- assert.ok(alpha(5,10)>.35&&alpha(5,10)<.4,'third contour pixel keeps the seated pose readable at final scale');
- assert.ok(alpha(6,10)>=.06&&alpha(6,10)<=.15,'interior stays a faint shadow');
- assert.ok(alpha(2,10)>0&&alpha(2,10)<=.2,'one soft exterior pixel avoids a hard sticker edge');
- assert.equal(alpha(0,0),0);assert.deepEqual(Array.from(pixels).filter((_value,index)=>index%4!==3),rgb);
- const still=clone(pixels);const second=new Uint8ClampedArray(width*height*4);
- for(let y=3;y<20;y++)for(let x=3;x<14;x++){const i=(y*width+x)*4,value=x<9?35:170;second.set([value,value,value,255],i);}
- sketchBuilderAlpha(second,width,height);assert.deepEqual(clone(second),still,'contour gaps are fixed artwork rather than frame noise');
-});
 
 test('background perspective follows foot depth while focal people, aligned ink and click targets remain intact',()=>{
  const runtime=loadRenderer(),{ShadowCrowd}=runtime.load('crowd'),{backgroundResidentHeight}=runtime.load('../domain/resident-depth');
@@ -568,157 +549,6 @@ test('background perspective follows foot depth while focal people, aligned ink 
 });
 
 
-test('builder ASCII cache paints real bitmap glyphs with transparent cells instead of solid white tiles',()=>{
- const runtime=loadRenderer(),{asciiBuilderPixels}=runtime.load('builder-figure'),{GLYPH_RAMP}=runtime.load('../domain/phosphor-glyphs');
- const width=24,height=16,source=new Uint8ClampedArray(width*height*4);
- for(let y=0;y<height;y++)for(let x=0;x<12;x++)source.set([120,120,120,210],(y*width+x)*4);
- const before=clone(source),output=asciiBuilderPixels(source,width,height),glyph=GLYPH_RAMP.at(-1)[1];
- for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-  const alpha=output[(y*width+x)*4+3];
-  const expected=x<10&&y<14&&glyph[Math.floor(y/2)][Math.floor(x/2)]==='1';
-  assert.equal(alpha>0,expected,'only actual 5×7 glyph bits become visible');
- }
- assert.deepEqual(clone(source),before,'the original raster sampling data is not rewritten');
- const quiet=asciiBuilderPixels(new Uint8ClampedArray(width*height*4),width,height);assert.ok([...quiet].every(value=>value===0));
- assert.ok([...output].filter((_value,index)=>index%4===3).some(alpha=>alpha===0),'character spacing and holes retain transparent background');
-});
-
-test('character-cell builder shading uses whole filled cells and real bitmap glyphs in six body shades',()=>{
- const runtime=loadRenderer(),{characterCellBuilderPixels}=runtime.load('builder-figure'),{GLYPHS}=runtime.load('../domain/phosphor-glyphs');
- const width=24,height=32,source=new Uint8ClampedArray(width*height*4);
- const cells=[{x:0,y:0,rgb:[20,35,40]},{x:12,y:0,rgb:[70,100,108]},{x:0,y:16,rgb:[180,210,215]}];
- for(const cell of cells)for(let y=cell.y;y<cell.y+16;y++)for(let x=cell.x;x<cell.x+12;x++)source.set([...cell.rgb,255],(y*width+x)*4);
- for(let y=16;y<32;y++)for(let x=12;x<24;x++)source.set([255,0,255,0],(y*width+x)*4);
- const before=new Uint8ClampedArray(source),output=characterCellBuilderPixels(source,width,height);
- const rgba=(x,y)=>Array.from(output.subarray((y*width+x)*4,(y*width+x)*4+4));
- const luma=rgb=>rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
- const glyphs=new Set(GLYPHS.filter(([name])=>name!==' ').map(([,rows])=>rows.join(''))),bases=[],inks=[];
- for(const cell of cells){
-  const base=rgba(cell.x+11,cell.y+15),colors=new Map(),rows=[];
-  for(let y=0;y<16;y++)for(let x=0;x<12;x++){
-   const pixel=rgba(cell.x+x,cell.y+y);assert.equal(pixel[3],255,'body and glyph cover every pixel of the selected character cell');
-   colors.set(pixel.join(','),pixel);
-   if(x>=10||y>=14)assert.deepEqual(pixel,base,'the reserved character column and row keep the same solid body color');
-  }
-  assert.equal(colors.size,2,'each selected cell has one flat body color and one glyph ink color');
-  const ink=[...colors.values()].find(color=>color.join(',')!==base.join(','));bases.push(base);inks.push(ink);
-  for(let gy=0;gy<7;gy++){
-   let row='';
-   for(let gx=0;gx<5;gx++){
-    const pixel=rgba(cell.x+gx*2,cell.y+gy*2);row+=pixel.join(',')===base.join(',')?'0':'1';
-    for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++)assert.deepEqual(rgba(cell.x+gx*2+dx,cell.y+gy*2+dy),pixel,'each bitmap bit is a complete 2 by 2 block');
-   }
-   rows.push(row);
-  }
-  assert.ok(glyphs.has(rows.join('')),'the visible mark is one actual nonblank 5 by 7 ASCII bitmap');
- }
- for(let y=16;y<32;y++)for(let x=12;x<24;x++)assert.deepEqual(rgba(x,y),[0,0,0,0],'empty source cells remain entirely transparent');
- assert.ok(luma(bases[0])<luma(bases[2]),'source shadows and highlights retain different body shades');
- assert.ok(luma(inks[0])>luma(bases[0]),'dark body blocks receive lighter character ink');
- assert.ok(luma(inks[2])<luma(bases[2]),'light body blocks receive darker character ink');
- const bodyRange=luma(bases[2])-luma(bases[0]);
- assert.ok(Math.abs(luma(inks[0])-luma(bases[0]))<bodyRange/2,'dark-block lettering has less contrast than the body shadow-to-highlight range');
- assert.ok(Math.abs(luma(inks[2])-luma(bases[2]))<bodyRange/2,'light-block lettering preserves the more prominent body shading');
- assert.deepEqual(source,before,'character-cell rendering never edits source pixels');
- const rampWidth=12*256,ramp=new Uint8ClampedArray(rampWidth*16*4);
- for(let y=0;y<16;y++)for(let x=0;x<rampWidth;x++){const level=Math.floor(x/12);ramp.set([level,level,level,255],(y*rampWidth+x)*4);}
- const shaded=characterCellBuilderPixels(ramp,rampWidth,16),palette=new Set();
- for(let column=0;column<256;column++){const index=(15*rampWidth+column*12+11)*4;palette.add(Array.from(shaded.subarray(index,index+3)).join(','));}
- assert.equal(palette.size,6,'the complete luminance range resolves to exactly six flat body colors');
-});
-
-test('character-cell builder coverage rejects faint fringes and ignores transparent RGB when choosing body shades',()=>{
- const {characterCellBuilderPixels}=loadRenderer().load('builder-figure');
- const width=36,height=16,source=new Uint8ClampedArray(width*height*4);
- for(let cell=0;cell<2;cell++)for(let n=0;n<67+cell;n++){const x=cell*12+n%12,y=Math.floor(n/12);source.set([70,105,110,255],(y*width+x)*4);}
- for(let y=0;y<16;y++)for(let x=24;x<36;x++)source.set([255,255,255,31],(y*width+x)*4);
- const output=characterCellBuilderPixels(source,width,height);
- for(let y=0;y<16;y++)for(let x=0;x<width;x++){
-  const index=(y*width+x)*4;
-  if(x>=12&&x<24)assert.equal(output[index+3],255,'68 of 192 covered source pixels retain a complete character cell');
-  else assert.deepEqual(Array.from(output.subarray(index,index+4)),[0,0,0,0],'67 covered pixels or an alpha-31 fringe cannot form a body block');
- }
- const dim=new Uint8ClampedArray(12*16*4),bright=new Uint8ClampedArray(dim.length);
- for(let n=0;n<192;n++){
-  if(n<100){dim.set([65,95,100,180],n*4);bright.set([65,95,100,180],n*4);}
-  else{const alpha=n%2?0:31;dim.set([0,0,0,alpha],n*4);bright.set([255,0,255,alpha],n*4);}
- }
- const dimBefore=new Uint8ClampedArray(dim),brightBefore=new Uint8ClampedArray(bright);
- assert.deepEqual(characterCellBuilderPixels(dim,12,16),characterCellBuilderPixels(bright,12,16),'invisible and sub-threshold RGB cannot brighten or recolor an occupied cell');
- assert.deepEqual(dim,dimBefore);assert.deepEqual(bright,brightBefore);
- const weighted=new Uint8ClampedArray(12*16*4),uniform=new Uint8ClampedArray(weighted.length);
- const shadow=[20,40,45],highlight=[180,210,215];
- for(let n=0;n<192;n++){weighted.set(n<96?[...shadow,255]:[...highlight,32],n*4);uniform.set([...shadow,255],n*4);}
- assert.deepEqual(characterCellBuilderPixels(weighted,12,16),characterCellBuilderPixels(uniform,12,16),'barely covered bright pixels cannot outweigh opaque shadows in the representative body tone');
- const letterNoise=new Uint8ClampedArray(weighted.length),lightPlane=new Uint8ClampedArray(weighted.length),plainBody=new Uint8ClampedArray(weighted.length),plainLight=new Uint8ClampedArray(weighted.length);
- for(let n=0;n<192;n++){
-  letterNoise.set(n<60?[240,245,245,255]:[45,75,80,255],n*4);
-  lightPlane.set(n<132?[240,245,245,255]:[45,75,80,255],n*4);
-  plainBody.set([45,75,80,255],n*4);plainLight.set([240,245,245,255],n*4);
- }
- assert.deepEqual(characterCellBuilderPixels(letterNoise,12,16),characterCellBuilderPixels(plainBody,12,16),'a minority of source letter strokes cannot wash out the underlying body color');
- assert.deepEqual(characterCellBuilderPixels(lightPlane,12,16),characterCellBuilderPixels(plainLight,12,16),'a true majority light plane still keeps its highlight rather than being mistaken for letter noise');
-});
-
-test('the authored woman caches one character-cell texture while preserving source art, hover, scale and the legacy view',()=>{
- const runtime=loadRenderer(),{BuilderFigure,BUILDER_FIGURES}=runtime.load('builder-figure');
- const {CELL_COLUMNS,CELL_ROWS}=runtime.load('../domain/phosphor-glyphs'),cellWidth=CELL_COLUMNS*2,cellHeight=CELL_ROWS*2;
- const authored=BUILDER_FIGURES.find(asset=>asset.characterCellFill),legacy=BUILDER_FIGURES[2];assert.ok(authored,'the seated woman explicitly opts into character-cell body shading');
- const atlas=JSON.parse(fs.readFileSync(new URL('../public'+authored.directory+authored.file+'.json',import.meta.url),'utf8'));
- const packed=atlas.frames.standing.frame,sourceImage={width:atlas.meta.size.w,height:atlas.meta.size.h,pixels:new Uint8ClampedArray(atlas.meta.size.w*atlas.meta.size.h*4)};
- for(let y=packed.y;y<packed.y+packed.h;y++)for(let x=packed.x;x<packed.x+packed.w;x++){
-  if(x<packed.x+packed.w*.8&&y>packed.y+packed.h*.03)sourceImage.pixels.set(x<packed.x+packed.w*.4?[25,45,50,255]:[170,195,195,255],(y*sourceImage.width+x)*4);
- }
- const original=new Uint8ClampedArray(sourceImage.pixels),env=rendererStub(),canvases=new Map(),created=[],draws=[],hover=[];let samples=0;
- const exists=env.textures.exists;
- env.textures.exists=key=>canvases.has(key)||exists(key);
- env.textures.get=key=>{
-  if(key!==authored.key)throw Error('the minimal source fixture only exposes the authored woman');
-  return{get:()=>({cutX:packed.x,cutY:packed.y,cutWidth:packed.w,cutHeight:packed.h}),getSourceImage:()=>sourceImage};
- };
- env.textures.remove=key=>canvases.delete(key);
- env.textures.createCanvas=(key,width,height)=>{
-  const texture={key,width,height,pixels:new Uint8ClampedArray(width*height*4),refreshes:0,context:{}};
-  texture.context.drawImage=(image,sx,sy,sw,sh,dx,dy,dw,dh)=>{
-   samples++;draws.push({sx,sy,sw,sh,dx,dy,dw,dh});assert.equal(image,sourceImage);
-   for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){
-    const sourceX=Math.min(image.width-1,Math.floor(sx+(x+.5)*sw/dw)),sourceY=Math.min(image.height-1,Math.floor(sy+(y+.5)*sh/dh));
-    const from=(sourceY*image.width+sourceX)*4,to=((dy+y)*width+dx+x)*4;
-    texture.pixels.set(image.pixels.subarray(from,from+4),to);
-   }
-  };
-  texture.context.getImageData=(x,y,w,h)=>{assert.deepEqual([x,y,w,h],[0,0,width,height]);return{data:new Uint8ClampedArray(texture.pixels)};};
-  texture.context.putImageData=pixels=>texture.pixels.set(pixels.data);
-  texture.refresh=()=>texture.refreshes++;
-  canvases.set(key,texture);created.push(texture);return texture;
- };
- const addImage=env.add.image;
- env.add.image=(...args)=>{
-  const image=addImage(...args),setTexture=image.setTexture;
-  image.setTexture=(key,frame)=>{setTexture(key,frame);const canvas=canvases.get(key);if(canvas){image.frame.realWidth=canvas.width;image.frame.realHeight=canvas.height;}return image;};return image;
- };
- BuilderFigure.preload(env);const parent=env.add.container(),figure=BuilderFigure.create(env,parent,text=>hover.push(text));
- figure.update(0,false,4,true);
- const image=figure.image,key=authored.key+'-ascii-cells-v4',texture=canvases.get(key);
- const expectedHeight=authored.characterCellRows*cellHeight,sampledWidth=Math.round(packed.w/packed.h*expectedHeight),expectedWidth=Math.ceil(packed.w/packed.h*expectedHeight/cellWidth)*cellWidth;
- const expectedScale=authored.displayHeight/expectedHeight,logicalCellHeight=authored.displayHeight/authored.characterCellRows;
- assert.equal(image.texture.key,key);assert.equal(image.frameName,'__BASE');assert.equal(created.length,1);assert.equal(samples,1);assert.equal(texture.refreshes,1);
- assert.equal(authored.characterCellRows,36);assert.equal(texture.height,expectedHeight);assert.equal(texture.width,expectedWidth);assert.equal(texture.width%cellWidth,0);assert.equal(texture.height%cellHeight,0);
- assert.deepEqual(draws,[{sx:packed.x,sy:packed.y,sw:packed.w,sh:packed.h,dx:(expectedWidth-sampledWidth)/2,dy:0,dw:sampledWidth,dh:expectedHeight}],'the source atlas crop is centered inside the full-cell canvas');
- assert.ok(Math.abs(draws[0].dw/draws[0].dh-packed.w/packed.h)<=1/draws[0].dh,'source proportions survive with only integer-pixel rounding');
- assert.equal(draws[0].dx,(texture.width-draws[0].dw)/2,'extra grid columns add balanced padding instead of stretching the body');
- assert.equal(image.frame.realHeight*image.scaleY,168);assert.equal(image.scaleX,expectedScale);assert.equal(cellWidth*image.scaleX,logicalCellHeight*CELL_COLUMNS/CELL_ROWS);assert.equal(cellHeight*image.scaleY,logicalCellHeight);assert.equal(image.alpha,.9);assert.equal(image.tintMode,runtime.Phaser.TintModes.MULTIPLY);
- assert.equal(figure.anchor.x,207);assert.equal(figure.anchor.y,611);assert.equal(image.interactiveConfig.pixelPerfect,true);assert.equal(image.interactiveConfig.alphaTolerance,32);
- const alpha=new Set(Array.from(texture.pixels).filter((_value,index)=>index%4===3));assert.deepEqual([...alpha].sort((a,b)=>a-b),[0,255]);
- const frozen=new Uint8ClampedArray(texture.pixels),count=env.nodes.length;
- figure.update(1.5,true,4,true);assert.equal(image.alpha,.915);assert.equal(image.y,-.35);
- image.handlers.get('pointerover')();assert.equal(hover.at(-1),'火边的女人 · 坐着望向远处，好像在思索什么...');image.handlers.get('pointerout')();assert.equal(hover.at(-1),'');
- figure.update(0,false,4,false);assert.equal(image.texture.key,legacy.key);assert.equal(image.alpha,.5);assert.equal(figure.height,legacy.displayHeight);assert.equal(figure.anchor.x,219);assert.equal(figure.anchor.y,567);
- figure.update(0,false,4,true);assert.equal(image.texture.key,key);assert.equal(created.length,1);assert.equal(samples,1,'returning to the reference view reuses the completed cells cache');
- assert.equal(env.nodes.length,count);assert.deepEqual(texture.pixels,frozen);assert.deepEqual(sourceImage.pixels,original);
- parent.destroy();
-});
-
 test('the builder ASCII pose shares the lit-world surface and never becomes a light-emission overlay',()=>{
  const runtime=loadRenderer(),{createCamp}=runtime.load('camp-scene');
  const state={fire:3,builder:4,population:0,roster:[],options:{ascii:true,motion:true,background:.05}};
@@ -732,64 +562,53 @@ test('the builder ASCII pose shares the lit-world surface and never becomes a li
 });
 
 
-test('direct ASCII builder artwork bypasses conversion and preserves glyph shading while retaining the slow image drift',()=>{
+test('the fixed seated artwork is used directly from construction across stages and display modes without conversion',()=>{
  const runtime=loadRenderer(),{BuilderFigure,BUILDER_FIGURES}=runtime.load('builder-figure');
  const env=rendererStub(),parent=env.add.container(),hover=[];
  BuilderFigure.preload(env);
- const asset=BUILDER_FIGURES[2];asset.preRenderedAscii=true;
+ const asset=BUILDER_FIGURES.find(asset=>asset.ready);
  const canvas=env.textures.createCanvas;let created=0;
  env.textures.createCanvas=(...args)=>{created++;return canvas(...args);};
  env.textures.get=()=>{throw Error('direct ASCII must not read or rewrite source pixels');};
  const figure=BuilderFigure.create(env,parent,text=>hover.push(text));
- try{
-  figure.update(0,false,4,true);
-  const image=figure.image,count=env.nodes.length;
-  assert.equal(image.texture.key,asset.key);assert.equal(image.frameName,'standing');
-  assert.equal(image.tintMode,runtime.Phaser.TintModes.MULTIPLY);
-  assert.equal(image.blendMode,runtime.Phaser.BlendModes.NORMAL);
-  assert.equal(created,0,'authored ASCII characters never pass through a Canvas conversion');
-  assert.equal(image.frame.realHeight*image.scaleY,asset.displayHeight);
-  assert.equal(image.originY,1);assert.equal(image.y,0);
-  const neutral=image.scaleY;figure.update(1.5,true,4,true);
-  assert.notEqual(image.scaleY,neutral);assert.equal(image.y,-.35);assert.equal(image.alpha,.915);
-  assert.equal(parent.y,0,'drift never changes the crowd group anchor');
-  image.handlers.get('pointerover')();assert.equal(hover.at(-1),'火边的女人 · 坐着望向远处，好像在思索什么...');
-  figure.update(1.5,false,4,true);assert.equal(image.alpha,.9);assert.equal(image.scaleY,neutral);assert.equal(image.y,0);
-  figure.update(0,false,0,true);assert.equal(image.tintMode,runtime.Phaser.TintModes.FILL,'ordinary source art keeps its existing material');assert.equal(image.alpha,.5);
-  assert.equal(env.nodes.length,count,'pose and material changes reuse one image');
- }finally{delete asset.preRenderedAscii;}
-});
-
-
-test('authored ASCII seated art is preferred only in the reference view and retains the old seated fallback on load failure',()=>{
- for(const missing of [false,true]){
-  const runtime=loadRenderer(),{BuilderFigure,BUILDER_FIGURES}=runtime.load('builder-figure');
-  const candidate=BUILDER_FIGURES[0],oldPosture=candidate.posture;
-  candidate.preRenderedAscii=true;candidate.posture='seated';
-  const env=rendererStub({missingAtlases:missing?[candidate.key]:[]}),parent=env.add.container();BuilderFigure.preload(env);
-  const figure=BuilderFigure.create(env,parent,()=>{});
-  try{
-   figure.update(0,false,4,true);
-   assert.equal(figure.image.texture.key,missing?BUILDER_FIGURES[2].key:candidate.key);
-   assert.equal(figure.image.alpha,missing?.5:.9);
-   figure.update(0,false,4,false);
-   assert.equal(figure.image.texture.key,BUILDER_FIGURES[2].key,'non-reference retains the original seated art');
-   assert.equal(figure.image.alpha,.5,'non-reference restores the original opacity');
-  }finally{delete candidate.preRenderedAscii;candidate.posture=oldPosture;}
+ assert.equal(figure.image.texture.key,asset.key);assert.equal(figure.image.frameName,'standing');
+ assert.equal(figure.image.frame.realHeight*figure.image.scaleY,asset.displayHeight);assert.equal(figure.image.alpha,.9);assert.equal(figure.image.tintMode,runtime.Phaser.TintModes.MULTIPLY);assert.equal(created,0,'construction already uses the fixed complete picture');
+ figure.update(0,false,4,true);
+ const image=figure.image,count=env.nodes.length;
+ assert.equal(image.texture.key,asset.key);assert.equal(image.frameName,'standing');
+ assert.equal(image.tintMode,runtime.Phaser.TintModes.MULTIPLY);
+ assert.equal(image.blendMode,runtime.Phaser.BlendModes.NORMAL);
+ assert.equal(created,0,'authored ASCII characters never pass through a Canvas conversion');
+ assert.equal(image.frame.realHeight*image.scaleY,asset.displayHeight);
+ assert.equal(image.originY,1);assert.equal(image.y,0);
+ const neutral=image.scaleY;figure.update(1.5,true,4,true);
+ assert.notEqual(image.scaleY,neutral);assert.equal(image.y,-.35);assert.equal(image.alpha,.915);
+ assert.equal(parent.y,0,'drift never changes the crowd group anchor');
+ image.handlers.get('pointerover')();assert.equal(hover.at(-1),'火边的女人 · 坐着望向远处，好像在思索什么...');
+ figure.update(1.5,false,4,true);assert.equal(image.alpha,.9);assert.equal(image.scaleY,neutral);assert.equal(image.y,0);
+ for(const referenceMode of [false,true])for(const level of [0,1,2,3,4,10]){
+  figure.update(0,false,level,referenceMode);assert.equal(image.texture.key,asset.key);assert.equal(image.frameName,'standing');assert.equal(image.tintMode,runtime.Phaser.TintModes.MULTIPLY);assert.equal(image.alpha,.9);assert.equal(image.scaleY,neutral);assert.equal(created,0);
  }
+ assert.equal(env.nodes.length,count,'pose and material changes reuse one image');
 });
 
 
-test('generated seated ASCII asset loads from its own directory and falls back to the previous seated figure when unavailable',()=>{
+test('only the current seated asset is loaded and retired textures are ignored even when cached',()=>{
  const runtime=loadRenderer(),{BuilderFigure,BUILDER_FIGURES}=runtime.load('builder-figure');
- const authored=BUILDER_FIGURES.find(asset=>asset.preRenderedAscii),legacy=BUILDER_FIGURES[2];
- assert.ok(authored.directory.endsWith('/builder-ascii-v3/'));
- const env=rendererStub({missingAtlases:[authored.key]}),parent=env.add.container();BuilderFigure.preload(env);
- assert.ok(env.atlases.some(([key,png,json])=>key===authored.key&&png===authored.directory+authored.file+'.png'&&json===authored.directory+authored.file+'.json'));
- const figure=BuilderFigure.create(env,parent,()=>{});figure.update(0,false,4,true);
- assert.equal(figure.image.texture.key,legacy.key);assert.equal(figure.height,legacy.displayHeight);
- assert.equal(figure.image.interactiveConfig.pixelPerfect,true);
+ const authored=BUILDER_FIGURES.find(asset=>asset.ready),retired=['builder-standing-a-v2','builder-standing-b-v2','builder-seated-e-v2'];
+ assert.equal(BUILDER_FIGURES.length,1,'only the approved woman has an asset configuration');
+ const env=rendererStub(),parent=env.add.container();BuilderFigure.preload(env);
+ assert.deepEqual(env.atlases,[[authored.key,authored.directory+authored.file+'.png',authored.directory+authored.file+'.json']]);
+ const exists=env.textures.exists;env.textures.exists=key=>retired.includes(key)||exists(key);
+ const figure=BuilderFigure.create(env,parent,()=>{});
+ for(const reference of [true,false])for(const level of [0,1,2,3,4]){
+  figure.update(0,false,level,reference);assert.equal(figure.image.texture.key,authored.key);assert.equal(figure.state,'rest');
+ }
+ env.textures.exists=key=>retired.includes(key);
+ assert.equal(BuilderFigure.create(env,parent,()=>{}),null,'missing active art never revives a retired pose');
+ figure.update(0,false,4,true);assert.equal(figure.image.visible,false);
 });
+
 
 test('memorial PNG ink belongs to the main lit world and follows camp visibility',()=>{
  const runtime=loadRenderer(),{createCamp}=runtime.load('camp-scene');

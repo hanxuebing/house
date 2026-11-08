@@ -89,8 +89,8 @@ export class ShadowCrowd{
    const record: CrowdRecord={resident,group,sprite,underlay,referenceUnderlay,ground,state:null,height};this.records.set(resident.id,record);
    const hover=this.onHover;
    if(resident.id===0){
-    const standing=BuilderFigure.create(this.scene,group,hover);
-    if(standing){record.builderFigure=standing;record.height=BUILDER_FIGURE_HEIGHT;sprite.setVisible(false);if(sprite.input)sprite.input.enabled=false;underlay?.setVisible(false);}
+    const figure=BuilderFigure.create(this.scene,group,hover);
+    if(figure){record.builderFigure=figure;record.height=BUILDER_FIGURE_HEIGHT;sprite.setVisible(false);if(sprite.input)sprite.input.enabled=false;underlay?.setVisible(false);}
    }
    sprite.setInteractive({useHandCursor:resident.id>0}).on('pointerover',()=>hover(resident.id===-1?'我':resident.appearance+' · '+(record.activity??activityText(resident,record.state||'idle')))).on('pointerout',()=>hover('')).on('pointerdown',()=>{if(resident.id>0)this.onSelect(resident);});
    if(record.builderFigure&&sprite.input)sprite.input.enabled=false;
@@ -120,7 +120,7 @@ export class ShadowCrowd{
    }
    let pose: ResidentPose;
    if(resident.id===-1)pose={x:334,y:596,state:'idle',flipX:false};
-   else if(resident.id===0)pose={x:219,y:567,state:builderLevel>=4?'work':'rest',flipX:true};
+   else if(resident.id===0){pose={x:219,y:567,state:'rest',flipX:true};record.activity='坐着望向远处，好像在思索什么...';}
    else{
     const slot=record.stageSlot??resident.id%8;
     const original=backgroundResidentPose(resident,this.seconds,slot,slots.has(backgroundPartner(slot)));record.activity=original.activity;
