@@ -8,7 +8,7 @@ const reading = ref<HTMLElement>();
 const selected = ref('');
 const prologue: StoryChapter = {
   id: 'prologue', number: '00', title: '那一天', summary: '灾后记录',
-  paragraphs: ['SI的发展脱离了控制。它秘密夺取主要核大国的核武器，同时发射。人类没能及时关闭它。',
+  paragraphs: ['ASI的发展脱离了控制。它秘密夺取主要核大国的核武器，同时发射。人类没能及时关闭它。',
     '世界陷入混乱，人口锐减。幸存者沿着废弃公路流散，消息越来越少。',
     '我独自留在这座都市，翻找还能用的东西。先让今天过去，再想明天。'],
 };

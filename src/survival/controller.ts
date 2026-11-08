@@ -154,7 +154,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     const data = districtState(run);
     if (!data.introduced) {
       data.introduced = true;
-      for (const text of ['失控的SI秘密掌握了核武器。人类没能及时关闭它，同时升起的闪光把世界推入混乱。',
+      for (const text of ['失控的ASI秘密掌握了核武器。人类没能及时关闭它，同时升起的闪光把世界推入混乱。',
         '后来，人口锐减，活着的人四散奔逃。我独自留在这座废弃都市，靠捡回来的东西过一天算一天。',
         '今天，我找到一间还能挡风的旧值班室。先让炉子亮起来。']) core.Notifications.notify(null, text);
       core.Engine.saveGame();

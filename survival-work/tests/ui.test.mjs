@@ -18,7 +18,7 @@ test('the new shell retains every native game module in its original loading ord
  const helpers=new Set(['adaptation/terminal-readout.js','adaptation/study-console.js','adaptation/terminal-portrait.js']);
  const after=scripts(html);assert.deepEqual(after.filter(src=>!helpers.has(src)),before);
  for(const module of ['world','path','room','outside','events','ship','space','fabricator','state_manager'])assert.ok(after.includes('script/'+module+'.js'),module+' remains available');
- assert.match(html,/MPL-2\.0/);assert.match(html,/SURVIVAL 1\.4/);
+ assert.match(html,/MPL-2\.0/);assert.match(html,/<div class="terminal-heading"><h1 class="port-title">14号线高\+园站<\/h1><\/div>/);
 });
 
 test('native wrapper nesting is preserved without duplicate IDs or unbalanced tags',()=>{
@@ -108,7 +108,7 @@ test('the phosphor skin preserves the scene ratio and native panels while using 
  assert.match(html,/<input id="port-background"[^>]*max="0\.18"[^>]*step="\.01"[^>]*value="\.05"/);
  const current=translations(read('adaptation/story-translation.js'));
  assert.equal(Object.values(current).some(value=>/\bAI\b/.test(value)),false);
- const text=html.replace(/<[^>]+>/g,'');assert.match(text,/SI的发展/);assert.equal(/\bAI\b/.test(text),false);
+ const text=html.replace(/<[^>]+>/g,'');assert.match(text,/ASI的发展/);assert.equal(/\bAI\b/.test(text),false);
 });
 
 test('the instrument reads only actual native fire stages without modifying simulation state',()=>{

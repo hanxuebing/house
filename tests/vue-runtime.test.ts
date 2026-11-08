@@ -238,7 +238,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         assert.match(reader.querySelector('[aria-current="page"]')!.textContent!, /走向城市的另一端/);
         entries[0]!.click();
         await settle();
-        assert.match(get<HTMLElement>('chapter-reading').textContent!, /SI的发展脱离了控制/);
+        assert.match(get<HTMLElement>('chapter-reading').textContent!, /ASI的发展脱离了控制/);
         entries[1]!.click();
         await settle();
         assert.match(get<HTMLElement>('chapter-reading').textContent!, /先让炉火亮起来/);
