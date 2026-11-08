@@ -1,0 +1,532 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Window } from 'happy-dom';
+import { ref } from 'vue';
+import { installBackgroundMusic } from '../src/survival/background-music';
+import type { MusicCue } from '../src/survival/background-music';
+import { GAMEPLAY_MUSIC } from '../src/survival/background-music-track';
+import { DEPARTURE_MUSIC } from '../src/survival/departure-music-track';
+
+const SOURCE_RATE = 44100;
+const SOURCE_FRAMES = 2419200;
+const LOOP_SECONDS = SOURCE_FRAMES / SOURCE_RATE;
+const sharedSamples = new Float32Array(SOURCE_FRAMES);
+
+function audioBuffer(sampleRate = SOURCE_RATE, padding = 0, reference = false) {
+  const length = Math.round(LOOP_SECONDS * sampleRate) + padding;
+  const samples = sampleRate === SOURCE_RATE && padding === 0 ? sharedSamples : new Float32Array(length);
+  if (reference) {
+    const probe = GAMEPLAY_MUSIC.reference;
+    for (let index = 0; index < probe.samples.length - 1; index++) {
+      const first = padding + (probe.offsetFrames + index * probe.strideFrames) * sampleRate / SOURCE_RATE;
+      const last = padding + (probe.offsetFrames + (index + 1) * probe.strideFrames) * sampleRate / SOURCE_RATE;
+      for (let frame = Math.ceil(first); frame < Math.ceil(last); frame++) {
+        const fraction = (frame - first) / (last - first);
+        samples[frame] = probe.samples[index]! * (1 - fraction) + probe.samples[index + 1]! * fraction;
+      }
+    }
+  }
+  return {
+    sampleRate, length, duration: length / sampleRate, numberOfChannels: 2,
+    getChannelData: (_channel: number) => samples,
+    copyFromChannel(destination: Float32Array, _channel: number, start = 0) {
+      destination.set(samples.subarray(start, start + destination.length));
+    },
+  };
+}
+
+interface HostOptions {
+  enabled?: () => boolean;
+  playing?: () => boolean;
+  cue?: () => MusicCue;
+  onEnded?: (cue: MusicCue) => void;
+  prefixed?: boolean;
+  unsupported?: boolean;
+  suspended?: boolean;
+  constructorFailures?: number;
+  fetchFailures?: number;
+  decodeFailures?: number;
+  resumeFailures?: number;
+  buffer?: ReturnType<typeof audioBuffer>;
+  departureBuffer?: ReturnType<typeof audioBuffer>;
+}
+
+function host(options: HostOptions = {}) {
+  const window = new Window({ url: 'http://127.0.0.1:5173/' });
+  const document = window.document as unknown as Document;
+  document.body.innerHTML = '<button id="action">继续游戏</button><button id="enable">开启声音</button>';
+  window.localStorage.setItem('district17-survival-state-v1', '{"stores":{"wood":42}}');
+  Reflect.set(window.navigator, 'userActivation', { hasBeenActive: false, isActive: false });
+  let hidden = false;
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => hidden ? 'hidden' : 'visible' });
+  let fetchFailures = options.fetchFailures ?? 0;
+  let decodeFailures = options.decodeFailures ?? 0;
+  let resumeFailures = options.resumeFailures ?? 0;
+  let constructorAttempts = 0;
+  let delayFetch = false, delayDecode = false, delayResume = false;
+  const pendingFetches: Array<() => void> = [];
+  const pendingDecodes: Array<() => void> = [];
+  let pendingResume: (() => void) | undefined;
+  const contexts: FakeAudioContext[] = [];
+  const requests: Array<{ input: unknown; signal: AbortSignal | null | undefined }> = [];
+  const decoded = options.buffer ?? audioBuffer();
+  const decodedDeparture = options.departureBuffer ?? audioBuffer();
+
+  class FakeSource {
+    buffer: unknown;
+    loop = false;
+    loopStart = 0;
+    loopEnd = 0;
+    onended: (() => void) | null = null;
+    playbackRate = { value: 1 };
+    starts: Array<{ when: number; offset: number }> = [];
+    stops = 0;
+    disconnects = 0;
+    output: unknown;
+    connect(output: unknown) { this.output = output; return output; }
+    start(when = 0, offset = 0) { this.starts.push({ when, offset }); }
+    stop() { this.stops++; }
+    disconnect() { this.disconnects++; }
+  }
+  class FakeGain {
+    disconnects = 0;
+    output: unknown;
+    gain = {
+      value: 1,
+      setValueAtTime(value: number) { this.value = value; },
+      linearRampToValueAtTime(value: number) { this.value = value; },
+      setTargetAtTime(value: number) { this.value = value; },
+      cancelScheduledValues() {},
+    };
+    connect(output: unknown) { this.output = output; return output; }
+    disconnect() { this.disconnects++; }
+  }
+  class FakeAudioContext {
+    state = options.suspended ? 'suspended' : 'running';
+    sampleRate = SOURCE_RATE;
+    currentTime = 0;
+    destination = {};
+    sources: FakeSource[] = [];
+    gains: FakeGain[] = [];
+    decodes = 0;
+    resumes = 0;
+    closes = 0;
+    suspends = 0;
+    constructor() {
+      constructorAttempts++;
+      if (constructorAttempts <= (options.constructorFailures ?? 0)) throw Error('Audio device unavailable');
+      contexts.push(this);
+    }
+    createBufferSource() { const source = new FakeSource(); this.sources.push(source); return source; }
+    createGain() { const gain = new FakeGain(); this.gains.push(gain); return gain; }
+    createBuffer(channels: number, length: number, sampleRate: number) {
+      const data = Array.from({ length: channels }, () => new Float32Array(length));
+      return {
+        sampleRate, length, duration: length / sampleRate, numberOfChannels: channels,
+        getChannelData: (channel: number) => data[channel]!,
+        copyToChannel(source: Float32Array, channel: number, first = 0) { data[channel]!.set(source, first); },
+      };
+    }
+    decodeAudioData(data: ArrayBuffer): Promise<ReturnType<typeof audioBuffer>> {
+      this.decodes++;
+      if (decodeFailures-- > 0) return Promise.reject(Error('Unsupported audio data'));
+      const selected = new Uint8Array(data)[0] === 1 ? decodedDeparture : decoded;
+      if (delayDecode) return new Promise(resolve => { pendingDecodes.push(() => resolve(selected)); });
+      return Promise.resolve(selected);
+    }
+    resume(): Promise<void> {
+      this.resumes++;
+      if (resumeFailures-- > 0) return Promise.reject(Error('Resume denied'));
+      if (delayResume) return new Promise(resolve => {
+        pendingResume = () => { this.state = 'running'; resolve(); };
+      });
+      this.state = 'running'; return Promise.resolve();
+    }
+    suspend() { this.suspends++; this.state = 'suspended'; return Promise.resolve(); }
+    close() { this.closes++; this.state = 'closed'; return Promise.resolve(); }
+  }
+
+  window.fetch = ((input: unknown, init?: RequestInit) => {
+    requests.push({ input, signal: init?.signal });
+    if (fetchFailures-- > 0) return Promise.reject(Error('Network unavailable'));
+    const data = new ArrayBuffer(8);
+    if (String(input).includes(DEPARTURE_MUSIC.src)) new Uint8Array(data)[0] = 1;
+    const response = { ok: true, arrayBuffer: async () => data };
+    if (delayFetch) return new Promise(resolve => { pendingFetches.push(() => resolve(response)); });
+    return Promise.resolve(response);
+  }) as typeof window.fetch;
+  Reflect.set(window, 'AudioContext', options.unsupported || options.prefixed ? undefined : FakeAudioContext);
+  Reflect.set(window, 'webkitAudioContext', options.unsupported || !options.prefixed ? undefined : FakeAudioContext);
+  const dispose = installBackgroundMusic(document, options.enabled, options.playing, options.cue, options.onEnded);
+  const click = (selector = '#action') => {
+    const target = document.querySelector(selector);
+    assert.ok(target);
+    target.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  };
+  return {
+    window, document, contexts, requests, dispose, click,
+    get attempts() { return constructorAttempts; },
+    key() { document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); },
+    setHidden(value: boolean) { hidden = value; document.dispatchEvent(new window.Event('visibilitychange')); },
+    deferFetch() { delayFetch = true; },
+    finishFetch(index = 0) {
+      const [pending] = pendingFetches.splice(index, 1);
+      assert.ok(pending); delayFetch = false; pending();
+    },
+    deferDecode() { delayDecode = true; },
+    finishDecode(index = 0) {
+      const [pending] = pendingDecodes.splice(index, 1);
+      assert.ok(pending); delayDecode = false; pending();
+    },
+    deferResume() { delayResume = true; },
+    finishResume() { assert.ok(pendingResume); delayResume = false; pendingResume(); },
+    async close() { dispose(); await window.happyDOM.close(); },
+  };
+}
+
+const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+
+test('background music waits for consent, and the enabling click starts it without another gesture', async () => {
+  const enabled = ref(false);
+  const game = host({ enabled: () => enabled.value });
+  try {
+    let actions = 0;
+    game.document.querySelector('#action')!.addEventListener('click', () => actions++);
+    game.click(); await flush();
+    assert.equal(actions, 1);
+    assert.equal(game.attempts, 0);
+    assert.equal(game.requests.length, 0);
+    game.document.querySelector('#enable')!.addEventListener('click', () => { enabled.value = true; });
+    game.click('#enable'); await flush();
+    assert.equal(game.contexts.length, 1);
+    assert.equal(game.contexts[0]!.sources.length, 1);
+    assert.equal(game.window.localStorage.getItem('district17-survival-state-v1'), '{"stores":{"wood":42}}');
+  } finally { await game.close(); }
+});
+
+test('repeated pointer and keyboard gestures reuse one loaded looping source at the background gain', async () => {
+  const game = host();
+  try {
+    assert.equal(game.contexts.length, 0, 'mounting does not open an audio device');
+    game.click(); game.click(); game.key(); await flush();
+    game.click(); game.key(); await flush();
+    assert.equal(game.contexts.length, 1);
+    assert.equal(game.requests.length, 1);
+    const context = game.contexts[0]!;
+    assert.equal(context.decodes, 1);
+    assert.equal(context.sources.length, 1);
+    const source = context.sources[0]!;
+    assert.equal(source.loop, true);
+    assert.equal(source.starts.length, 1);
+    assert.ok(Math.abs(source.loopEnd - source.loopStart - LOOP_SECONDS) < 1 / SOURCE_RATE);
+    assert.ok(context.gains.some(gain => Math.abs(gain.gain.value - GAMEPLAY_MUSIC.volume) < 1e-6));
+    assert.ok(String(game.requests[0]!.input).includes(GAMEPLAY_MUSIC.src));
+  } finally { await game.close(); }
+});
+
+test('muting and gameplay completion stop immediately while later playback resumes the same musical position', async () => {
+  const enabled = ref(true), playing = ref(true);
+  const game = host({ enabled: () => enabled.value, playing: () => playing.value });
+  try {
+    game.click(); await flush();
+    const context = game.contexts[0]!;
+    context.currentTime = 4.75;
+    enabled.value = false;
+    assert.equal(context.sources[0]!.stops, 1);
+    game.click(); await flush();
+    assert.equal(context.sources.length, 1);
+    enabled.value = true; await flush();
+    assert.equal(context.sources.length, 2);
+    assert.ok(Math.abs(context.sources[1]!.starts[0]!.offset - context.sources[1]!.loopStart - 4.75) < 1 / SOURCE_RATE);
+    context.currentTime = 7.25;
+    playing.value = false;
+    assert.equal(context.sources[1]!.stops, 1);
+    playing.value = true; await flush();
+    assert.equal(context.sources.length, 3);
+    assert.equal(game.requests.length, 1);
+    assert.equal(context.closes, 0, 'muting or ending gameplay does not discard the reusable device');
+  } finally { await game.close(); }
+});
+
+test('a hidden document pauses music and returning to it resumes without overlapping or skipping hidden time', async () => {
+  const game = host();
+  try {
+    game.click(); await flush();
+    const context = game.contexts[0]!;
+    context.currentTime = 3.125;
+    game.setHidden(true);
+    assert.equal(context.sources[0]!.stops, 1);
+    context.currentTime = 40;
+    game.click(); await flush();
+    assert.equal(context.sources.length, 1);
+    game.setHidden(false); await flush();
+    assert.equal(context.sources.length, 2);
+    const resumed = context.sources[1]!;
+    assert.ok(Math.abs(resumed.starts[0]!.offset - resumed.loopStart - 3.125) < 1 / SOURCE_RATE);
+  } finally { await game.close(); }
+});
+
+test('muting during decode prevents stale playback and a later enabled gesture still works', async () => {
+  const enabled = ref(true);
+  const game = host({ enabled: () => enabled.value });
+  try {
+    game.deferDecode(); game.click(); await flush();
+    const context = game.contexts[0]!;
+    assert.equal(context.decodes, 1);
+    assert.equal(context.sources.length, 0);
+    enabled.value = false;
+    game.finishDecode(); await flush();
+    assert.equal(context.sources.length, 0);
+    enabled.value = true; game.click(); await flush();
+    assert.equal(context.sources.length, 1);
+  } finally { await game.close(); }
+});
+
+test('disposing during fetch aborts loading and late work cannot create a player', async () => {
+  const enabled = ref(true);
+  const game = host({ enabled: () => enabled.value });
+  try {
+    game.deferFetch(); game.click(); await flush();
+    assert.equal(game.requests.length, 1);
+    game.dispose(); game.dispose();
+    assert.equal(game.requests[0]!.signal?.aborted, true);
+    game.finishFetch(); await flush();
+    assert.equal(game.contexts.flatMap(context => context.sources).length, 0);
+    assert.ok(game.contexts.every(context => context.closes === 1));
+    enabled.value = false; enabled.value = true;
+    game.click(); game.key(); game.setHidden(false); await flush();
+    assert.equal(game.requests.length, 1);
+    assert.equal(game.contexts.flatMap(context => context.sources).length, 0);
+  } finally { await game.close(); }
+});
+
+test('disposing while resume is pending prevents playback after the device eventually resumes', async () => {
+  const game = host({ suspended: true });
+  try {
+    game.deferResume(); game.click(); await flush();
+    const context = game.contexts[0]!;
+    assert.equal(context.resumes, 1);
+    game.dispose(); game.finishResume(); await flush();
+    assert.equal(context.sources.length, 0);
+    assert.equal(context.closes, 1);
+  } finally { await game.close(); }
+});
+
+test('temporary loading or decoding failures leave actions usable and a later gesture can retry', async t => {
+  for (const options of [{ fetchFailures: 1 }, { decodeFailures: 1 }, { suspended: true, resumeFailures: 1 }]) {
+    await t.test(JSON.stringify(options), async () => {
+      const game = host(options);
+      try {
+        let actions = 0;
+        game.document.querySelector('#action')!.addEventListener('click', () => actions++);
+        assert.doesNotThrow(() => game.click()); await flush();
+        assert.equal(game.contexts.flatMap(context => context.sources).length, 0);
+        assert.doesNotThrow(() => game.click()); await flush();
+        assert.equal(actions, 2);
+        assert.equal(game.contexts[0]!.sources.length, 1);
+      } finally { await game.close(); }
+    });
+  }
+});
+
+test('unsupported audio, a temporary constructor failure and the webkit-prefixed device do not block gameplay', async t => {
+  for (const options of [{ unsupported: true }, { constructorFailures: 1 }, { prefixed: true }]) {
+    await t.test(JSON.stringify(options), async () => {
+      const game = host(options);
+      try {
+        let actions = 0;
+        game.document.querySelector('#action')!.addEventListener('click', () => actions++);
+        game.click(); await flush(); game.click(); await flush();
+        assert.equal(actions, 2);
+        if (options.unsupported) assert.equal(game.requests.length, 0);
+        else assert.equal(game.contexts[0]!.sources.length, 1);
+      } finally { await game.close(); }
+    });
+  }
+});
+
+test('the source keeps the exact musical period after resampled decoding', async () => {
+  const game = host({ buffer: audioBuffer(48000) });
+  try {
+    game.click(); await flush();
+    const source = game.contexts[0]!.sources[0]!;
+    assert.ok(Math.abs(source.loopEnd - source.loopStart - LOOP_SECONDS) <= 1 / 48000);
+  } finally { await game.close(); }
+});
+
+test('decoder prefixes are excluded at both native and resampled rates using the source reference', async t => {
+  for (const [rate, prefixFrames] of [[SOURCE_RATE, 576], [48000, 1203]]) {
+    await t.test(`${rate}Hz / ${prefixFrames} prefix frames`, async () => {
+      const game = host({ buffer: audioBuffer(rate, prefixFrames, true) });
+      try {
+        game.click(); await flush();
+        const source = game.contexts[0]!.sources[0]!;
+        assert.ok(Math.abs(source.loopStart - prefixFrames / rate) <= 2 / rate);
+        assert.ok(Math.abs(source.loopEnd - source.loopStart - LOOP_SECONDS) <= 1 / rate);
+      } finally { await game.close(); }
+    });
+  }
+});
+
+test('switching cues reuses one device and gain, with independent cached buffers and gameplay position', async () => {
+  const cue = ref<MusicCue>('gameplay');
+  const game = host({ cue: () => cue.value });
+  try {
+    game.click(); await flush();
+    const context = game.contexts[0]!;
+    const gameplay = context.sources[0]!;
+    context.currentTime = 4.25;
+    cue.value = 'departure';
+    assert.equal(gameplay.stops, 1);
+    await flush();
+    const departure = context.sources[1]!;
+    assert.equal(departure.loop, false);
+    assert.equal(departure.starts[0]!.offset, 0);
+    assert.equal(context.gains[0]!.gain.value, DEPARTURE_MUSIC.volume);
+    assert.equal(String(game.requests[1]!.input), DEPARTURE_MUSIC.src);
+    assert.notEqual(departure.buffer, gameplay.buffer);
+    context.currentTime = 8.75;
+    cue.value = 'gameplay'; await flush();
+    assert.equal(departure.stops, 1);
+    assert.equal(context.sources[2]!.loop, true);
+    assert.equal(context.sources[2]!.starts[0]!.offset, 4.25);
+    assert.equal(context.gains[0]!.gain.value, GAMEPLAY_MUSIC.volume);
+    assert.equal(game.contexts.length, 1);
+    assert.equal(context.gains.length, 1);
+    assert.equal(game.requests.length, 2, 'both cue buffers remain cached');
+  } finally { await game.close(); }
+});
+
+test('a late decode for the old cue is cached but cannot overlap the newly selected cue', async () => {
+  const cue = ref<MusicCue>('gameplay');
+  const game = host({ cue: () => cue.value });
+  try {
+    game.deferDecode(); game.click(); await flush();
+    const context = game.contexts[0]!;
+    cue.value = 'departure'; await flush();
+    assert.equal(context.decodes, 2);
+    game.finishDecode(); await flush();
+    assert.equal(context.sources.length, 0, 'old gameplay decode cannot start a source');
+    game.finishDecode(); await flush();
+    assert.equal(context.sources.length, 1);
+    assert.equal(context.sources[0]!.loop, false);
+    cue.value = 'gameplay'; await flush();
+    assert.equal(context.sources[0]!.stops, 1);
+    assert.equal(context.sources.length, 2);
+    assert.equal(context.sources[1]!.loop, true);
+    assert.equal(context.decodes, 2, 'late old work is available for the next cue visit');
+    assert.equal(game.requests.length, 2);
+  } finally { await game.close(); }
+});
+
+test('natural departure EOF notifies once and cannot be replayed by gestures or preference changes', async () => {
+  const cue = ref<MusicCue>('departure'), enabled = ref(true);
+  const ended: MusicCue[] = [];
+  const game = host({ cue: () => cue.value, enabled: () => enabled.value, onEnded: value => ended.push(value) });
+  try {
+    game.click(); await flush();
+    const context = game.contexts[0]!;
+    const source = context.sources[0]!;
+    assert.equal(source.loop, false);
+    const naturalEnd = source.onended;
+    assert.ok(naturalEnd);
+    naturalEnd(); naturalEnd();
+    assert.deepEqual(ended, ['departure']);
+    game.click(); game.key();
+    enabled.value = false; enabled.value = true;
+    game.setHidden(true); game.setHidden(false);
+    await flush();
+    assert.equal(context.sources.length, 1);
+    assert.equal(game.requests.length, 1);
+  } finally { await game.close(); }
+});
+
+test('departure mute, hidden, playing pause and disposal are not EOF and resume the same position', async () => {
+  const enabled = ref(true), playing = ref(true);
+  const ended: MusicCue[] = [];
+  const game = host({ cue: () => 'departure', enabled: () => enabled.value,
+    playing: () => playing.value, onEnded: value => ended.push(value) });
+  try {
+    game.click(); await flush();
+    const context = game.contexts[0]!;
+    context.currentTime = 3.25;
+    const firstEnd = context.sources[0]!.onended;
+    enabled.value = false;
+    firstEnd?.();
+    assert.deepEqual(ended, []);
+    enabled.value = true; await flush();
+    assert.equal(context.sources[1]!.starts[0]!.offset, 3.25);
+    context.currentTime = 5;
+    const secondEnd = context.sources[1]!.onended;
+    game.setHidden(true); secondEnd?.();
+    context.currentTime = 100;
+    game.setHidden(false); await flush();
+    assert.equal(context.sources[2]!.starts[0]!.offset, 5);
+    const thirdEnd = context.sources[2]!.onended;
+    playing.value = false; thirdEnd?.();
+    playing.value = true; await flush();
+    assert.equal(context.sources[3]!.starts[0]!.offset, 5);
+    const lastEnd = context.sources[3]!.onended;
+    game.dispose(); lastEnd?.();
+    assert.deepEqual(ended, []);
+  } finally { await game.close(); }
+});
+
+test('leaving and re-entering departure resets its offset and finished flag without stale EOF', async () => {
+  const cue = ref<MusicCue>('departure');
+  const ended: MusicCue[] = [];
+  const game = host({ cue: () => cue.value, onEnded: value => ended.push(value) });
+  try {
+    game.click(); await flush();
+    const context = game.contexts[0]!;
+    const firstEnd = context.sources[0]!.onended;
+    firstEnd?.();
+    assert.deepEqual(ended, ['departure']);
+    cue.value = 'gameplay'; await flush();
+    cue.value = 'departure'; await flush();
+    assert.equal(context.sources.length, 3);
+    assert.equal(context.sources[2]!.loop, false);
+    assert.equal(context.sources[2]!.starts[0]!.offset, 0);
+    firstEnd?.();
+    assert.deepEqual(ended, ['departure'], 'previous-run EOF cannot end the new flight');
+    context.sources[2]!.onended?.();
+    assert.deepEqual(ended, ['departure', 'departure']);
+    assert.equal(game.requests.length, 2);
+  } finally { await game.close(); }
+});
+
+test('switching departure away before EOF restarts it from zero on the next flight', async () => {
+  const cue = ref<MusicCue>('departure'), playing = ref(true);
+  const ended: MusicCue[] = [];
+  const game = host({ cue: () => cue.value, playing: () => playing.value, onEnded: value => ended.push(value) });
+  try {
+    game.click(); await flush();
+    const context = game.contexts[0]!;
+    context.currentTime = 7;
+    const oldEnd = context.sources[0]!.onended;
+    playing.value = false;
+    cue.value = 'gameplay'; await flush();
+    cue.value = 'departure';
+    playing.value = true; await flush();
+    assert.equal(context.sources[1]!.starts[0]!.offset, 0);
+    oldEnd?.();
+    assert.deepEqual(ended, []);
+    assert.equal(game.requests.length, 1, 'one-shot buffer is reused on a new flight');
+  } finally { await game.close(); }
+});
+
+test('the legacy gameplay completion reset still applies when music was already muted', async () => {
+  const enabled = ref(true), playing = ref(true);
+  const game = host({ enabled: () => enabled.value, playing: () => playing.value });
+  try {
+    game.click(); await flush();
+    const context = game.contexts[0]!;
+    context.currentTime = 9;
+    enabled.value = false;
+    playing.value = false;
+    playing.value = true;
+    enabled.value = true; await flush();
+    assert.equal(context.sources[1]!.starts[0]!.offset, context.sources[1]!.loopStart);
+  } finally { await game.close(); }
+});

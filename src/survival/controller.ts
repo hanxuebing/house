@@ -14,9 +14,11 @@ import { storyChapter } from './domain/story';
 
 const TEMPERATURE_LABELS = ['freezing', 'cold', 'mild', 'warm', 'hot'] as const;
 const FIRE_LABELS = ['dead', 'smoldering', 'flickering', 'burning', 'roaring'] as const;
+const SOUND_PREFERENCE_KEY = 'district17-sound-enabled-v1';
 
 export interface SurvivalController extends SurvivalUiController {
   connect(core: NativeRuntime, jquery: JQueryStatic): void;
+  requestSoundChoice(): void;
   synchronize(): void;
   snapshot(): SceneSnapshot;
   selectResident(resident: Resident): void;
@@ -27,6 +29,12 @@ export interface SurvivalController extends SurvivalUiController {
 /** Vue owns UI values. Only the native simulation settles actions and stores. */
 export function createSurvivalController({ document: doc = globalThis.document, clock = () => performance.now(), autoTick = true } = {}): SurvivalController {
   const state = reactive(createInitialUiState());
+  try {
+    const preference = doc.defaultView?.localStorage.getItem(SOUND_PREFERENCE_KEY);
+    if (preference === 'true' || preference === 'false') {
+      state.sound.enabled = preference === 'true'; state.sound.promptPending = false;
+    }
+  } catch { /* Keep the choice available when browser storage is unavailable. */ }
   let core: NativeRuntime | undefined, jquery: JQueryStatic | undefined;
   let disposed = false, key = '', selected: Resident | null = null, roster: Resident[] = [];
   let pending: AbortController | null = null, requestVersion = 0, priorKeyLock = false;
@@ -35,6 +43,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   let lastClock = clock(), lastDistrictSample = -Infinity;
   let timer: ReturnType<typeof setInterval> | undefined;
   let ignition = 0, firstFireArmed = false;
+  let soundPromptRequested = false;
   const cleanups: Array<() => void> = [];
 
   function moduleName(): NativeModuleName {
@@ -57,6 +66,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
 
   function closeDialog(kind: TerminalDialog): void {
     if (state.dialog !== kind) return;
+    if (kind === 'sound' && state.sound.promptPending) commitSoundPreference(false);
     state.dialog = null;
     if (core) core.Engine.keyLock = priorKeyLock || !!core.Events.activeEvent();
     priorKeyLock = false;
@@ -65,6 +75,12 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       if (state.key.draft || keyCheck) resetKeyCheck();
       state.key.draft = '';
     }
+  }
+
+  function commitSoundPreference(enabled: boolean): void {
+    state.sound.enabled = enabled; state.sound.promptPending = false;
+    try { doc.defaultView?.localStorage.setItem(SOUND_PREFERENCE_KEY, String(enabled)); }
+    catch { /* The current session can still use the selected sound setting. */ }
   }
 
   function openDialog(kind: TerminalDialog): void {
@@ -206,6 +222,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     if (state.fire.level !== fireLevel) {
       state.fire = { level: fireLevel, label: fireLevel === null ? '等待读数' : core.translate(FIRE_LABELS[fireLevel]) };
     }
+    if (soundPromptRequested && state.sound.promptPending && !state.dialog && !core.Engine.GAME_OVER) openDialog('sound');
   }
 
   function selectResident(resident: Resident): void {
@@ -246,6 +263,12 @@ export function createSurvivalController({ document: doc = globalThis.document, 
 
   return {
     state, snapshot, synchronize, selectResident, openDialog, closeDialog, interact,
+    requestSoundChoice() { soundPromptRequested = true; synchronize(); },
+    setSoundEnabled(enabled) {
+      if (disposed) return;
+      commitSoundPreference(enabled);
+      if (state.dialog === 'sound') closeDialog('sound');
+    },
     saveProgress() {
       if (!core || disposed || core.Engine.GAME_OVER || (core.Engine.activeModule === core.Space && core.Space.done)) return false;
       try {

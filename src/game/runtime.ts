@@ -8,6 +8,8 @@ import { installTerrainScreen } from '../survival/terrain-runtime';
 import { installFlightScreen } from '../survival/flight-runtime';
 import { installWorkspaceSize } from '../survival/workspace-size';
 import { installActionFeedback } from '../survival/action-feedback';
+import { installButtonAudio } from '../survival/button-audio';
+import { installBackgroundMusic } from '../survival/background-music';
 import { installExpeditionSave } from '../survival/expedition-save';
 import { installEventSave } from '../survival/event-save';
 import { installFlightSave } from '../survival/flight-save';
@@ -27,6 +29,8 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
   if (installed) throw new Error('Reload the document before mounting another simulation.');
   installed = true;
   const lifecycle = createLifecycle();
+  controller.requestSoundChoice();
+  lifecycle.registerCleanup(installButtonAudio(document, () => controller.state.sound.enabled));
   const cancellation = new AbortController();
   let game: Phaser.Game | undefined;
   let native: NativeRuntime | undefined;
@@ -64,6 +68,8 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
       lifecycle.registerCleanup(() => menu.remove());
     }
     controller.connect(core, jquery);
+    lifecycle.registerCleanup(installBackgroundMusic(document,
+      () => controller.state.sound.enabled, () => !core.Engine.GAME_OVER));
     lifecycle.registerCleanup(installAutosave(core, document, () => {
       controller.state.saveMessage = '自动保存失败，请重试'; controller.state.saveFailed = true;
     }));

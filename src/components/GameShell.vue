@@ -11,6 +11,7 @@ import KeyDialog from '../survival/ui/KeyDialog.vue';
 import ResidentDialog from '../survival/ui/ResidentDialog.vue';
 import IntelDialog from '../survival/ui/IntelDialog.vue';
 import RestartDialog from '../survival/ui/RestartDialog.vue';
+import SoundPrompt from '../survival/ui/SoundPrompt.vue';
 import type { SurvivalUiController } from '../survival/ui/types';
 
 defineProps<{ bridge: SurvivalUiController }>();
@@ -46,4 +47,5 @@ onBeforeUnmount(() => window.removeEventListener('resize', fitViewport));
   <ResidentDialog :bridge="bridge" />
   <IntelDialog :bridge="bridge" />
   <RestartDialog :bridge="bridge" />
+  <SoundPrompt :bridge="bridge" />
 </template>

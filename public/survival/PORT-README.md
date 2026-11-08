@@ -39,7 +39,7 @@ Key只在当前页面内存中，经同源后端短暂转发到360。主动交�
 
 玩法与核心源码来源：[A Dark Room](https://github.com/doublespeakgames/adarkroom)，Michael Townsend及贡献者。固定提交为 `1fada4620b6c66bd07bf15a3f1eb8223df8bc1d7`，适用MPL-2.0。原版 `LICENSE.md`、`README.md`、完整可读源码、官方简体中文词典、`upstream-index.html` 和 `UPSTREAM.json` 保留。
 
-新增或修改的适配代码位于 `adaptation/`，同样按MPL-2.0提供。本版修改了独立存档键、核战都市译文和终端表现，没有删除原作地图、战斗或后期系统。未分发原版音频；集成层停用对应音频调用及营销/追踪。
+新增或修改的适配代码位于 `adaptation/`，同样按MPL-2.0提供。本版修改了独立存档键、核战都市译文和终端表现，没有删除原作地图、战斗或后期系统。未分发《A Dark Room》原版音频；集成层继续停用对应音频调用及营销/追踪。当前 Vue 宿主通过独立声音开关播放游玩背景音乐与按钮音效，素材来源见 `assets/audio/README.md`。
 
 ## 验证边界
 

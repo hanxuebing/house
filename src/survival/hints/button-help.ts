@@ -261,7 +261,7 @@ function hasNoMaterialCost(target: HTMLElement): boolean {
 /** The resolver only observes DOM/state. It never normalizes saves or prepares an interaction. */
 export function createButtonHelpResolver(readContext: () => ButtonHelpContext): ButtonHelpResolver {
   return (target, originalTitle): ButtonHelp | null => {
-    if (target.closest('#terminal-system, #terminal-system-toggle, .menuBtn, .chapter-record, .resident-proposal-options > summary')) return null;
+    if (target.closest('#terminal-system, #terminal-system-toggle, .menuBtn, .chapter-record, .resident-proposal-options > summary, #sound-dialog')) return null;
     if (target.closest('.terrain-controls[aria-label="地图缩放"]')) {
       const scale = clean(target.textContent).replace('×', '');
       return { title: scale === '1' ? '查看全图' : `放大 ${scale} 倍`, description: '' };

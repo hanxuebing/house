@@ -104,7 +104,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     const calls = {
       actions: [] as SurvivalActionId[], opened: [] as TerminalDialog[], closed: [] as TerminalDialog[],
       keys: [] as string[], cleared: 0, checked: 0, proposals: [] as string[], interactions: [] as ResidentAction[],
-      toggles: [] as boolean[], tasks: [] as WorkspaceTask[], resets: 0, saves: 0,
+      toggles: [] as boolean[], tasks: [] as WorkspaceTask[], resets: 0, saves: 0, sounds: [] as boolean[],
     };
     let requiredWorkspace = false;
     const bridge: SurvivalUiController = {
@@ -112,6 +112,9 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       openDialog(kind) { if (!state.dialog) { calls.opened.push(kind); state.dialog = kind; } },
       closeDialog(kind) {
         if (state.dialog !== kind) return;
+        if (kind === 'sound' && state.sound.promptPending) {
+          calls.sounds.push(false); state.sound.enabled = false; state.sound.promptPending = false;
+        }
         calls.closed.push(kind); state.dialog = null;
         if (kind === 'key') state.key.draft = '';
         if (kind === 'resident') { state.resident.proposal = ''; state.resident.busy = false; }
@@ -119,6 +122,10 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       saveProgress() { calls.saves++; state.saveMessage = '已保存'; return true; },
       confirmRestart() { if (state.dialog === 'restart') { calls.resets++; bridge.closeDialog('restart'); } },
       setDisplay(patch) { Object.assign(state.display, patch); },
+      setSoundEnabled(enabled) {
+        calls.sounds.push(enabled); state.sound.enabled = enabled; state.sound.promptPending = false;
+        if (state.dialog === 'sound') bridge.closeDialog('sound');
+      },
       setKeyDraft(value) { state.key.draft = value; },
       applyKey() { calls.keys.push(state.key.draft); state.key.draft = ''; state.key.configured = true; state.key.status = 'Key 已在本页启用。'; },
       checkKey() { calls.checked++; },
@@ -214,7 +221,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
           assert.equal(get<HTMLElement>(id).getAttribute('aria-haspopup'), 'dialog');
           assert.equal(get<HTMLElement>(id).getAttribute('aria-controls'), `camp-task-${task}`);
         }
-        for (const id of ['port-key', 'terminal-menu-slot']) {
+        for (const id of ['port-sound', 'port-key', 'terminal-menu-slot']) {
           assert.ok(window.document.querySelector('.field-header')!.contains(get<HTMLElement>(id)), id + ' belongs in the header system menu');
           assert.equal(window.document.querySelectorAll(`#${id}`).length, 1, 'system tools mount only once');
         }
@@ -842,6 +849,66 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         window.document.body.removeEventListener('keyup', onGameplayKey);
         menu.open = false;
       }
+    });
+
+    await t.test('sound prompt allows an explicit choice and cancel or close continues silently', async () => {
+      const originalSound = { ...state.sound };
+      const originalWorkspaceOpen = state.workspaceOpen;
+      const choices = calls.sounds.length;
+      try {
+        state.sound.enabled = false; state.sound.promptPending = true;
+        bridge.openDialog('sound'); await settle();
+        const prompt = get<HTMLDialogElement>('sound-dialog');
+        assert.equal(prompt.open, true);
+        assert.equal(get<HTMLElement>('sound-title').textContent, '开启游戏声音？');
+        assert.match(get<HTMLElement>('sound-description').textContent!, /“菜单”中开启或关闭声音/);
+        assert.equal(prompt.getAttribute('aria-describedby'), 'sound-description');
+        assert.equal(prompt.closest('.game-stage'), null, 'the prompt uses unscaled viewport space');
+        assert.equal(state.sound.enabled, false, 'opening the prompt never grants sound permission');
+        click('sound-enable'); await settle();
+        assert.equal(state.sound.enabled, true); assert.equal(prompt.open, false);
+        assert.equal(state.sound.promptPending, false);
+        assert.equal(state.dialog, null);
+        state.sound.promptPending = true; bridge.openDialog('sound'); await settle();
+        click('sound-silent'); await settle();
+        assert.equal(state.sound.enabled, false); assert.equal(prompt.open, false);
+        state.sound.promptPending = true; bridge.openDialog('sound'); await settle();
+        prompt.dispatchEvent(new window.Event('cancel', { cancelable: true })); await settle();
+        assert.equal(state.sound.enabled, false); assert.equal(prompt.open, false);
+        state.sound.promptPending = true; bridge.openDialog('sound'); await settle();
+        click('sound-close'); await settle();
+        assert.equal(state.sound.enabled, false); assert.equal(prompt.open, false);
+        assert.deepEqual(calls.sounds.slice(choices), [true, false, false, false]);
+        assert.equal(state.workspaceOpen, originalWorkspaceOpen, 'sound choices do not change a gameplay panel');
+      } finally { bridge.closeDialog('sound'); Object.assign(state.sound, originalSound); await settle(); }
+    });
+
+    await t.test('menu toggles sound directly and reflects later preference changes without closing', async () => {
+      const originalSound = { ...state.sound };
+      try {
+        state.sound.enabled = true; state.sound.promptPending = false;
+        const menu = get<HTMLDetailsElement>('terminal-system'); menu.open = true; await settle();
+        const toggle = get<HTMLButtonElement>('port-sound');
+        assert.equal(toggle.getAttribute('role'), 'switch');
+        assert.equal(toggle.getAttribute('aria-label'), '游戏声音');
+        assert.equal(toggle.getAttribute('aria-checked'), 'true');
+        assert.match(toggle.textContent!, /已开启.*关闭/);
+        click('port-sound'); await settle();
+        assert.equal(state.sound.enabled, false);
+        assert.equal(toggle.getAttribute('aria-checked'), 'false');
+        assert.match(toggle.textContent!, /已关闭.*开启/);
+        assert.equal(menu.open, true, 'changing sound leaves the menu available');
+        assert.equal(state.dialog, null, 'sound toggles directly without an extra dialog');
+        click('port-sound'); await settle();
+        assert.equal(state.sound.enabled, true);
+        state.sound.enabled = false; await settle();
+        assert.equal(toggle.getAttribute('aria-checked'), 'false', 'preference updates are reflected immediately');
+        assert.equal(window.document.getElementById('settings-dialog'), null, 'there is no extra settings dialog');
+        assert.equal(window.document.getElementById('display-dialog'), null, 'sound toggles do not restore removed display controls');
+        get<HTMLElement>('terminal-system-toggle').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await settle();
+        assert.equal(menu.open, false);
+        assert.equal(state.sound.enabled, false, 'closing the menu retains the chosen sound state');
+      } finally { get<HTMLDetailsElement>('terminal-system').open = false; Object.assign(state.sound, originalSound); await settle(); }
     });
 
     await t.test('independent task dialogs close through controls, Escape, cancel or backdrop and resume after interruptions', async () => {

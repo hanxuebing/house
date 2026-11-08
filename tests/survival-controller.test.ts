@@ -139,6 +139,127 @@ function fixture() {
   };
 }
 
+test('startup sound choice waits for connection, preserves progress and restores the previous keyboard lock', async () => {
+  for (const keyLock of [false, true]) {
+    const f = fixture();
+    f.controller.dispose();
+    const controller = createSurvivalController({ document: f.doc, clock: () => 0, autoTick: false });
+    try {
+      assert.equal(controller.state.sound.enabled, false);
+      assert.equal(controller.state.sound.promptPending, true);
+      controller.requestSoundChoice();
+      assert.equal(controller.state.dialog, null, 'the request can precede native initialization');
+      f.core.Engine.keyLock = keyLock;
+      controller.connect(f.core, f.jquery);
+      assert.equal(controller.state.dialog, 'sound');
+      assert.equal(f.core.Engine.keyLock, true);
+      const progress = structuredClone(f.core.State), stores = f.core.State.stores;
+      const saves = f.saves.length, savedGame = f.window.localStorage.getItem('district17-survival-state-v1');
+      controller.setSoundEnabled(true);
+      assert.equal(controller.state.sound.enabled, true);
+      assert.equal(controller.state.sound.promptPending, false);
+      assert.equal(controller.state.dialog, null);
+      assert.equal(f.core.Engine.keyLock, keyLock);
+      assert.equal(f.window.localStorage.getItem('district17-sound-enabled-v1'), 'true');
+      assert.deepEqual(f.core.State, progress, 'sound choices never change native game progress');
+      assert.equal(f.core.State.stores, stores);
+      assert.equal(f.saves.length, saves, 'sound choices do not trigger a game save');
+      assert.equal(f.window.localStorage.getItem('district17-survival-state-v1'), savedGame);
+      controller.requestSoundChoice();
+      assert.equal(controller.state.dialog, null, 'the answered prompt does not reappear');
+    } finally { controller.dispose(); await f.dispose(); }
+  }
+});
+
+test('closing the initial sound choice defaults to remembered silence and settings can enable it later', async () => {
+  const f = fixture();
+  try {
+    assert.equal(f.controller.state.dialog, null, 'constructing a controller alone does not request onboarding');
+    const progress = structuredClone(f.core.State), savedGame = f.window.localStorage.getItem('district17-survival-state-v1');
+    f.controller.requestSoundChoice();
+    assert.equal(f.controller.state.dialog, 'sound');
+    f.controller.closeDialog('sound');
+    assert.equal(f.controller.state.sound.enabled, false);
+    assert.equal(f.controller.state.sound.promptPending, false);
+    assert.equal(f.core.Engine.keyLock, false);
+    assert.equal(f.window.localStorage.getItem('district17-sound-enabled-v1'), 'false');
+    f.controller.requestSoundChoice(); f.tick(120);
+    assert.equal(f.controller.state.dialog, null);
+    for (const enabled of [false, true]) {
+      f.controller.setSoundEnabled(enabled);
+      const restored = createSurvivalController({ document: f.doc, clock: () => 0, autoTick: false });
+      try {
+        assert.equal(restored.state.sound.enabled, enabled);
+        assert.equal(restored.state.sound.promptPending, false);
+        restored.requestSoundChoice(); restored.connect(f.core, f.jquery);
+        assert.equal(restored.state.dialog, null, 'both saved choices skip the initial prompt');
+        assert.equal(f.core.Engine.keyLock, false);
+      } finally { restored.dispose(); }
+    }
+    assert.deepEqual(f.core.State, progress);
+    assert.equal(f.window.localStorage.getItem('district17-survival-state-v1'), savedGame);
+  } finally { await f.dispose(); }
+});
+
+test('the initial sound choice waits until a native event or another dialog has finished', async () => {
+  for (const interruption of ['event', 'dialog']) {
+    const f = fixture();
+    try {
+      if (interruption === 'event') {
+        f.core.Events.startEvent({ title: 'ongoing encounter', scenes: {} });
+        f.core.Engine.keyLock = true;
+      } else f.controller.openDialog('key');
+      f.controller.requestSoundChoice(); f.tick(120);
+      assert.equal(f.controller.state.dialog, interruption === 'event' ? null : 'key');
+      assert.equal(f.controller.state.sound.promptPending, true);
+      assert.equal(f.window.localStorage.getItem('district17-sound-enabled-v1'), null);
+      if (interruption === 'event') {
+        f.core.Events.endEvent(); f.core.Engine.keyLock = false;
+      } else f.controller.closeDialog('key');
+      f.tick(120);
+      assert.equal(f.controller.state.dialog, 'sound');
+      assert.equal(f.core.Engine.keyLock, true);
+      f.controller.setSoundEnabled(false);
+      assert.equal(f.controller.state.dialog, null);
+      assert.equal(f.core.Engine.keyLock, false);
+    } finally { await f.dispose(); }
+  }
+});
+
+test('sound preference storage failures still allow a choice for the current session', async () => {
+  const f = fixture();
+  f.controller.dispose();
+  const storage = f.window.localStorage;
+  const getItem = storage.getItem.bind(storage), setItem = storage.setItem.bind(storage);
+  Object.defineProperty(storage, 'getItem', { configurable: true, value(key: string) {
+    if (key === 'district17-sound-enabled-v1') throw Error('Storage read denied');
+    return getItem(key);
+  } });
+  Object.defineProperty(storage, 'setItem', { configurable: true, value(key: string, value: string) {
+    if (key === 'district17-sound-enabled-v1') throw Error('Storage write denied');
+    setItem(key, value);
+  } });
+  const controller = createSurvivalController({ document: f.doc, clock: () => 0, autoTick: false });
+  try {
+    assert.equal(controller.state.sound.enabled, false);
+    assert.equal(controller.state.sound.promptPending, true);
+    controller.requestSoundChoice(); controller.connect(f.core, f.jquery);
+    assert.equal(controller.state.dialog, 'sound');
+    const progress = structuredClone(f.core.State), savedGame = getItem('district17-survival-state-v1');
+    assert.doesNotThrow(() => controller.setSoundEnabled(true));
+    assert.equal(controller.state.sound.enabled, true);
+    assert.equal(controller.state.sound.promptPending, false);
+    assert.equal(controller.state.dialog, null);
+    controller.requestSoundChoice(); controller.synchronize();
+    assert.equal(controller.state.dialog, null, 'a storage failure does not repeat onboarding within the session');
+    assert.doesNotThrow(() => controller.setSoundEnabled(false));
+    assert.equal(controller.state.sound.enabled, false);
+    assert.deepEqual(f.core.State, progress);
+    assert.equal(getItem('district17-survival-state-v1'), savedGame);
+    assert.equal(getItem('district17-sound-enabled-v1'), null);
+  } finally { controller.dispose(); await f.dispose(); }
+});
+
 test('controller dispatches the real native Button once, with native payment/cooldown and reactive readout', async () => {
   const f = fixture();
   try {

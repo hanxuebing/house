@@ -3,7 +3,7 @@ import { STORY_CHAPTERS, type StoryChapter } from '../domain/story';
 import type { NativeModuleName } from '../domain/types';
 import type { ProductionResource } from '../production';
 export type WorkspaceTask = Exclude<NativeModuleName, 'world' | 'space'>;
-export type TerminalDialog = 'display' | 'key' | 'resident' | 'intel' | 'restart';
+export type TerminalDialog = 'display' | 'key' | 'resident' | 'intel' | 'restart' | 'sound';
 export type QuickActionId = 'fire' | 'gather' | 'traps' | 'pack';
 export type SurvivalActionId = QuickActionId | 'build' | 'workers' | 'workspace';
 export type ResidentAction = 'offer' | 'explain' | 'scout' | 'followup';
@@ -56,6 +56,7 @@ export interface SurvivalUiState {
   temperature: LevelReading;
   fire: LevelReading;
   display: DisplaySettings;
+  sound: { enabled: boolean; promptPending: boolean };
   /** Key draft is page-memory UI state, never part of the game save. */
   key: { draft: string; configured: boolean; checking: boolean; status: string };
   resident: {
@@ -82,6 +83,7 @@ export interface SurvivalUiController {
   confirmRestart(): void;
   saveProgress(): boolean;
   setDisplay(patch: Partial<DisplaySettings>): void;
+  setSoundEnabled(enabled: boolean): void;
   setKeyDraft(value: string): void;
   applyKey(): void;
   checkKey(): Promise<void> | void;
@@ -121,6 +123,7 @@ export function createInitialUiState(): SurvivalUiState {
     temperature: { level: null, label: '等待读数' },
     fire: { level: null, label: '等待读数' },
     display: { ascii: true, motion: true, background: 0.05, reduced: false },
+    sound: { enabled: false, promptPending: true },
     key: { draft: '', configured: false, checking: false, status: '当前使用本地回应。' },
     resident: { title: '路过的人', description: '', memory: '', proposal: '', result: '', busy: false },
     intel: { visible: false, status: '还没有记录。可以向熟悉街道的人打听。', reports: [] },
