@@ -139,6 +139,20 @@ function fixture() {
   };
 }
 
+test('story reminders receive a new UI run identity only when the native save object is replaced', async () => {
+  const f = fixture();
+  try {
+    const run = f.controller.state.storyRun;
+    assert.ok(run > 0);
+    f.tick(0); f.tick(0);
+    assert.equal(f.controller.state.storyRun, run);
+    assert.equal(Object.hasOwn(f.core.State, 'storyRun'), false);
+    f.core.replaceState(structuredClone(f.core.State)); f.tick(0);
+    assert.equal(f.controller.state.storyRun, run + 1);
+    assert.equal(Object.hasOwn(f.core.State, 'storyRun'), false, 'story UI identity cannot alter the save schema');
+  } finally { await f.dispose(); }
+});
+
 test('departure music follows actual Space entry, not ship preparation or the launch confirmation', async () => {
   const f = fixture();
   try {

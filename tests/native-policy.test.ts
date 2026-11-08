@@ -42,3 +42,60 @@ test('the actual restart menu uses independent confirmation and never opens a wo
     assert.equal(resets, 1, 'a repeated confirmation cannot reset twice');
   } finally { controller.dispose(); restore(); core.dispose(); await window.happyDOM.close(); }
 });
+
+test('the actual beacon epilogue reaches another Earth after the spatial anomaly before offering restart and scores', async () => {
+  const window = new Window({ url: 'http://127.0.0.1:5173/' });
+  const doc = window.document as unknown as Document;
+  doc.body.innerHTML = '<div id="wrapper"><div id="saveNotify"></div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>';
+  for (const name of ['jquery.min.js', 'jquery.color-2.1.2.min.js']) window.eval(readFileSync(new URL('../public/survival/lib/' + name, import.meta.url), 'utf8'));
+  const jquery = (window as unknown as { jQuery: JQueryStatic }).jQuery;
+  jquery.fx.off = true;
+  const core = initializeNativeCore({ jquery, window: window as unknown as globalThis.Window, document: doc });
+  const controller = createSurvivalController({ document: doc, autoTick: false, clock: () => 0 });
+  const restore = installNativePolicy(core, doc, () => controller.openDialog('restart'));
+  const tasks: Array<{ delay: number; run(): void }> = [];
+  window.setTimeout = ((run: () => void, delay: number) => { tasks.push({ delay, run }); return tasks.length; }) as typeof window.setTimeout;
+  let resets = 0;
+  try {
+    core.Engine.init({ state: { stores: { 'fleet beacon': 1 } } });
+    controller.connect(core, jquery);
+    core.Engine.GAME_OVER = true;
+    core.Engine.deleteSave = () => { resets++; };
+    const saved = JSON.stringify(core.State);
+    const ending = core.Space.showExpansionEnding();
+    const runAt = async (delay: number) => {
+      const task = tasks.find(task => task.delay === delay);
+      assert.ok(task); task.run();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    };
+    await runAt(2000);
+    await runAt(7000);
+    await runAt(14000);
+    assert.match(doc.querySelector('.outroContainer')!.textContent!, /舱内的空气一点点耗尽/);
+    assert.equal(doc.getElementById('outro-restart'), null, 'the restart waits for the final description');
+    await runAt(17000);
+    const button = doc.getElementById('outro-restart')!;
+    assert.ok(button);
+    const finalProse = button.previousElementSibling!.textContent!;
+    assert.match(finalProse, /这只救生舱很冷。.*林岑.*空间折起来.*另一个地球.*我活下来了.*不再数着余量呼吸。$/);
+    assert.match(finalProse, /晚归的人留灯/);
+    assert.equal(doc.querySelectorAll('.outroContainer .outro').length, 4, 'expanded prose keeps the four timed native scenes');
+    assert.doesNotMatch(doc.querySelector('.outroContainer')!.textContent!, /the beacon|the capsule/);
+    assert.equal(doc.querySelectorAll('#outro-restart').length, 1);
+    button.click();
+    assert.equal(controller.state.dialog, 'restart');
+    assert.equal(resets, 0);
+    controller.closeDialog('restart');
+    assert.equal(JSON.stringify(core.State), saved, 'cancelling keeps the epilogue and progress');
+    button.click(); controller.confirmRestart();
+    assert.equal(resets, 1);
+    await runAt(19500);
+    assert.ok(doc.getElementById('wait-btn'), 'the original route to the score screen is retained');
+    jquery('#wait-btn').trigger('click');
+    await runAt(3000);
+    await ending;
+    assert.equal(doc.querySelector('.outroContainer'), null);
+    button.click();
+    assert.equal(controller.state.dialog, null, 'detached epilogue actions no longer respond');
+  } finally { controller.dispose(); restore(); core.dispose(); await window.happyDOM.close(); }
+});

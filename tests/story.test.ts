@@ -26,3 +26,20 @@ test('an extinguished fire or spent compass does not rewind an already reached s
   assert.equal(storyChapter({ game: { builder: { level: 4 }, fire: { value: 0 } } }, 'room').id, 'company');
   assert.equal(storyChapter({ stores: { compass: 0 }, features: { location: { world: true } } }, 'room').id, 'roads');
 });
+
+test('the woman cannot describe her trade before native recovery and reading never advances her state', () => {
+  const state: NativeState = { game: { builder: { level: 1 } } };
+  for (const level of [1, 2, 3]) {
+    state.game!.builder!.level = level;
+    const before = JSON.stringify(state);
+    const chapter = storyChapter(state, 'room');
+    assert.equal(chapter.id, 'company');
+    assert.match(chapter.paragraphs.join(''), /扳手/);
+    assert.doesNotMatch(chapter.paragraphs.join(''), /站稳|换一个能过夜的位置|林岑/);
+    assert.equal(JSON.stringify(state), before);
+  }
+  state.game!.builder!.level = 4;
+  const before = JSON.stringify(state);
+  assert.match(storyChapter(state, 'room').paragraphs.join(''), /站稳/);
+  assert.equal(JSON.stringify(state), before);
+});

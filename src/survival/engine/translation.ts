@@ -1,4 +1,5 @@
 import { baseTranslations, storyTranslations } from './translations.js';
+import { narrativeTranslations } from './narrative.js';
 
 export interface Translator {
   (text: string, ...values: Array<string | number>): string;
@@ -36,6 +37,7 @@ export function createTranslator(): Translator {
       source, label.replaceAll('离线定位器', '手持导航仪').replaceAll('罗盘', '手持导航仪')
         .replaceAll('机件', '旧零件').replaceAll('隔热片', '金属薄片'),
     ])),
+    ...narrativeTranslations,
     'dodge attacks more effectively': '敌人普通攻击命中率乘以0.8。',
     'land blows more often': '攻击命中率从80%提高到90%。',
     'melee weapons deal more damage': '近战武器伤害乘以1.5并向下取整，不强化徒手或远程武器。',

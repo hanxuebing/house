@@ -9,7 +9,7 @@ import ts from 'typescript';
 import type { Component } from 'vue';
 import { createInitialUiState } from '../src/survival/ui/types';
 import type { ResidentAction, SurvivalActionId, SurvivalUiController, TerminalDialog, WorkspaceTask } from '../src/survival/ui/types';
-import { STORY_CHAPTERS } from '../src/survival/domain/story';
+import { STORY_CHAPTERS, storyChapter } from '../src/survival/domain/story';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -443,6 +443,79 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         state.story = STORY_CHAPTERS.shelter;
         await settle();
       }
+    });
+
+    await t.test('new story reminders highlight unread chapters, defer to dialogs and open the matching article without interrupting play', async () => {
+      const target = window.document.createElement('div'); window.document.body.append(target);
+      const chapter = Vue.ref(storyChapter({}, 'room'));
+      const run = Vue.ref(1), blocked = Vue.ref(false), motion = Vue.ref(true);
+      const StoryContext = componentLoader(Vue)('src/survival/ui/StoryContext.vue');
+      const isolated = Vue.createApp({ setup: () => () => Vue.h(StoryContext, {
+        chapter: chapter.value, run: run.value, blocked: blocked.value, motion: motion.value,
+      }) });
+      isolated.mount(target); await settle();
+      const launch = target.querySelector<HTMLButtonElement>('.chapter-launch')!;
+      const reader = target.querySelector<HTMLDialogElement>('#chapter-reader')!;
+      const notice = () => window.document.querySelector<HTMLElement>('#story-update-notice');
+      const closeReader = () => reader.querySelector<HTMLButtonElement>('[aria-label="关闭阅读面板"]')!.click();
+      const currentEntry = () => reader.querySelector('[aria-current="page"]')!.textContent!;
+      try {
+        assert.equal(notice(), null, 'loading a run establishes a baseline without repeating old notifications');
+        chapter.value = storyChapter({ game: { builder: { level: 1 } } }, 'room');
+        await settle();
+        assert.equal(reader.open, false, 'new story never opens a modal by itself');
+        assert.equal(launch.dataset.unread, 'true');
+        assert.match(notice()!.querySelector('[role="status"]')!.textContent!, /剧情已更新.*门外传来脚步声/);
+        notice()!.querySelector<HTMLButtonElement>('[aria-label="关闭剧情更新提醒"]')!.click();
+        await settle();
+        assert.equal(notice(), null);
+        assert.equal(launch.dataset.unread, 'true', 'dismissing the toast does not mark the story read');
+        chapter.value = { ...chapter.value }; await settle();
+        assert.equal(notice(), null, 'ordinary reactive refreshes cannot repeat a story reminder');
+        launch.click(); await settle();
+        assert.equal(reader.open, true);
+        assert.match(currentEntry(), /门外传来脚步声/);
+        assert.equal(launch.dataset.unread, 'false');
+        closeReader(); await settle();
+
+        blocked.value = true;
+        chapter.value = STORY_CHAPTERS.company;
+        await settle();
+        assert.equal(notice(), null, 'the recovery beat waits for the active system/gameplay dialog');
+        assert.equal(launch.dataset.unread, 'true');
+        blocked.value = false; motion.value = false; await settle();
+        assert.ok(notice(), 'recovery reveals new prose within the same directory entry');
+        assert.equal(target.querySelector<HTMLElement>('.field-context')!.dataset.motion, 'false');
+        notice()!.querySelector<HTMLButtonElement>('.story-notice-read')!.click(); await settle();
+        assert.match(currentEntry(), /门外传来脚步声/);
+        assert.match(reader.querySelector('#chapter-reading')!.textContent!, /站稳/);
+        assert.equal(notice(), null);
+        assert.equal(launch.dataset.unread, 'false');
+
+        reader.querySelector<HTMLButtonElement>('#survival-intro')!.click(); await settle();
+        chapter.value = STORY_CHAPTERS.settlement; await settle();
+        assert.match(currentEntry(), /那一天/, 'a new chapter does not replace an article already being read');
+        assert.equal(notice(), null);
+        assert.match(reader.querySelector('.reader-unread')!.parentElement!.textContent!, /灯下渐渐有了人.*未读/);
+        closeReader(); await settle();
+        assert.ok(notice(), 'the pending reminder appears after leaving the reader');
+        blocked.value = true; await settle();
+        assert.equal(notice(), null, 'a new event also defers an already visible toast');
+        blocked.value = false; await settle();
+        notice()!.querySelector<HTMLButtonElement>('.story-notice-read')!.click(); await settle();
+        assert.match(currentEntry(), /灯下渐渐有了人/);
+        closeReader(); await settle();
+
+        chapter.value = STORY_CHAPTERS.company; await settle();
+        chapter.value = STORY_CHAPTERS.settlement; await settle();
+        assert.equal(notice(), null, 'returning to an already reached chapter cannot create a new reminder');
+        chapter.value = STORY_CHAPTERS.roads; await settle();
+        assert.equal(launch.dataset.unread, 'true');
+        run.value++; chapter.value = STORY_CHAPTERS.shelter; await settle();
+        assert.equal(notice(), null);
+        assert.equal(launch.dataset.unread, 'false', 'replacing a save clears the previous run’s unread stories');
+      } finally { isolated.unmount(); target.remove(); await settle(); }
+      assert.equal(notice(), null, 'unmount removes the toast and cancels its timer');
     });
 
     await t.test('camp camera overlay stays outside renderer DOM and disappears during departure and exploration', async () => {

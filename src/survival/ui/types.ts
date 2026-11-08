@@ -54,6 +54,8 @@ export interface SurvivalUiState {
   error: string;
   mode: string;
   story: StoryChapter;
+  /** Page-memory run identity for story reminders; never written into the save. */
+  storyRun: number;
   supplies: Array<{ key: string; label: string; quantity: string }>;
   buildings: Array<{ key: string; label: string; quantity: string; description: string }>;
   actions: Record<QuickActionId, ActionView>;
@@ -126,7 +128,7 @@ export function createInitialUiState(): SurvivalUiState {
     caption: '14号线高+园站 / 灾后记录', population: '居民 0',
     status: '值班室里还有一座炉子。先试着点火。', error: '',
     mode: 'SIGNAL / SHELTER',
-    story: STORY_CHAPTERS.shelter,
+    story: STORY_CHAPTERS.shelter, storyRun: 0,
     supplies: [{ key: 'wood', label: '废木材', quantity: '—' }, { key: 'cured meat', label: '口粮', quantity: '—' }],
     buildings: [],
     opening: { firstIgnition: false },

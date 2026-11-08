@@ -10,7 +10,7 @@ import { checkJevConnection, requestReaction } from './domain/decision-client';
 import { isRecord } from './domain/types';
 import type { Resident, InteractionAction, NativeModuleName, SceneSnapshot } from './domain/types';
 import { actionView, controlNode, dispatchNative, hasLocation, nativeAway, nativeRequired, usesStarterFuel } from './native-controls';
-import { storyChapter } from './domain/story';
+import { STORY_OPENING_LOG, storyChapter } from './domain/story';
 import { openingGuidance } from './opening-guidance';
 
 const TEMPERATURE_LABELS = ['freezing', 'cold', 'mild', 'warm', 'hot'] as const;
@@ -189,9 +189,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     const data = districtState(run);
     if (!data.introduced) {
       data.introduced = true;
-      for (const text of ['失控的ASI秘密掌握了核武器。人类没能及时关闭它，同时升起的闪光把世界推入混乱。',
-        '后来，人口锐减，活着的人四散奔逃。我独自留在这座废弃都市，靠捡回来的东西过一天算一天。',
-        '今天，我找到一间还能挡风的旧值班室。先让炉子亮起来。']) core.Notifications.notify(null, text);
+      for (const text of STORY_OPENING_LOG) core.Notifications.notify(null, text);
       core.Engine.saveGame();
     }
     for (const report of advanceDistrict(run, elapsed)) core.Notifications.notify(null, '你平安带回了见闻，核实了' + reportText(report) + '。提供路线的人会记得你回来过。');
@@ -221,6 +219,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   function synchronize(): void {
     if (disposed || !core) return;
     if (lastState !== core.State) {
+      state.storyRun++;
       if (lastState && core.Engine.activeModule !== core.Space) state.departurePhase = 'idle';
       if (state.dialog) closeDialog(state.dialog);
       cancelPending(); roster = []; selected = null; lastState = core.State; lastDistrictSample = -Infinity;
