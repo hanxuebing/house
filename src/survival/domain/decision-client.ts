@@ -11,21 +11,22 @@ function readReaction(answer: unknown, requestId: string): Reaction | undefined 
 }
 
 /** Verify the gameplay model with a fixed request that contains no save data. */
-export async function checkJevConnection(key: string, signal: AbortSignal): Promise<string> {
+export async function checkJevConnection(key: string, signal: AbortSignal): Promise<{ connected: boolean; message: string }> {
+  const failure = (message: string) => ({ connected: false, message });
   const timeout = AbortSignal.timeout(7500);
   try {
     const requestId = crypto.randomUUID();
     const response = await postDecision({ requestId, state: { purpose: 'connection check' }, questions: { reaction: {
       type: 'choice', instructions: '这是连通测试，请选择 assist。', criteria: { assist: '正常回应', exchange: '交换', obstruct: '拒绝' },
     } } }, key, AbortSignal.any([signal, timeout]), globalThis.fetch);
-    if (response.status === 401 || response.status === 403) return '连接失败。请检查 Key、账户余额和模型权限。';
-    if (response.status === 429) return 'Jev 暂时限流，请稍后再试。';
-    if (response.status === 504) return '连接超时，请稍后再试。';
-    if (response.ok && readReaction(await response.json(), requestId)) return '连接成功，Jev 已正常回应。';
+    if (response.status === 401 || response.status === 403) return failure('连接失败。请检查 Key、账户余额和模型权限。');
+    if (response.status === 429) return failure('Jev 暂时限流，请稍后再试。');
+    if (response.status === 504) return failure('连接超时，请稍后再试。');
+    if (response.ok && readReaction(await response.json(), requestId)) return { connected: true, message: '连接成功，Jev 已正常回应。' };
   } catch {
-    if (timeout.aborted) return '连接超时，请稍后再试。';
+    if (timeout.aborted) return failure('连接超时，请稍后再试。');
   }
-  return '连接失败。暂未收到 Jev 的有效回应，请稍后再试。';
+  return failure('连接失败。暂未收到 Jev 的有效回应，请稍后再试。');
 }
 
 /** Stateless optional transport. Credentials never enter persisted game data. */

@@ -784,12 +784,32 @@ test('Jev connection check uses the draft or enabled key without performing a ga
     assert.match(f.controller.state.key.status, /连接成功/);
     f.core.Events.endEvent(); f.tick(0);
     assert.equal(f.controller.state.key.configured, false);
+    assert.equal(f.controller.state.key.connected, false, 'checking a draft does not enable it');
     f.controller.applyKey();
     assert.equal(f.controller.state.key.configured, true);
+    assert.equal(f.controller.state.key.connected, true);
+    assert.equal(f.controller.state.key.draft, 'synthetic-key');
+    assert.equal(f.controller.state.key.canApply, false);
+    assert.match(f.controller.state.key.status, /当前已连接/);
+    f.controller.closeDialog('key');
     assert.equal(f.controller.state.key.draft, '');
+    f.controller.openDialog('key');
+    assert.equal(f.controller.state.key.draft, 'synthetic-key');
+    assert.match(f.controller.state.key.status, /当前已连接/);
     await f.controller.checkKey();
     assert.match(f.controller.state.key.status, /检查 Key/);
+    assert.equal(f.controller.state.key.connected, false);
     assert.deepEqual(credentials, ['synthetic-key', 'synthetic-key']);
+    f.controller.setKeyDraft('unapplied-key');
+    const restored = createSurvivalController({ document: f.doc, autoTick: false });
+    try {
+      assert.equal(restored.state.key.configured, true);
+      assert.equal(restored.state.key.connected, false);
+      assert.equal(restored.state.key.draft, '');
+      assert.deepEqual(JSON.parse(f.window.localStorage.getItem('district17-jev-key-v1')!), { key: 'synthetic-key', connected: false });
+      restored.clearKey();
+      assert.equal(f.window.localStorage.getItem('district17-jev-key-v1'), null);
+    } finally { restored.dispose(); }
     assert.equal(JSON.stringify(f.core.State), stateBefore);
   } finally { globalThis.fetch = originalFetch; await f.dispose(); }
 });
@@ -798,14 +818,24 @@ test('Key stays out of State/save and replacing the save aborts pending Jev sett
   const f = fixture();
   const oldFetch = globalThis.fetch;
   const requests: Array<{ headers: Headers; signal: AbortSignal; requestId: string; resolve: (response: Response) => void }> = [];
-  globalThis.fetch = async (_input, init) => new Promise<Response>(resolve => {
-    const payload = JSON.parse(String(init!.body)) as { requestId: string };
-    requests.push({ headers: new Headers(init!.headers), signal: init!.signal as AbortSignal, requestId: payload.requestId, resolve });
-  });
+  globalThis.fetch = async (_input, init) => {
+    const payload = JSON.parse(String(init!.body)) as { requestId: string; state: { purpose?: string } };
+    if (payload.state.purpose === 'connection check') return Response.json({ requestId: payload.requestId, reaction: 'assist' });
+    return new Promise<Response>(resolve => {
+      requests.push({ headers: new Headers(init!.headers), signal: init!.signal as AbortSignal, requestId: payload.requestId, resolve });
+    });
+  };
   try {
     const marker = 'integration-key-never-store';
     f.controller.openDialog('key'); f.controller.setKeyDraft(marker); f.controller.applyKey(); f.controller.closeDialog('key');
     assert.equal(f.controller.state.key.draft, '');
+    f.controller.selectResident(f.resident());
+    const unverified = f.controller.interact('offer');
+    assert.equal(requests.length, 0, 'an enabled but unverified key must not send gameplay requests');
+    await unverified;
+    assert.match(f.controller.state.resident.result, /本地判断/);
+    f.core.replaceState(initialState()); f.tick();
+    f.controller.openDialog('key'); await f.controller.checkKey(); f.controller.closeDialog('key');
     f.controller.selectResident(f.resident());
     const oldState = f.core.State;
     const promise = f.controller.interact('offer');

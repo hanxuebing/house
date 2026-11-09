@@ -330,7 +330,7 @@ test('settings, menus, ending and import confirmation distinguish consequences w
     const button = game.document.createElement('button');
     button.id = 'key-apply';
     game.document.body.append(button);
-    assert.match(words(game.resolve(button)), /页面内存/);
+    assert.match(words(game.resolve(button)), /当前浏览器/);
     assert.match(words(game.resolve(button)), /账户额度/);
     const motion = game.element('<label>场景动态<input id="port-motion" type="checkbox"></label>', 'input');
     assert.match(words(game.resolve(motion)), /不会暂停生产、炉火衰退/);

@@ -17,6 +17,20 @@ import { openingGuidance } from './opening-guidance';
 const TEMPERATURE_LABELS = ['freezing', 'cold', 'mild', 'warm', 'hot'] as const;
 const FIRE_LABELS = ['dead', 'smoldering', 'flickering', 'burning', 'roaring'] as const;
 const SOUND_PREFERENCE_KEY = 'district17-sound-enabled-v1';
+const JEV_KEY_STORAGE = 'district17-jev-key-v1';
+
+function readJevKey(storage?: Storage): { key: string; connected: boolean } {
+  const saved = storage?.getItem(JEV_KEY_STORAGE) ?? '';
+  if (saved.startsWith('{')) {
+    try {
+      const record: unknown = JSON.parse(saved);
+      if (isRecord(record) && typeof record.key === 'string' && typeof record.connected === 'boolean') {
+        return { key: record.key, connected: record.connected };
+      }
+    } catch { /* Older versions stored the Key directly. */ }
+  }
+  return { key: saved, connected: false };
+}
 
 export interface SurvivalController extends SurvivalUiController {
   connect(core: NativeRuntime, jquery: JQueryStatic): void;
@@ -40,6 +54,8 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   } catch { /* Keep the choice available when browser storage is unavailable. */ }
   let core: NativeRuntime | undefined, jquery: JQueryStatic | undefined;
   let disposed = false, key = '', selected: Resident | null = null, roster: Resident[] = [];
+  let keyStorageFailed = false;
+  let verifiedDraft = '';
   let pending: AbortController | null = null, requestVersion = 0, priorKeyLock = false;
   let keyCheck: AbortController | null = null;
   let lastState: NativeState | undefined, lastModule: NativeLocation | undefined;
@@ -48,6 +64,12 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   let ignition = 0, firstFireArmed = false;
   let soundPromptRequested = false;
   const cleanups: Array<() => void> = [];
+
+  try { ({ key, connected: state.key.connected } = readJevKey(doc.defaultView?.localStorage)); }
+  catch { /* Keep Jev available for this page when browser storage is unavailable. */ }
+  state.key.configured = !!key;
+  state.key.connected = !!key && state.key.connected;
+  resetKeyCheck();
 
   function moduleName(): NativeModuleName {
     if (!core) return 'room';
@@ -64,7 +86,47 @@ export function createSurvivalController({ document: doc = globalThis.document, 
 
   function resetKeyCheck(): void {
     keyCheck?.abort(); keyCheck = null; state.key.checking = false;
-    state.key.status = key ? 'Key 已在本页启用。' : '当前使用本地回应。';
+    updateKeyStatus();
+  }
+
+  function updateKeyStatus(): void {
+    const draft = state.key.draft.trim();
+    state.key.canApply = !!draft && draft !== key;
+    if (state.key.canApply) {
+      state.key.status = draft === verifiedDraft ? '新 Key 检测成功，启用后生效。' : '输入的 Key 尚未启用。';
+      return;
+    }
+    if (!key) {
+      state.key.status = keyStorageFailed ? '本页已停用 Jev。浏览器未能删除已保存的 Key。' : '当前使用本地回应。';
+      return;
+    }
+    const status = state.key.connected ? '当前已连接（最近一次检测成功）。' : 'Key 已启用，等待检测。';
+    state.key.status = status + (keyStorageFailed ? '浏览器未能保存设置，Key 仅在本页启用。' : '');
+  }
+
+  function setActiveKey(value: string, connected: boolean): void {
+    if (key !== value || (state.key.connected && !connected)) cancelPending();
+    key = value;
+    state.key.configured = !!key;
+    state.key.connected = !!key && connected;
+  }
+
+  function persistKey(onlyIfStillSaved = false): void {
+    try {
+      const storage = doc.defaultView?.localStorage;
+      if (onlyIfStillSaved && storage && readJevKey(storage).key !== key) return;
+      if (key) storage?.setItem(JEV_KEY_STORAGE, JSON.stringify({ key, connected: state.key.connected }));
+      else storage?.removeItem(JEV_KEY_STORAGE);
+      keyStorageFailed = !storage;
+    } catch { keyStorageFailed = true; }
+  }
+
+  function saveKey(value: string, connected = false): void {
+    setActiveKey(value, connected);
+    persistKey();
+    state.key.draft = state.dialog === 'key' ? value : '';
+    verifiedDraft = '';
+    resetKeyCheck();
   }
 
   function closeDialog(kind: TerminalDialog): void {
@@ -75,8 +137,9 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     priorKeyLock = false;
     if (kind === 'resident') { cancelPending(); selected = null; state.resident.proposal = ''; }
     if (kind === 'key') {
-      if (state.key.draft || keyCheck) resetKeyCheck();
       state.key.draft = '';
+      verifiedDraft = '';
+      resetKeyCheck();
     }
   }
 
@@ -90,6 +153,10 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     if (!core || disposed || state.dialog || core.Events.activeEvent()) return;
     priorKeyLock = !!core.Engine.keyLock;
     core.Engine.keyLock = true; core.Engine.keyPressed = false; state.dialog = kind;
+    if (kind === 'key') {
+      state.key.draft = key;
+      updateKeyStatus();
+    }
   }
 
   function snapshot(): SceneSnapshot {
@@ -272,8 +339,9 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     const isCurrent = () => !disposed && engine.State === run && selected === resident && state.dialog === 'resident'
       && pending === controller && requestVersion === version && !engine.Events.activeEvent() && !nativeAway(engine);
     try {
-      if (key) state.resident.result = '对方听着你的打算……';
-      const choice = await requestReaction({ key, requestId, payload: decisionPayload(run, resident, action, proposal, requestId, attempt),
+      const verifiedKey = state.key.connected ? key : '';
+      if (verifiedKey) state.resident.result = '对方听着你的打算……';
+      const choice = await requestReaction({ key: verifiedKey, requestId, payload: decisionPayload(run, resident, action, proposal, requestId, attempt),
         localReaction: reaction, signal: controller.signal, isCurrent });
       if (choice.cancelled || !isCurrent()) return;
       reaction = choice.reaction; mode = choice.source === 'jev' ? 'Jev判断' : choice.source === 'fallback' ? '连接未完成，使用本地判断' : '本地判断';
@@ -332,6 +400,24 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       const keyUp = (event: KeyboardEvent) => { if (state.dialog) event.stopPropagation(); };
       doc.addEventListener('keydown', keyDown, true); doc.addEventListener('keyup', keyUp, true);
       cleanups.push(() => { doc.removeEventListener('keydown', keyDown, true); doc.removeEventListener('keyup', keyUp, true); });
+      const view = doc.defaultView;
+      const syncKey = (event: StorageEvent) => {
+        if (event.key !== JEV_KEY_STORAGE && event.key !== null) return;
+        try {
+          const storage = view?.localStorage;
+          if (!storage || event.storageArea !== storage) return;
+          const saved = readJevKey(storage);
+          const changed = saved.key !== key;
+          if (!changed && saved.connected === state.key.connected && !keyStorageFailed) return;
+          if (changed && state.dialog === 'key' && !state.key.canApply) state.key.draft = saved.key;
+          keyStorageFailed = false;
+          setActiveKey(saved.key, saved.connected);
+          if (changed) resetKeyCheck();
+          else if (!keyCheck) updateKeyStatus();
+        } catch { /* Retain the current Key if storage becomes unavailable. */ }
+      };
+      view?.addEventListener('storage', syncKey);
+      cleanups.push(() => view?.removeEventListener('storage', syncKey));
       synchronize(); if (autoTick) timer = setInterval(synchronize, 120);
     },
     setDisplay(patch) {
@@ -342,8 +428,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     setKeyDraft(value) { state.key.draft = value; resetKeyCheck(); },
     applyKey() {
       const draft = state.key.draft.trim();
-      if (!draft) return;
-      cancelPending(); key = draft; state.key.draft = ''; state.key.configured = true; resetKeyCheck();
+      if (!disposed && state.key.canApply) saveKey(draft, draft === verifiedDraft);
     },
     async checkKey() {
       const candidate = state.key.draft.trim() || key;
@@ -352,9 +437,23 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       keyCheck = request; state.key.checking = true; state.key.status = '正在检测 Jev 连通性…';
       const result = await checkJevConnection(candidate, request.signal);
       if (keyCheck !== request) return;
-      keyCheck = null; state.key.checking = false; state.key.status = result;
+      keyCheck = null; state.key.checking = false;
+      if (candidate === key) {
+        if (state.key.connected !== result.connected) {
+          setActiveKey(key, result.connected);
+          persistKey(true);
+        }
+      } else {
+        verifiedDraft = result.connected ? candidate : '';
+      }
+      if (result.connected && candidate === key) updateKeyStatus();
+      else state.key.status = result.message;
     },
-    clearKey() { cancelPending(); key = ''; state.key.draft = ''; state.key.configured = false; resetKeyCheck(); state.key.status = 'Key已清除，当前使用本地判断。'; },
+    clearKey() {
+      if (disposed) return;
+      saveKey('');
+      if (!keyStorageFailed) state.key.status = 'Key 已清除，当前使用本地回应。';
+    },
     setProposal(value) { state.resident.proposal = value.slice(0, 240); },
     setWorkspaceOpen(open) { state.workspaceOpen = !!core && nativeRequired(core) ? true : open; syncActions(); },
     selectWorkspaceTask(task) {
@@ -380,7 +479,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     dispose() {
       if (disposed) return;
       if (state.dialog) closeDialog(state.dialog);
-      disposed = true; state.musicCue = 'silent'; state.departurePhase = 'idle'; state.saveAvailable = false; clearInterval(timer); cancelPending(); key = ''; state.key.draft = ''; state.key.configured = false; resetKeyCheck(); selected = null;
+      disposed = true; state.musicCue = 'silent'; state.departurePhase = 'idle'; state.saveAvailable = false; clearInterval(timer); cancelPending(); key = ''; verifiedDraft = ''; state.key.draft = ''; state.key.configured = false; state.key.connected = false; resetKeyCheck(); selected = null;
       for (const cleanup of cleanups.reverse()) cleanup();
     },
   };

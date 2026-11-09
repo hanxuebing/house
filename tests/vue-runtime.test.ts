@@ -116,7 +116,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
           calls.sounds.push(false); state.sound.enabled = false; state.sound.promptPending = false;
         }
         calls.closed.push(kind); state.dialog = null;
-        if (kind === 'key') state.key.draft = '';
+        if (kind === 'key') { state.key.draft = ''; state.key.canApply = false; }
         if (kind === 'resident') { state.resident.proposal = ''; state.resident.busy = false; }
       },
       saveProgress() { calls.saves++; state.saveMessage = '已保存'; return true; },
@@ -126,10 +126,10 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         calls.sounds.push(enabled); state.sound.enabled = enabled; state.sound.promptPending = false;
         if (state.dialog === 'sound') bridge.closeDialog('sound');
       },
-      setKeyDraft(value) { state.key.draft = value; },
-      applyKey() { calls.keys.push(state.key.draft); state.key.draft = ''; state.key.configured = true; state.key.status = 'Key 已在本页启用。'; },
+      setKeyDraft(value) { state.key.draft = value; state.key.canApply = !!value.trim(); },
+      applyKey() { calls.keys.push(state.key.draft); state.key.canApply = false; state.key.configured = true; state.key.status = 'Key 已启用，等待检测。'; },
       checkKey() { calls.checked++; },
-      clearKey() { calls.cleared++; state.key.draft = ''; state.key.configured = false; state.key.status = 'Key已清除，当前使用本地判断。'; },
+      clearKey() { calls.cleared++; state.key.draft = ''; state.key.canApply = false; state.key.configured = false; state.key.status = 'Key已清除，当前使用本地判断。'; },
       setProposal(value) { calls.proposals.push(value); state.resident.proposal = value; },
       interact(action) { calls.interactions.push(action); },
       performAction(id) { calls.actions.push(id); if (id === 'workspace') state.workspaceOpen = true; },
@@ -769,8 +769,10 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       await settle();
       click('key-apply'); await settle();
       assert.deepEqual(calls.keys, ['integration-only-not-a-real-key']);
-      assert.equal(input.value, '');
-      assert.match(input.placeholder, /已设置 Key/);
+      assert.equal(input.value, 'integration-only-not-a-real-key');
+      assert.match(input.placeholder, /已启用/);
+      assert.equal(get<HTMLButtonElement>('key-apply').textContent, '已启用');
+      assert.equal(get<HTMLButtonElement>('key-apply').disabled, true);
       click('key-check'); assert.equal(calls.checked, 1);
       assert.equal(get<HTMLElement>('key-status').textContent, state.key.status);
       click('key-clear'); assert.equal(calls.cleared, 1);
@@ -926,10 +928,12 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         const dialog = get<HTMLElement>('resident-dialog'), memory = get<HTMLElement>('resident-memory'), result = get<HTMLElement>('resident-result'), proposal = get<HTMLElement>('resident-proposal');
         assert.match(dialog.querySelector('.resident-proposal-options > summary')!.textContent!, /可不填/);
         assert.equal((dialog.querySelector('.resident-proposal-options') as HTMLDetailsElement).open, false);
-        assert.match(get<HTMLElement>('resident-proposal-mode').textContent!, /未启用 AI.*固定规则/);
+        assert.match(get<HTMLElement>('resident-proposal-mode').textContent!, /按本地规则处理/);
         state.key.configured = true; await settle();
-        assert.match(get<HTMLElement>('resident-proposal-mode').textContent!, /已配置 Jev.*AI 判断居民态度/);
-        state.key.configured = false; await settle();
+        assert.match(get<HTMLElement>('resident-proposal-mode').textContent!, /按本地规则处理/);
+        state.key.connected = true; await settle();
+        assert.match(get<HTMLElement>('resident-proposal-mode').textContent!, /Jev.*判断居民态度/);
+        state.key.connected = false; state.key.configured = false; await settle();
         assert.equal(proposal.getAttribute('aria-describedby'), 'resident-proposal-mode resident-proposal-help');
         assert.match(get<HTMLElement>('resident-proposal-help').textContent!, /留空也能使用下方按钮/);
         const sizes = () => [memory, result, proposal].map(node => window.getComputedStyle(node).height);
