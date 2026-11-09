@@ -37,10 +37,6 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
   let native: NativeRuntime | undefined;
   lifecycle.registerCleanup(() => { cancellation.abort(); game = undefined; native = undefined; });
   lifecycle.registerCleanup(controller.dispose);
-  const onPageHide = () => lifecycle.dispose();
-  window.addEventListener('pagehide', onPageHide, { once: true });
-  lifecycle.registerCleanup(() => window.removeEventListener('pagehide', onPageHide));
-  window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
   const ready = (async () => {
     const jquery = await loadNativeVendors(cancellation.signal);

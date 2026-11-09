@@ -39,12 +39,14 @@ test('broadcast atlas keeps the original still frame and fits every sprite cell'
 });
 
 /** Compile actual SFC script+template and recursively load their real component imports. */
-function componentLoader(Vue: VueApi) {
+function componentLoader(Vue: VueApi, replacements = new Map<string, Record<string, unknown>>()) {
   const cache = new Map<string, Record<string, unknown>>();
   const sourceRoot = path.join(root, 'src') + path.sep;
   const load = (file: string): Record<string, unknown> => {
     const filename = path.resolve(file);
     if (!filename.startsWith(sourceRoot)) throw new Error('Component imports must stay inside src');
+    const replacement = replacements.get(filename);
+    if (replacement) return replacement;
     const cached = cache.get(filename);
     if (cached) return cached;
     const source = fs.readFileSync(filename, 'utf8');
@@ -1473,6 +1475,61 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         state.supplies[0]!.quantity = '1,801'; await settle(); assert.equal(delta()!.textContent, '+3');
         state.supplies = state.supplies.filter(item => item.key !== 'wood'); await settle(); assert.equal(delta(), null);
       } finally { original[0]!.quantity = quantity; state.supplies = original; await settle(); }
+    });
+
+    await t.test('a waiting page starts the game only after acquiring the save lock and releases it after pagehide cleanup', async () => {
+      app?.unmount();
+      const access = Promise.withResolvers<void>();
+      const released = Promise.withResolvers<void>();
+      let lockHeld = false;
+      const phases: string[] = [];
+      const storageKey = 'district17-survival-state-v1';
+      Object.defineProperty(window.navigator, 'locks', { configurable: true, value: {
+        async request(name: string, options: { signal: AbortSignal }, play: () => Promise<void>) {
+          assert.equal(name, storageKey);
+          await access.promise;
+          assert.equal(options.signal.aborted, false);
+          lockHeld = true;
+          await play();
+          lockHeld = false;
+          released.resolve();
+        },
+      } });
+      const runtime = {
+        mountSurvival() {
+          assert.equal(lockHeld, true);
+          assert.equal(window.localStorage.getItem(storageKey), 'latest');
+          assert.ok(window.document.getElementById('native-event-host'));
+          phases.push('start');
+          window.addEventListener('pagehide', () => {
+            assert.equal(lockHeld, true);
+            phases.push('save');
+          }, { capture: true, once: true });
+          return { ready: Promise.resolve(), getNative: () => undefined, dispose() {
+            assert.equal(lockHeld, true);
+            phases.push('dispose');
+          } };
+        },
+      };
+      const App = componentLoader(Vue, new Map([[path.join(root, 'src/game/runtime.ts'), runtime]]))('src/App.vue');
+      const waitingApp = Vue.createApp(App);
+      app = waitingApp;
+      waitingApp.mount('#app');
+      await new Promise(resolve => setTimeout(resolve, 220));
+      await settle();
+      assert.match(window.document.getElementById('app')!.textContent!, /游戏已在另一个标签页运行/);
+      assert.equal(window.document.getElementById('field-fire'), null);
+      assert.deepEqual(phases, []);
+
+      window.localStorage.setItem(storageKey, 'latest');
+      access.resolve();
+      await settle();
+      assert.deepEqual(phases, ['start']);
+      assert.ok(window.document.getElementById('field-fire'));
+      assert.equal(lockHeld, true);
+      window.dispatchEvent(new window.Event('pagehide'));
+      await released.promise;
+      assert.deepEqual(phases, ['start', 'save', 'dispose']);
     });
 
     assert.deepEqual(networkAttempts, []);
