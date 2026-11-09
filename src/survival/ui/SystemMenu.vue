@@ -59,7 +59,7 @@ onBeforeUnmount(() => {
           <span class="header-save-result" role="status" :data-failed="bridge.state.saveFailed">{{ bridge.state.saveMessage }}</span>
         </div>
         <button id="port-sound" type="button" role="switch" aria-label="游戏声音" :aria-checked="bridge.state.sound.enabled" @click="bridge.setSoundEnabled(!bridge.state.sound.enabled)">声音{{ bridge.state.sound.enabled ? '已开启 · 点击关闭' : '已关闭 · 点击开启' }}</button>
-        <button id="port-key" aria-haspopup="dialog" @click="openTool('key')">Jev · 可选</button>
+        <button v-if="bridge.state.key.available" id="port-key" aria-haspopup="dialog" @click="openTool('key')">Jev · 可选</button>
       </div>
       <div ref="nativeMenu" id="terminal-menu-slot" v-once @click.capture="nativeAction"></div>
     </div>

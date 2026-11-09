@@ -14,7 +14,7 @@
     <div class="terminal-id"><i></i>CRT-17 / 2072 / v0.10.1</div>
     <nav aria-label="终端工具">
       <button id="fullscreen" aria-pressed="false">全屏</button><button id="visual-open">设置</button>
-      <button id="key-open">接入智脑</button><button id="journal-open">营地</button>
+      <button id="key-open" hidden disabled>接入智脑</button><button id="journal-open">营地</button>
     </nav>
   </header>
   <div class="status-line"><span id="phase-label">未登记热源</span><p id="objective">点燃炉子，先让这里暖起来。</p><span id="ai-mode">演示模式</span></div>
@@ -64,7 +64,7 @@
         <div id="event-options" class="event-options"></div>
         <p id="decision-status" role="status"></p>
         <div id="trip-commands" class="commands"></div>
-        <details id="proposal-section" class="proposal"><summary>补充自由提议 <span>选填</span></summary><textarea id="proposal" maxlength="240" rows="2" aria-label="补充你的交涉提议" placeholder="例如：我们可以提供旧区的现场记录，换取临时通行。"></textarea><small>输入后再选择上方行动，交给Jev判断。</small></details>
+        <details id="proposal-section" hidden class="proposal"><summary>补充自由提议 <span>选填</span></summary><textarea id="proposal" maxlength="240" rows="2" aria-label="补充你的交涉提议" placeholder="例如：我们可以提供旧区的现场记录，换取临时通行。"></textarea><small>输入后再选择上方行动，交给Jev判断。</small></details>
       </section>
       <section id="route-panel" class="route-panel"><div class="section-heading"><h2>远征路线</h2><span id="route-count">0 / 3</span></div><p class="muted" id="route-note">工作台就绪后，可以整备出发。</p><div id="routes"></div><button id="route-build-link" class="panel-link" data-control-tab="build">去建造工作台 →</button></section>
       </section>

@@ -87,14 +87,14 @@ function renderEncounter(){
   const sig=s.pending?.id||`result-${s.resolved}`;
   if(sig!==lastEncounter){
     lastEncounter=sig;$('proposal').value='';$('proposal-section').open=false;
-    if(e){$('portrait').textContent=e.glyph;$('event-title').textContent=e.title;$('event-text').textContent=eventSummary(e.text);$('event-name').textContent=e.name;replaceControls('event-options',e.choices.map(o=>`<button data-option="${o.id}" title="${esc(o.hint)}">${icon({offer:'gift',explain:'talk',bypass:'bypass'}[o.id])}<span class="control-copy"><span class="control-title">${esc(o.label)}</span><small>${esc(costText(o.cost))}</small></span><span class="control-state">可选择</span></button>`).join(''),'data-option');$('proposal-section').hidden=false;}
+    if(e){$('portrait').textContent=e.glyph;$('event-title').textContent=e.title;$('event-text').textContent=eventSummary(e.text);$('event-name').textContent=e.name;replaceControls('event-options',e.choices.map(o=>`<button data-option="${o.id}" title="${esc(o.hint)}">${icon({offer:'gift',explain:'talk',bypass:'bypass'}[o.id])}<span class="control-copy"><span class="control-title">${esc(o.label)}</span><small>${esc(costText(o.cost))}</small></span><span class="control-state">可选择</span></button>`).join(''),'data-option');$('proposal-section').hidden=!key;}
     else{const result=tripResultCopy(s);$('portrait').textContent=result.complete?'✦':'↗';$('event-title').textContent=result.title;$('event-text').textContent=eventSummary(s.log.find(l=>['reward','warning','milestone'].includes(l.kind))?.text||'你整理好背包，继续前进。');$('event-name').textContent=result.note;replaceControls('event-options',command(result.action,result.label,result.subtitle,true,true),'data-action');$('proposal-section').hidden=true;$('decision-status').textContent='';}
   }
   const tripHtml=t.step<3?command('home','结束远征 · 返回营地','',true):'';
   if(tripHtml!==lastTrip){replaceControls('trip-commands',tripHtml,'data-action');lastTrip=tripHtml;}
   $('event-options').setAttribute('aria-busy',String(!!busy));
   for(const b of $('event-options').querySelectorAll('[data-option]')){const legal=camp.legalOption(b.dataset.option),chosen=busy?.optionId===b.dataset.option;b.disabled=!!busy||!legal;b.dataset.state=chosen?'busy':busy?'locked':legal?'ready':'locked';b.querySelector('.control-state').textContent=chosen?'交涉中':busy?'等待回应':legal?'可选择':'物资不足';}
-  if(s.pending&&!busy)$('decision-status').textContent=key?'Jev 将根据现场情况判断。':'演示回应 · 接入智脑可由 Jev 判断。';
+  if(s.pending&&!busy)$('decision-status').textContent=key?'Jev 将根据现场情况判断。':'演示回应。';
   if(busy)$('decision-status').innerHTML='<span class="loading-glyph">✣</span> 正在交涉… 营地仍在生产。';
 }
 function renderRoutes(){

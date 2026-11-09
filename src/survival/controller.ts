@@ -44,8 +44,8 @@ export interface SurvivalController extends SurvivalUiController {
 }
 
 /** Vue owns UI values. Only the native simulation settles actions and stores. */
-export function createSurvivalController({ document: doc = globalThis.document, clock = () => performance.now(), autoTick = true } = {}): SurvivalController {
-  const state = reactive(createInitialUiState());
+export function createSurvivalController({ document: doc = globalThis.document, clock = () => performance.now(), autoTick = true, jevAvailable = false } = {}): SurvivalController {
+  const state = reactive(createInitialUiState(jevAvailable));
   try {
     const preference = doc.defaultView?.localStorage.getItem(SOUND_PREFERENCE_KEY);
     if (preference === 'true' || preference === 'false') {
@@ -65,11 +65,13 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   let soundPromptRequested = false;
   const cleanups: Array<() => void> = [];
 
-  try { ({ key, connected: state.key.connected } = readJevKey(doc.defaultView?.localStorage)); }
-  catch { /* Keep Jev available for this page when browser storage is unavailable. */ }
-  state.key.configured = !!key;
-  state.key.connected = !!key && state.key.connected;
-  resetKeyCheck();
+  if (jevAvailable) {
+    try { ({ key, connected: state.key.connected } = readJevKey(doc.defaultView?.localStorage)); }
+    catch { /* Keep Jev available for this page when browser storage is unavailable. */ }
+    state.key.configured = !!key;
+    state.key.connected = !!key && state.key.connected;
+    resetKeyCheck();
+  }
 
   function moduleName(): NativeModuleName {
     if (!core) return 'room';
@@ -151,6 +153,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
 
   function openDialog(kind: TerminalDialog): void {
     if (!core || disposed || state.dialog || core.Events.activeEvent()) return;
+    if (kind === 'key' && !jevAvailable) return;
     priorKeyLock = !!core.Engine.keyLock;
     core.Engine.keyLock = true; core.Engine.keyPressed = false; state.dialog = kind;
     if (kind === 'key') {
@@ -339,7 +342,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     const isCurrent = () => !disposed && engine.State === run && selected === resident && state.dialog === 'resident'
       && pending === controller && requestVersion === version && !engine.Events.activeEvent() && !nativeAway(engine);
     try {
-      const verifiedKey = state.key.connected ? key : '';
+      const verifiedKey = jevAvailable && state.key.connected ? key : '';
       if (verifiedKey) state.resident.result = '对方听着你的打算……';
       const choice = await requestReaction({ key: verifiedKey, requestId, payload: decisionPayload(run, resident, action, proposal, requestId, attempt),
         localReaction: reaction, signal: controller.signal, isCurrent });
@@ -402,7 +405,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       cleanups.push(() => { doc.removeEventListener('keydown', keyDown, true); doc.removeEventListener('keyup', keyUp, true); });
       const view = doc.defaultView;
       const syncKey = (event: StorageEvent) => {
-        if (event.key !== JEV_KEY_STORAGE && event.key !== null) return;
+        if (!jevAvailable || (event.key !== JEV_KEY_STORAGE && event.key !== null)) return;
         try {
           const storage = view?.localStorage;
           if (!storage || event.storageArea !== storage) return;
@@ -425,14 +428,14 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       if (typeof patch.motion === 'boolean') state.display.motion = patch.motion;
       if (typeof patch.background === 'number' && Number.isFinite(patch.background)) state.display.background = Math.max(0, Math.min(.18, patch.background));
     },
-    setKeyDraft(value) { state.key.draft = value; resetKeyCheck(); },
+    setKeyDraft(value) { if (jevAvailable) { state.key.draft = value; resetKeyCheck(); } },
     applyKey() {
       const draft = state.key.draft.trim();
-      if (!disposed && state.key.canApply) saveKey(draft, draft === verifiedDraft);
+      if (jevAvailable && !disposed && state.key.canApply) saveKey(draft, draft === verifiedDraft);
     },
     async checkKey() {
       const candidate = state.key.draft.trim() || key;
-      if (!candidate || keyCheck || disposed || state.dialog !== 'key') return;
+      if (!jevAvailable || !candidate || keyCheck || disposed || state.dialog !== 'key') return;
       const request = new AbortController();
       keyCheck = request; state.key.checking = true; state.key.status = '正在检测 Jev 连通性…';
       const result = await checkJevConnection(candidate, request.signal);
@@ -450,7 +453,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       else state.key.status = result.message;
     },
     clearKey() {
-      if (disposed) return;
+      if (!jevAvailable || disposed) return;
       saveKey('');
       if (!keyStorageFailed) state.key.status = 'Key 已清除，当前使用本地回应。';
     },

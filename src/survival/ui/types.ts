@@ -88,7 +88,7 @@ export interface SurvivalUiState {
   musicCue: 'silent' | 'gameplay' | 'departure';
   departurePhase: DeparturePhase;
   /** Key draft is page-memory UI state, never part of the game save. */
-  key: { draft: string; canApply: boolean; configured: boolean; connected: boolean; checking: boolean; status: string };
+  key: { available: boolean; draft: string; canApply: boolean; configured: boolean; connected: boolean; checking: boolean; status: string };
   resident: {
     title: string;
     description: string;
@@ -130,7 +130,7 @@ const action = (label: string, state = '未解锁'): ActionView => ({
 });
 
 /** Original pre-initialization defaults, shared by the controller and UI tests. */
-export function createInitialUiState(): SurvivalUiState {
+export function createInitialUiState(jevAvailable = false): SurvivalUiState {
   return {
     caption: '14号线高+园站 / 灾后记录', population: '居民 0',
     status: '值班室里还有一座炉子。先试着点火。', error: '',
@@ -156,7 +156,7 @@ export function createInitialUiState(): SurvivalUiState {
     display: { ascii: true, motion: true, background: 0.05, reduced: false },
     sound: { enabled: false, promptPending: true },
     musicCue: 'silent', departurePhase: 'idle',
-    key: { draft: '', canApply: false, configured: false, connected: false, checking: false, status: '当前使用本地回应。' },
+    key: { available: jevAvailable, draft: '', canApply: false, configured: false, connected: false, checking: false, status: '当前使用本地回应。' },
     resident: { title: '路过的人', description: '', memory: '', proposal: '', result: '', busy: false },
     intel: { visible: false, status: '还没有记录。可以向熟悉街道的人打听。', reports: [] },
     dialog: null,

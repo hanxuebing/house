@@ -101,7 +101,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     window.document.body.innerHTML = '<div id="app"></div>';
     // Import only after installing document; Vue's renderer captures it at module initialization.
     const Vue = await import('vue');
-    const state = Vue.reactive(createInitialUiState());
+    const state = Vue.reactive(createInitialUiState(true));
     const calls = {
       actions: [] as SurvivalActionId[], opened: [] as TerminalDialog[], closed: [] as TerminalDialog[],
       keys: [] as string[], cleared: 0, checked: 0, proposals: [] as string[], interactions: [] as ResidentAction[], routePayments: [] as RoutePayment[],
@@ -758,6 +758,10 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     });
 
     await t.test('Key draft and apply/clear/cancel flow use Vue state without storing credentials', async () => {
+      state.key.available = false; await settle();
+      assert.equal(window.document.getElementById('port-key'), null);
+      assert.equal(window.document.getElementById('key-dialog'), null);
+      state.key.available = true; await settle();
       get<HTMLDetailsElement>('terminal-system').open = true;
       click('port-key'); await settle();
       assert.equal(get<HTMLDetailsElement>('terminal-system').open, false, 'opening a tool closes the system menu');

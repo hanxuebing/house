@@ -43,7 +43,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', fitViewport));
     <p v-show="bridge.state.error" id="port-error" role="status">{{ bridge.state.error }}</p>
   </main>
   <NativeEventDialog :active="bridge.state.eventActive && !isSettingsDialog(bridge.state.dialog)" :illustration="bridge.state.eventIllustration" :motion="bridge.state.display.motion && !bridge.state.display.reduced" />
-  <KeyDialog :bridge="bridge" />
+  <KeyDialog v-if="bridge.state.key.available" :bridge="bridge" />
   <ResidentDialog :bridge="bridge" />
   <IntelDialog :bridge="bridge" />
   <RestartDialog :bridge="bridge" />

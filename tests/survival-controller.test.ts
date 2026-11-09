@@ -27,7 +27,7 @@ function initialState(): NativeState {
   return state;
 }
 
-function fixture() {
+function fixture({ jevAvailable = true, savedJevKey }: { jevAvailable?: boolean; savedJevKey?: string } = {}) {
   const window = new Window({
     url: 'http://localhost:5173/',
     settings: {
@@ -124,7 +124,8 @@ function fixture() {
   new Button.Button({ id: 'lightButton', text: '点火', cost: { wood: 5 }, cooldown: 10, click() { calls.light++; current.stores!.wood -= 5; } }).hide().appendTo(controls);
   new Button.Button({ id: 'gatherButton', text: '搜集', cooldown: 10, click() { calls.gather++; } }).appendTo(controls);
   new Button.Button({ id: 'trapsButton', text: '陷阱', cooldown: 10, cost: { bait: 1 }, click() { calls.traps++; } }).appendTo(controls);
-  const controller = createSurvivalController({ document: doc, clock: () => now, autoTick: false });
+  if (savedJevKey) window.localStorage.setItem('district17-jev-key-v1', savedJevKey);
+  const controller = createSurvivalController({ document: doc, clock: () => now, autoTick: false, jevAvailable });
   controller.connect(core, jquery);
   const resident = () => {
     const found = controller.snapshot().roster?.[0];
@@ -759,6 +760,25 @@ test('native events and being outside block resident interaction and common acti
   } finally { await f.dispose(); }
 });
 
+test('paused Jev leaves saved credentials intact and keeps resident trades local', async () => {
+  const savedJevKey = JSON.stringify({ key: 'synthetic-verified-key', connected: true });
+  const f = fixture({ jevAvailable: false, savedJevKey });
+  const originalFetch = globalThis.fetch;
+  let modelCalls = 0;
+  globalThis.fetch = async () => { modelCalls++; throw Error('Jev is paused'); };
+  try {
+    f.controller.openDialog('key');
+    assert.equal(f.controller.state.dialog, null);
+    assert.equal(f.controller.state.key.connected, false);
+    f.controller.selectResident(f.resident());
+    await f.controller.interact('offer');
+    assert.match(f.controller.state.resident.result, /本地判断/);
+    assert.equal(f.core.State.stores!['cured meat'], 3);
+    assert.equal(modelCalls, 0);
+    assert.equal(f.window.localStorage.getItem('district17-jev-key-v1'), savedJevKey);
+  } finally { globalThis.fetch = originalFetch; await f.dispose(); }
+});
+
 test('Jev connection check uses the draft or enabled key without performing a game action', async () => {
   const f = fixture();
   const originalFetch = globalThis.fetch;
@@ -801,7 +821,7 @@ test('Jev connection check uses the draft or enabled key without performing a ga
     assert.equal(f.controller.state.key.connected, false);
     assert.deepEqual(credentials, ['synthetic-key', 'synthetic-key']);
     f.controller.setKeyDraft('unapplied-key');
-    const restored = createSurvivalController({ document: f.doc, autoTick: false });
+    const restored = createSurvivalController({ document: f.doc, autoTick: false, jevAvailable: true });
     try {
       assert.equal(restored.state.key.configured, true);
       assert.equal(restored.state.key.connected, false);

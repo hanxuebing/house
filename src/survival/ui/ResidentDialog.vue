@@ -5,7 +5,7 @@ import { ROUTE_COST } from '../domain/interactions';
 import { useTerminalDialog } from './useTerminalDialog';
 const props = defineProps<{ bridge: SurvivalUiController }>();
 const { element: dialog, onClose } = useTerminalDialog('resident', props.bridge);
-const usesJev = computed(() => props.bridge.state.key.connected);
+const usesJev = computed(() => props.bridge.state.key.available && props.bridge.state.key.connected);
 const changeProposal = (event: Event) => props.bridge.setProposal((event.currentTarget as HTMLTextAreaElement).value);
 </script>
 
