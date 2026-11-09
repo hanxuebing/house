@@ -158,7 +158,7 @@ export function createCamp({snapshot,onSelect=()=>{},onError=console.error,onHov
    const frame=ambientFrame(seconds);
    if(!campVisible&&(this.lastAmbient!==frame.tick||this.lastRemote!==[view.mode,view.location?.x,view.location?.y].join('|'))){this.drawRemote(state,view,seconds);this.lastRemote=[view.mode,view.location?.x,view.location?.y].join('|');}
    this.homes.forEach((home,i)=>home.setVisible(i<view.homes));
-   this.generator.setVisible(view.workshop||view.industry);this.filter.setVisible(view.workshop);this.radio.setVisible(view.trading);this.supply.setVisible(view.builderLevel>=3||view.population>0);this.medical.setVisible(view.population>0);this.cot.setVisible(view.builderPresent);
+   this.generator.setVisible(view.workshop||view.industry);this.filter.setVisible(view.workshop);this.radio.setVisible(view.trading);this.supply.setVisible(view.builderLevel>=3||view.population>0);this.medical.setVisible(view.population>0);this.cot.setVisible(view.builderLevel>=0);
    const pulse=1+Math.sin(seconds*7.3)*.035;
    this.fire.setVisible(heat>0&&!this.referenceMode).setAlpha(emission).setScale((20+heat*70)/this.fire.frame.realHeight*pulse);
    for(const sprite of [this.stove,this.fireHalo,this.groundHalo,this.wallHalo,this.smoke])sprite.setVisible(!this.referenceMode);

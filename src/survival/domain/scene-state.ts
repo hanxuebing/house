@@ -11,7 +11,8 @@ export function campVisualState(state: SceneSnapshot = {}): CampVisualState {
   const location = state.location && Number.isFinite(state.location.x) && Number.isFinite(state.location.y) ? { x: state.location.x, y: state.location.y } : null;
   return {
     heat: bounded(state.fire, 0, 4) / 4, population: Math.floor(bounded(state.population, 0, 80)),
-    builderPresent: builder >= 0, builderLevel: builder,
+    // Level 0 is still approaching; level 1 is the Chapter 02 arrival.
+    builderPresent: builder >= 1, builderLevel: builder,
     homes: Math.min(5, count(buildings, 'hut')), workshop: count(buildings, 'workshop') > 0,
     trading: count(buildings, 'trading post') > 0, smokehouse: count(buildings, 'smokehouse') > 0,
     industry: count(buildings, 'steelworks') > 0 || count(buildings, 'armoury') > 0,

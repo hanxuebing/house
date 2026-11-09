@@ -58,7 +58,7 @@ test('typed scene retains approved plate colors, responsive fit, native selectio
  const runtime=loadRenderer({document:{getElementById:id=>id==='port-scene'?stage:label}});
  const {createCamp}=runtime.load('camp-scene');
  const residents=[{id:1,category:'adult-male',variant:'a',appearance:'一个居民'},{id:2,category:'girl',variant:'b',appearance:'一个女孩'}];
- const state={fire:3,builder:4,population:2,buildings:{hut:2,workshop:1},roster:residents,options:{ascii:true,motion:false,background:.05}};
+ const state={fire:3,builder:0,population:2,buildings:{hut:2,workshop:1},roster:residents,options:{ascii:true,motion:false,background:.05}};
  const selected=[],hover=[],game=createCamp({snapshot:()=>state,onSelect:r=>selected.push(r.id),onHover:text=>hover.push(text)});
  const scene=new game.config.scene(),environment=rendererStub({gl:true});Object.assign(scene,environment);
  scene.preload();scene.create();const reference=scene.reference;
@@ -76,7 +76,13 @@ test('typed scene retains approved plate colors, responsive fit, native selectio
  assert.deepEqual(selected,[1]);assert.equal(hover[0],'我');assert.match(hover[2],/一个居民/);
  assert.equal(label.textContent,'Vue owns this text','callbacks avoid direct label writes');
  assert.equal(record.referenceUnderlay.visible,true);assert.equal(scene.crowd.records.get(-1).group.visible,false);
- const before=clone(state);scene.update(100,100);assert.deepEqual(state,before,'renderer never mutates authoritative snapshots');
+ assert.equal(scene.crowd.records.has(0),false,'the woman is still outside before the Chapter 02 arrival');
+ state.builder=1;scene.update(100,100);
+ const woman=scene.crowd.records.get(0);
+ assert.ok(woman?.builderFigure,'the fireside figure appears when the arrival happens');
+ state.builder=4;scene.update(200,100);
+ assert.equal(scene.crowd.records.get(0),woman,'the figure remains after recovery');
+ const before=clone(state);scene.update(300,100);assert.deepEqual(state,before,'renderer never mutates authoritative snapshots');
  environment.eventHandlers.get('shutdown')();assert.equal(scene.crowd.records.size,0);assert.equal(reference.root,null);
 });
 
