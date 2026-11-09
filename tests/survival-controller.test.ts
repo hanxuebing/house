@@ -594,7 +594,12 @@ test('modal lock restores prior lock, blocks background keyboard input and follo
     f.core.Engine.keyLock = false;
     f.controller.openDialog('display');
     f.core.Events.startEvent({ title: 'native event', scenes: {} }); f.tick();
+    assert.equal(f.controller.state.dialog, 'display');
+    assert.equal(f.controller.state.eventActive, true);
+    assert.equal(f.core.Engine.keyLock, true);
+    f.controller.closeDialog('display');
     assert.equal(f.controller.state.dialog, null);
+    assert.equal(f.controller.state.eventActive, true, 'closing settings leaves the event pending');
     assert.equal(f.core.Engine.keyLock, true);
     f.controller.selectResident(f.resident());
     assert.equal(f.controller.state.dialog, null);
@@ -771,8 +776,13 @@ test('Jev connection check uses the draft or enabled key without performing a ga
     f.controller.openDialog('key');
     const stateBefore = JSON.stringify(f.core.State);
     f.controller.setKeyDraft('synthetic-key');
-    await f.controller.checkKey();
+    const checking = f.controller.checkKey();
+    f.core.Events.startEvent({ title: 'native event', scenes: {} }); f.tick(0);
+    assert.equal(f.controller.state.dialog, 'key');
+    assert.equal(f.controller.state.key.draft, 'synthetic-key');
+    await checking;
     assert.match(f.controller.state.key.status, /连接成功/);
+    f.core.Events.endEvent(); f.tick(0);
     assert.equal(f.controller.state.key.configured, false);
     f.controller.applyKey();
     assert.equal(f.controller.state.key.configured, true);

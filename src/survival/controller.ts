@@ -1,6 +1,6 @@
 import { nextTick, reactive } from 'vue';
 import type { NativeRuntime, NativeLocation, NativeState } from '@district17/survival-engine';
-import { createInitialUiState, type DeparturePhase, type SurvivalUiController, type SurvivalActionId, type TerminalDialog, type WorkspaceTask } from './ui/types';
+import { createInitialUiState, isSettingsDialog, type DeparturePhase, type SurvivalUiController, type SurvivalActionId, type TerminalDialog, type WorkspaceTask } from './ui/types';
 import { productionReadout } from './production';
 import { itemHelpDescriptions } from './hints/item-help';
 import { memorialCount, reconcileSociety } from './domain/society';
@@ -224,12 +224,13 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     if (lastState !== core.State) {
       state.storyRun++;
       if (lastState && core.Engine.activeModule !== core.Space) state.departurePhase = 'idle';
-      if (state.dialog) closeDialog(state.dialog);
+      if (state.dialog && !isSettingsDialog(state.dialog)) closeDialog(state.dialog);
       cancelPending(); roster = []; selected = null; lastState = core.State; lastDistrictSample = -Infinity;
       firstFireArmed = Number(core.State.game?.fire?.value || 0) <= 0 && Number(core.State.game?.builder?.level ?? -1) < 0;
     }
     if (firstFireArmed && Number(core.State.game?.fire?.value) > 0) { firstFireArmed = false; ignition++; }
-    if (core.Events.activeEvent() && state.dialog) closeDialog(state.dialog);
+    if (isSettingsDialog(state.dialog)) core.Engine.keyLock = true;
+    else if (core.Events.activeEvent() && state.dialog) closeDialog(state.dialog);
     syncActions();
     const now = clock();
     const districtFrozen = state.departurePhase === 'cruising' || state.departurePhase === 'finishing';

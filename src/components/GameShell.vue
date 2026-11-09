@@ -12,7 +12,7 @@ import ResidentDialog from '../survival/ui/ResidentDialog.vue';
 import IntelDialog from '../survival/ui/IntelDialog.vue';
 import RestartDialog from '../survival/ui/RestartDialog.vue';
 import SoundPrompt from '../survival/ui/SoundPrompt.vue';
-import type { SurvivalUiController } from '../survival/ui/types';
+import { isSettingsDialog, type SurvivalUiController } from '../survival/ui/types';
 
 defineProps<{ bridge: SurvivalUiController }>();
 // Keep native 700px slider measurements and scale the entire design uniformly.
@@ -42,7 +42,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', fitViewport));
     </Teleport>
     <p v-show="bridge.state.error" id="port-error" role="status">{{ bridge.state.error }}</p>
   </main>
-  <NativeEventDialog :active="bridge.state.eventActive" :illustration="bridge.state.eventIllustration" :motion="bridge.state.display.motion && !bridge.state.display.reduced" />
+  <NativeEventDialog :active="bridge.state.eventActive && !isSettingsDialog(bridge.state.dialog)" :illustration="bridge.state.eventIllustration" :motion="bridge.state.display.motion && !bridge.state.display.reduced" />
   <KeyDialog :bridge="bridge" />
   <ResidentDialog :bridge="bridge" />
   <IntelDialog :bridge="bridge" />

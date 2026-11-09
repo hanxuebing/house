@@ -5,6 +5,11 @@ import type { ProductionResource } from '../production';
 import type { EventIllustrationKind } from './event-illustration';
 export type WorkspaceTask = Exclude<NativeModuleName, 'world' | 'space'>;
 export type TerminalDialog = 'display' | 'key' | 'resident' | 'intel' | 'restart' | 'sound';
+
+export function isSettingsDialog(dialog: TerminalDialog | null): boolean {
+  return dialog === 'display' || dialog === 'key';
+}
+
 export type QuickActionId = 'fire' | 'gather' | 'traps' | 'pack';
 export type SurvivalActionId = QuickActionId | 'build' | 'workers' | 'workspace';
 export type ResidentAction = 'offer' | 'explain' | 'scout' | 'followup';
