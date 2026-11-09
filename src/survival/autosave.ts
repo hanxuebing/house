@@ -22,7 +22,11 @@ export function installAutosave(core: NativeRuntime, doc: Document, onFailure: (
   if (typeof originalImport === 'function') {
     importSave = function (this: typeof core.Engine, ...args: Parameters<typeof originalImport>) {
       importPending = true;
-      try { return originalImport.apply(this, args); }
+      try {
+        const imported = originalImport.apply(this, args);
+        if (imported === false) importPending = false;
+        return imported;
+      }
       catch (error) { importPending = false; throw error; }
     };
     core.Engine.import64 = importSave;

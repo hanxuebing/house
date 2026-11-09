@@ -176,7 +176,7 @@ function eventHelp(target: HTMLElement, context: ButtonHelpContext, label: strin
   if (target.id === 'buyCompass') return { title: label || '购买手持导航仪', description: '获得后开放行囊与出发；最多拥有1个。' };
   if (is('Export / Import')) {
     if (target.id === 'export') return { title: '导出存档', description: '生成当前进度的存档代码，供复制备份或迁移到另一台电脑。' };
-    if (target.id === 'import' || target.id === 'yes') return { title: '导入存档', description: '进入存档代码输入流程；最后确认导入时会用该代码替换当前进度。', details: ['建议先导出当前存档备份；输入无效代码可能导致进度丢失。'] };
+    if (target.id === 'import' || target.id === 'yes') return { title: '导入存档', description: '进入存档代码输入流程；有效的存档代码会替换当前进度。', details: ['无效代码会被拒绝，当前进度会保留。'] };
     if (target.id === 'okay') return { title: '确认导入存档', description: '读取输入框中的存档代码，替换当前本局存档并重新载入游戏。', details: ['这是覆盖操作；先确认代码有效，并保留当前存档备份。'] };
     if (['cancel', 'no'].includes(target.id)) return { title: label || '取消导入', description: '返回或结束存档转移流程，保留当前游戏进度。' };
   }

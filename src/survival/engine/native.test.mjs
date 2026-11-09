@@ -158,6 +158,44 @@ test('live State replacement, dynamic bracket paths, clamping and exports preser
   } finally { await game.close(); }
 });
 
+test('rejecting an invalid import keeps the saved run and allows a corrected code in the same dialog', async () => {
+  const game = host();
+  try {
+    const { runtime: rt, window, $ } = game;
+    const key = 'district17-survival-state-v1';
+    let reloads = 0;
+    window.location.reload = () => reloads++;
+    rt.Engine.init();
+    rt.Room.lightFire();
+    rt.$SM.set('stores.wood', 42);
+    const saved = window.localStorage.getItem(key);
+    const menu = $('.menuBtn').filter((_, el) => $(el).text() === rt.translate('save.'));
+    menu.click();
+    $('#import').click();
+    $('#yes').click();
+    const input = $('#event textarea');
+    const badMap = { version: 1.3, features: { location: { room: true, world: true } }, game: { world: { map: [], mask: [] } } };
+    for (const bad of ['not-a-valid-save', '', btoa('null'), btoa('[]'), btoa('{}'),
+      btoa('{"version":1.3,"game":[]}'), btoa(JSON.stringify(badMap))]) {
+      input.val(bad);
+      $('#okay').click();
+      assert.equal(window.localStorage.getItem(key), saved);
+      assert.equal(reloads, 0);
+      assert.equal(input[0].isConnected, true);
+      assert.equal(input.val(), bad);
+      assert.match($('#import-save-error').text(), /存档代码无效/);
+    }
+    const legacy = { version: 1.2, room: { builder: 4 }, stores: { wood: 79 } };
+    input.val(btoa(JSON.stringify(legacy)));
+    $('#okay').click();
+    assert.deepEqual(JSON.parse(window.localStorage.getItem(key)), legacy);
+    assert.equal(reloads, 1);
+    rt.Engine.loadGame();
+    assert.equal(rt.State.game.builder.level, 4);
+    assert.equal(rt.State.stores.wood, 79);
+  } finally { await game.close(); }
+});
+
 test('typed dynamic path helper handles arrays, spaced resources and removes only the selected branch', () => {
   const state = { stores: {}, game: { world: { mask: [[false]] } } };
   assert.deepEqual(stateSegments('stores["cured meat"]'), ['stores', 'cured meat']);

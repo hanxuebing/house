@@ -147,6 +147,46 @@ var Base64 = {
         return string;
     }
 };
+
+function isSaveRecord(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isImportableSave(value: unknown): boolean {
+    if (!isSaveRecord(value)) return false;
+    const { version, game, features, room, outside, world, ship } = value;
+    if (version !== undefined && (typeof version !== 'number' || !Number.isFinite(version) || version < 1)) return false;
+    const records = ['features', 'stores', 'character', 'income', 'timers', 'game', 'playStats',
+        'previous', 'outfit', 'config', 'wait', 'cooldown', 'room', 'outside', 'world', 'ship'];
+    if (records.some(key => value[key] !== undefined && !isSaveRecord(value[key]))) return false;
+    const locations = isSaveRecord(features) ? features.location : undefined;
+    if (locations !== undefined && !isSaveRecord(locations)) return false;
+
+    // Earlier saves kept location progress at the root. Leave migration to loadGame.
+    const legacy = (version === undefined || version === 1 || version === 1.1 || version === 1.2)
+        && [room, outside, world, ship].some(branch => isSaveRecord(branch) && Object.keys(branch).length > 0);
+    if (!legacy && !(isSaveRecord(game) && isSaveRecord(locations) && locations.room === true)) return false;
+    if (isSaveRecord(game)) {
+        for (const meter of [game.fire, game.temperature]) {
+            if (meter === undefined) continue;
+            if (!isSaveRecord(meter) || (meter.value !== undefined
+                && !(typeof meter.value === 'number' && Number.isInteger(meter.value) && meter.value >= 0 && meter.value <= 4))) return false;
+        }
+    }
+
+    const exploredWorld = legacy ? world : isSaveRecord(game) ? game.world : undefined;
+    if (exploredWorld === undefined) return !isSaveRecord(locations) || locations.world === undefined;
+    if (!isSaveRecord(exploredWorld)) return false;
+    const { map, mask } = exploredWorld;
+    const size = World.RADIUS * 2 + 1;
+    return Array.isArray(map) && map.length === size
+        && map.every(column => Array.isArray(column) && column.length === size
+            && column.every(tile => typeof tile === 'string' && tile.length > 0))
+        && map.some(column => column.some(tile => tile.startsWith(World.TILE.SHIP)))
+        && Array.isArray(mask) && mask.length === size
+        && mask.every(column => Array.isArray(column) && column.length <= size
+            && column.every(cell => cell === null || typeof cell === 'boolean'));
+}
 // ── Original MPL-2.0 source: script/Button.js ──
 var Button = {
     Button: function (options?: ButtonOptions) {
@@ -988,7 +1028,7 @@ var Engine = {
                 'confirm': {
                     text: [
                         _('are you sure?'),
-                        _('if the code is invalid, all data will be lost.'),
+                        _('importing a valid save replaces your current progress.'),
                         _('this is irreversible.')
                     ],
                     buttons: {
@@ -1010,11 +1050,29 @@ var Engine = {
                         'okay': {
                             text: _('import'),
                             nextScene: 'end',
-                            onChoose: Engine.import64
+                            onChoose: function (input) {
+                                let message = _('invalid save code. check the full code and try again.');
+                                try {
+                                    if (Engine.import64(input)) return;
+                                }
+                                catch {
+                                    message = _('could not write the imported save. try again.');
+                                }
+                                const panel = Events.eventPanel();
+                                const field = panel.find('textarea');
+                                let error = panel.find('#import-save-error');
+                                if (!error.length) {
+                                    error = $('<div id="import-save-error" role="alert">').insertBefore(field);
+                                }
+                                error.text(message);
+                                field.attr('aria-describedby', 'import-save-error').focus();
+                                return false;
+                            }
                         },
                         'cancel': {
                             text: _('cancel'),
-                            nextScene: 'end'
+                            nextScene: 'end',
+                            onChoose: Engine.disableSelection
                         }
                     }
                 }
@@ -1033,15 +1091,19 @@ var Engine = {
         Engine.enableSelection();
         return Engine.generateExport64();
     },
-    import64: function (string64?) {
+    import64: function (string64?: string | null): boolean {
+        const code = string64?.replace(/[\s.]/g, '') ?? '';
+        if (code.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(code)) return false;
+        const decodedSave = Base64.decode(code);
+        let save: unknown;
+        try { save = JSON.parse(decodedSave); }
+        catch { return false; }
+        if (!isImportableSave(save)) return false;
         Engine.event('progress', 'import');
+        localStorage.setItem('district17-survival-state-v1', decodedSave);
         Engine.disableSelection();
-        string64 = string64.replace(/\s/g, '');
-        string64 = string64.replace(/\./g, '');
-        string64 = string64.replace(/\n/g, '');
-        var decodedSave = Base64.decode(string64);
-        localStorage['district17-survival-state-v1'] = decodedSave;
         location.reload();
+        return true;
     },
     event: function (cat?, act?) {
         if (typeof ga === 'function') {
@@ -3174,7 +3236,7 @@ var Events = {
         }
         if (typeof info.onChoose == 'function') {
             var textarea = Events.eventPanel().find('textarea');
-            info.onChoose(textarea.length > 0 ? textarea.val() : null);
+            if (info.onChoose(textarea.length > 0 ? textarea.val() : null) === false) return;
         }
         // Reward
         if (info.reward) {

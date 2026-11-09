@@ -44,6 +44,9 @@ export function createTranslator(): Translator {
     'buy compass': '购买手持导航仪',
     'eat meat': '吃口粮',
     'the world fades': '全军覆没，退回营地。再次出发需冷却120秒。',
+    'importing a valid save replaces your current progress.': '导入有效存档后，将覆盖当前游戏进度。',
+    'invalid save code. check the full code and try again.': '存档代码无效。请检查代码是否完整，再试一次。',
+    'could not write the imported save. try again.': '无法写入导入的存档，请重试。',
     'the old compass is dented and dusty, but it looks to work.': '这台旧手持导航仪布满划痕和灰尘，但看起来还能用。',
   });
   return translate;

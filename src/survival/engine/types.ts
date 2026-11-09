@@ -60,7 +60,7 @@ export interface EngineSystem {
   saveGame(): void;
   loadGame(): void;
   deleteSave(noReload?: boolean): void;
-  import64(code: string): void;
+  import64(code: string): boolean;
   export64(): string;
   generateExport64(): string;
   travelTo(module: NativeLocation): void;
@@ -179,7 +179,7 @@ export interface EventButton {
   cooldown?: number;
   nextScene?: 'end' | Record<number, string>;
   nextEvent?: string;
-  onChoose?: (input?: string | null) => void;
+  onChoose?: (input?: string | null) => void | false;
   onClick?: () => void;
   available?: () => boolean;
   notification?: string;

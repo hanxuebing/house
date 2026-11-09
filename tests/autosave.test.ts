@@ -89,17 +89,24 @@ test('a rejected import preserves its error and restores normal saves for the cu
   const engine = {
     GAME_OVER: false,
     saveGame() { saves++; window.localStorage.setItem('save', JSON.stringify(state)); },
-    import64(_code: string) { throw failure; },
+    import64(code: string) {
+      if (code === 'invalid') return false;
+      throw failure;
+    },
   };
   const originalSave = engine.saveGame, originalImport = engine.import64;
   const core = { Engine: engine } as unknown as NativeRuntime;
   const stop = installAutosave(core, doc, () => assert.fail('Import errors must remain with the import caller'));
   try {
-    assert.throws(() => core.Engine.import64('invalid'), error => error === failure);
+    assert.equal(core.Engine.import64('invalid'), false);
     state.stores.wood = 27;
-    interval!(); window.dispatchEvent(new window.Event('pagehide'));
-    assert.equal(saves, 2);
+    interval!();
     assert.equal(JSON.parse(window.localStorage.getItem('save')!).stores.wood, 27);
+    assert.throws(() => core.Engine.import64('storage failure'), error => error === failure);
+    state.stores.wood = 30;
+    window.dispatchEvent(new window.Event('pagehide'));
+    assert.equal(saves, 2);
+    assert.equal(JSON.parse(window.localStorage.getItem('save')!).stores.wood, 30);
     stop();
     assert.equal(core.Engine.saveGame, originalSave);
     assert.equal(core.Engine.import64, originalImport);
