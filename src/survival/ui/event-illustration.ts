@@ -1,7 +1,7 @@
 import type { EventDefinition, EventScene } from '@district17/survival-engine';
 
 export type EventIllustrationKind = 'visitor' | 'trader' | 'noises' | 'supplies' | 'fire' | 'sickness'
-  | 'trap' | 'beast' | 'raid' | 'thief' | 'ruins' | 'cave' | 'swamp' | 'ship' | 'signal';
+  | 'trap' | 'beast' | 'raid' | 'thief' | 'ruins' | 'cave' | 'chemical-depot' | 'swamp' | 'ship' | 'signal';
 
 interface EventArtwork {
   src: string;
@@ -28,6 +28,7 @@ export const EVENT_ARTWORKS: Record<EventIllustrationKind, EventArtwork> = {
   thief: artwork('thief', [28, 54]),
   ruins: artwork('ruins', [87, 25]),
   cave: artwork('cave', [42, 46], 'drips'),
+  'chemical-depot': artwork('chemical-depot', [17, 36]),
   swamp: artwork('swamp', [43, 33], 'water'),
   ship: artwork('ship', [64, 61], 'vapor'),
   signal: artwork('signal', [48, 55], 'signal'),
@@ -43,7 +44,8 @@ const subjects: Array<[EventIllustrationKind, string[]]> = [
   ['beast', ['A Beast Attack', 'A Snarling Beast', 'A Strange Bird', 'A Two-Headed Creature', 'A Man-Eater', 'A Huge Lizard', 'A Feral Terror']],
   ['raid', ['A Military Raid', 'A Gaunt Man', 'A Scavenger', 'A Soldier', 'A Sniper', 'Martial Wing']],
   ['thief', ['The Thief']],
-  ['cave', ['A Damp Cave', 'A Huge Borehole', 'The Sulphur Mine', 'The Coal Mine', 'The Iron Mine']],
+  ['cave', ['A Damp Cave', 'A Huge Borehole', 'The Coal Mine', 'The Iron Mine']],
+  ['chemical-depot', ['The Sulphur Mine']],
   ['swamp', ['A Murky Swamp']],
   ['ship', ['A Crashed Ship', 'A Ravaged Battleship', 'Engineering Wing', 'Command Deck']],
   ['ruins', ['An Outpost', 'A Deserted Town', 'A Ruined City', 'An Old House', 'A Forgotten Battlefield', 'A Destroyed Village']],

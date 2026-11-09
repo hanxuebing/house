@@ -47,7 +47,15 @@ function rendererStub({gl=false,missingAtlases=[]}={}){
  }nodes.push(item);return item;};
  return {nodes,atlases,images,filters,gradients,eventHandlers:events,anims:{exists:key=>animations.has(key),create:def=>animations.set(def.key,def)},
   add:{container:add('container'),graphics:add('graphics'),image:add('image'),sprite:add('sprite'),rectangle:add('rectangle')},
-  load:{atlas:(...args)=>{atlases.push(args);if(!missingAtlases.includes(args[0])){textures.set(args[0],{});sourceFrames.set(args[0],JSON.parse(fs.readFileSync(new URL('../public'+args[2],import.meta.url),'utf8')).frames);}},image:(key,path)=>{images.push([key,path]);if(!missingAtlases.includes(key)){const png=fs.readFileSync(new URL('../public'+path,import.meta.url));assert.equal(png.subarray(1,4).toString(),'PNG');textures.set(key,{});sourceFrames.set(key,{__BASE:{sourceSize:{w:png.readUInt32BE(16),h:png.readUInt32BE(20)}}});}},on(){}},
+  load:{atlas:(...args)=>{atlases.push(args);if(!missingAtlases.includes(args[0])){textures.set(args[0],{});sourceFrames.set(args[0],JSON.parse(fs.readFileSync(new URL('../public'+args[2],import.meta.url),'utf8')).frames);}},image:(key,path)=>{
+   images.push([key,path]);if(missingAtlases.includes(key))return;
+   const image=fs.readFileSync(new URL('../public'+path,import.meta.url));textures.set(key,{});
+   if(path.endsWith('.jpg'))assert.equal(image.readUInt16BE(0),0xffd8);
+   else{
+    assert.equal(image.subarray(1,4).toString(),'PNG');
+    sourceFrames.set(key,{__BASE:{sourceSize:{w:image.readUInt32BE(16),h:image.readUInt32BE(20)}}});
+   }
+  },on(){}},
   textures:{exists:key=>textures.has(key),createCanvas(key){const texture={key,context:{createRadialGradient(...args){const stops=[];gradients.push({key,args,stops});return{addColorStop(...stop){stops.push(stop);}};},fillRect(){}},refresh(){}};textures.set(key,texture);return texture;}},
   game:{renderer:{gl,renderNodes:{hasNode:key=>filterNodes.has(key),addNodeConstructor:(key,value)=>filterNodes.set(key,value)}}},cameras:{main:camera,add(){throw Error('Characters must not bypass the world camera');}},children:{list:nodes},events:{once:(key,callback)=>events.set(key,callback)}
  };
@@ -62,7 +70,7 @@ test('typed scene retains approved plate colors, responsive fit, native selectio
  const selected=[],hover=[],game=createCamp({snapshot:()=>state,onSelect:r=>selected.push(r.id),onHover:text=>hover.push(text)});
  const scene=new game.config.scene(),environment=rendererStub({gl:true});Object.assign(scene,environment);
  scene.preload();scene.create();const reference=scene.reference;
- assert.equal(environment.atlases.length,17+runtime.load('builder-figure').BUILDER_FIGURES.filter(asset=>asset.ready).length);assert.equal(environment.images.length,6);
+ assert.equal(environment.atlases.length,17+runtime.load('builder-figure').BUILDER_FIGURES.filter(asset=>asset.ready).length);assert.equal(environment.images.length,8);
  assert.equal(game.config.width,1506);assert.equal(game.config.height,640);
  assert.equal(environment.cameras.main.scrollX,-273);assert.equal(environment.cameras.main.scrollY,0);
  assert.equal(reference.ready,true);assert.equal(scene.referenceMode,true);assert.equal(stage.dataset.art,'reference');
@@ -221,7 +229,20 @@ test('typed fire intensity, extinguishing smoke, reduced motion and map/display 
  for(let i=0;i<60;i++)scene.update(400+i*100,100);
  assert.equal(scene.reference.smoke.commands.filter(([name])=>name==='fillRect').length,0,'extinguishing smoke fades after 5.5 seconds');
  state={...state,module:'world',away:true,location:{x:29,y:34}};scene.update(7000,100);
- assert.equal(scene.reference.root.visible,false);assert.equal(scene.remote.visible,true);assert.equal(scene.crowd.root.visible,false);assert.equal(scene.ascii.enabled,1);
+ assert.equal(scene.reference.root.visible,false);assert.equal(scene.remote.visible,true);assert.equal(scene.crowd.root.visible,false);
+ assert.equal(scene.remoteArtwork.texture.key,'urban-encounter-ascii-v3');
+ assert.equal(scene.remoteArtwork.visible,true);assert.equal(scene.remoteScreen.visible,false);
+ assert.equal(scene.remoteArtwork.x,480);assert.equal(scene.remoteArtwork.width,game.config.width);
+ assert.equal(scene.ascii.enabled,0,'the authored glyphs bypass the camera glyph conversion');
+ assert.equal(scene.crt.enabled,1);
+ state={...state,options:{...state.options,ascii:false,motion:false}};scene.update(7000,0);
+ assert.equal(scene.remoteArtwork.texture.key,'urban-encounter-v1');
+ assert.equal(scene.remoteArtwork.visible,true);assert.equal(scene.remoteScreen.visible,false);
+ assert.ok(scene.remoteArtwork.width>game.config.width,'the ASCII edges are cropped when the toggle is off');
+ state={...state,module:'ship',options:{...state.options,ascii:true}};scene.update(7000,0);
+ assert.equal(scene.remoteArtwork.visible,false);assert.equal(scene.remoteScreen.visible,true);
+ assert.ok(scene.remoteScreen.commands.some(([name])=>name==='strokeRect'),'ship keeps its own drawing');
+ assert.equal(scene.ascii.enabled,1);
  state={...state,module:'room',away:false};scene.update(7100,100);assert.equal(scene.reference.root.visible,true);assert.equal(scene.remote.visible,false);
  state={...state,options:{...state.options,ascii:false}};scene.update(7200,100);
  assert.equal(scene.reference.root.visible,false);assert.equal(scene.environment.visible,true);assert.equal(scene.ascii.enabled,0);assert.equal(scene.crt.enabled,1);
