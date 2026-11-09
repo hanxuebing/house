@@ -1,6 +1,6 @@
 /** Vue owns terminal UI state; the simulation/controller owns game rules. */
 import { STORY_CHAPTERS, type StoryChapter } from '../domain/story';
-import type { NativeModuleName } from '../domain/types';
+import type { NativeModuleName, RoutePayment } from '../domain/types';
 import type { ProductionResource } from '../production';
 import type { EventIllustrationKind } from './event-illustration';
 export type WorkspaceTask = Exclude<NativeModuleName, 'world' | 'space'>;
@@ -119,7 +119,7 @@ export interface SurvivalUiController {
   checkKey(): Promise<void> | void;
   clearKey(): void;
   setProposal(value: string): void;
-  interact(action: ResidentAction): void | Promise<void>;
+  interact(action: ResidentAction, payment?: RoutePayment): void | Promise<void>;
   performAction(id: SurvivalActionId): void;
   setWorkspaceOpen(open: boolean): void;
   selectWorkspaceTask(task: WorkspaceTask): void;

@@ -32,6 +32,7 @@ export interface EmberSociety {
 export interface ResidentPose { x: number; y: number; state: ResidentActivity; flipX: boolean }
 export interface Point { x: number; y: number }
 export type InteractionAction = 'offer' | 'explain' | 'scout' | 'followup';
+export type RoutePayment = 'food' | 'wood';
 export type Reaction = 'assist' | 'exchange' | 'obstruct';
 export type ResourceAmounts = Record<string, number>;
 export type Landmark = 'H' | 'V' | 'I' | 'C' | 'S' | 'O' | 'Y' | 'P' | 'B' | 'F';
@@ -78,6 +79,7 @@ export interface PreparedInteraction extends InteractionAvailability {
   residentId: number;
   action: InteractionAction;
   proposal: string;
+  payment?: RoutePayment;
   candidate: ClueCandidate | null;
   revision: number;
 }

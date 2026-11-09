@@ -8,7 +8,7 @@ import { DAY_SECONDS, districtState, advanceDistrict, prepareInteraction, localR
   decisionPayload, memorySummary, reportDetails, reportText } from './domain/interactions';
 import { checkJevConnection, requestReaction } from './domain/decision-client';
 import { isRecord } from './domain/types';
-import type { Resident, InteractionAction, NativeModuleName, SceneSnapshot } from './domain/types';
+import type { Resident, InteractionAction, NativeModuleName, RoutePayment, SceneSnapshot } from './domain/types';
 import { actionView, controlNode, dispatchNative, hasLocation, nativeAway, nativeRequired, usesStarterFuel } from './native-controls';
 import { STORY_OPENING_LOG, storyChapter } from './domain/story';
 import { eventIllustration } from './ui/event-illustration';
@@ -324,14 +324,14 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     selected = resident;
     state.resident = { title: '火边的一个幸存者', description: resident.appearance + '。衣服上沾着废城的灰，随身的包裹始终放在脚边。',
       memory: memorySummary(core.State, resident.id), proposal: '', busy: false,
-      result: '分食与交换都有实际成本。城市图解锁后，路线可用一份食物交换，也可以提出用10份废木材换取。' };
+      result: '分食与交换都有实际成本。城市图解锁后，可以用食物或废木材交换路线。' };
     openDialog('resident');
   }
 
-  async function interact(action: InteractionAction): Promise<void> {
+  async function interact(action: InteractionAction, payment?: RoutePayment): Promise<void> {
     if (!core || disposed || !selected || pending || nativeAway(core) || core.Events.activeEvent()) return;
     const engine = core, resident = selected, run = engine.State, proposal = state.resident.proposal;
-    const requestId = crypto.randomUUID(), attempt = prepareInteraction(run, resident.id, action, proposal, requestId);
+    const requestId = crypto.randomUUID(), attempt = prepareInteraction(run, resident.id, action, proposal, requestId, payment);
     if (!attempt.ok) { state.resident.result = attempt.reason; return; }
     const controller = new AbortController(), version = ++requestVersion; pending = controller; state.resident.busy = true;
     const society = reconcileSociety(run, run.game?.population || 0).society;

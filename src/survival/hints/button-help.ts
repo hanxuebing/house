@@ -2,6 +2,7 @@ import { eventDisabledReasons } from './event-reasons';
 import type { NativeRuntime } from '@district17/survival-engine';
 import { usesStarterFuel } from '../native-controls';
 import { explorationUnlock } from '../opening-guidance';
+import { ROUTE_COST } from '../domain/interactions';
 import type { ButtonHelp, ButtonHelpContext, ButtonHelpResolver } from './types';
 import { itemHelpDescriptions } from './item-help';
 
@@ -130,7 +131,12 @@ function modernHelp(target: HTMLElement, context: ButtonHelpContext): ButtonHelp
   const action = target.getAttribute('data-resident-action');
   if (action === 'offer') return { title: '分出一份口粮', description: '提出分出1份食物，优先使用口粮，没有口粮时使用可用食物；对方接受后才实际扣除。', details: ['接受后会留下少量旧物并改善关系；回应不同，回报也可能不同。', '已接受过这份食物的居民不能反复领取赠食。'] };
   if (action === 'explain') return { title: '谈谈处境', description: '说明来意，不支付物资；对方愿意倾听时会增加信任，为之后交换路线创造条件。', details: ['同一位居民已经听过的说明不能反复用于增加关系。'] };
-  if (action === 'scout') return { title: '打听城市线索', description: '城市图开放后，向愿意信任你的居民交换一条真实存在的未核实路线。', details: ['接受交换后支付1份食物；也可在提议中明确用10份废木材交换。', '线索可能精确也可能只是传闻；需要实际探索并平安返营核验，不会直接揭开迷雾。'] };
+  if (action === 'scout') {
+    const payment = target.getAttribute('data-resident-payment');
+    const cost = payment === 'wood' ? `${ROUTE_COST.wood}份废木材` : `${ROUTE_COST.food}份食物`;
+    const detail = payment ? `对方接受后才支付${cost}。` : `接受交换后支付${cost}，也可以提议用${ROUTE_COST.wood}份废木材交换。`;
+    return { title: '打听城市线索', description: '城市图开放后，向愿意信任你的居民交换一条真实存在的未核实路线。', details: [detail, '线索可能精确也可能只是传闻；需要实际探索并平安返营核验，不会直接揭开迷雾。'] };
+  }
   if (action === 'followup') return { title: '问问上次的约定', description: '赠食后累计游玩60秒，或平安核验了该居民提供的路线后，尝试领取对方预留的互助物资。', details: ['累计游玩时间只在页面可见且正在游玩时推进。', '对方接受后才提供少量物资；每位居民的这份后续互助只能结清一次。', '每个游戏日最多结算3份后续互助；具体是否可领取仍由当前关系与冷却决定。'] };
   if (target.tagName.toLowerCase() === 'summary') return target.closest('#native-workspace')
     ? { title: '完整操作台', description: context.ui?.workspaceOpen ? '尝试收起完整操作台；地图、战斗或其他必须显示的行动进行时会保持展开。' : '展开完整操作台，查看建设、分工、行囊与地图。' }

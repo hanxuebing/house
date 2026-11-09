@@ -10,6 +10,7 @@ import type { Component } from 'vue';
 import { createInitialUiState } from '../src/survival/ui/types';
 import type { ResidentAction, SurvivalActionId, SurvivalUiController, TerminalDialog, WorkspaceTask } from '../src/survival/ui/types';
 import { STORY_CHAPTERS, storyChapter } from '../src/survival/domain/story';
+import type { RoutePayment } from '../src/survival/domain/types';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -103,7 +104,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     const state = Vue.reactive(createInitialUiState());
     const calls = {
       actions: [] as SurvivalActionId[], opened: [] as TerminalDialog[], closed: [] as TerminalDialog[],
-      keys: [] as string[], cleared: 0, checked: 0, proposals: [] as string[], interactions: [] as ResidentAction[],
+      keys: [] as string[], cleared: 0, checked: 0, proposals: [] as string[], interactions: [] as ResidentAction[], routePayments: [] as RoutePayment[],
       toggles: [] as boolean[], tasks: [] as WorkspaceTask[], resets: 0, saves: 0, sounds: [] as boolean[],
     };
     let requiredWorkspace = false;
@@ -131,7 +132,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       checkKey() { calls.checked++; },
       clearKey() { calls.cleared++; state.key.draft = ''; state.key.canApply = false; state.key.configured = false; state.key.status = 'Key已清除，当前使用本地判断。'; },
       setProposal(value) { calls.proposals.push(value); state.resident.proposal = value; },
-      interact(action) { calls.interactions.push(action); },
+      interact(action, payment) { calls.interactions.push(action); if (payment) calls.routePayments.push(payment); },
       performAction(id) { calls.actions.push(id); if (id === 'workspace') state.workspaceOpen = true; },
       setWorkspaceOpen(open) { calls.toggles.push(open); state.workspaceOpen = requiredWorkspace || open; },
       selectWorkspaceTask(task) { calls.tasks.push(task); state.workspaceOpen = true; },
@@ -201,7 +202,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         const actualIds = Array.from(window.document.querySelectorAll('#app [id], body > #resident-hover'), node => node.id);
         assert.equal(expectedIds.length, 59);
         assert.equal(new Set(actualIds).size, actualIds.length);
-        const removedIds = new Set(['camp-caption', 'field-open-full', 'field-open-workspace', 'port-settings', 'field-portrait', 'thermal-instrument',
+        const removedIds = new Set(['camp-caption', 'field-open-full', 'field-open-workspace', 'port-settings', 'field-portrait', 'thermal-instrument', 'resident-proposal',
           'thermal-level', 'thermal-value', 'thermal-trace',
           ...Array.from(original.document.querySelectorAll('#display-dialog, #display-dialog [id]'), node => node.id)]);
         for (const id of expectedIds.filter(id => !removedIds.has(id))) assert.ok(actualIds.includes(id), id + ' must be preserved');
@@ -229,8 +230,8 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         );
         assert.deepEqual(
           Array.from(get<HTMLElement>('resident-dialog').querySelectorAll('button'), button => text(button.textContent!)),
-          Array.from(original.document.querySelectorAll('#resident-dialog button'), button => text(button.textContent!)),
-          'clarifying optional proposal copy preserves every resident action',
+          Array.from(original.document.querySelectorAll('#resident-dialog button'), button => text(button.textContent!)).flatMap(label => label === '打听城市线索' ? ['付1份食物', '付10份废木材'] : [label]),
+          'the local payment choices preserve the other resident actions',
         );
         const console = get<HTMLElement>('field-console');
         for (const id of ['field-fire', 'field-gather', 'field-pack', 'field-build', 'field-workers']) {
@@ -279,7 +280,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         }
         assert.deepEqual({ ascii: state.display.ascii, motion: state.display.motion, background: state.display.background }, { ascii: true, motion: true, background: 0.05 });
         assert.equal(get<HTMLInputElement>('port-api-key').type, 'password');
-        assert.equal(get<HTMLTextAreaElement>('resident-proposal').maxLength, 240);
+        assert.equal(window.document.getElementById('resident-proposal'), null);
         assert.equal(get<HTMLElement>('port-intel').hidden, true);
         assert.equal(get<HTMLElement>('native-workspace-body').getAttribute('aria-hidden'), 'true');
         assert.equal(get<HTMLElement>('native-workspace-body').hasAttribute('inert'), true);
@@ -803,7 +804,16 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       bridge.openDialog('resident'); await settle();
       assert.equal(get<HTMLDialogElement>('resident-dialog').open, true);
       assert.equal(get<HTMLElement>('resident-leave').textContent, '回到炉边');
+      for (const payment of ['food', 'wood']) {
+        const button = window.document.querySelector<HTMLButtonElement>(`[data-resident-payment="${payment}"]`)!;
+        button.click();
+      }
+      assert.deepEqual(calls.routePayments, ['food', 'wood']);
+      assert.deepEqual(calls.interactions, ['scout', 'scout']);
+      calls.interactions.length = 0;
+      state.key.configured = true; state.key.connected = true; await settle();
       const proposal = get<HTMLTextAreaElement>('resident-proposal');
+      assert.equal(proposal.maxLength, 240);
       proposal.value = '带回一份物资'; proposal.dispatchEvent(new window.Event('input', { bubbles: true }));
       assert.deepEqual(calls.proposals, ['带回一份物资']);
       const offer = window.document.querySelector<HTMLElement>('[data-resident-action="offer"]')!;
@@ -815,6 +825,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       click('resident-leave'); await settle();
       assert.equal(state.dialog, null);
       assert.equal(proposal.value, '');
+      state.key.configured = false; state.key.connected = false; await settle();
       state.intel.visible = true; state.intel.status = '2条路线';
       state.intel.reports = [
         { id: 'r1', landmark: '旧电站', route: '东2格', verified: false },
@@ -925,15 +936,15 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       stylesheet.textContent = read('src/survival/styles/dialog-compact.css'); window.document.head.append(stylesheet);
       try {
         bridge.openDialog('resident'); await settle();
-        const dialog = get<HTMLElement>('resident-dialog'), memory = get<HTMLElement>('resident-memory'), result = get<HTMLElement>('resident-result'), proposal = get<HTMLElement>('resident-proposal');
+        const dialog = get<HTMLElement>('resident-dialog'), memory = get<HTMLElement>('resident-memory'), result = get<HTMLElement>('resident-result');
+        assert.equal(window.document.getElementById('resident-proposal'), null);
+        state.key.configured = true; await settle();
+        assert.equal(window.document.getElementById('resident-proposal'), null);
+        state.key.connected = true; await settle();
+        const proposal = get<HTMLElement>('resident-proposal');
         assert.match(dialog.querySelector('.resident-proposal-options > summary')!.textContent!, /可不填/);
         assert.equal((dialog.querySelector('.resident-proposal-options') as HTMLDetailsElement).open, false);
-        assert.match(get<HTMLElement>('resident-proposal-mode').textContent!, /按本地规则处理/);
-        state.key.configured = true; await settle();
-        assert.match(get<HTMLElement>('resident-proposal-mode').textContent!, /按本地规则处理/);
-        state.key.connected = true; await settle();
         assert.match(get<HTMLElement>('resident-proposal-mode').textContent!, /Jev.*判断居民态度/);
-        state.key.connected = false; state.key.configured = false; await settle();
         assert.equal(proposal.getAttribute('aria-describedby'), 'resident-proposal-mode resident-proposal-help');
         assert.match(get<HTMLElement>('resident-proposal-help').textContent!, /留空也能使用下方按钮/);
         const sizes = () => [memory, result, proposal].map(node => window.getComputedStyle(node).height);
@@ -946,7 +957,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         }
         assert.equal(memory.tabIndex, 0); assert.equal(result.tabIndex, 0);
         assert.equal(window.getComputedStyle(get<HTMLElement>('resident-leave')).whiteSpace, 'nowrap');
-      } finally { state.resident.busy = false; bridge.closeDialog('resident'); await settle(); stylesheet.remove(); }
+      } finally { state.key.connected = false; state.key.configured = false; state.resident.busy = false; bridge.closeDialog('resident'); await settle(); stylesheet.remove(); }
     });
 
     await t.test('menu saves immediately and shows a persistent result without opening an export event', async () => {

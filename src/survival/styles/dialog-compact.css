@@ -79,6 +79,11 @@
   padding: 5px 8px;
 }
 
+#resident-dialog :is(.resident-route-options, .resident-action-wide) { grid-column: 1 / -1; }
+#resident-dialog .resident-route-options { min-inline-size: 0; margin: 2px 0 0; padding: 0; border: 0; }
+#resident-dialog .resident-route-options legend { padding: 0; color: #aec2a2; font-size: 12px; }
+#resident-dialog .resident-route-options .resident-actions { margin: 5px 0 0; }
+
 /* Busy/result/remembered text changes inside reserved regions, never above the controls. */
 #resident-dialog #resident-memory {
   display: block; box-sizing: border-box; height: 52px; min-height: 52px;

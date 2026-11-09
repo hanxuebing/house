@@ -30,6 +30,29 @@ function settle(state: TestState, id: number, action: InteractionAction, reactio
   return { attempt, result };
 }
 
+test('explicit route payments charge the selected resource', () => {
+  const state = fresh(), resident = person(state);
+  settle(state, resident.id, 'explain');
+  wait(state, 8);
+  state.stores.wood = 9;
+  const unaffordable = prepareInteraction(state, resident.id, 'scout', '', '', 'wood');
+  assert.equal(unaffordable.ok, false, 'available food must not replace the selected wood payment');
+
+  state.stores.wood = 20;
+  const food = prepareInteraction(state, resident.id, 'scout', '我用木头交换', '', 'food');
+  const foodResult = settlePrepared(state, food, 'assist');
+  assert.ok(foodResult.ok && foodResult.report);
+  assert.equal(state.stores['cured meat'], 11);
+  assert.equal(state.stores.wood, 20);
+
+  wait(state, 8);
+  const wood = prepareInteraction(state, resident.id, 'scout', '', '', 'wood');
+  const woodResult = settlePrepared(state, wood, 'assist');
+  assert.ok(woodResult.ok && woodResult.report);
+  assert.equal(state.stores['cured meat'], 11);
+  assert.equal(state.stores.wood, 10);
+});
+
 test('new TypeScript domain completes a no-Key negotiation, paid clue, verification and earned follow-up loop', async () => {
   const state = fresh(), resident = person(state);
   let calls = 0;

@@ -1,6 +1,9 @@
 import {unit, isResident} from './society';
 import {isRecord, type SurvivalState, type Resident, type DistrictData, type RelationMemory, type RouteReport, type NativeWorldData, type ClueCandidate, type Landmark, type InteractionAction, type Reaction, type ResourceAmounts, type InteractionStatus, type PrepareResult, type PreparedInteraction, type SettlementResult, type DecisionPayload} from './types';
+import type { RoutePayment } from './types';
+
 export const DAY_SECONDS=300;
+export const ROUTE_COST = { food: 1, wood: 10 } as const;
 export const ACTIONS: readonly InteractionAction[]=['offer','explain','scout','followup'];
 const REACTIONS: readonly Reaction[]=['assist','exchange','obstruct'];
 const LANDMARKS: Record<Landmark,string>={H:'旧公寓',V:'地下管廊',I:'金属回收场',C:'燃料堆场',S:'化工废料区',O:'空置街区',Y:'封锁内城',P:'补给前哨',B:'地下设施',F:'旧战场'};
@@ -61,10 +64,11 @@ export function verifyReports(state: SurvivalState): RouteReport[]{
   report.verified=true;const memory=relation(data,report.sourceId);memory.trust=Math.min(3,memory.trust+1);added.push(report);
  }return added;
 }
-function paymentForScout(state: SurvivalState,proposal: string): ResourceAmounts{
- if(/木头|燃材|废木材|木料/.test(proposal))return{wood:10};const food=foodKey(state);return food?{[food]:1}:{'cured meat':1};
+function paymentForScout(state: SurvivalState, proposal: string, payment?: RoutePayment): ResourceAmounts {
+ if (payment === 'wood' || (!payment && /木头|燃材|废木材|木料/.test(proposal))) return { wood: ROUTE_COST.wood };
+ return { [foodKey(state) ?? 'cured meat']: ROUTE_COST.food };
 }
-export function interactionStatus(state: SurvivalState,residentId: number,action: string,proposal=''): InteractionStatus{
+export function interactionStatus(state: SurvivalState,residentId: number,action: string,proposal='',payment?: RoutePayment): InteractionStatus{
  if(!ACTIONS.includes(action as InteractionAction)||!residentFor(state,residentId))return{ok:false,reason:'这个身影已经离开灯下。'};
  const data=districtState(state),memory=relation(data,residentId),wait=Math.ceil(memory.nextAt-data.elapsed);
  if(wait>0)return{ok:false,reason:'对方还在忙手里的事，'+wait+'秒后再谈。'};
@@ -81,7 +85,12 @@ export function interactionStatus(state: SurvivalState,residentId: number,action
   if(data.reports.filter(r=>r.sourceId===residentId).length>=2)return{ok:false,reason:'对方知道的两条路线已经记下。其余地方可以继续自行探索。'};
   if(memory.scoutAttempts>=3)return{ok:false,reason:'对方知道的路线暂时说完了。'};
   if(!clueCandidates(state,residentId).length)return{ok:false,reason:'附近没有能核对的新线索。带着更多探索见闻回来，可能会有新的路。'};
-  const cost=paymentForScout(state,proposal);return canPay(state,cost)?{ok:true,cost}:{ok:false,reason:'交换路线需要一份食物；也可以在提议中用10份废木材交换。'};
+  const cost = paymentForScout(state, proposal, payment);
+  if (canPay(state, cost)) return { ok: true, cost };
+  const reason = payment === 'wood' ? `交换路线需要${ROUTE_COST.wood}份废木材。`
+   : payment === 'food' ? `交换路线需要${ROUTE_COST.food}份食物。`
+   : '交换路线需要一份食物；也可以在提议中用10份废木材交换。';
+  return { ok: false, reason };
  }
  if(memory.followed)return{ok:false,reason:'这份后续互助已经结清。对方仍记得你做过的事。'};
  if(memory.followupAttempts>=3)return{ok:false,reason:'对方这段时间没有余力再提供物资。'};
@@ -89,10 +98,10 @@ export function interactionStatus(state: SurvivalState,residentId: number,action
  if(!verified&&!waitForGift)return{ok:false,reason:memory.given?'分出食物以后，等60秒再回来看看。也可以先去核验对方的路线。':'先实际分出食物，或把对方给的路线平安带回营地。'};
  const day=Math.floor(data.elapsed/DAY_SECONDS)+1;if(data.claimDay===day&&data.claims>=3)return{ok:false,reason:'今天的互助物资已经分完，下一天再来看看。'};return{ok:true,cost:{}};
 }
-export function prepareInteraction(state: SurvivalState,residentId: number,action: string,proposal='',requestId=''): PrepareResult{
- const bounded=String(proposal).slice(0,240),status=interactionStatus(state,residentId,action,bounded);if(!status.ok)return status;
+export function prepareInteraction(state: SurvivalState,residentId: number,action: string,proposal='',requestId='',payment?: RoutePayment): PrepareResult{
+ const bounded=String(proposal).slice(0,240),status=interactionStatus(state,residentId,action,bounded,payment);if(!status.ok)return status;
  const data=districtState(state),memory=relation(data,residentId),candidate=action==='scout'?clueCandidates(state,residentId)[0]:null;
- return{ok:true,token:String(requestId||'talk-'+(++data.serial)).slice(0,100),residentId,action:action as InteractionAction,proposal:bounded,cost:status.cost,candidate,revision:memory.revision};
+ return{ok:true,token:String(requestId||'talk-'+(++data.serial)).slice(0,100),residentId,action:action as InteractionAction,proposal:bounded,cost:status.cost,candidate,revision:memory.revision,...(payment ? { payment } : {})};
 }
 export function localReaction(resident: Resident,action: string,proposal='',seed=1,state: SurvivalState | null=null): Reaction{
  const memory=state?relation(districtState(state),resident.id):{trust:0};if(action==='offer'||action==='followup'||action==='explain')return'assist';return memory.trust>=2||unit(seed+resident.id*127)>.42?'assist':'exchange';
@@ -114,7 +123,7 @@ export function settlePrepared(state: SurvivalState,attempt: PrepareResult | nul
  if(!attempt?.ok||!REACTIONS.includes(reaction as Reaction))return{ok:false,reason:'这段回应没有形成可执行的交换。'};
  const data=districtState(state),resident=residentFor(state,attempt.residentId);if(!resident)return{ok:false,reason:'这个身影已经离开。'};
  const memory=relation(data,resident.id);if(data.settled.includes(attempt.token)||memory.revision!==attempt.revision)return{ok:false,reason:'这段交涉已经结算，旧回应不会重复生效。'};
- const status=interactionStatus(state,resident.id,attempt.action,attempt.proposal);if(!status.ok)return status;
+ const status=interactionStatus(state,resident.id,attempt.action,attempt.proposal,attempt.payment);if(!status.ok)return status;
  if(JSON.stringify(status.cost)!==JSON.stringify(attempt.cost)||!canPay(state,attempt.cost||{}))return{ok:false,reason:'背包里的物资已经变化，无法兑现这次提议。'};
  const action=attempt.action,rewards: ResourceAmounts={},accepted=reaction!=='obstruct';let report: RouteReport | null=null;
  if(action==='scout'&&accepted){
