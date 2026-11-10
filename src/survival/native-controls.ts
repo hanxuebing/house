@@ -71,10 +71,10 @@ export function nativeCosts(node: HTMLElement | null, core: NativeRuntime, local
   return { label: caption.join(' / '), shortage };
 }
 
-export function dispatchNative(node: HTMLElement | null, core: NativeRuntime, jquery: JQueryStatic, travel: () => void): boolean {
+export function dispatchNative(node: HTMLElement | null, core: NativeRuntime, jquery: JQueryStatic, travel: () => void, activation?: Event): boolean {
   if (!node || actionView(node, core, jquery, '', !!core.Events.activeEvent() || nativeAway(core)).disabled) return false;
   travel();
   if (actionView(node, core, jquery, '', !!core.Events.activeEvent() || nativeAway(core)).disabled) return false;
-  jquery(node).trigger('click');
+  jquery(node).trigger('click', activation ? [activation] : undefined);
   return true;
 }

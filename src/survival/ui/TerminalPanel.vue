@@ -4,11 +4,12 @@ import RoomThermometer from './RoomThermometer.vue';
 import FireGauge from './FireGauge.vue';
 import UnlockProgress from './UnlockProgress.vue';
 import { computed } from 'vue';
-import { message, type MessageId } from '@district17/survival-engine';
+import { message, recordButtonResult, type MessageId } from '@district17/survival-engine';
 import type { QuickActionId, SurvivalUiController, WorkspaceTask } from './types';
 const props = defineProps<{ bridge: SurvivalUiController }>();
 const t = (id: MessageId) => message(props.bridge.state.locale, id);
 const campActions: QuickActionId[] = ['fire', 'gather', 'traps'];
+const activate = (id: QuickActionId, event: MouseEvent) => recordButtonResult(event, props.bridge.performAction(id, event));
 const visibleTasks = computed(() => props.bridge.state.workspaceTasks.filter(task => ['room', 'outside', 'path'].includes(task.id) || task.available));
 const taskIcons: Record<WorkspaceTask, string> = {
   room: 'M4 20V10l8-6 8 6v10M8 20v-7h8v7M3 20h18M9 8h6',
@@ -38,10 +39,10 @@ const taskUnlocks = computed(() => ({
       <FireGauge :locale="bridge.state.locale" :reading="bridge.state.fire" :motion="bridge.state.display.motion && !bridge.state.display.reduced" />
     </div>
     <div class="field-actions" role="group" :aria-label="t('ui.camp.actions')">
-      <ActionButton v-for="id in campActions" :key="id" :action-id="id" :action="bridge.state.actions[id]" :locale="bridge.state.locale" :guided="id === 'fire' && bridge.state.opening.firstIgnition" :motion="bridge.state.display.motion && !bridge.state.display.reduced" @activate="(id) => bridge.performAction(id)" />
+      <ActionButton v-for="id in campActions" :key="id" :action-id="id" :action="bridge.state.actions[id]" :locale="bridge.state.locale" :guided="id === 'fire' && bridge.state.opening.firstIgnition" :motion="bridge.state.display.motion && !bridge.state.display.reduced" @activate="activate" />
     </div>
     <nav class="workspace-tasks" :aria-label="t('ui.camp.tasks')" :data-advanced="visibleTasks.some(task => task.id === 'fabricator' || task.id === 'ship')">
-      <button v-for="task in visibleTasks" :id="taskIds[task.id]" :key="task.id" type="button" aria-haspopup="dialog" :aria-controls="`camp-task-${task.id}`" :title="taskUnlocks[task.id]?.detail" :disabled="!task.available || bridge.state.workspaceRequired || bridge.state.eventActive" :aria-current="bridge.state.workspaceOpen && bridge.state.workspaceModule === task.id ? 'page' : undefined" @click="bridge.selectWorkspaceTask(task.id)">
+      <button v-for="task in visibleTasks" :id="taskIds[task.id]" :key="task.id" type="button" aria-haspopup="dialog" :aria-controls="`camp-task-${task.id}`" :title="taskUnlocks[task.id]?.detail" :disabled="!task.available || bridge.state.workspaceRequired || bridge.state.eventActive" :aria-current="bridge.state.workspaceOpen && bridge.state.workspaceModule === task.id ? 'page' : undefined" @click="recordButtonResult($event, bridge.selectWorkspaceTask(task.id))">
         <svg class="task-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="taskIcons[task.id]" /></svg>
         <span class="task-copy"><span class="task-name">{{ task.label }}</span><small v-if="taskUnlocks[task.id]" class="task-unlock">{{ taskUnlocks[task.id]!.label }}</small></span>
         <span v-if="!task.available && !taskUnlocks[task.id]">{{ t('ui.action.status.locked') }}</span>

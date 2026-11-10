@@ -115,22 +115,22 @@ export interface SurvivalUiState {
 /** Inputs emit intent. Components do not calculate costs, rewards or cooldowns. */
 export interface SurvivalUiController {
   readonly state: SurvivalUiState;
-  openDialog(kind: TerminalDialog): void;
-  closeDialog(kind: TerminalDialog): void;
-  confirmRestart(): void;
+  openDialog(kind: TerminalDialog): void | false;
+  closeDialog(kind: TerminalDialog): void | false;
+  confirmRestart(): void | false;
   saveProgress(): boolean;
   setLocale(locale: Locale): boolean;
   setDisplay(patch: Partial<DisplaySettings>): void;
   setSoundEnabled(enabled: boolean): void;
   setKeyDraft(value: string): void;
-  applyKey(): void;
-  checkKey(): Promise<void> | void;
-  clearKey(): void;
+  applyKey(): void | boolean;
+  checkKey(): Promise<void | boolean> | void;
+  clearKey(): void | boolean;
   setProposal(value: string): void;
-  interact(action: ResidentAction, payment?: RoutePayment): void | Promise<void>;
-  performAction(id: SurvivalActionId): void;
-  setWorkspaceOpen(open: boolean): void;
-  selectWorkspaceTask(task: WorkspaceTask): void;
+  interact(action: ResidentAction, payment?: RoutePayment): void | Promise<void | false>;
+  performAction(id: SurvivalActionId, activation?: Event): void | boolean;
+  setWorkspaceOpen(open: boolean): void | boolean;
+  selectWorkspaceTask(task: WorkspaceTask): void | false;
 }
 
 const action = (locale: Locale, label: string, statusId: 'locked' | 'loading' = 'locked'): ActionView => ({

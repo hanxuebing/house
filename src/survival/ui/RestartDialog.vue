@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { message, type MessageId } from '@district17/survival-engine';
+import { message, recordButtonResult, type MessageId } from '@district17/survival-engine';
 import type { SurvivalUiController } from './types';
 import { useTerminalDialog } from './useTerminalDialog';
 
@@ -13,8 +13,8 @@ const { element: dialog, onClose } = useTerminalDialog('restart', props.bridge);
     <h2 id="restart-title" class="eventTitle">{{ t('ui.dialog.restart.title') }}</h2>
     <div class="restart-description"><p id="restart-question">{{ t('ui.dialog.restart.question') }}</p></div>
     <div class="restart-actions">
-      <button id="restart-confirm" class="button" @click="bridge.confirmRestart()">{{ t('ui.dialog.answer.yes') }}</button>
-      <button id="restart-cancel" class="button" autofocus @click="bridge.closeDialog('restart')">{{ t('ui.dialog.answer.no') }}</button>
+      <button id="restart-confirm" class="button" @click="recordButtonResult($event, bridge.confirmRestart())">{{ t('ui.dialog.answer.yes') }}</button>
+      <button id="restart-cancel" class="button" autofocus @click="recordButtonResult($event, bridge.closeDialog('restart'))">{{ t('ui.dialog.answer.no') }}</button>
     </div>
   </dialog>
 </template>

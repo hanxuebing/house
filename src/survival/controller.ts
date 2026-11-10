@@ -134,8 +134,8 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     resetKeyCheck();
   }
 
-  function closeDialog(kind: TerminalDialog): void {
-    if (state.dialog !== kind) return;
+  function closeDialog(kind: TerminalDialog): void | false {
+    if (state.dialog !== kind) return false;
     if (kind === 'sound' && state.sound.promptPending) commitSoundPreference(false);
     state.dialog = null;
     if (core) core.Engine.keyLock = priorKeyLock || !!core.Events.activeEvent();
@@ -154,9 +154,9 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     catch { /* The current session can still use the selected sound setting. */ }
   }
 
-  function openDialog(kind: TerminalDialog): void {
-    if (!core || disposed || state.dialog || core.Events.activeEvent()) return;
-    if (kind === 'key' && !jevAvailable) return;
+  function openDialog(kind: TerminalDialog): void | false {
+    if (!core || disposed || state.dialog || core.Events.activeEvent()) return false;
+    if (kind === 'key' && !jevAvailable) return false;
     priorKeyLock = !!core.Engine.keyLock;
     core.Engine.keyLock = true; core.Engine.keyPressed = false; state.dialog = kind;
     if (kind === 'key') {
@@ -198,8 +198,8 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     if (!core) return;
     return { room: core.Room, outside: core.Outside, path: core.Path, ship: core.Ship, fabricator: core.Fabricator }[task];
   }
-  function openWorkspace(module?: NativeLocation): void {
-    if (core?.Engine.GAME_OVER || (module && !hasLocation(module))) return;
+  function openWorkspace(module?: NativeLocation): void | false {
+    if (core?.Engine.GAME_OVER || (module && !hasLocation(module))) return false;
     state.workspaceOpen = true;
     // The body remains measured offscreen; Vue only reveals its existing nodes.
     if (module) {
@@ -350,11 +350,11 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     openDialog('resident');
   }
 
-  async function interact(action: InteractionAction, payment?: RoutePayment): Promise<void> {
-    if (!core || disposed || !selected || pending || nativeAway(core) || core.Events.activeEvent()) return;
+  async function interact(action: InteractionAction, payment?: RoutePayment): Promise<void | false> {
+    if (!core || disposed || !selected || pending || nativeAway(core) || core.Events.activeEvent()) return false;
     const engine = core, resident = selected, run = engine.State, proposal = state.resident.proposal;
     const requestId = crypto.randomUUID(), attempt = prepareInteraction(run, resident.id, action, proposal, requestId, payment, locale);
-    if (!attempt.ok) { state.resident.result = attempt.reason; return; }
+    if (!attempt.ok) { state.resident.result = attempt.reason; return false; }
     const controller = new AbortController(), version = ++requestVersion; pending = controller; state.resident.busy = true;
     const society = reconcileSociety(run, run.game?.population || 0).society;
     const reaction = localReaction(resident, action, proposal, society.seed, run);
@@ -365,9 +365,9 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       if (verifiedKey) state.resident.result = message(locale, 'ui.resident.listening');
       const choice = await requestReaction({ key: verifiedKey, requestId, payload: decisionPayload(run, resident, action, proposal, requestId, attempt),
         localReaction: reaction, signal: controller.signal, isCurrent });
-      if (choice.cancelled || !isCurrent()) return;
+      if (choice.cancelled || !isCurrent()) return false;
       const result = settlePrepared(run, attempt, choice.reaction, locale);
-      if (!result.ok) { state.resident.result = result.reason; return; }
+      if (!result.ok) { state.resident.result = result.reason; return false; }
       engine.$SM.fireUpdate('stores'); engine.Engine.saveGame();
       const gain = Object.entries(result.rewards).map(([item, amount]) => engine.translate(item) + ' +' + amount).join(message(locale, 'fieldLog.resident.rewardSeparator'));
       const mode = message(locale, `fieldLog.resident.source.${choice.source}`);
@@ -423,7 +423,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       }
     },
     confirmRestart() {
-      if (!core || disposed || state.dialog !== 'restart') return;
+      if (!core || disposed || state.dialog !== 'restart') return false;
       closeDialog('restart');
       core.Engine.deleteSave();
     },
@@ -468,15 +468,17 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     setKeyDraft(value) { if (jevAvailable) { state.key.draft = value; resetKeyCheck(); } },
     applyKey() {
       const draft = state.key.draft.trim();
-      if (jevAvailable && !disposed && state.key.canApply) saveKey(draft, draft === verifiedDraft);
+      if (!jevAvailable || disposed || !state.key.canApply) return false;
+      saveKey(draft, draft === verifiedDraft);
+      return !keyStorageFailed;
     },
     async checkKey() {
       const candidate = state.key.draft.trim() || key;
-      if (!jevAvailable || !candidate || keyCheck || disposed || state.dialog !== 'key') return;
+      if (!jevAvailable || !candidate || keyCheck || disposed || state.dialog !== 'key') return false;
       const request = new AbortController();
       keyCheck = request; state.key.checking = true; state.key.status = message(locale, 'ui.dialog.key.status.checking');
       const result = await checkJevConnection(candidate, request.signal, locale);
-      if (keyCheck !== request) return;
+      if (keyCheck !== request) return false;
       keyCheck = null; state.key.checking = false;
       if (candidate === key) {
         if (state.key.connected !== result.connected) {
@@ -488,28 +490,35 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       }
       if (result.connected && candidate === key) updateKeyStatus();
       else state.key.status = result.message;
+      return result.connected;
     },
     clearKey() {
-      if (!jevAvailable || disposed) return;
+      if (!jevAvailable || disposed) return false;
       saveKey('');
       if (!keyStorageFailed) state.key.status = message(locale, 'ui.dialog.key.status.cleared');
+      return !keyStorageFailed;
     },
     setProposal(value) { state.resident.proposal = value.slice(0, 240); },
-    setWorkspaceOpen(open) { state.workspaceOpen = !!core && nativeRequired(core) ? true : open; syncActions(); },
-    selectWorkspaceTask(task) {
-      if (!core || disposed || core.Events.activeEvent() || nativeAway(core)) return;
-      const module = taskLocation(task);
-      if (module) openWorkspace(module);
+    setWorkspaceOpen(open) {
+      state.workspaceOpen = !!core && nativeRequired(core) ? true : open;
+      syncActions();
+      return state.workspaceOpen === open;
     },
-    performAction(id: SurvivalActionId) {
-      if (!core || !jquery || disposed) return;
-      if (id === 'workspace') { openWorkspace(); return; }
-      if (core.Events.activeEvent() || nativeAway(core)) return;
-      if (id === 'build') { openWorkspace(core.Room); return; }
-      if (id === 'workers') { openWorkspace(core.Outside); return; }
-      if (id === 'pack') { openWorkspace(core.Path); return; }
-      dispatchNative(controlNode(doc, id, core), core, jquery, () => travel(id === 'fire' ? core!.Room : core!.Outside));
+    selectWorkspaceTask(task) {
+      if (!core || disposed || core.Events.activeEvent() || nativeAway(core)) return false;
+      const module = taskLocation(task);
+      return module ? openWorkspace(module) : false;
+    },
+    performAction(id: SurvivalActionId, activation?: Event) {
+      if (!core || !jquery || disposed) return false;
+      if (id === 'workspace') return openWorkspace();
+      if (core.Events.activeEvent() || nativeAway(core)) return false;
+      if (id === 'build') return openWorkspace(core.Room);
+      if (id === 'workers') return openWorkspace(core.Outside);
+      if (id === 'pack') return openWorkspace(core.Path);
+      const dispatched = dispatchNative(controlNode(doc, id, core), core, jquery, () => travel(id === 'fire' ? core!.Room : core!.Outside), activation);
       synchronize();
+      return dispatched;
     },
     reportError(error) {
       if (disposed) return;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { message, type MessageId } from '@district17/survival-engine';
+import { message, recordButtonResult, type MessageId } from '@district17/survival-engine';
 import type { SurvivalUiController } from './types';
 const props = defineProps<{ bridge: SurvivalUiController }>();
 const panel = ref<HTMLElement>();
@@ -14,7 +14,7 @@ watch(() => props.bridge.state.workspaceModule, () => {
   if (scroll.value) { scroll.value.scrollTop = 0; scroll.value.scrollLeft = 0; }
 }, { flush: 'post' });
 let returnFocus: HTMLElement | null = null;
-const requestClose = () => props.bridge.setWorkspaceOpen(false);
+const requestClose = (event?: MouseEvent) => recordButtonResult(event, props.bridge.setWorkspaceOpen(false));
 watch(() => props.bridge.state.workspaceOpen, (open, wasOpen) => {
   const view = panel.value;
   if (!view) return;

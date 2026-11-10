@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { ref } from 'vue';
+import { initializeNativeCore, recordButtonResult } from '@district17/survival-engine';
 import { installButtonAudio } from '../src/survival/button-audio';
+import { dispatchNative } from '../src/survival/native-controls';
 
 function host(options: { suspended?: boolean; resumeFailures?: number; constructorFailures?: number; prefixed?: boolean; unsupported?: boolean; enabled?: () => boolean } = {}) {
   const window = new Window({ url: 'http://127.0.0.1:5173/' });
@@ -78,7 +80,7 @@ function host(options: { suspended?: boolean; resumeFailures?: number; construct
   };
 }
 
-const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+const flush = () => new Promise<void>(resolve => setTimeout(resolve, 10));
 
 test('sound stays silent before consent while game actions work, and enabling sound remains lazy', async () => {
   const enabled = ref(false);
@@ -200,7 +202,10 @@ test('capture records a valid click before cooldown disables the button and prop
     assert.equal(game.contexts[0].sources.length, 1);
     game.click('span');
     await flush();
-    assert.equal(game.contexts[0].sources.length, 1, 'cooling control cannot play another sound');
+    assert.equal(actions, 2, 'audio does not intercept game handlers');
+    const [accepted, rejected] = game.contexts[0].sources;
+    assert.ok(rejected, 'a second click during cooldown receives feedback');
+    assert.notEqual(rejected.buffer, accepted.buffer);
   } finally { await game.close(); }
 });
 
@@ -224,14 +229,12 @@ test('Vue-style proxies into real jQuery play once without cooldown, and direct 
   } finally { await game.close(); }
 });
 
-test('disabled, hidden, inert, closed-dialog and non-button targets do not initialize audio', async () => {
+test('hidden, inert, closed-dialog and non-button targets do not initialize audio', async () => {
   const game = host();
   try {
     const fragments = [
       '<button disabled><span id="target"></span></button>',
-      '<fieldset disabled><button id="target"></button></fieldset>',
-      '<div class="button disabled" id="target"></div>',
-      '<div aria-disabled="true"><button id="target"></button></div>',
+      '<div hidden><div class="button disabled" id="target"></div></div>',
       '<div hidden><button id="target"></button></div>',
       '<div inert><button id="target"></button></div>',
       '<div aria-hidden="true"><button id="target"></button></div>',
@@ -244,6 +247,97 @@ test('disabled, hidden, inert, closed-dialog and non-button targets do not initi
     game.document.body.innerHTML = '<dialog open><button id="target"></button></dialog>';
     game.click('#target'); await flush();
     assert.equal(game.contexts[0].sources.length, 1, 'open modal controls remain audible');
+  } finally { await game.close(); }
+});
+
+test('disabled HTML controls give pointer feedback without executing, and cancelled presses stay silent', async () => {
+  const game = host();
+  try {
+    game.document.body.innerHTML = '<button id="disabled" disabled><span>点火</span></button><button id="ready">搜集</button><div class="button" aria-disabled="true" id="blocked"></div>';
+    const button = game.document.getElementById('disabled')!;
+    const pointer = (type: string, target = button.firstElementChild!) => target.dispatchEvent(
+      new game.window.PointerEvent(type, { bubbles: true, pointerId: 1, button: 0 }));
+    let actions = 0;
+    button.addEventListener('click', () => actions++);
+    pointer('pointerdown'); pointer('pointercancel'); pointer('pointerup');
+    pointer('pointerdown'); pointer('pointerup', game.document.getElementById('ready')!);
+    await flush();
+    assert.equal(game.contexts.length, 0);
+
+    pointer('pointerdown'); pointer('pointerup'); button.click();
+    game.click('#blocked'); game.click('#ready');
+    await flush();
+    assert.equal(actions, 0);
+    const [disabled, blocked, accepted] = game.contexts[0].sources;
+    assert.equal(game.contexts[0].sources.length, 3);
+    assert.equal(disabled.buffer, blocked.buffer);
+    assert.notEqual(disabled.buffer, accepted.buffer);
+  } finally { await game.close(); }
+});
+
+test('native material and temperature failures play only the rejection sound, including through a quick-action proxy', async () => {
+  const game = host();
+  game.window.eval(readFileSync(new URL('../public/survival/lib/jquery.min.js', import.meta.url), 'utf8'));
+  const jquery = (game.window as unknown as { jQuery: JQueryStatic }).jQuery;
+  const core = initializeNativeCore({ jquery, window: game.window as unknown as Window, document: game.document });
+  try {
+    game.document.body.innerHTML = '<button id="proxy">添火</button>';
+    const stores = { wood: 99 };
+    const temperature = { value: 3 };
+    const buildings = { hut: 0 };
+    core.replaceState({ stores, game: { buildings, temperature, fire: { value: 4 } } });
+    const hut = new core.Button.Button({ id: 'hut', click: core.Room.build }).attr('buildThing', 'hut').appendTo(game.document.body);
+    const stoke = new core.Button.Button({ id: 'stokeButton', click: core.Room.stokeFire }).appendTo(game.document.body);
+    game.document.getElementById('proxy')!.addEventListener('click', event =>
+      dispatchNative(stoke[0], core, jquery, () => {}, event));
+
+    game.click('#hut');
+    assert.equal(stores.wood, 99);
+    stores.wood = 200;
+    temperature.value = 1;
+    game.click('#hut');
+    assert.equal(buildings.hut, 0);
+    temperature.value = 3;
+    hut[0].click();
+    assert.equal(buildings.hut, 1);
+    assert.equal(stores.wood, 100);
+    stores.wood = 0;
+    game.click('#proxy');
+    await flush();
+    const context = game.contexts[0];
+    assert.equal(context.sources.length, 4);
+    const [shortage, cold, accepted, proxy] = context.sources;
+    assert.equal(shortage.buffer, cold.buffer);
+    assert.equal(shortage.buffer, proxy.buffer);
+    assert.notEqual(shortage.buffer, accepted.buffer);
+    const samples = context.buffers[0].getChannelData(0);
+    assert.ok(samples.subarray(0, 3000).some(sample => Math.abs(sample) > 0.1));
+    assert.ok(samples.subarray(3500).some(sample => Math.abs(sample) > 0.1), 'the rejection cue has a second pulse');
+  } finally { core.dispose(); await game.close(); }
+});
+
+test('asynchronous actions wait for their own result and muting cancels pending feedback', async () => {
+  const enabled = ref(true);
+  const game = host({ enabled: () => enabled.value });
+  try {
+    game.document.body.innerHTML = '<button>交谈</button>';
+    let settle!: (accepted: boolean) => void;
+    game.document.querySelector('button')!.addEventListener('click', event => {
+      recordButtonResult(event, new Promise<boolean>(resolve => { settle = resolve; }));
+      event.stopPropagation();
+    });
+    game.click('button'); await flush();
+    const context = game.contexts[0];
+    assert.equal(context.sources.length, 0);
+    settle(false); await flush();
+    assert.equal(context.sources.length, 1);
+    assert.ok(context.buffers[0].getChannelData(0).length > 0.1 * context.sampleRate);
+
+    game.click('button'); await flush();
+    enabled.value = false;
+    enabled.value = true;
+    settle(false); await flush();
+    assert.equal(context.sources.length, 1);
   } finally { await game.close(); }
 });
 

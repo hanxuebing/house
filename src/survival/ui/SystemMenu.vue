@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { message, normalizeLocale, type MessageId } from '@district17/survival-engine';
+import { message, normalizeLocale, recordButtonResult, type MessageId } from '@district17/survival-engine';
 import type { SurvivalUiController, TerminalDialog } from './types';
 const props = defineProps<{ bridge: SurvivalUiController }>();
 const t = (id: MessageId) => message(props.bridge.state.locale, id);
@@ -22,9 +22,9 @@ const close = (restoreFocus = false) => {
 const closeOutside = (event: Event) => {
   if (event.target && !menu.value?.contains(event.target as Node)) close();
 };
-const openTool = (kind: TerminalDialog) => {
+const openTool = (event: MouseEvent, kind: TerminalDialog) => {
   close(true);
-  props.bridge.openDialog(kind);
+  recordButtonResult(event, props.bridge.openDialog(kind));
 };
 const nativeAction = (event: MouseEvent) => {
   const target = (event.target as HTMLElement).closest<HTMLElement>('.menuBtn');
@@ -62,11 +62,11 @@ onBeforeUnmount(() => {
     <div id="terminal-system-panel" class="header-system-panel">
       <div class="header-system-tools">
         <div class="header-save">
-          <button id="port-save" :disabled="!bridge.state.saveAvailable" @click="bridge.saveProgress()">{{ t('ui.menu.save') }}</button>
+          <button id="port-save" :disabled="!bridge.state.saveAvailable" @click="recordButtonResult($event, bridge.saveProgress())">{{ t('ui.menu.save') }}</button>
           <span class="header-save-result" role="status" :data-failed="bridge.state.saveFailed">{{ bridge.state.saveMessage }}</span>
         </div>
         <button id="port-sound" type="button" role="switch" :aria-label="t('ui.menu.gameSound')" :aria-checked="bridge.state.sound.enabled" @click="bridge.setSoundEnabled(!bridge.state.sound.enabled)">{{ t(bridge.state.sound.enabled ? 'ui.menu.soundOn' : 'ui.menu.soundOff') }}</button>
-        <button v-if="bridge.state.key.available" id="port-key" aria-haspopup="dialog" @click="openTool('key')">{{ t('ui.menu.jev') }}</button>
+        <button v-if="bridge.state.key.available" id="port-key" aria-haspopup="dialog" @click="openTool($event, 'key')">{{ t('ui.menu.jev') }}</button>
         <label for="port-language">{{ t('ui.language.label') }}</label>
         <select id="port-language" :value="bridge.state.locale" :disabled="!bridge.state.saveAvailable" @change="changeLocale">
           <option value="zh-Hans" lang="zh-Hans">{{ t('ui.language.zhHans') }}</option>

@@ -12,7 +12,9 @@ import { message } from './i18n/messages.js';
 import type { LocaleInput } from './i18n/locale.js';
 import { indoorProductionSpeed, isIndoorProduction, productionCycleSeconds } from './production-temperature.js';
 import {readStatePath,writeStatePath,removeStatePath} from './state-path.js';
+import { recordButtonResult } from './button-result.js';
 export type * from './types.js';
+export { buttonResult, recordButtonResult } from './button-result.js';
 export { term, formatTermReferences, landmarkName } from './terminology.js';
 export { LANGUAGE_STORAGE_KEY, normalizeLocale, readLocale } from './i18n/locale.js';
 export type { Locale } from './i18n/locale.js';
@@ -213,11 +215,15 @@ var Button = {
             .attr('id', typeof (options.id) != 'undefined' ? options.id : "BTN_" + Engine.getGuid())
             .addClass('button')
             .text(typeof (options.text) != 'undefined' ? options.text : "button")
-            .click(function () {
-            if (!$(this).hasClass('disabled')) {
-                Button.cooldown($(this));
-                $(this).data("handler")($(this));
+            .on('click', function (event, activation?: Event) {
+            const btn = $(this);
+            const click = event.originalEvent ?? activation;
+            if (btn.hasClass('disabled')) {
+                recordButtonResult(click, false);
+                return;
             }
+            Button.cooldown(btn);
+            recordButtonResult(click, btn.data("handler")(btn));
         })
             .data("handler", typeof options.click == 'function' ? options.click : function () { Engine.log("click"); })
             .data("remaining", 0)
@@ -2019,10 +2025,11 @@ var Header = {
     addLocation: function (text?, id?, module?, before?) {
         const toAdd = $('<div>').attr('id', "location_" + id)
             .addClass('headerButton')
-            .text(text).click(function () {
-            if (Header.canTravel()) {
+            .text(text).click(function (event) {
+            if (Header.canTravel() && Engine.activeModule !== module) {
                 Engine.travelTo(module);
             }
+            else recordButtonResult(event.originalEvent, false);
         });
         if (before && $(`#location_${before}`).length > 0) {
             return toAdd.insertBefore(`#location_${before}`);
@@ -2503,18 +2510,20 @@ var Events = {
                 var takeETbutton = Events.setTakeAll();
                 Events.canLeave(takeETbutton);
             }
+            return true;
         }
+        return false;
     },
     eatMeat: function (btn?) {
-        Events.doHeal('cured meat', World.meatHeal(), btn);
+        if (!Events.doHeal('cured meat', World.meatHeal(), btn)) return false;
         AudioEngine.playSound(AudioLibrary.EAT_MEAT);
     },
     useMeds: function (btn?) {
-        Events.doHeal('medicine', World.medsHeal(), btn);
+        if (!Events.doHeal('medicine', World.medsHeal(), btn)) return false;
         AudioEngine.playSound(AudioLibrary.USE_MEDS);
     },
     useHypo: (btn?) => {
-        Events.doHeal('hypo', World.hypoHeal(), btn);
+        if (!Events.doHeal('hypo', World.hypoHeal(), btn)) return false;
         AudioEngine.playSound(AudioLibrary.USE_MEDS);
     },
     useShield: (btn?) => {
@@ -2551,7 +2560,7 @@ var Events = {
                 var out = false;
                 for (var k in weapon.cost) {
                     if (typeof Path.outfit[k] != 'number' || Path.outfit[k] < weapon.cost[k]) {
-                        return;
+                        return false;
                     }
                     mod[k] = -weapon.cost[k];
                     if (Path.outfit[k] - weapon.cost[k] < weapon.cost[k]) {
@@ -2638,7 +2647,9 @@ var Events = {
                     }
                 }
             });
+            return true;
         }
+        return false;
     },
     explode: (enemy?, player?, dmg?) => {
         Events.clearTimeouts();
@@ -3093,25 +3104,32 @@ var Events = {
             if (!skipButtonSet) {
                 Events.drawDrop(btn);
             }
+            return weight <= freeSpace;
         }
+        return false;
     },
     takeAll: function (btn?) {
         var target = $('#' + btn.attr('id').substring(4));
+        let taken = false;
         for (var k = 0; k < btn.data('numLeft'); k++) {
-            Events.getLoot(target, true);
+            taken = Events.getLoot(target, true) || taken;
         }
         Events.setTakeAll();
+        return taken;
     },
     takeEverything: function (btn?) {
+        let taken = false;
         $('#lootButtons').children('.lootRow').each(function (i?) {
             var target = $(this).children('.lootTakeAll').first();
             if (!target.hasClass('disabled')) {
-                Events.takeAll(target);
+                taken = Events.takeAll(target) || taken;
             }
         });
         if (btn.data('canLeave')) {
             btn.data('leaveBtn').click();
+            return true;
         }
+        return taken;
     },
     createFighterDiv: function (chara?, hp?, maxhp?) {
         var fighter = $('<div>')
@@ -3241,7 +3259,7 @@ var Events = {
                 if (num < cost[store]) {
                     // Too expensive
                     Button.showPurchaseFeedback(btn, 'shortage');
-                    return;
+                    return false;
                 }
                 if (store === 'water') {
                     World.setWater(World.water - cost[store]);
@@ -3265,7 +3283,7 @@ var Events = {
         }
         if (typeof info.onChoose == 'function') {
             var textarea = Events.eventPanel().find('textarea');
-            if (info.onChoose(textarea.length > 0 ? textarea.val() : null) === false) return;
+            if (info.onChoose(textarea.length > 0 ? textarea.val() : null) === false) return false;
         }
         // Reward
         if (info.reward) {
@@ -4175,7 +4193,7 @@ var Room = {
         if (wood < 5) {
             Notifications.warn(Room, _("not enough wood to get the fire going"));
             Button.clearCooldown($('#lightButton.button'));
-            return;
+            return false;
         }
         else if (wood > 4) {
             $SM.set('stores.wood', wood - 5);
@@ -4189,7 +4207,7 @@ var Room = {
         if (wood === 0) {
             Notifications.warn(Room, _("log.native.room.fuelEmpty"));
             Button.clearCooldown($('#stokeButton.button'));
-            return;
+            return false;
         }
         if (wood > 0) {
             $SM.set('stores.wood', wood - 1);
@@ -4466,7 +4484,7 @@ var Room = {
         if (numThings < 0)
             numThings = 0;
         if (good.maximum <= numThings) {
-            return;
+            return false;
         }
         var storeMod = {};
         var cost = good.cost();
@@ -4510,7 +4528,7 @@ var Room = {
         if (numThings < 0)
             numThings = 0;
         if (craftable.maximum <= numThings) {
-            return;
+            return false;
         }
         var storeMod = {};
         var cost = craftable.cost();
@@ -5099,6 +5117,7 @@ var Outside = {
             Engine.log('increasing ' + worker + ' by ' + increaseAmt);
             $SM.add('game.workers["' + worker + '"]', increaseAmt);
         }
+        else recordButtonResult(btn.originalEvent, false);
     },
     decreaseWorker: function (btn?) {
         var worker = $(this).closest('.workerRow').attr('key');
@@ -5107,6 +5126,7 @@ var Outside = {
             Engine.log('decreasing ' + worker + ' by ' + decreaseAmt);
             $SM.add('game.workers["' + worker + '"]', decreaseAmt * -1);
         }
+        else recordButtonResult(btn.originalEvent, false);
     },
     updateVillageRow: function (name?, num?, village?) {
         var id = 'building_row_' + name.replace(' ', '-');
@@ -6726,6 +6746,7 @@ var Path = {
             $SM.set('outfit[' + supply + ']', Path.outfit[supply]);
             Path.updateOutfitting();
         }
+        else recordButtonResult(btn.originalEvent, false);
     },
     decreaseSupply: function (btn?) {
         var supply = $(this).closest('.outfitRow').attr('key');
@@ -6737,6 +6758,7 @@ var Path = {
             $SM.set('outfit[' + supply + ']', Path.outfit[supply]);
             Path.updateOutfitting();
         }
+        else recordButtonResult(btn.originalEvent, false);
     },
     onArrival: function (transition_diff?) {
         Path.setTitle();
@@ -7764,7 +7786,7 @@ const Fabricator = {
         const craftable = Fabricator.Craftables[thing];
         const numThings = Math.min(0, $SM.get(`stores['${thing}']`, true));
         if (craftable.maximum <= numThings) {
-            return;
+            return false;
         }
         const storeMod = {};
         const cost = craftable.cost();

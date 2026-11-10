@@ -1,4 +1,4 @@
-import { message, type Locale, type NativeRuntime } from '@district17/survival-engine';
+import { message, recordButtonResult, type Locale, type NativeRuntime } from '@district17/survival-engine';
 import type { DeparturePhase, DisplaySettings } from './ui/types';
 import { drawFlightScene } from './render/flight-scene';
 import { drawFlightInstruments } from './render/flight-instruments';
@@ -48,8 +48,9 @@ export function installFlightScreen(core: NativeRuntime, jquery: JQueryStatic, o
   skipButton.innerHTML = '<span class="flight-return-title"></span><span class="flight-return-arrow" aria-hidden="true">↗</span>';
   skipButton.querySelector('.flight-return-title')!.textContent = message(locale, 'ui.flight.skip.title');
   skipButton.hidden = true;
-  const requestSkip = () => {
-    if (core.Engine.activeModule === core.Space && !core.Engine.GAME_OVER && options.phase?.() === 'cruising') options.onSkip?.();
+  const requestSkip = (event: MouseEvent) => {
+    if (core.Engine.activeModule === core.Space && !core.Engine.GAME_OVER && options.phase?.() === 'cruising' && options.onSkip) options.onSkip();
+    else recordButtonResult(event, false);
   };
   skipButton.addEventListener('click', requestSkip);
   const isolateSkipKey = (event: KeyboardEvent) => event.stopPropagation();

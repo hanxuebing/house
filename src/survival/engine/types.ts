@@ -158,7 +158,7 @@ export interface ButtonOptions {
   id?: string;
   text?: string;
   cooldown?: number;
-  click?: (button: JQuery) => void;
+  click?: (button: JQuery) => void | boolean;
   cost?: ResourceMap;
   width?: string;
   ttPos?: string;
