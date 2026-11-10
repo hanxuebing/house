@@ -454,7 +454,7 @@ test('missing plate textures preserve the original pixel/ASCII fallback without 
  env.eventHandlers.get('shutdown')();
 });
 
-test('rare sky trails reuse graphics, remain decorative and disappear for reduced motion and exploration',()=>{
+test('distant sky trails reuse graphics, remain decorative and disappear for reduced motion and exploration',()=>{
  const runtime=loadRenderer(),{NightSky}=runtime.load('night-sky'),{distantTrailFrame}=runtime.load('../domain/distant-trails');
  const env=rendererStub(),night=new NightSky(env,41),count=env.nodes.length;
  let streakTime,burstTime;
@@ -464,7 +464,8 @@ test('rare sky trails reuse graphics, remain decorative and disappear for reduce
   if(burstTime===undefined&&frame?.burst?.alpha>.05)burstTime=t;
   if(streakTime!==undefined&&burstTime!==undefined)break;
  }
- assert.ok(streakTime!==undefined);assert.ok(burstTime!==undefined);
+ assert.ok(streakTime!==undefined&&streakTime<10,'the first trail is readable within ten seconds');
+ assert.ok(burstTime!==undefined);
  night.update(streakTime,true,true);
  assert.ok(night.trails.commands.some(command=>command[0]==='lineBetween'));
  assert.equal(night.trails.visible,true);assert.equal(night.trails.input,undefined);

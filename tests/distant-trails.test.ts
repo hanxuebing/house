@@ -18,9 +18,9 @@ const sightings = (seed: number, duration = 3600) => {
 };
 
 test('distant trails are deterministic and begin with a quiet sky', () => {
-  for (let seconds = 0; seconds < 18; seconds += .25) assert.equal(distantTrailFrame(seconds, 41), null);
+  for (let seconds = 0; seconds < 4; seconds += .25) assert.equal(distantTrailFrame(seconds, 41), null);
   let found = 0;
-  for (let seconds = 18; seconds < 140; seconds += .05) {
+  for (let seconds = 4; seconds < 20; seconds += .05) {
     const frame = distantTrailFrame(seconds, 41);
     assert.deepEqual(distantTrailFrame(seconds, 41), frame);
     if (frame) { found++; assert.notDeepEqual(distantTrailFrame(seconds, 42), frame); }
@@ -28,24 +28,24 @@ test('distant trails are deterministic and begin with a quiet sky', () => {
   assert.ok(found > 20, 'there is a brief readable trail, rather than a single-frame flash');
 });
 
-test('rare irregular sightings leave real quiet gaps and only occasionally fragment', () => {
+test('more frequent sightings leave irregular quiet gaps and only occasionally fragment', () => {
   const { visits, occupancy } = sightings(41);
-  assert.ok(visits.length >= 38 && visits.length <= 40, 'about one trail per minute and a half');
-  assert.ok(visits[0]!.first >= 18 && visits[0]!.first <= 35.05);
-  assert.ok(occupancy > .08 && occupancy < .15, 'long crossings still leave the sky quiet most of the time');
+  assert.ok(visits.length >= 119 && visits.length <= 121, 'about two trails per minute');
+  assert.ok(visits[0]!.first >= 4 && visits[0]!.first <= 8.05);
+  assert.ok(occupancy > .38 && occupancy < .5, 'long crossings still leave the sky quiet most of the time');
   const intervals = new Set<number>();
   for (let index = 0; index < visits.length; index++) {
     const visit = visits[index]!;
-    assert.ok(visit.last - visit.first >= 7.9 && visit.last - visit.first <= 12.75);
+    assert.ok(visit.last - visit.first >= 10.9 && visit.last - visit.first <= 15.75);
     if (!index) continue;
     const previous = visits[index - 1]!, gap = visit.first - previous.first;
-    assert.ok(gap >= 69.95 && gap <= 115.05);
-    assert.ok(visit.first - previous.last > 57, 'trails cannot overlap or arrive as a busy cluster');
+    assert.ok(gap >= 23.95 && gap <= 36.05);
+    assert.ok(visit.first - previous.last >= 8.2, 'trails cannot overlap or arrive as a busy cluster');
     intervals.add(Math.round(gap * 10));
   }
   assert.ok(intervals.size > 20, 'the waiting period does not repeat mechanically');
-  const bursts = visits.filter(visit => visit.burst).length;
-  assert.ok(bursts >= 2 && bursts <= 13, 'most sightings fade out without exploding');
+  const burstRate = visits.filter(visit => visit.burst).length / visits.length;
+  assert.ok(burstRate >= .1 && burstRate <= .3, 'most sightings fade out without exploding');
 });
 
 test('heads, tails and tiny fragments stay dim, finite and in open sky', () => {

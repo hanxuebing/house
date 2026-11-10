@@ -6,7 +6,7 @@ const game=createCamp({snapshot:()=>state,onError:console.error});
 const overlay=document.createElement('canvas');overlay.style.cssText='position:fixed;pointer-events:none;z-index:10';document.body.append(overlay);
 const ctx=overlay.getContext('2d');let started=performance.now();
 const samples=[],ids=new Set();
-for(let t=18;t<1800;t+=.025){const f=distantTrailFrame(t,41);if(!f||ids.has(f.id))continue;const p=(f.x-f.startX)/(f.endX-f.startX);if(p>.35&&p<.55&&f.alpha>.16){samples.push({time:t,depth:f.depth});ids.add(f.id);}}
+for(let t=0;t<1800;t+=.025){const f=distantTrailFrame(t,41);if(!f||ids.has(f.id))continue;const p=(f.x-f.startX)/(f.endX-f.startX);if(p>.35&&p<.55&&f.alpha>.16){samples.push({time:t,depth:f.depth});ids.add(f.id);}}
 samples.sort((a,b)=>a.depth-b.depth);
 document.getElementById('replay').onclick=()=>{started=performance.now();};
 function draw(now){requestAnimationFrame(draw);const source=document.querySelector('#port-scene canvas');if(!source||!samples.length)return;const r=source.getBoundingClientRect();overlay.style.left=r.left+'px';overlay.style.top=r.top+'px';overlay.style.width=r.width+'px';overlay.style.height=r.height+'px';overlay.width=Math.round(r.width*2);overlay.height=Math.round(r.height*2);ctx.setTransform(overlay.width/1506,0,0,overlay.height/640,0,0);ctx.clearRect(0,0,1506,640);

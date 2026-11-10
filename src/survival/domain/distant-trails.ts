@@ -1,5 +1,5 @@
 import { skyCeiling } from './skyline';
-/** A rare, ambiguous far-sky glint. This visual clock never changes game state. */
+/** An ambiguous far-sky glint. This visual clock never changes game state. */
 export interface DistantFragment {
   x: number; y: number; tailX: number; tailY: number; alpha: number;
 }
@@ -12,7 +12,8 @@ export interface DistantTrail {
   alpha: number; color: number; burst: DistantBurst | null;
 }
 
-const PERIOD = 92.5;
+const PERIOD = 30;
+const START_JITTER = 6;
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 function sample(seed: number, index: number, lane: number): number {
   let value = (seed ^ Math.imul(index + 1, 0x9e3779b9) ^ Math.imul(lane + 1, 0x85ebca6b)) >>> 0;
@@ -23,18 +24,18 @@ function sample(seed: number, index: number, lane: number): number {
 const ease = (value: number) => { const t = clamp(value, 0, 1); return t * t * (3 - 2 * t); };
 
 /** Stateless sampling avoids a timer backlog or a burst of missed trails on resume.
- * Jitter around a 92.5s grid gives irregular 70..115s start intervals, while the
- * first sighting waits 18..35s. Each crossing lasts 8..12s, with at most one active. */
+ * The first sighting starts after 4..8s, then starts are 24..36s apart.
+ * Each crossing lasts 11..15s, with at most one active. */
 export function distantTrailFrame(seconds: number, seed: number): DistantTrail | null {
   const time = Number.isFinite(seconds) ? clamp(seconds, 0, 1e9) : 0;
   const key = Number.isFinite(seed) ? seed >>> 0 : 0;
-  const first = 18 + sample(key, 0, 0) * 17;
+  const first = 4 + sample(key, 0, 0) * 4;
   if (time < first) return null;
   const slot = Math.floor((time - first) / PERIOD);
   for (let id = Math.max(0, slot - 1); id <= slot + 1; id++) {
-    const start = first + id * PERIOD + (id === 0 ? 0 : (sample(key, id, 1) - .5) * 22.5);
+    const start = first + id * PERIOD + (id === 0 ? 0 : (sample(key, id, 1) - .5) * START_JITTER);
     const depth = sample(key, id, 16);
-    const duration = 8 + sample(key, id, 2) * 4;
+    const duration = 11 + sample(key, id, 2) * 4;
     const bursting = sample(key, id, 3) < .2;
     const burstDuration = bursting ? .45 + sample(key, id, 4) * .3 : 0;
     const age = time - start;
