@@ -182,6 +182,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       deaths: memorialCount(core.State.emberSociety),
       memorialSeed: isRecord(core.State.emberSociety) ? Number(core.State.emberSociety.seed) || 0 : 0,
       roster, away: module === 'world', module,
+      launchConfirmation: module === 'ship' && core.Events.activeEvent()?.title === core.translate('Ready to Leave?'),
       location: module === 'world' && Array.isArray(core.World.curPos) ? { x: core.World.curPos[0], y: core.World.curPos[1] } : null,
       elapsed, day: Math.floor(elapsed / DAY_SECONDS) + 1, options: state.display,
     };

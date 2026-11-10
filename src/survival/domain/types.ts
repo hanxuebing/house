@@ -140,6 +140,7 @@ export interface SceneSnapshot {
   roster?: Resident[];
   away?: boolean;
   module?: NativeModuleName;
+  launchConfirmation?: boolean;
   location?: Point | null;
   elapsed?: number;
   day?: number;

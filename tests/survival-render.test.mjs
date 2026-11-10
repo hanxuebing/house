@@ -75,7 +75,7 @@ test('typed scene retains approved plate colors, responsive fit, native selectio
  const selected=[],hover=[],game=createCamp({snapshot:()=>state,onSelect:r=>selected.push(r.id),onHover:text=>hover.push(text)});
  const scene=new game.config.scene(),environment=rendererStub({gl:true});Object.assign(scene,environment);
  scene.preload();scene.create();const reference=scene.reference;
- assert.equal(environment.atlases.length,18+runtime.load('builder-figure').BUILDER_FIGURES.filter(asset=>asset.ready).length);assert.equal(environment.images.length,8);
+ assert.equal(environment.atlases.length,18+runtime.load('builder-figure').BUILDER_FIGURES.filter(asset=>asset.ready).length);assert.equal(environment.images.length,10);
  assert.equal(game.config.width,1506);assert.equal(game.config.height,640);
  assert.equal(environment.cameras.main.scrollX,-273);assert.equal(environment.cameras.main.scrollY,0);
  assert.equal(reference.ready,true);assert.equal(scene.referenceMode,true);assert.equal(stage.dataset.art,'reference');
@@ -265,6 +265,14 @@ test('typed fire intensity, extinguishing smoke, reduced motion and map/display 
  assert.equal(scene.remoteArtwork.visible,false);assert.equal(scene.remoteScreen.visible,true);
  assert.ok(scene.remoteScreen.commands.some(([name])=>name==='strokeRect'),'ship keeps its own drawing');
  assert.equal(scene.ascii.enabled,1);
+ state={...state,launchConfirmation:true};scene.update(7000,0);
+ assert.equal(scene.remoteArtwork.texture.key,'ship-boarding-ascii-v1');
+ assert.equal(scene.remoteArtwork.visible,true);assert.equal(scene.remoteScreen.visible,false);
+ assert.equal(scene.ascii.enabled,0,'the boarding illustration already contains its own glyphs');
+ state={...state,options:{...state.options,ascii:false}};scene.update(7000,0);
+ assert.equal(scene.remoteArtwork.texture.key,'ship-boarding-v1');
+ state={...state,launchConfirmation:false,options:{...state.options,ascii:true}};scene.update(7000,0);
+ assert.equal(scene.remoteArtwork.visible,false);assert.equal(scene.remoteScreen.visible,true);
  state={...state,module:'room',away:false};scene.update(7100,100);assert.equal(scene.reference.root.visible,true);assert.equal(scene.remote.visible,false);
  state={...state,options:{...state.options,ascii:false}};scene.update(7200,100);
  assert.equal(scene.reference.root.visible,false);assert.equal(scene.environment.visible,true);assert.equal(scene.ascii.enabled,0);assert.equal(scene.crt.enabled,1);
