@@ -570,7 +570,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.ok(camera);
       assert.equal(camera.getAttribute('aria-hidden'), 'true');
       assert.equal(scene.contains(camera), false);
-      assert.match(camera.textContent!, /监控 01.*录制/s);
+      assert.match(camera.textContent!, /监控 01.*REC/s);
       state.display.reduced = true; await settle();
       assert.equal(camera.dataset.motion, 'false');
       state.display.reduced = false;

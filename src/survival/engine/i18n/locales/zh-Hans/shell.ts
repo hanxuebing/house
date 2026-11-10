@@ -1,7 +1,7 @@
 export default {
   "ui.scene.cctv.camera": "监控 01",
   "ui.scene.cctv.sector": "/ 14 区",
-  "ui.scene.cctv.recording": "录制",
+  "ui.scene.cctv.recording": "REC",
   "ui.scene.cctv.remote": "远程监控",
   "ui.scene.cctv.live": "频道 01 · 实时",
   "ui.startup.starting": "正在启动终端…",
