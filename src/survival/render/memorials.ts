@@ -23,9 +23,9 @@ export const GRAVE_ART = [
 // The outermost dark ground, outside the residents' walking area. Alternate
 // banks so small losses never collect exclusively on one side. Stable on reload.
 export const GRAVE_SITES = [
-  [-224, 592], [1178, 586], [-150, 565], [1106, 560],
-  [-205, 531], [1160, 521], [-104, 607], [1062, 611],
-  [-130, 518], [1089, 505], [-243, 635], [1200, 634],
+  [-224, 563], [1178, 561], [-145, 557], [1091, 550],
+  [-225, 491], [1181, 489], [-114, 626], [1068, 622],
+  [-127, 481], [1074, 476], [-227, 634], [1181, 633],
 ] as const;
 
 /** Seeded shuffle: unique styles that remain stable across reloads. */
@@ -72,10 +72,10 @@ export function gravePixels(style: number): GravePixel[] {
   return pixels;
 }
 
-export const MEMORIAL_ATLAS = 'memorial-ascii-v5';
+export const MEMORIAL_ATLAS = 'memorial-ascii-v6';
 export const MEMORIAL_TINT = 0xade7ef;
 export const MEMORIAL_DESCRIPTION = message('zh-Hans', 'scene.hover.memorial');
-const MEMORIAL_DIRECTORY = '/survival/assets/memorial-ascii-v5/';
+const MEMORIAL_DIRECTORY = '/survival/assets/' + MEMORIAL_ATLAS + '/';
 type MemorialStone = Phaser.GameObjects.Graphics | Phaser.GameObjects.Image;
 
 export class CampMemorials {
@@ -107,7 +107,7 @@ export class CampMemorials {
         // Authored ASCII PNGs pass through unchanged: the shared litWorld
         // surface applies radial fire exposure and warmth once, just like ruins.
         const image = this.scene.add.image(x, y, MEMORIAL_ATLAS, 'grave-' + styles[i]);
-        const size = 76 + (i % 3) * 4;
+        const size = 96 + (i % 3) * 4;
         // Generated cells can have different transparent foot margins. Use the
         // atlas ground pivot so every stone actually rests on its scene site.
         const originX = image.frame.customPivot ? image.frame.pivotX : .5;

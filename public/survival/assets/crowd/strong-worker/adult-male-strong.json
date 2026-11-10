@@ -1,0 +1,237 @@
+{
+  "frames": {
+    "adult-male-strong-idle-0": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 220,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "adult-male-strong-idle-1": {
+      "frame": {
+        "x": 220,
+        "y": 0,
+        "w": 220,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "adult-male-strong-idle-2": {
+      "frame": {
+        "x": 440,
+        "y": 0,
+        "w": 220,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "adult-male-strong-idle-3": {
+      "frame": {
+        "x": 660,
+        "y": 0,
+        "w": 220,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "adult-male-strong-walk-0": {
+      "frame": {
+        "x": 0,
+        "y": 262,
+        "w": 220,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "adult-male-strong-walk-1": {
+      "frame": {
+        "x": 220,
+        "y": 262,
+        "w": 220,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "adult-male-strong-walk-2": {
+      "frame": {
+        "x": 440,
+        "y": 262,
+        "w": 220,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "adult-male-strong-walk-3": {
+      "frame": {
+        "x": 660,
+        "y": 262,
+        "w": 220,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "adult-male-strong-work-0": {
+      "frame": {
+        "x": 0,
+        "y": 524,
+        "w": 220,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "adult-male-strong-work-1": {
+      "frame": {
+        "x": 220,
+        "y": 524,
+        "w": 220,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "adult-male-strong-work-2": {
+      "frame": {
+        "x": 440,
+        "y": 524,
+        "w": 220,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "adult-male-strong-work-3": {
+      "frame": {
+        "x": 660,
+        "y": 524,
+        "w": 220,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "adult-male-strong-rest-0": {
+      "frame": {
+        "x": 0,
+        "y": 786,
+        "w": 220,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "adult-male-strong-rest-1": {
+      "frame": {
+        "x": 220,
+        "y": 786,
+        "w": 220,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "adult-male-strong-rest-2": {
+      "frame": {
+        "x": 440,
+        "y": 786,
+        "w": 220,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false
+    },
+    "adult-male-strong-rest-3": {
+      "frame": {
+        "x": 660,
+        "y": 786,
+        "w": 220,
+        "h": 262
+      },
+      "sourceSize": {
+        "w": 220,
+        "h": 262
+      },
+      "rotated": false,
+      "trimmed": false
+    }
+  },
+  "meta": {
+    "image": "adult-male-strong.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 880,
+      "h": 1048
+    },
+    "scale": "1"
+  }
+}

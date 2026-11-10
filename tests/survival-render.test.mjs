@@ -75,7 +75,7 @@ test('typed scene retains approved plate colors, responsive fit, native selectio
  const selected=[],hover=[],game=createCamp({snapshot:()=>state,onSelect:r=>selected.push(r.id),onHover:text=>hover.push(text)});
  const scene=new game.config.scene(),environment=rendererStub({gl:true});Object.assign(scene,environment);
  scene.preload();scene.create();const reference=scene.reference;
- assert.equal(environment.atlases.length,17+runtime.load('builder-figure').BUILDER_FIGURES.filter(asset=>asset.ready).length);assert.equal(environment.images.length,8);
+ assert.equal(environment.atlases.length,18+runtime.load('builder-figure').BUILDER_FIGURES.filter(asset=>asset.ready).length);assert.equal(environment.images.length,8);
  assert.equal(game.config.width,1506);assert.equal(game.config.height,640);
  assert.equal(environment.cameras.main.scrollX,-273);assert.equal(environment.cameras.main.scrollY,0);
  assert.equal(reference.ready,true);assert.equal(scene.referenceMode,true);assert.equal(stage.dataset.art,'reference');
@@ -386,17 +386,27 @@ test('night effects share the scene clock, remain behind people, never intercept
  const root=reference.root;env.eventHandlers.get('shutdown')();assert.equal(root.destroyed,true);assert.equal(reference.root,null);
 });
 
-test('typed crowd retains all eighty residents, eight representatives, frame-aligned focal ink and read-only poses',()=>{
- const runtime=loadRenderer(),{ShadowCrowd}=runtime.load('crowd');
+test('typed crowd retains all eighty residents, frame-aligned focal ink and read-only poses',()=>{
+ const runtime=loadRenderer(),{ShadowCrowd,STRONG_WORKER_ATLAS}=runtime.load('crowd');
  const env=rendererStub({missingAtlases:runtime.load('builder-figure').BUILDER_FIGURES.map(asset=>asset.key)}),crowd=new ShadowCrowd(env);ShadowCrowd.preload(env);crowd.installAnimations();
  const roster=Array.from({length:80},(_,i)=>({id:i+1,category:'adult-male',variant:'a',appearance:'居民'+i}));
  const before=clone(roster);crowd.sync([...roster,{id:-1,category:'adult-male',variant:'b',appearance:'我'},{id:0,category:'adult-female',variant:'a',appearance:'女人'}]);
  crowd.update(100,true,{builderLevel:4});assert.equal(crowd.records.size,82);assert.deepEqual(roster,before);
- assert.equal([...crowd.records.values()].filter(record=>record.resident.id>0&&record.group.visible).length,8);
+ assert.deepEqual([...crowd.records.values()].filter(record=>record.resident.id>0&&record.group.visible).map(record=>record.resident.id),
+  [1,2,3,4,5,6,7,8,9,10]);
+ const worker=crowd.records.get(9),states=new Set();
+ assert.equal(worker.sprite.texture.key,STRONG_WORKER_ATLAS);
+ for(let frame=0;frame<800;frame++){
+  crowd.update(100,true,{referenceMode:true});
+  states.add(worker.state);
+  assert.equal(worker.referenceUnderlay.frame.name,worker.sprite.frame.name);
+ }
+ assert.deepEqual(states,new Set(['idle','walk','work','rest']));
  const player=crowd.records.get(-1),woman=crowd.records.get(0);
  assert.equal(player.height,210);assert.equal(woman.height,126);assert.equal(woman.state,'rest');
  assert.equal(player.underlay.tintMode,1);assert.equal(player.underlay.frame.name,player.sprite.frame.name);assert.equal(player.underlay.scaleX,player.sprite.scaleX);
  const seconds=crowd.seconds;crowd.reduced=true;crowd.update(100,true);assert.equal(crowd.seconds,seconds);assert.equal(player.sprite.anims.paused,true);
+ assert.equal(worker.sprite.anims.paused,true);
  crowd.update(100,false,{referenceMode:true});assert.equal(player.group.visible,false);assert.equal(crowd.records.get(1).referenceUnderlay.visible,true);
  crowd.destroy();assert.equal(crowd.records.size,0);
 });
@@ -462,8 +472,9 @@ test('rare sky trails reuse graphics, remain decorative and disappear for reduce
 });
 
 test('background representatives follow varied daily routines without spawning people or advancing hidden/reduced scenes',()=>{
- const runtime=loadRenderer(),{ShadowCrowd}=runtime.load('crowd');
- const env=rendererStub(),hovers=[],crowd=new ShadowCrowd(env,{onHover:text=>hovers.push(text)});
+ const runtime=loadRenderer(),{ShadowCrowd,STRONG_WORKER_ATLAS}=runtime.load('crowd');
+ const env=rendererStub({missingAtlases:[STRONG_WORKER_ATLAS]}),hovers=[],crowd=new ShadowCrowd(env,{onHover:text=>hovers.push(text)});
+ ShadowCrowd.preload(env);
  crowd.installAnimations();
  const categories=['adult-male','adult-female','elder-male','elder-female','boy','girl'];
  const roster=Array.from({length:80},(_,i)=>({id:i+1,category:categories[i%6],variant:'a',appearance:'居民'+i}));
@@ -471,7 +482,7 @@ test('background representatives follow varied daily routines without spawning p
  for(let frame=0;frame<1200;frame++){
   crowd.update(100,true,{referenceMode:true});
   const visible=[...crowd.records.values()].filter(record=>record.group.visible);
-  assert.equal(visible.length,8);
+  assert.equal(visible.length,10);
   visible.forEach(record=>{states.add(record.state);assert.ok(record.activity);});
   patterns.add(visible.map(record=>record.state).join(','));
  }
@@ -480,6 +491,7 @@ test('background representatives follow varied daily routines without spawning p
  assert.equal(env.nodes.length,count);assert.deepEqual(roster,before);
  assert.equal(crowd.records.get(80).sprite.anims.paused,true,'hidden representatives do not run extra animation clocks');
  const first=crowd.records.get(1);first.sprite.handlers.get('pointerover')();assert.ok(hovers.at(-1).endsWith(first.activity));
+ const extra=crowd.records.get(13);assert.ok(extra.group.visible);assert.match(extra.sprite.frameName,/^adult-male-a-/);
  const seconds=crowd.seconds,positions=clone([...crowd.records.values()].map(record=>[record.group.x,record.group.y]));
  crowd.reduced=true;crowd.update(100,true,{referenceMode:true});assert.equal(crowd.seconds,seconds);
  assert.deepEqual([...crowd.records.values()].map(record=>[record.group.x,record.group.y]),positions);
@@ -569,7 +581,7 @@ test('background perspective follows foot depth while focal people, aligned ink 
  }
  assert.equal(env.nodes.length,count);assert.equal(player.sprite.scaleY,playerScale);assert.equal(woman.sprite.scaleY,womanScale);
  assert.ok([...ranges.values()].every(([far,near])=>near-far>5),'every walking representative changes scale with depth');
- assert.equal(crowd.records.size,82);assert.equal([...crowd.records.values()].filter(record=>record.resident.id>0&&record.group.visible).length,8);
+ assert.equal(crowd.records.size,82);assert.equal([...crowd.records.values()].filter(record=>record.resident.id>0&&record.group.visible).length,10);
  crowd.records.get(1).sprite.handlers.get('pointerdown')();assert.deepEqual(selected,[1]);
  crowd.destroy();
 });
@@ -644,10 +656,10 @@ test('memorial PNG ink belongs to the main lit world and follows camp visibility
  assert.ok(scene.litWorld.children.includes(scene.memorials.root));
  const stones=scene.memorials.root.children;
  assert.equal(stones.length,12);
- assert.ok(stones.every(stone=>stone.type==='image'&&stone.texture.key==='memorial-ascii-v5'));
+ assert.ok(stones.every(stone=>stone.type==='image'&&stone.texture.key==='memorial-ascii-v6'));
  assert.equal(new Set(stones.map(stone=>stone.frameName)).size,12);
  assert.ok(stones.every(stone=>stone.tint===0xade7ef));
- assert.ok(stones.every(stone=>stone.frame.customPivot&&stone.originX===stone.frame.pivotX&&stone.originY===stone.frame.pivotY&&stone.height>=76));
+ assert.ok(stones.every(stone=>stone.frame.customPivot&&stone.originX===stone.frame.pivotX&&stone.originY===stone.frame.pivotY&&stone.height>=96));
  assert.ok(stones.every(stone=>stone.originY>.6&&stone.originY<1));
  state.module='world';scene.update(0,16);assert.equal(scene.litWorld.visible,false);
  state.module='room';state.deaths=0;scene.update(0,16);
@@ -658,7 +670,7 @@ test('missing optional memorial PNG retains bitmap graves and the native scene',
  const runtime=loadRenderer(),{createCamp}=runtime.load('camp-scene');
  const errors=[],state={fire:4,deaths:2,options:{ascii:true,motion:false}};
  const game=createCamp({snapshot:()=>state,onError:error=>errors.push(error)}),scene=new game.config.scene();
- Object.assign(scene,rendererStub({missingAtlases:['memorial-ascii-v5']}));scene.preload();scene.create();
+ Object.assign(scene,rendererStub({missingAtlases:[runtime.load('memorials').MEMORIAL_ATLAS]}));scene.preload();scene.create();
  assert.equal(scene.memorials.root.children.length,2);
  assert.ok(scene.memorials.root.children.every(stone=>stone.type==='graphics'));
  assert.equal(errors.length,0);
@@ -692,8 +704,8 @@ test('memorial hover uses the scene description callback and clears on exit, hid
 
 test('memorial hover retains the default description target and the missing-atlas bitmap fallback',()=>{
  const label={textContent:'原场景描述'},runtime=loadRenderer({document:{getElementById:id=>id==='resident-hover'?label:null}});
- const {CampMemorials,MEMORIAL_DESCRIPTION}=runtime.load('memorials');
- const env=rendererStub({missingAtlases:['memorial-ascii-v5']}),graves=new CampMemorials(env);
+ const {CampMemorials,MEMORIAL_ATLAS,MEMORIAL_DESCRIPTION}=runtime.load('memorials');
+ const env=rendererStub({missingAtlases:[MEMORIAL_ATLAS]}),graves=new CampMemorials(env);
  graves.update(1,42);
  const stone=graves.root.children[0];
  assert.equal(stone.type,'graphics');assert.equal(stone.interactive,true);

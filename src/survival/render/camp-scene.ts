@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { message, type Locale } from '@district17/survival-engine';
 import{installPhosphorAscii,PHOSPHOR_DEFAULTS,type PhosphorController}from'./phosphor-ascii';
 import{installPixelFilters,type PixelCrtController}from'./pixel-filter';
-import{ShadowCrowd}from'./crowd';
+import{ShadowCrowd,STRONG_WORKER_ATLAS}from'./crowd';
 import{BuilderFigure}from'./builder-figure';
 import{campVisualState,advanceSceneClock,ambientFrame}from'../domain/scene-state';
 import{ReferenceScene,type HoverCallback}from'./reference-scene';
@@ -52,7 +52,7 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    ShadowCrowd.preload(this);
    ReferenceScene.preload(this);
    // The previous atlas remains a source-art fallback, never a second layer.
-   this.load.on('loaderror',(file: Phaser.Loader.File)=>{if(!ReferenceScene.isAsset(file.key)&&!BuilderFigure.isAsset(file.key)&&file.key!==MEMORIAL_ATLAS&&!['phosphor-objects-v11','phosphor-hero-building-v13',ENCOUNTER_ART,ENCOUNTER_ASCII_ART].includes(file.key))onError(new Error('Missing district asset: '+file.key));});
+   this.load.on('loaderror',(file: Phaser.Loader.File)=>{if(!ReferenceScene.isAsset(file.key)&&!BuilderFigure.isAsset(file.key)&&file.key!==MEMORIAL_ATLAS&&file.key!==STRONG_WORKER_ATLAS&&!['phosphor-objects-v11','phosphor-hero-building-v13',ENCOUNTER_ART,ENCOUNTER_ASCII_ART].includes(file.key))onError(new Error('Missing district asset: '+file.key));});
   }
   prop(group: Phaser.GameObjects.Container,frame: string,x: number,y: number,height: number,alpha=1,key=this.artKey): Phaser.GameObjects.Image{
    const sprite=this.add.image(x,y,key,frame).setOrigin(.5,1).setAlpha(alpha);

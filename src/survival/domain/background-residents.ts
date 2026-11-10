@@ -3,19 +3,23 @@ import { unit } from './society';
 import type { Point, Resident, ResidentActivity, ResidentPose } from './types';
 
 export interface BackgroundResidentPose extends ResidentPose { activity: string }
+export const BACKGROUND_RESIDENT_LIMIT = 8;
 const PARTNERS = [1, 0, 5, 4, 3, 2, 7, 6] as const;
-const PAIRS = [0, 0, 1, 2, 2, 1, 3, 3] as const;
+const ROUTINES = [0, 0, 1, 2, 2, 1, 3, 3, 4, 5] as const;
 export const backgroundPartner = (slot: number): number => PARTNERS[slot] ?? -1;
+export const isStrongWorker = (resident: Resident): boolean =>
+  resident.id > 0 && resident.category === 'adult-male' && resident.variant === 'a';
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
 /** Display-only daily routines. Walking, working, resting and quiet face-to-face
  * pauses reuse the four original atlas states; no occupation or resource changes. */
 export function backgroundResidentPose(resident: Resident, seconds: number, slot: number, hasCompanion = false, locale: Locale = 'zh-Hans'): BackgroundResidentPose {
-  const place = Math.floor(clamp(Number.isFinite(slot) ? slot : 0, 0, 7));
-  const pair = PAIRS[place]!, groupSeed = 1717 + pair * 793;
+  const place = Math.floor(clamp(Number.isFinite(slot) ? slot : 0, 0, ROUTINES.length - 1));
+  const groupSeed = 1717 + ROUTINES[place]! * 793;
   const seed = Math.max(0, Number(resident.id) || 0) * 79 + 17;
   const child = resident.category === 'boy' || resident.category === 'girl';
   const elder = resident.category.startsWith('elder');
+  const strongWorker = isStrongWorker(resident);
   const left = place < backgroundPartner(place);
   const home: Point = { x: 95 + unit(seed) * 740, y: 540 + unit(seed + 3) * 60 };
   const task: Point = { x: [175, 365, 570, 770][Math.floor(unit(seed + 5) * 4)]! + unit(seed + 8) * 35, y: 535 + unit(seed + 10) * 52 };
@@ -37,11 +41,13 @@ export function backgroundResidentPose(resident: Resident, seconds: number, slot
     const progress = clamp(time / duration, 0, 1);
     return pose({ x: from.x + (to.x - from.x) * progress, y: from.y + (to.y - from.y) * progress }, 'walk', activity, to.x < from.x);
   };
-  const watch = unit(seed + 21) < (elder ? .7 : .22);
+  const watch = !strongWorker && unit(seed + 21) < (elder ? .7 : .22);
+  const taskActivity = child ? 'scene.activity.read'
+    : strongWorker || unit(seed + 23) >= .5 ? 'scene.activity.repair' : 'scene.activity.sortSupplies';
   switch (stage) {
     case 0: return pose(home, 'idle', 'scene.activity.lookout', Math.floor(time / (3 + unit(seed + 22) * 3)) % 2 === 0);
     case 1: return walk(home, task, timings[1]!, 'scene.activity.headToSpot');
-    case 2: return pose(task, watch ? 'idle' : 'work', watch ? 'scene.activity.watchStreet' : child ? 'scene.activity.read' : unit(seed + 23) < .5 ? 'scene.activity.sortSupplies' : 'scene.activity.repair');
+    case 2: return watch ? pose(task, 'idle', 'scene.activity.watchStreet') : pose(task, 'work', taskActivity);
     case 3: return walk(task, meeting, timings[3]!, hasCompanion ? 'scene.activity.joinCompanion' : 'scene.activity.walkCamp');
     case 4: return pose(meeting, 'idle', hasCompanion ? 'scene.activity.talk' : 'scene.activity.watchCamp', !left);
     case 5: return walk(meeting, rest, timings[5]!, 'scene.activity.findRest');
