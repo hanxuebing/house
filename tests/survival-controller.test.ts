@@ -8,8 +8,8 @@ import { createSurvivalController } from '../src/survival/controller';
 import { districtState } from '../src/survival/domain/interactions';
 import { reconcileSociety } from '../src/survival/domain/society';
 import { dispatchNative } from '../src/survival/native-controls';
-import { LANGUAGE_STORAGE_KEY, type Locale } from '@district17/survival-engine';
-import type { NativeRuntime, NativeLocation, NativeState, EventDefinition, ButtonSystem } from '@district17/survival-engine';
+import { initializeNativeCore, LANGUAGE_STORAGE_KEY, type Locale } from '@district17/survival-engine';
+import type { NativeRuntime, NativeLocation, NativeState, EventDefinition } from '@district17/survival-engine';
 
 const root = new URL('../', import.meta.url);
 const read = (file: string) => readFileSync(new URL(file, root), 'utf8');
@@ -41,8 +41,10 @@ function fixture({ jevAvailable = true, savedJevKey, reload, locale }: { jevAvai
   const context = window as unknown as Context;
   runInContext(read('public/survival/lib/jquery.min.js'), context, { timeout: 5_000 });
   const jquery = runInContext('jQuery', context) as JQueryStatic;
-  const Button = runInContext(read('public/survival/script/Button.js') + '\nButton;', context) as ButtonSystem;
   let current = initialState();
+  const native = initializeNativeCore({ jquery, window: window as unknown as globalThis.Window, document: doc });
+  const { Button } = native;
+  native.replaceState(current);
   let activeEvent: EventDefinition | false = false;
   let now = 0;
   const saves: string[] = [], notifications: string[] = [], updates: string[] = [];
@@ -99,11 +101,10 @@ function fixture({ jevAvailable = true, savedJevKey, reload, locale }: { jevAvai
     },
     AudioEngine: { init() {}, isAudioContextRunning: () => true, tryResumingAudioContext() {}, setMasterVolume() {}, loadAudioFile() {} },
     get State() { return current; },
-    replaceState(state) { current = state; },
+    replaceState(state) { current = state; native.replaceState(state); },
     translate(text) { return ({ wood: '废木材', bait: '诱饵' } as Record<string, string>)[text] || text; },
     dispose() {},
   };
-  Object.assign(window, { Engine: core.Engine, $SM: core.$SM, _: core.translate });
   // Only CSS interpolation is adapted for the layout-free DOM. Native Button cooldown,
   // metadata, intervals and handlers are the actual retained implementation.
   jquery.fn.animate = function(properties: object, duration: unknown, easing: unknown, complete: unknown) {
@@ -138,7 +139,7 @@ function fixture({ jevAvailable = true, savedJevKey, reload, locale }: { jevAvai
     window, doc, jquery, core, controller, calls, saves, updates, notifications, resident,
     tick(milliseconds = 1000) { now += milliseconds; controller.synchronize(); },
     setTravelHook(callback?: () => void) { onTravel = callback; },
-    async dispose() { controller.dispose(); await window.happyDOM.abort(); window.close(); },
+    async dispose() { controller.dispose(); native.dispose(); await window.happyDOM.abort(); window.close(); },
   };
 }
 

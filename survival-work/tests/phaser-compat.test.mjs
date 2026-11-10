@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {createRequire} from 'node:module';
+import path from 'node:path';
 import vm from 'node:vm';
 
-const vendor=fs.readFileSync(new URL('../../public/vendor/phaser.min.js',import.meta.url),'utf8');
-const crowdSource=fs.readFileSync(new URL('../../public/survival/adaptation/crowd.js',import.meta.url),'utf8');
-// Read the shipped engine, not a reimplementation of its tint contract.
+const require=createRequire(import.meta.url);
+const phaserRoot=path.dirname(require.resolve('phaser/package.json'));
+const vendor=fs.readFileSync(path.join(phaserRoot,'dist/phaser.min.js'),'utf8');
+const crowdSource=fs.readFileSync(new URL('../../src/survival/render/crowd.ts',import.meta.url),'utf8');
+// Read the installed Phaser engine's actual tint methods.
 const tintModule=vendor.slice(vendor.indexOf('tintMode:r.MULTIPLY,clearTint:function'));
 const enumId=vendor.match(/TintModes:i\((\d+)\)/)?.[1];
 const enumSource=vendor.match(new RegExp(enumId+'\\(t\\)\\{t.exports=(\\{[^}]+\\})\\}'))?.[1];

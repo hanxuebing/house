@@ -1,23 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
 import { Window } from 'happy-dom';
 import { initializeNativeCore, landmarkName, term } from './dist/index.js';
 import { stateSegments, readStatePath, writeStatePath, removeStatePath } from './dist/state-path.js';
 
-const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const original = path.join(project, 'public/survival');
-const read = relative => fs.readFileSync(path.join(original, relative), 'utf8');
+const readVendor = file => fs.readFileSync(new URL('../../../public/survival/lib/' + file, import.meta.url), 'utf8');
 
 function host(options = {}) {
-  const window = new Window({ url: 'http://127.0.0.1:4177/survival/' });
+  const window = new Window({ url: 'http://127.0.0.1:4177/' });
   window.document.write('<!doctype html><html><body><div id="wrapper"><div id="saveNotify"></div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div></body></html>');
   // Only unchanged third-party vendor libraries execute as JavaScript.
-  window.eval(read('lib/jquery.min.js'));
-  window.eval(read('lib/jquery.color-2.1.2.min.js'));
+  window.eval(readVendor('jquery.min.js'));
+  window.eval(readVendor('jquery.color-2.1.2.min.js'));
   const runtime = initializeNativeCore({ jquery: window.jQuery, window, document: window.document, ...options });
   // Match the shipped city adapter: audio files are not bundled, marketing is disabled.
   for (const name of Object.keys(runtime.AudioEngine)) if (typeof runtime.AudioEngine[name] === 'function') runtime.AudioEngine[name] = () => {};
@@ -603,31 +599,39 @@ test('new compiled combat opens its real panel, creates attack controls and sett
   } finally { await game.close(); }
 });
 
-function baselineCore() {
-  const $ = arg => undefined; // Ignore only the legacy auto-ready callback in the comparison fixture.
-  const context = { $, jQuery: $, console, _: value => value };
-  context.window = context;
-  vm.createContext(context);
-  const receipt = JSON.parse(fs.readFileSync(path.join(project, 'src/survival/engine/source-receipt.json')));
-  for (const file of receipt.files) vm.runInContext(read(file), context, { filename: file });
-  return { ...context, Fabricator: vm.runInContext('Fabricator', context) };
-}
+// SHA-256 of normalized catalogs from the pre-migration JS listed in source-receipt.json.
+const originalRuleHashes = {
+  'Events.Global': 'f9b5be3c40d367a463b671efb5dc71528f5dbc3848cd5295d908f407e3fe4580',
+  'Events.Room': '414606b723f47a13bb3d931bc22d0dcb4d33fb1755da92d676a300ef3e4098ff',
+  'Events.Outside': '1727f9af9121b56455d5cd0d1f18b4fa56bb0694e502ea07055805ebed62b86f',
+  'Events.Encounters': 'ae71d9fd6493a98211247762dcc1eccdeb86531300b6f80777dfd44c974ce3d4',
+  'Events.Setpieces': '234b0531a55a039209f29a5c6ad8456ab274178012c2fff9c4bc3e80f335c645',
+  'Events.Executioner': '3c14191091e2d89080f81ad0a5b3e6217d2d38b9bf95e6177ccba4d68c574b20',
+  'Room.Craftables': 'be43c6000de042ca97fa5767059cd93542b10baefb073d52f5159a32b12c86b3',
+  'Room.TradeGoods': 'ae85628e307477590bf2351db1cade7d3f562e8dc02ef2e9fbc33c3c90c9973a',
+  'World.Weapons': '6e9f521e8b2112e07aa586d8d4948fd60365c29bd4f2ce9099cc2b3c927284e7',
+  'Outside._INCOME': '9086ef35b3fa8b9c04e2ce204e9217042bd050faffa028532c0669282d142546',
+  'Fabricator.Craftables': '9958a2ca78513fb0ee194031ebb935ccda25482ac6b9e2bdcca0416bc5d27321',
+};
 const translatedFields = new Set(['name', 'title', 'text', 'desc', 'notify', 'notification', 'buildMsg', 'maxMsg', 'availableMsg', 'deathMessage', 'enemyName', 'verb', 'label']);
 function rulesOnly(value) {
   if (typeof value === 'function') return '[callback]';
   if (Array.isArray(value)) return Array.from(value, rulesOnly);
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).filter(([key]) => !translatedFields.has(key)).map(([key, child]) => [key, rulesOnly(child)]));
+  if (value && typeof value === 'object') {
+    const entries = Object.keys(value).sort()
+      .filter(key => !translatedFields.has(key))
+      .map(key => [key, rulesOnly(value[key])]);
+    return Object.fromEntries(entries);
+  }
   return value;
 }
 test('every active event, scene, weighted branch, recipe and weapon matches the original native catalogs', async () => {
   const game = host();
   try {
-    const before = baselineCore(), after = game.runtime;
-    for (const catalog of ['Global', 'Room', 'Outside', 'Encounters', 'Setpieces', 'Executioner']) {
-      assert.deepEqual(rulesOnly(after.Events[catalog]), rulesOnly(before.Events[catalog]), catalog);
-    }
-    for (const [module, catalog] of [['Room', 'Craftables'], ['Room', 'TradeGoods'], ['World', 'Weapons'], ['Outside', '_INCOME'], ['Fabricator', 'Craftables']]) {
-      assert.deepEqual(rulesOnly(after[module][catalog]), rulesOnly(before[module][catalog]), module + '.' + catalog);
+    for (const [name, expected] of Object.entries(originalRuleHashes)) {
+      const [system, catalog] = name.split('.');
+      const rules = rulesOnly(game.runtime[system][catalog]);
+      assert.equal(createHash('sha256').update(JSON.stringify(rules)).digest('hex'), expected, name);
     }
   } finally { await game.close(); }
 });

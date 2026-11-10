@@ -34,7 +34,7 @@ pnpm start
 | `src/game/runtime.ts` | 唯一组合入口：构造核心、显式初始化、连接 Vue 与 Phaser |
 | `server/` | 本地 / 生产静态服务与可选 Jev API |
 | `public/survival/assets/` | 保持原始字节的素材与方向稿分层 |
-| `public/survival/` 的旧 JS | 保留的旧版兼容入口、许可证和回归对照源码；新主入口不加载这些应用模块 |
+| `public/survival/lib/` | 游戏运行和开发预览共用的 jQuery 库 |
 
 核心通过 `@district17/survival-engine` 包导入，`build:engine` 真实编译全部规则并生成声明。Vue、领域逻辑和渲染使用严格类型检查。仅核心包保留原 JS 的省略参数、阶段性空值及动态状态路径兼容选项，细节见 `src/survival/engine/README.md`；没有使用 `@ts-nocheck` 或 `noCheck` 跳过逻辑。
 
@@ -85,11 +85,15 @@ pnpm test
 pnpm build
 ```
 
-检查覆盖新 TypeScript 核心的初始化、点火、资源、居民生产、地图、战斗、返营、死亡、运输艇、制造与销毁；完整事件和配方目录与保留的旧实现对照。还覆盖新领域模块的本地 / 模拟 Jev 互动、Vue 组件和控制器、场景及后处理。测试不会向真实模型账户发起收费调用。Node DOM / VM 检查不能替代浏览器 GPU 画面验收。
+检查覆盖 TypeScript 核心的初始化、点火、资源、居民生产、地图、战斗、返营、死亡、运输艇、制造与销毁。事件和配方目录通过原始规则数据的校验值核对。测试也覆盖本地和模拟 Jev 互动、Vue 组件和控制器、场景及后处理，不调用真实模型账户。Node 中的 DOM 检查无法覆盖浏览器 GPU 渲染。
 
 ## 存档与 Jev
 
-存档键保持 `district17-survival-state-v1`，语言键保持 `district17-survival-language`。同一入口刷新可继续已有进度；不同协议、主机或端口的浏览器存储独立。从原 4176 迁移到 4177 / 5173 时，在旧操作台导出，再到新入口导入。
+存档键为 `district17-survival-state-v1`，语言键为 `district17-survival-language`。只要协议、主机和端口相同，旧 Survival 页面留下的存档就能从新版首页继续。
+
+从原 4176 端口迁移时，先构建新版，用 PowerShell 执行 `$env:PORT = '4176'` 和 `pnpm start`，打开原来存档使用的地址（例如 `http://127.0.0.1:4176/`）。在菜单导出存档代码，再到 4177 或 5173 导入。不同协议、主机或端口的浏览器存储各自独立。
+
+旧北桥站、旧完整移植版和旧 Survival 的独立页面已下线。旧北桥站和旧完整移植版的独立存档仍在原浏览器存储中。旧版源码和入口可在 Git 提交 `f259d9a` 查阅。
 
 通过 HTTPS 或本机回环地址运行且浏览器支持 Web Locks 时，同一份存档一次只由一个标签页运行。后来打开的标签页会等待，当前游戏页面关闭后自动读取最新进度。刷新也会释放当前页面的锁，已有等待页时由排在前面的页面接管。不支持 Web Locks 的环境沿用原有启动方式。
 
@@ -99,4 +103,4 @@ pnpm build
 
 ## 来源
 
-原生系统衍生自 [A Dark Room](https://github.com/doublespeakgames/adarkroom)，固定上游提交 `1fada4620b6c66bd07bf15a3f1eb8223df8bc1d7`。保留 MPL-2.0、原作者声明、源文件分段注释及导入清单。见 `src/survival/engine/LICENSE.md`、`source-receipt.json`、`public/survival/LICENSE.md` 和 `survival-work/upstream-lock.json`。Phaser、Vue、Tailwind 及其他依赖遵循各自许可证。方向稿切片记录见 `STUDY-CUTS.md` 与 `STUDY-LAYERS.md`。
+原生系统衍生自 A Dark Room，固定上游提交 `1fada4620b6c66bd07bf15a3f1eb8223df8bc1d7`。TypeScript 实现保留 MPL-2.0、原作者声明和源文件分段注释。Phaser、Vue、Tailwind 及其他依赖遵循各自许可证。见 [原作](https://github.com/doublespeakgames/adarkroom)、[许可证](src/survival/engine/LICENSE.md)、[迁移清单](src/survival/engine/source-receipt.json)、[方向稿切片](STUDY-CUTS.md)和[图层记录](STUDY-LAYERS.md)。完整的上游文件清单位于 Git 提交 `f259d9a` 的 `public/survival/UPSTREAM.json`。

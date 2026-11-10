@@ -200,98 +200,96 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     });
 
     await t.test('gameplay entry points survive the requested removal of display settings and the generic workspace launcher', async () => {
-      const original = new Window();
-      try {
-        original.document.body.innerHTML = read('public/survival/index.html').match(/<body\b[^>]*>([\s\S]*?)<\/body>/)![1];
-        const expectedIds = Array.from(original.document.querySelectorAll('[id]'), node => node.id);
-        const actualIds = Array.from(window.document.querySelectorAll('#app [id], body > #resident-hover'), node => node.id);
-        assert.equal(expectedIds.length, 59);
-        assert.equal(new Set(actualIds).size, actualIds.length);
-        const removedIds = new Set(['camp-caption', 'field-open-full', 'field-open-workspace', 'port-settings', 'field-portrait', 'thermal-instrument', 'resident-proposal',
-          'thermal-level', 'thermal-value', 'thermal-trace',
-          ...Array.from(original.document.querySelectorAll('#display-dialog, #display-dialog [id]'), node => node.id)]);
-        for (const id of expectedIds.filter(id => !removedIds.has(id))) assert.ok(actualIds.includes(id), id + ' must be preserved');
-        assert.equal(window.document.getElementById('field-open-full'), null);
-        assert.equal(window.document.getElementById('port-settings'), null);
-        assert.equal(window.document.getElementById('display-dialog'), null);
-        assert.equal(window.document.querySelector('.port-credit'), null);
-        assert.ok(window.document.querySelector('.field-header .field-context'));
-        assert.equal(window.document.getElementById('field-open-workspace'), null);
-        assert.ok(window.document.querySelector('.field-header #terminal-system'));
-        assert.equal(get<HTMLElement>('terminal-system-toggle').getAttribute('aria-label'), '终端菜单');
-        assert.match(get<HTMLElement>('terminal-system-toggle').textContent!, /^菜单/);
-        assert.ok(window.document.querySelector('#camp-task-room #native-workspace-body'));
-        assert.equal(window.document.querySelector('#field-console #native-workspace-body'), null);
-        assert.equal(window.document.querySelector('.study-viewport #native-workspace-body'), null);
-        assert.equal(get<HTMLElement>('native-workspace-body').tagName, 'SECTION');
-        assert.equal(get<HTMLElement>('native-workspace-body').dataset.open, 'false');
-        const text = (html: string) => html.replace(/\s+/g, '');
-        assert.equal(text(get<HTMLElement>('port-status').textContent!), text(original.document.getElementById('port-status')!.textContent!));
-        assert.equal(get<HTMLElement>('intel-title').textContent, original.document.getElementById('intel-title')!.textContent);
-        assert.deepEqual(
-          Array.from(get<HTMLElement>('intel-dialog').querySelectorAll('button'), button => text(button.textContent!)),
-          Array.from(original.document.querySelectorAll('#intel-dialog button'), button => text(button.textContent!)),
-          'structured intel and filtering preserve the title and close controls',
-        );
-        assert.deepEqual(
-          Array.from(get<HTMLElement>('resident-dialog').querySelectorAll('button'), button => text(button.textContent!)),
-          Array.from(original.document.querySelectorAll('#resident-dialog button'), button => text(button.textContent!)).flatMap(label => label === '打听城市线索' ? ['付1份食物', '付10份废木材'] : [label]),
-          'the local payment choices preserve the other resident actions',
-        );
-        const console = get<HTMLElement>('field-console');
-        for (const id of ['field-fire', 'field-gather', 'field-pack', 'field-build', 'field-workers']) {
-          assert.ok(console.contains(get<HTMLElement>(id)), id + ' belongs in the right action panel');
-        }
-        assert.equal(console.querySelector('details, #terminal-menu-slot'), null, 'the entire system menu moved out of the camp panel');
-        assert.ok(console.querySelector('nav.workspace-tasks'));
-        assert.equal(window.document.querySelector('#native-workspace-body .workspace-tasks'), null);
-        assert.equal(console.querySelector('.field-links'), null);
-        assert.equal(window.document.getElementById('field-camp'), null);
-        const panelLabels: string[] = [];
-        for (const task of ['room', 'outside', 'path', 'fabricator', 'ship']) {
-          const dialog = get<HTMLDialogElement>(`camp-task-${task}`);
-          assert.equal(dialog.tagName, 'DIALOG');
-          assert.equal(dialog.open, false);
-          assert.equal(dialog.dataset.task, task);
-          const label = dialog.getAttribute('aria-label');
-          assert.ok(label, 'each independent task panel has an accessible name');
-          panelLabels.push(label);
-        }
-        assert.equal(new Set(panelLabels).size, 5, 'task panels have distinct names');
-        for (const [id, task] of [['field-build', 'room'], ['field-workers', 'outside'], ['field-pack', 'path']]) {
-          assert.equal(get<HTMLElement>(id).getAttribute('aria-haspopup'), 'dialog');
-          assert.equal(get<HTMLElement>(id).getAttribute('aria-controls'), `camp-task-${task}`);
-        }
-        for (const id of ['port-sound', 'port-key', 'terminal-menu-slot']) {
-          assert.ok(window.document.querySelector('.field-header')!.contains(get<HTMLElement>(id)), id + ' belongs in the header system menu');
-          assert.equal(window.document.querySelectorAll(`#${id}`).length, 1, 'system tools mount only once');
-        }
-        const readout = window.document.querySelector('.field-readout')!;
-        assert.ok(readout.querySelector('.field-log-heading')!.contains(get<HTMLElement>('port-intel')), 'intel is directly accessible beside the field log');
-        assert.equal(window.document.querySelector('#terminal-system #port-intel'), null);
-        assert.equal(window.document.querySelectorAll('#port-intel').length, 1);
-        assert.equal(get<HTMLElement>('port-intel').getAttribute('aria-controls'), 'intel-dialog');
-        assert.equal(get<HTMLElement>('port-intel').getAttribute('aria-haspopup'), 'dialog');
-        for (const id of ['room-thermometer', 'fire-gauge']) {
-          assert.ok(console.querySelector('.camp-instruments')!.contains(get<HTMLElement>(id)), id + ' belongs in the camp instrument cluster');
-        }
-        for (const id of ['field-wood', 'field-food', 'scene-log-slot']) {
-          assert.ok(readout.contains(get<HTMLElement>(id)), id + ' belongs in the lower information band');
-        }
-        assert.equal(readout.querySelector('.field-portrait, .thermal-instrument'), null);
-        assert.match(get<HTMLElement>('room-thermometer').textContent!, /等待读数/);
-        for (const id of ['field-fire', 'field-gather', 'field-traps', 'field-pack', 'field-build', 'field-workers']) {
-          assert.equal(get<HTMLButtonElement>(id).disabled, true);
-        }
-        assert.deepEqual({ ascii: state.display.ascii, motion: state.display.motion, background: state.display.background }, { ascii: true, motion: true, background: 0.05 });
-        assert.equal(get<HTMLInputElement>('port-api-key').type, 'password');
-        assert.equal(window.document.getElementById('resident-proposal'), null);
-        assert.equal(get<HTMLElement>('port-intel').hidden, true);
-        assert.equal(get<HTMLElement>('native-workspace-body').getAttribute('aria-hidden'), 'true');
-        assert.equal(get<HTMLElement>('native-workspace-body').hasAttribute('inert'), true);
-      } finally {
-        original.close();
+      const requiredIds = [
+        'port-intel', 'port-key', 'port-scene', 'resident-hover', 'field-console', 'field-mode', 'camp-count',
+        'field-wood', 'field-food', 'port-status', 'scene-log-slot', 'field-fire', 'field-gather', 'field-traps',
+        'field-pack', 'field-build', 'field-workers', 'survival-intro', 'native-workspace', 'workspace-state',
+        'native-workspace-body', 'wrapper', 'saveNotify', 'content', 'outerSlider', 'main', 'header', 'port-error',
+        'key-dialog', 'key-title', 'port-api-key', 'key-status', 'key-apply', 'key-clear',
+        'resident-dialog', 'resident-title', 'resident-description', 'resident-memory', 'resident-result',
+        'resident-leave', 'intel-dialog', 'intel-title', 'intel-status', 'intel-list',
+      ];
+      const actualIds = Array.from(window.document.querySelectorAll('#app [id], body > #resident-hover'), node => node.id);
+      assert.equal(new Set(actualIds).size, actualIds.length);
+      for (const id of requiredIds) assert.ok(actualIds.includes(id), id + ' must be preserved');
+      assert.equal(window.document.getElementById('field-open-full'), null);
+      assert.equal(window.document.getElementById('port-settings'), null);
+      assert.equal(window.document.getElementById('display-dialog'), null);
+      assert.equal(window.document.querySelector('.port-credit'), null);
+      assert.ok(window.document.querySelector('.field-header .field-context'));
+      assert.equal(window.document.getElementById('field-open-workspace'), null);
+      assert.ok(window.document.querySelector('.field-header #terminal-system'));
+      assert.equal(get<HTMLElement>('terminal-system-toggle').getAttribute('aria-label'), '终端菜单');
+      assert.match(get<HTMLElement>('terminal-system-toggle').textContent!, /^菜单/);
+      assert.ok(window.document.querySelector('#camp-task-room #native-workspace-body'));
+      assert.equal(window.document.querySelector('#field-console #native-workspace-body'), null);
+      assert.equal(window.document.querySelector('.study-viewport #native-workspace-body'), null);
+      assert.equal(get<HTMLElement>('native-workspace-body').tagName, 'SECTION');
+      assert.equal(get<HTMLElement>('native-workspace-body').dataset.open, 'false');
+      const text = (html: string) => html.replace(/\s+/g, '');
+      assert.equal(text(get<HTMLElement>('port-status').textContent!), '值班室里还有一座炉子。先试着点火。');
+      assert.equal(get<HTMLElement>('intel-title').textContent, '城市情报');
+      assert.deepEqual(
+        Array.from(get<HTMLElement>('intel-dialog').querySelectorAll('button'), button => text(button.textContent!)),
+        ['×', '收起记录'],
+        'structured intel and filtering preserve the title and close controls',
+      );
+      assert.deepEqual(
+        Array.from(get<HTMLElement>('resident-dialog').querySelectorAll('button'), button => text(button.textContent!)),
+        ['×', '分出一份口粮', '谈谈眼下的处境', '付1份食物', '付10份废木材', '问问上次的约定', '先到这里'],
+        'the local payment choices preserve the other resident actions',
+      );
+      const console = get<HTMLElement>('field-console');
+      for (const id of ['field-fire', 'field-gather', 'field-pack', 'field-build', 'field-workers']) {
+        assert.ok(console.contains(get<HTMLElement>(id)), id + ' belongs in the right action panel');
       }
+      assert.equal(console.querySelector('details, #terminal-menu-slot'), null, 'the entire system menu moved out of the camp panel');
+      assert.ok(console.querySelector('nav.workspace-tasks'));
+      assert.equal(window.document.querySelector('#native-workspace-body .workspace-tasks'), null);
+      assert.equal(console.querySelector('.field-links'), null);
+      assert.equal(window.document.getElementById('field-camp'), null);
+      const panelLabels: string[] = [];
+      for (const task of ['room', 'outside', 'path', 'fabricator', 'ship']) {
+        const dialog = get<HTMLDialogElement>(`camp-task-${task}`);
+        assert.equal(dialog.tagName, 'DIALOG');
+        assert.equal(dialog.open, false);
+        assert.equal(dialog.dataset.task, task);
+        const label = dialog.getAttribute('aria-label');
+        assert.ok(label, 'each independent task panel has an accessible name');
+        panelLabels.push(label);
+      }
+      assert.equal(new Set(panelLabels).size, 5, 'task panels have distinct names');
+      for (const [id, task] of [['field-build', 'room'], ['field-workers', 'outside'], ['field-pack', 'path']]) {
+        assert.equal(get<HTMLElement>(id).getAttribute('aria-haspopup'), 'dialog');
+        assert.equal(get<HTMLElement>(id).getAttribute('aria-controls'), `camp-task-${task}`);
+      }
+      for (const id of ['port-sound', 'port-key', 'terminal-menu-slot']) {
+        assert.ok(window.document.querySelector('.field-header')!.contains(get<HTMLElement>(id)), id + ' belongs in the header system menu');
+        assert.equal(window.document.querySelectorAll(`#${id}`).length, 1, 'system tools mount only once');
+      }
+      const readout = window.document.querySelector('.field-readout')!;
+      assert.ok(readout.querySelector('.field-log-heading')!.contains(get<HTMLElement>('port-intel')), 'intel is directly accessible beside the field log');
+      assert.equal(window.document.querySelector('#terminal-system #port-intel'), null);
+      assert.equal(window.document.querySelectorAll('#port-intel').length, 1);
+      assert.equal(get<HTMLElement>('port-intel').getAttribute('aria-controls'), 'intel-dialog');
+      assert.equal(get<HTMLElement>('port-intel').getAttribute('aria-haspopup'), 'dialog');
+      for (const id of ['room-thermometer', 'fire-gauge']) {
+        assert.ok(console.querySelector('.camp-instruments')!.contains(get<HTMLElement>(id)), id + ' belongs in the camp instrument cluster');
+      }
+      for (const id of ['field-wood', 'field-food', 'scene-log-slot']) {
+        assert.ok(readout.contains(get<HTMLElement>(id)), id + ' belongs in the lower information band');
+      }
+      assert.equal(readout.querySelector('.field-portrait, .thermal-instrument'), null);
+      assert.match(get<HTMLElement>('room-thermometer').textContent!, /等待读数/);
+      for (const id of ['field-fire', 'field-gather', 'field-traps', 'field-pack', 'field-build', 'field-workers']) {
+        assert.equal(get<HTMLButtonElement>(id).disabled, true);
+      }
+      assert.deepEqual({ ascii: state.display.ascii, motion: state.display.motion, background: state.display.background }, { ascii: true, motion: true, background: 0.05 });
+      assert.equal(get<HTMLInputElement>('port-api-key').type, 'password');
+      assert.equal(window.document.getElementById('resident-proposal'), null);
+      assert.equal(get<HTMLElement>('port-intel').hidden, true);
+      assert.equal(get<HTMLElement>('native-workspace-body').getAttribute('aria-hidden'), 'true');
+      assert.equal(get<HTMLElement>('native-workspace-body').hasAttribute('inert'), true);
       await settle();
     });
 

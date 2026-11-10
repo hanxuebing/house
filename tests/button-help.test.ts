@@ -309,6 +309,22 @@ test('backpack ±10 is bounded by stock and carrying capacity rather than promis
   } finally { await game.close(); }
 });
 
+test('native backpack capacity counts carried weight and uses the largest upgrade', async () => {
+  const stores: Record<string, number> = {};
+  const game = host({ stores, game: {} });
+  try {
+    const path = game.native.Path;
+    path.outfit = { 'cured meat': 2, rifle: 1, bullets: 10 };
+    assert.equal(path.getCapacity(), 10);
+    assert.equal(path.getFreeSpace(), 2);
+    stores.rucksack = 1;
+    assert.equal(path.getCapacity(), 20);
+    stores['cargo drone'] = 1;
+    assert.equal(path.getCapacity(), 110);
+    assert.equal(path.getFreeSpace(), 102);
+  } finally { await game.close(); }
+});
+
 test('offer/scout/followup descriptions agree with actual domain payment and eligibility rules', async () => {
   const map = Array.from({ length: 61 }, () => Array<string>(61).fill('.'));
   const mask = Array.from({ length: 61 }, () => Array<boolean>(61).fill(false));

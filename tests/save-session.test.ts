@@ -49,6 +49,25 @@ const embark = (f: ReturnType<typeof fixture>) => {
   f.core.World.state!.mask![0][0] = true;
 };
 
+test('saving and restarting the current game leave other origin saves intact', async () => {
+  const game = fixture();
+  const storage = game.window.localStorage;
+  try {
+    storage.setItem('ember-station-save-v1', 'LEGACY_STATION');
+    storage.setItem('ember-expedition-state-v1', 'LEGACY_EXPEDITION');
+    game.core.$SM.set('previous.score', 17);
+    game.snapshot();
+    assert.ok(storage.getItem(STORAGE));
+    assert.equal(storage.getItem('ember-station-save-v1'), 'LEGACY_STATION');
+    assert.equal(storage.getItem('ember-expedition-state-v1'), 'LEGACY_EXPEDITION');
+
+    game.core.Engine.deleteSave(true);
+    assert.deepEqual(JSON.parse(storage.getItem(STORAGE)!), { previous: { score: 17 } });
+    assert.equal(storage.getItem('ember-station-save-v1'), 'LEGACY_STATION');
+    assert.equal(storage.getItem('ember-expedition-state-v1'), 'LEGACY_EXPEDITION');
+  } finally { await game.close(); }
+});
+
 test('whole-session save restores an expedition purchase without repeating cost, scene effects or return loot', async () => {
   const first = fixture(); let second: ReturnType<typeof fixture> | undefined, third: ReturnType<typeof fixture> | undefined;
   try {

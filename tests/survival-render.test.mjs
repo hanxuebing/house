@@ -401,14 +401,18 @@ test('typed crowd retains all eighty residents, eight representatives, frame-ali
  crowd.destroy();assert.equal(crowd.records.size,0);
 });
 
-test('typed shader strings and bounded uniforms preserve original color, CRT diffusion and exact bypass',async()=>{
+test('typed shaders preserve original color, CRT diffusion and exact bypass',()=>{
  const runtime=loadRenderer(),phosphor=runtime.load('phosphor-ascii'),pixel=runtime.load('pixel-filter');
- const previous=globalThis.Phaser;globalThis.Phaser=runtime.Phaser;
- try{
-  const originalAscii=await import('../public/survival/adaptation/phosphor-ascii.js');
-  const originalCrt=await import('../public/js/pixel-filter.js');
-  assert.equal(phosphor.PHOSPHOR_FRAGMENT,originalAscii.PHOSPHOR_FRAGMENT);assert.equal(pixel.PIXEL_CRT_FRAGMENT,originalCrt.PIXEL_CRT_FRAGMENT);
- }finally{if(previous===undefined)delete globalThis.Phaser;else globalThis.Phaser=previous;}
+ const exactBypass=/^\s*if\(enabled<\.5\)\{gl_FragColor=texture2D\(uMainSampler,outTexCoord\);return;\}/;
+ for (const shader of [phosphor.PHOSPHOR_FRAGMENT, pixel.PIXEL_CRT_FRAGMENT]) {
+  const main=shader.slice(shader.indexOf('void main(){')+'void main(){'.length);
+  assert.match(main,exactBypass);
+ }
+ assert.match(phosphor.PHOSPHOR_FRAGMENT,/vec3 foreground=average;/);
+ assert.match(phosphor.PHOSPHOR_FRAGMENT,/mix\(background,foreground,mark\)/);
+ assert.equal([...phosphor.PHOSPHOR_FRAGMENT.matchAll(/vec3 sample[0-4]=sourceColor/g)].length,5);
+ assert.match(pixel.PIXEL_CRT_FRAGMENT,/float diffusion=softness\*\.22/);
+ assert.match(pixel.PIXEL_CRT_FRAGMENT,/glow\*strength\*\.32/);
  const constructors=new Map(),attached=[],camera={width:960,height:640,filters:{internal:{add:controller=>attached.push(controller)}}};
  const renderer={gl:{},renderNodes:{hasNode:key=>constructors.has(key),addNodeConstructor:(key,value)=>constructors.set(key,value)}};
  const scene={game:{renderer,canvas:{getBoundingClientRect:()=>({width:414,height:276})}},cameras:{main:camera}};

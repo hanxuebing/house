@@ -6,15 +6,7 @@
 
 ## 本机游玩
 
-需要Node.js22或更新版本，无需安装前端依赖。在本目录运行：
-
-```sh
-node server.mjs
-```
-
-打开 http://127.0.0.1:4176/ ，默认进入 `/survival/index.html`。Windows也可双击start.cmd后台启动。服务仅监听本机。
-
-首次进入是独立的新存档。旧北桥站保留在 `/legacy-v0101.html`，旧完整移植版保留在 `/expedition/index.html`；其进度不清空。新版顶栏标记 `SURVIVAL 1.4 · FIELD CONSOLE`，沿用Survival 1.0存档。
+构建后从首页游玩。安装、启动和迁移存档的步骤见 [项目 README](README.md)。以下记录保留了从原作移植到城市求生的过程。
 
 ## 原稿切片实际接入（1.4）
 
@@ -24,13 +16,13 @@ node server.mjs
 
 ## 根据实际截图修复（1.3历史）
 
-用户截图暴露了Phaser4已移除setTintFill造成的人物创建异常，现改为setTint().setTintMode(Phaser.TintModes.FILL)。字符格根据实际显示尺寸自适应：414px宽场景约6×8显示像素一个字符；主楼换用实体明暗源素材，避免扫描线转字符后的细网格。完整说明见 [PHOSPHOR-V13.md](PHOSPHOR-V13.md)，生成来源见 [PHOSPHOR-V13-ASSET.md](PHOSPHOR-V13-ASSET.md)。未清进度，玩法与操作台保留。刷新后的实际画面仍待同区域截图确认。
+用户截图暴露了 Phaser 4 已移除 setTintFill 造成的人物创建异常，当时改为 setTint().setTintMode(Phaser.TintModes.FILL)。字符格根据实际显示尺寸自适应，414px 宽的场景约 6×8 显示像素一个字符。主楼换用实体明暗源素材，避免扫描线转字符后的细网格。生成记录见 [PHOSPHOR-V13-ASSET.md](PHOSPHOR-V13-ASSET.md)。
 
 ## 方向稿落地
 
 首屏以近景废墟、幸存者和桶炉为主，右侧终端集中显示真实炉火读数、事件记录与常用操作。建设、工种、背包、地图和后期模块在“完整操作台”中操作，仍保留原生700px布局。常用操作桥接原按钮；库存、成本、解锁和冷却均由原作系统处理。
 
-方向稿是美术参照，不是游戏截图。实现范围和视觉验证边界见 [PHOSPHOR-V12.md](PHOSPHOR-V12.md)。
+方向稿是美术参照，原图拆分及实际接入见 [STUDY-LAYERS.md](STUDY-LAYERS.md)。
 
 ## 保留的完整系统
 
@@ -69,18 +61,18 @@ Key只保留在当前页内存，经同源 `/api/decision` 转发到360 `typesaf
 
 ## 文件与存档
 
-- `public/survival/script/`：固定版本的完整原作核心。
-- `public/survival/adaptation/`：废城主题、终端、Phaser场景与可选Jev附加玩法。
+- `src/survival/engine/`：移植后的 TypeScript 规则和事件目录。
+- `src/survival/ui/`、`src/survival/render/`：终端组件与 Phaser 场景。
 - `public/survival/assets/`：新废城图集与人物动画图集。
-- `survival-work/tests/`：来源完整性、原生系统、情报关系、场景和UI检查。
-- `server.mjs`：已有同源模型代理，固定360目标与合法反应集合。
+- `tests/`、`survival-work/tests/`：游戏、界面与素材检查。
+- `server/`：静态服务与同源模型代理。
 
 新版存档键 `district17-survival-state-v1`，语言键 `district17-survival-language`。旧版两个存档键保留，重开新版只删除新版记录。人物关系与情报随新版State保存；Key不在State内。
 
-验证记录见 `SURVIVAL-TEST-REPORT.md`。实际浏览器画面、WebGL编译、点击布局、性能与长流程真人体验仍需实机验收，不将Node方法替身检查称为实际游玩。
+当前自动检查的运行方法和覆盖范围见 [项目 README](README.md#检查)。
 
 ## 来源与许可
 
-原作：[A Dark Room](https://github.com/doublespeakgames/adarkroom)，Michael Townsend及贡献者。固定提交 `1fada4620b6c66bd07bf15a3f1eb8223df8bc1d7`，MPL-2.0。原版源码、署名、许可证及官方简体中文词典保留在 `public/survival/`；56个引入文件的来源和Git blob哈希见 `UPSTREAM.json`。
+原作由 Michael Townsend 及贡献者开发，固定上游提交为 `1fada4620b6c66bd07bf15a3f1eb8223df8bc1d7`，采用 MPL-2.0。旧版独立入口、源码和上游文件清单 `public/survival/UPSTREAM.json` 可从本项目的 Git 提交 `f259d9a` 查阅。见 [A Dark Room](https://github.com/doublespeakgames/adarkroom)、[当前引擎许可证](src/survival/engine/LICENSE.md)和[迁移清单](src/survival/engine/source-receipt.json)。
 
-核心仅保留此前移植必要改动：独立存档/语言键、局部删除存档、未分发音频的提示移除。新主题和适配层也按MPL-2.0提供；原像素素材与新生成资产的来源另记。Phaser及其MIT许可证随本地vendor分发。未引入原版广告、营销或统计脚本。
+早期移植为游戏设置了独立存档和语言键，使重开只删除本游戏存档，并移除了未分发音频的提示。新主题和适配层也按 MPL-2.0 提供。Phaser 由项目依赖提供，原像素素材与新生成素材的来源另有记录。
