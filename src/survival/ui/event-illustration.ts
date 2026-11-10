@@ -1,7 +1,7 @@
 import type { EventDefinition, EventScene } from '@district17/survival-engine';
 
 export type EventIllustrationKind = 'visitor' | 'trader' | 'craftswoman' | 'noises' | 'supplies' | 'fire' | 'sickness'
-  | 'trap' | 'trap-wreck' | 'beast' | 'beast-attack' | 'raid' | 'thief' | 'ruins' | 'cave' | 'chemical-depot' | 'swamp' | 'ship' | 'signal';
+  | 'trap' | 'trap-wreck' | 'beast' | 'beast-attack' | 'raid' | 'thief' | 'ruins' | 'cave' | 'chemical-depot' | 'swamp' | 'ship' | 'save-transfer' | 'signal';
 
 interface EventArtwork {
   src: string;
@@ -34,10 +34,12 @@ export const EVENT_ARTWORKS: Record<EventIllustrationKind, EventArtwork> = {
   'chemical-depot': artwork('chemical-depot', [17, 36]),
   swamp: artwork('swamp', [43, 33], 'water'),
   ship: artwork('ship', [64, 61], 'vapor'),
+  'save-transfer': artwork('save-transfer', [49, 66]),
   signal: artwork('signal', [48, 55], 'signal'),
 };
 
 const subjects: Array<[EventIllustrationKind, string[]]> = [
+  ['save-transfer', ['Export / Import']],
   ['trader', ['The Nomad']],
   ['craftswoman', ['The Shady Builder']],
   ['visitor', ['The Beggar', 'The Mysterious Wanderer', 'The Scout', 'The Master', 'A Shivering Man']],

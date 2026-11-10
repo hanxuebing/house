@@ -6,7 +6,7 @@ import { createTranslator } from '../src/survival/engine/translation';
 import { EVENT_ARTWORKS, eventIllustration } from '../src/survival/ui/event-illustration';
 
 test('every event illustration resolves to a packaged image and bounded local effects', () => {
-  assert.equal(Object.keys(EVENT_ARTWORKS).length, 19);
+  assert.equal(Object.keys(EVENT_ARTWORKS).length, 20);
   for (const art of Object.values(EVENT_ARTWORKS)) {
     const image = readFileSync(new URL('../public' + art.src, import.meta.url));
     assert.equal(image.readUInt16BE(0), 0xffd8, 'each scene ships a real JPEG');
