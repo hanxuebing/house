@@ -15,7 +15,7 @@ const heading = computed(() => {
     scene: 'space', title: '逃离家园', section: 'HOME / ESCAPE', registration: 'FLIGHT—SYS', roman: 'ESCAPE FROM HOME',
   };
   return {
-    scene: 'camp', title: '14号线高+园站', section: 'METRO / LINE 14', registration: 'CN—014', roman: 'GAO+YUAN STATION',
+    scene: 'camp', title: '12号线高+园站', section: 'METRO / LINE 12', registration: 'CN—012', roman: 'GAO+YUAN STATION',
   };
 });
 </script>
@@ -44,7 +44,7 @@ const heading = computed(() => {
       </div>
       <h1 class="port-title" :title="heading.title" :aria-label="heading.title">
         <span class="station-route" aria-hidden="true">
-          <template v-if="heading.scene === 'camp'"><span class="station-number">14</span><span class="station-line">号线</span></template>
+          <template v-if="heading.scene === 'camp'"><span class="station-number">12</span><span class="station-line">号线</span></template>
           <svg v-else-if="heading.scene === 'city'" class="station-emblem station-compass" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1">
             <path class="emblem-grid" d="M8 0v48M24 0v48M40 0v48M0 8h48M0 24h48M0 40h48" />
             <circle cx="24" cy="24" r="15" /><circle class="emblem-dim" cx="24" cy="24" r="10" />

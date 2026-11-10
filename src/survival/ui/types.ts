@@ -132,7 +132,7 @@ const action = (label: string, state = '未解锁'): ActionView => ({
 /** Original pre-initialization defaults, shared by the controller and UI tests. */
 export function createInitialUiState(jevAvailable = false): SurvivalUiState {
   return {
-    caption: '14号线高+园站 / 灾后记录', population: '居民 0',
+    caption: '12号线高+园站 / 灾后记录', population: '居民 0',
     status: '值班室里还有一座炉子。先试着点火。', error: '',
     mode: 'SIGNAL / SHELTER',
     story: STORY_CHAPTERS.shelter, storyRun: 0,

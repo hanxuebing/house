@@ -18,7 +18,7 @@ test('the new shell retains every native game module in its original loading ord
  const helpers=new Set(['adaptation/terminal-readout.js','adaptation/study-console.js','adaptation/terminal-portrait.js']);
  const after=scripts(html);assert.deepEqual(after.filter(src=>!helpers.has(src)),before);
  for(const module of ['world','path','room','outside','events','ship','space','fabricator','state_manager'])assert.ok(after.includes('script/'+module+'.js'),module+' remains available');
- assert.match(html,/MPL-2\.0/);assert.match(html,/<div class="terminal-heading"><h1 class="port-title">14号线高\+园站<\/h1><\/div>/);
+ assert.match(html,/MPL-2\.0/);assert.match(html,/<div class="terminal-heading"><h1 class="port-title">12号线高\+园站<\/h1><\/div>/);
 });
 
 test('native wrapper nesting is preserved without duplicate IDs or unbalanced tags',()=>{

@@ -297,12 +297,12 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       const title = window.document.querySelector<HTMLHeadingElement>('.port-title')!;
       const plate = window.document.querySelector<HTMLElement>('.terminal-heading')!;
       const cases = [
-        ['room', '14号线高+园站', 'camp'], ['outside', '14号线高+园站', 'camp'],
-        ['path', '14号线高+园站', 'camp'], ['world', '城市探索', 'city'],
-        ['path', '14号线高+园站', 'camp'], ['world', '城市探索', 'city'],
-        ['room', '14号线高+园站', 'camp'], ['fabricator', '14号线高+园站', 'camp'],
-        ['ship', '14号线高+园站', 'camp'], ['space', '逃离家园', 'space'],
-        ['ship', '14号线高+园站', 'camp'], ['space', '逃离家园', 'space'],
+        ['room', '12号线高+园站', 'camp'], ['outside', '12号线高+园站', 'camp'],
+        ['path', '12号线高+园站', 'camp'], ['world', '城市探索', 'city'],
+        ['path', '12号线高+园站', 'camp'], ['world', '城市探索', 'city'],
+        ['room', '12号线高+园站', 'camp'], ['fabricator', '12号线高+园站', 'camp'],
+        ['ship', '12号线高+园站', 'camp'], ['space', '逃离家园', 'space'],
+        ['ship', '12号线高+园站', 'camp'], ['space', '逃离家园', 'space'],
       ] as const;
       try {
         for (const [module, expectedTitle, scene] of cases) {
@@ -311,8 +311,12 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
           assert.equal(title.title, expectedTitle);
           assert.equal(plate.dataset.scene, scene);
           assert.equal(!!plate.querySelector('.station-launch-effect'), scene === 'space', 'rocket exhaust appears only during flight');
-          if (scene === 'camp') assert.equal(plate.querySelector('.station-name')!.textContent, '高+园站');
-          else assert.equal(plate.querySelector('.station-name')!.textContent, expectedTitle);
+          if (scene === 'camp') {
+            assert.equal(plate.querySelector('.station-number')!.textContent, '12');
+            assert.equal(plate.querySelector('.station-overline > span')!.textContent, 'METRO / LINE 12');
+            assert.equal(plate.querySelector('.station-registration')!.textContent!.trim(), 'CN—012');
+            assert.equal(plate.querySelector('.station-name')!.textContent, '高+园站');
+          } else assert.equal(plate.querySelector('.station-name')!.textContent, expectedTitle);
           assert.equal(window.document.querySelector('.port-title'), title, 'scene changes update the existing title');
         }
       } finally {
@@ -600,7 +604,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       main.append(nativeButton);
       scene.append(window.document.createElement('canvas'));
       log.append(window.document.createTextNode('native notification'));
-      state.caption = '灾后第9日 · 14号线高+园站';
+      state.caption = '灾后第9日 · 12号线高+园站';
       state.population = '幸存者 8 / 80';
       state.supplies = [
         { key: 'wood', label: '废木材', quantity: '1,782' },

@@ -274,7 +274,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     }
     if (!existed || previousPopulation !== roster.length) core.Engine.saveGame();
     state.population = '幸存者 ' + roster.length + ' / 80';
-    const view = snapshot(); state.caption = '灾后第' + view.day + '日 · ' + (view.away ? '带着补给走进废城' : '14号线高+园站 · 炉火与避难处');
+    const view = snapshot(); state.caption = '灾后第' + view.day + '日 · ' + (view.away ? '带着补给走进废城' : '12号线高+园站 · 炉火与避难处');
     state.status = view.module === 'world' ? '方向键 / WASD探索城市。每一步消耗补给，平安回来才保存新发现。'
       : view.module === 'path' ? '准备口粮、饮水、背包和装备。再想想，这一趟最想带回什么。'
       : view.module === 'space' ? '地面缩成一片灰色。最后一段路，靠你自己飞过去。'
