@@ -43,16 +43,16 @@ test('the actual restart menu uses independent confirmation and never opens a wo
   } finally { controller.dispose(); restore(); core.dispose(); await window.happyDOM.close(); }
 });
 
-test('the actual beacon epilogue reaches another Earth after the spatial anomaly before offering restart and scores', async () => {
+for (const locale of ['zh-Hans', 'en'] as const) test(`the actual beacon epilogue in ${locale} reaches another Earth before offering restart and scores`, async () => {
   const window = new Window({ url: 'http://127.0.0.1:5173/' });
   const doc = window.document as unknown as Document;
   doc.body.innerHTML = '<div id="wrapper"><div id="saveNotify"></div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>';
   for (const name of ['jquery.min.js', 'jquery.color-2.1.2.min.js']) window.eval(readFileSync(new URL('../public/survival/lib/' + name, import.meta.url), 'utf8'));
   const jquery = (window as unknown as { jQuery: JQueryStatic }).jQuery;
   jquery.fx.off = true;
-  const core = initializeNativeCore({ jquery, window: window as unknown as globalThis.Window, document: doc });
+  const core = initializeNativeCore({ jquery, window: window as unknown as globalThis.Window, document: doc, locale });
   const controller = createSurvivalController({ document: doc, autoTick: false, clock: () => 0 });
-  const restore = installNativePolicy(core, doc, () => controller.openDialog('restart'));
+  const restore = installNativePolicy(core, doc, () => controller.openDialog('restart'), locale);
   const tasks: Array<{ delay: number; run(): void }> = [];
   window.setTimeout = ((run: () => void, delay: number) => { tasks.push({ delay, run }); return tasks.length; }) as typeof window.setTimeout;
   let resets = 0;
@@ -71,16 +71,19 @@ test('the actual beacon epilogue reaches another Earth after the spatial anomaly
     await runAt(2000);
     await runAt(7000);
     await runAt(14000);
-    assert.match(doc.querySelector('.outroContainer')!.textContent!, /舱内的空气一点点耗尽/);
+    assert.match(doc.querySelector('.outroContainer')!.textContent!, locale === 'zh-Hans' ? /舱内的空气一点点耗尽/ : /The air in the cabin is running out/);
     assert.equal(doc.getElementById('outro-restart'), null, 'the restart waits for the final description');
     await runAt(17000);
     const button = doc.getElementById('outro-restart')!;
     assert.ok(button);
     const finalProse = button.previousElementSibling!.textContent!;
-    assert.match(finalProse, /这只救生舱很冷。.*林岑.*空间折起来.*另一个地球.*我活下来了.*不再数着余量呼吸。$/);
-    assert.match(finalProse, /晚归的人留灯/);
+    assert.match(finalProse, locale === 'zh-Hans'
+      ? /这只救生舱很冷。.*林岑.*空间折起来.*另一个地球.*我活下来了.*不再数着余量呼吸。$/
+      : /This capsule is cold..*Lin Cen.*wormhole.*another Earth.*I made it.*without counting how much air is left.$/);
+    assert.match(finalProse, locale === 'zh-Hans' ? /晚归的人留灯/ : /left a lamp for everyone who came back late/);
+    assert.equal(button.textContent, locale === 'zh-Hans' ? '重燃炉火' : 'Rekindle the fire');
     assert.equal(doc.querySelectorAll('.outroContainer .outro').length, 4, 'expanded prose keeps the four timed native scenes');
-    assert.doesNotMatch(doc.querySelector('.outroContainer')!.textContent!, /the beacon|the capsule/);
+    assert.doesNotMatch(doc.querySelector('.outroContainer')!.textContent!, /the beacon pulses gently|the capsule is cold./);
     assert.equal(doc.querySelectorAll('#outro-restart').length, 1);
     button.click();
     assert.equal(controller.state.dialog, 'restart');

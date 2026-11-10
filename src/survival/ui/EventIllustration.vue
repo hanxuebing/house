@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { message, type Locale } from '@district17/survival-engine';
 import { computed, ref, watch } from 'vue';
 import { EVENT_ARTWORKS, type EventIllustrationKind } from './event-illustration';
 
-const props = defineProps<{ kind: EventIllustrationKind; motion: boolean }>();
+const props = defineProps<{ kind: EventIllustrationKind; motion: boolean; locale?: Locale }>();
 const artwork = computed(() => EVENT_ARTWORKS[props.kind]);
 const failed = ref(false);
 watch(() => props.kind, () => { failed.value = false; });
@@ -32,7 +33,7 @@ const particles = computed(() => Array.from({ length: artwork.value.atmosphere =
     <div v-if="artwork.atmosphere === 'water'" class="scene-water"><i v-for="index in 3" :key="index" class="scene-ripple" :style="{ '--delay': index * -1.4 + 's' }"></i></div>
     <div v-if="artwork.atmosphere === 'signal'" class="signal-sweep"></div>
     <div class="scene-reticle"></div>
-    <div class="illustration-label"><span class="record-dot"></span>事件影像<span class="illustration-index">14 / FIELD RECORD</span></div>
+    <div class="illustration-label"><span class="record-dot"></span>{{ message(locale ?? 'zh-Hans', 'ui.dialog.event.illustration') }}<span class="illustration-index">{{ message(locale ?? 'zh-Hans', 'ui.dialog.event.illustrationIndex') }}</span></div>
   </div>
 </template>
 

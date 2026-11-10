@@ -8,6 +8,7 @@ import { createSurvivalController } from '../src/survival/controller';
 import { districtState } from '../src/survival/domain/interactions';
 import { reconcileSociety } from '../src/survival/domain/society';
 import { dispatchNative } from '../src/survival/native-controls';
+import { LANGUAGE_STORAGE_KEY, type Locale } from '@district17/survival-engine';
 import type { NativeRuntime, NativeLocation, NativeState, EventDefinition, ButtonSystem } from '@district17/survival-engine';
 
 const root = new URL('../', import.meta.url);
@@ -27,7 +28,7 @@ function initialState(): NativeState {
   return state;
 }
 
-function fixture({ jevAvailable = true, savedJevKey }: { jevAvailable?: boolean; savedJevKey?: string } = {}) {
+function fixture({ jevAvailable = true, savedJevKey, reload, locale }: { jevAvailable?: boolean; savedJevKey?: string; reload?: () => void; locale?: Locale } = {}) {
   const window = new Window({
     url: 'http://localhost:5173/',
     settings: {
@@ -125,7 +126,8 @@ function fixture({ jevAvailable = true, savedJevKey }: { jevAvailable?: boolean;
   new Button.Button({ id: 'gatherButton', text: '搜集', cooldown: 10, click() { calls.gather++; } }).appendTo(controls);
   new Button.Button({ id: 'trapsButton', text: '陷阱', cooldown: 10, cost: { bait: 1 }, click() { calls.traps++; } }).appendTo(controls);
   if (savedJevKey) window.localStorage.setItem('district17-jev-key-v1', savedJevKey);
-  const controller = createSurvivalController({ document: doc, clock: () => now, autoTick: false, jevAvailable });
+  if (locale) window.localStorage.setItem(LANGUAGE_STORAGE_KEY, locale);
+  const controller = createSurvivalController({ document: doc, clock: () => now, autoTick: false, jevAvailable, reload });
   controller.connect(core, jquery);
   const resident = () => {
     const found = controller.snapshot().roster?.[0];
@@ -264,8 +266,8 @@ test('cruise freezes district progress and saves while instruments update, witho
     f.core.State.game!.temperature = { value: 2 };
     f.core.State.game!.fire!.value = 4;
     f.tick(1_000);
-    assert.deepEqual(f.controller.state.temperature, { level: 2, label: 'mild' });
-    assert.deepEqual(f.controller.state.fire, { level: 4, label: 'roaring' });
+    assert.deepEqual(f.controller.state.temperature, { level: 2, label: '很宜人' });
+    assert.deepEqual(f.controller.state.fire, { level: 4, label: '熊熊燃烧' });
     assert.equal(districtState(f.core.State).elapsed, elapsed);
     f.core.Engine.activeModule = f.core.Ship;
     f.controller.setDeparturePhase('idle');
@@ -456,11 +458,11 @@ test('controller dispatches the real native Button once, with native payment/coo
     assert.equal(f.controller.state.actions.fire.progress, 0.6);
     assert.equal(f.controller.state.supplies.find(supply => supply.key === 'wood')?.quantity, '19');
     assert.equal(f.controller.snapshot().fire, 3, 'the controller must not own the fire simulation');
-    assert.deepEqual(f.controller.state.fire, { level: 3, label: 'burning' });
+    assert.deepEqual(f.controller.state.fire, { level: 3, label: '燃烧着' });
     f.core.$SM.set('game.fire.value', 4);
     f.core.$SM.set('game.temperature.value', 0);
     f.tick(120);
-    assert.deepEqual(f.controller.state.fire, { level: 4, label: 'roaring' });
+    assert.deepEqual(f.controller.state.fire, { level: 4, label: '熊熊燃烧' });
     assert.equal(f.controller.state.temperature.level, 0);
   } finally { await f.dispose(); }
 });
@@ -654,13 +656,15 @@ test('camp preparation opens on native transitions but stays closed after return
 test('task navigation immediately selects distinct modules, retains advanced entries and rejects locked or blocked travel', async () => {
   const f = fixture();
   try {
-    const tasks = [['outside', f.core.Outside, '居民与分工'], ['path', f.core.Path, '行囊整备'],
-      ['fabricator', f.core.Fabricator, '自动制造'], ['ship', f.core.Ship, '运输艇整备'], ['room', f.core.Room, '建设与制作']] as const;
-    for (const [task, module, title] of tasks) {
+    const tasks = [['outside', f.core.Outside, '居民与分工', '信号 / 避难营地'], ['path', f.core.Path, '行囊整备', '出发准备'],
+      ['fabricator', f.core.Fabricator, '自动制造', '制造'], ['ship', f.core.Ship, '运输艇整备', '运输艇整备'],
+      ['room', f.core.Room, '建设与制作', '信号 / 避难营地']] as const;
+    for (const [task, module, title, mode] of tasks) {
       f.controller.selectWorkspaceTask(task);
       assert.equal(f.core.Engine.activeModule, module);
       assert.equal(f.controller.state.workspaceModule, task, 'UI selection updates before the next polling tick');
       assert.equal(f.controller.state.workspaceTitle, title);
+      assert.equal(f.controller.state.mode, mode);
       assert.equal(f.controller.state.workspaceOpen, true);
       assert.equal(f.controller.state.workspaceTasks.find(candidate => candidate.id === task)?.available, true);
     }
@@ -735,6 +739,66 @@ test('no-Key interactions settle locally, charge one real cost and verify discov
     assert.match(f.controller.state.resident.memory, /1条已核验/);
     assert.equal(requests, 0);
   } finally { globalThis.fetch = oldFetch; await f.dispose(); }
+});
+
+test('English Field Log localizes resident arrivals, conversations and verified routes', async () => {
+  const f = fixture({ locale: 'en' });
+  try {
+    const resident = f.resident();
+    const appearance = resident.appearance;
+    f.core.State.game!.population = 5;
+    f.tick();
+    assert.equal(f.notifications.length, 4);
+    for (const arrival of f.notifications.slice(0, 3)) assert.match(arrival, /brushed the dust off their shoulders/);
+    assert.match(f.notifications.at(-1)!, /1 more person.*courtyard/i);
+
+    f.controller.selectResident(resident);
+    await f.controller.interact('explain');
+    assert.match(f.notifications.at(-1)!, /spoke with you.*local response/i);
+    const data = districtState(f.core.State);
+    data.elapsed += 8;
+    await f.controller.interact('scout');
+    assert.equal(data.reports.length, 1);
+    assert.match(f.notifications.at(-1)!, /Old Apartment.*unverified/i);
+    assert.match(f.controller.state.resident.memory, /1 total, 0 verified/);
+    f.core.State.game!.world!.mask![32][30] = true;
+    f.tick();
+    assert.match(f.notifications.at(-1)!, /returned safely.*Old Apartment.*verified/i);
+    assert.match(f.controller.state.resident.memory, /1 total, 1 verified/);
+    for (const line of f.notifications) assert.doesNotMatch(line, /\p{Script=Han}|\{\d+\}/u);
+    assert.equal(resident.appearance, appearance, 'changing the display locale leaves the stored appearance intact');
+  } finally { await f.dispose(); }
+});
+
+test('the English resident dialog localizes introductions, memory and blocked trades', async () => {
+  const f = fixture({ locale: 'en' });
+  try {
+    f.controller.selectResident(f.resident());
+    const dialog = f.controller.state.resident;
+    assert.equal(dialog.title, 'A survivor by the fire');
+    assert.match(dialog.description, /^A.*Dust from the ruined city/);
+    assert.doesNotMatch(dialog.description, /\p{Script=Han}/u);
+    assert.equal(dialog.memory, 'Relationship: Still sizing you up.');
+    assert.match(dialog.result, /trade food or scrap wood for routes/);
+
+    f.core.State.stores!['cured meat'] = 0;
+    f.core.State.stores!.meat = 0;
+    f.core.State.stores!.wood = 9;
+    const stores = structuredClone(f.core.State.stores);
+    await f.controller.interact('offer');
+    assert.match(dialog.result, /rations or raw food/);
+    await f.controller.interact('scout', 'wood');
+    assert.match(dialog.result, /Explain why you are here or share some food/);
+    await f.controller.interact('explain');
+    assert.equal(dialog.memory, 'Relationship: Willing to talk.');
+    await f.controller.interact('scout', 'wood');
+    assert.match(dialog.result, /Try again in 8 sec/);
+    districtState(f.core.State).elapsed += 8;
+    await f.controller.interact('scout', 'wood');
+    assert.match(dialog.result, /10 units of scrap wood/);
+    assert.equal(districtState(f.core.State).reports.length, 0);
+    assert.deepEqual(f.core.State.stores, stores);
+  } finally { await f.dispose(); }
 });
 
 test('native events and being outside block resident interaction and common actions', async () => {
@@ -889,13 +953,13 @@ test('thermometer follows room temperature independently of the fire and clears 
     assert.deepEqual(f.controller.state.temperature, { level: null, label: '等待读数' });
     f.core.State.game!.temperature = { value: 0 };
     f.tick(120);
-    assert.deepEqual(f.controller.state.temperature, { level: 0, label: 'freezing' });
+    assert.deepEqual(f.controller.state.temperature, { level: 0, label: '寒冷刺骨' });
     f.core.State.game!.fire!.value = 4;
     f.tick(120);
     assert.equal(f.controller.state.temperature.level, 0);
     f.core.State.game!.temperature.value = 3;
     f.tick(120);
-    assert.deepEqual(f.controller.state.temperature, { level: 3, label: 'warm' });
+    assert.deepEqual(f.controller.state.temperature, { level: 3, label: '暖和' });
     f.core.replaceState(initialState());
     f.tick(120);
     assert.deepEqual(f.controller.state.temperature, { level: null, label: '等待读数' });
@@ -928,5 +992,28 @@ test('manual save persists current State, verifies storage and never mutates pro
     f.controller.dispose();
     assert.equal(f.controller.saveProgress(), false);
     assert.equal(f.controller.state.saveAvailable, false);
+  } finally { await f.dispose(); }
+});
+
+test('language switching verifies the game save before writing the language preference and reloading', async () => {
+  let reloads = 0;
+  const f = fixture({ reload: () => { reloads++; } });
+  try {
+    const originalSave = f.core.Engine.saveGame;
+    f.core.Engine.saveGame = () => { throw Error('quota'); };
+    assert.equal(f.controller.setLocale('en'), false);
+    assert.match(f.controller.state.languageMessage, /保存失败/);
+    assert.equal(f.window.localStorage.getItem('district17-survival-language'), null);
+    assert.equal(reloads, 0);
+
+    f.core.Engine.saveGame = originalSave;
+    const progress = JSON.stringify(f.core.State);
+    assert.equal(f.controller.setLocale('en'), true);
+    assert.equal(f.window.localStorage.getItem('district17-survival-language'), 'en');
+    assert.equal(f.window.localStorage.getItem('district17-survival-state-v1'), progress);
+    assert.equal(reloads, 1);
+    const next = createSurvivalController({ document: f.doc, autoTick: false });
+    try { assert.equal(next.state.locale, 'en'); }
+    finally { next.dispose(); }
   } finally { await f.dispose(); }
 });

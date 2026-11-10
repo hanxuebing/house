@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { message, type Locale } from '@district17/survival-engine';
 import type { HoverCallback } from './reference-scene';
 
 const DEFAULT_ANCHOR = Object.freeze({ x: 207, y: 611 });
@@ -41,7 +42,7 @@ export class BuilderFigure {
   get anchor(): Readonly<{ x: number; y: number }> { return this.sceneAnchor; }
   get height(): number { return this.displayHeight; }
   get state(): 'idle' | 'rest' { return this.posture === 'seated' ? 'rest' : 'idle'; }
-  get activity(): string { return this.posture === 'seated' ? '坐着望向远处，好像在思索什么...' : '自然站立，呼吸平稳'; }
+  get activity(): string { return message(this.locale, this.posture === 'seated' ? 'scene.activity.builderSeated' : 'scene.activity.builderStanding'); }
 
   static preload(scene: Phaser.Scene): void {
     for (const asset of BUILDER_FIGURES.filter(asset => asset.ready)) {
@@ -50,11 +51,11 @@ export class BuilderFigure {
     }
   }
   static isAsset(key: string): boolean { return BUILDER_FIGURES.some(asset => asset.key === key); }
-  static create(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, onHover: HoverCallback): BuilderFigure | null {
+  static create(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, onHover: HoverCallback, locale: Locale = 'zh-Hans'): BuilderFigure | null {
     const asset = BUILDER_FIGURES.find(asset => asset.ready && scene.textures.exists(asset.key));
-    return asset ? new BuilderFigure(scene, parent, onHover, asset) : null;
+    return asset ? new BuilderFigure(scene, parent, onHover, asset, locale) : null;
   }
-  private constructor(private readonly scene: Phaser.Scene, parent: Phaser.GameObjects.Container, onHover: HoverCallback, asset: BuilderFigureAsset) {
+  private constructor(private readonly scene: Phaser.Scene, parent: Phaser.GameObjects.Container, onHover: HoverCallback, asset: BuilderFigureAsset, private readonly locale: Locale) {
     this.current = asset.key; this.displayHeight = asset.displayHeight; this.posture = asset.posture;
     this.sceneAnchor = asset.sceneAnchor ?? DEFAULT_ANCHOR;
     this.image = scene.add.image(0, 0, asset.key, 'standing').setOrigin(.5, 1).setTint(0xe1e8e3)
@@ -63,7 +64,7 @@ export class BuilderFigure {
     this.image.setScale(asset.displayHeight / this.image.frame.realHeight);
     parent.add(this.image);
     this.image.setInteractive({ useHandCursor: false, pixelPerfect: true, alphaTolerance: 32 })
-      .on('pointerover', () => onHover('火边的女人 · ' + this.activity))
+      .on('pointerover', () => onHover(message(locale, 'scene.hover.builder', this.activity)))
       .on('pointerout', () => onHover(''));
   }
   update(seconds: number, motion: boolean, _builderLevel: number, _referenceMode = true): void {

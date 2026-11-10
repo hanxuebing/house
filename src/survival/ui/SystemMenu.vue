@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { message, normalizeLocale, type MessageId } from '@district17/survival-engine';
 import type { SurvivalUiController, TerminalDialog } from './types';
 const props = defineProps<{ bridge: SurvivalUiController }>();
+const t = (id: MessageId) => message(props.bridge.state.locale, id);
+const changeLocale = (event: Event) => {
+  const select = event.currentTarget as HTMLSelectElement;
+  props.bridge.setLocale(normalizeLocale(select.value));
+  select.value = props.bridge.state.locale;
+};
 const menu = ref<HTMLDetailsElement>();
 const nativeMenu = ref<HTMLElement>();
 let observer: MutationObserver | undefined;
@@ -51,15 +58,22 @@ onBeforeUnmount(() => {
 
 <template>
   <details ref="menu" id="terminal-system" class="header-system" @keydown.stop="onKeydown" @keyup.stop>
-    <summary id="terminal-system-toggle" aria-controls="terminal-system-panel" aria-label="终端菜单" @mousedown.stop>菜单 <span aria-hidden="true">⌄</span></summary>
+    <summary id="terminal-system-toggle" aria-controls="terminal-system-panel" :aria-label="t('ui.menu.open')" @mousedown.stop>{{ t('ui.menu.title') }} <span aria-hidden="true">⌄</span></summary>
     <div id="terminal-system-panel" class="header-system-panel">
       <div class="header-system-tools">
         <div class="header-save">
-          <button id="port-save" :disabled="!bridge.state.saveAvailable" @click="bridge.saveProgress()">立即保存</button>
+          <button id="port-save" :disabled="!bridge.state.saveAvailable" @click="bridge.saveProgress()">{{ t('ui.menu.save') }}</button>
           <span class="header-save-result" role="status" :data-failed="bridge.state.saveFailed">{{ bridge.state.saveMessage }}</span>
         </div>
-        <button id="port-sound" type="button" role="switch" aria-label="游戏声音" :aria-checked="bridge.state.sound.enabled" @click="bridge.setSoundEnabled(!bridge.state.sound.enabled)">声音{{ bridge.state.sound.enabled ? '已开启 · 点击关闭' : '已关闭 · 点击开启' }}</button>
-        <button v-if="bridge.state.key.available" id="port-key" aria-haspopup="dialog" @click="openTool('key')">Jev · 可选</button>
+        <button id="port-sound" type="button" role="switch" :aria-label="t('ui.menu.gameSound')" :aria-checked="bridge.state.sound.enabled" @click="bridge.setSoundEnabled(!bridge.state.sound.enabled)">{{ t(bridge.state.sound.enabled ? 'ui.menu.soundOn' : 'ui.menu.soundOff') }}</button>
+        <button v-if="bridge.state.key.available" id="port-key" aria-haspopup="dialog" @click="openTool('key')">{{ t('ui.menu.jev') }}</button>
+        <label for="port-language">{{ t('ui.language.label') }}</label>
+        <select id="port-language" :value="bridge.state.locale" :disabled="!bridge.state.saveAvailable" @change="changeLocale">
+          <option value="zh-Hans" lang="zh-Hans">{{ t('ui.language.zhHans') }}</option>
+          <option value="en" lang="en">{{ t('ui.language.en') }}</option>
+        </select>
+        <small v-if="bridge.state.locale === 'en'">{{ t('ui.language.preview') }}</small>
+        <small v-if="bridge.state.languageMessage" role="alert">{{ bridge.state.languageMessage }}</small>
       </div>
       <div ref="nativeMenu" id="terminal-menu-slot" v-once @click.capture="nativeAction"></div>
     </div>

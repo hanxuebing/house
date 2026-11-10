@@ -1,0 +1,23 @@
+export default {
+  "An Old Starship": "ui.flight.native.oldShuttle",
+  "hull:": "ui.flight.native.prepHull",
+  "engine:": "ui.flight.native.prepEngine",
+  "reinforce hull": "ui.flight.native.reinforce",
+  "upgrade engine": "ui.flight.native.upgrade",
+  "lift off": "ui.flight.native.launch",
+  "Ready to Leave?": "ui.flight.native.confirm",
+  "linger": "ui.flight.native.linger",
+  "hull: ": "ui.flight.native.liveHull",
+  "Troposphere": "ui.flight.layer.troposphere",
+  "Stratosphere": "ui.flight.layer.stratosphere",
+  "Mesosphere": "ui.flight.layer.mesosphere",
+  "Thermosphere": "ui.flight.layer.thermosphere",
+  "Exosphere": "ui.flight.layer.exosphere",
+  "Space": "ui.flight.layer.space",
+  "wait": "ui.flight.native.wait",
+  "score for this game: {0}": "ui.flight.native.score",
+  "total score: {0}": "ui.flight.native.totalScore",
+  "expanded story. alternate ending. behind the scenes commentary. get the app.": "ui.flight.native.storeDescription",
+  "iOS.": "ui.flight.native.ios",
+  "android.": "ui.flight.native.android"
+} as const;

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { message, type Locale } from '@district17/survival-engine';
 import {GLYPHS} from '../domain/phosphor-glyphs';
 import {CAMP_FRAME} from './scene-frame';
 import {NightSky} from './night-sky';
@@ -117,7 +118,7 @@ export class ReferenceScene{
   scene.load.image(REFERENCE_REPAIR.key,DIRECTORY+REFERENCE_REPAIR.file);
  }
  static isAsset(key: string): boolean{return key===REFERENCE_REPAIR.key||key===REFERENCE_EXTENSION.key||Object.values(REFERENCE_LAYERS).some(layer=>layer.key===key);}
- constructor(scene: Phaser.Scene,onHover: HoverCallback=defaultHover){
+ constructor(scene: Phaser.Scene,onHover: HoverCallback=defaultHover,locale: Locale='zh-Hans'){
   this.ready=Object.values(REFERENCE_LAYERS).every(layer=>scene.textures.exists(layer.key));this.wasBurning=false;this.extinguishedAt=null;this.root=null;
   if(!this.ready)return;
   this.root=scene.add.container().setPosition(REFERENCE_OFFSET_X,0).setScale(REFERENCE_SCALE).setVisible(false);
@@ -139,7 +140,7 @@ export class ReferenceScene{
   this.nightSky.root.setPosition(extendedLeft,0).setScale(1/REFERENCE_SCALE);
   this.emissionRoot.add(this.nightSky.root);
   this.person=scene.add.image(378,632,personTexture(scene)).setOrigin(.5,1);this.root.add(this.person);
-  this.person.setInteractive({useHandCursor:false}).on('pointerover',()=>onHover('我')).on('pointerout',()=>onHover(''));
+  this.person.setInteractive({useHandCursor:false}).on('pointerover',()=>onHover(message(locale,'scene.hover.player'))).on('pointerout',()=>onHover(''));
   this.stove=scene.add.image(441,427,REFERENCE_LAYERS.stove.key).setOrigin(0,0);this.root.add(this.stove);
   // Flame ink ends at local row 111; keep its bottom at the barrel's rim.
   const flame=flameTexture(scene);

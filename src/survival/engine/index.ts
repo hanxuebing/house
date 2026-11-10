@@ -8,10 +8,19 @@
  */
 import type { NativeRuntime, NativeState, ButtonOptions, EventScene, EngineOptions, ResourceMap } from './types.js';
 import { createTranslator } from './translation.js';
+import { message } from './i18n/messages.js';
+import type { LocaleInput } from './i18n/locale.js';
 import {readStatePath,writeStatePath,removeStatePath} from './state-path.js';
 export type * from './types.js';
+export { term, formatTermReferences, landmarkName } from './terminology.js';
+export { LANGUAGE_STORAGE_KEY, normalizeLocale, readLocale } from './i18n/locale.js';
+export type { Locale } from './i18n/locale.js';
+export { message, renderItemHelpDescriptions } from './i18n/messages.js';
+export type { MessageId } from './i18n/messages.js';
 
-export interface InitializeNativeOptions { jquery: JQueryStatic; window?: Window; document?: Document; eventHost?: HTMLElement; onEventEnd?: () => void; }
+export const CAMP_ARRIVAL_NOTICE = '__EMBER_ARRIVAL__';
+
+export interface InitializeNativeOptions { jquery: JQueryStatic; window?: Window; document?: Document; eventHost?: HTMLElement; onEventEnd?: () => void; locale?: LocaleInput; }
 interface DispatchTopic { publish(value: unknown): void; subscribe(callback: (value: unknown) => void): void; unsubscribe(callback: (value: unknown) => void): void; }
 interface SurvivalJQuery extends JQueryStatic { Dispatch(id: string): DispatchTopic; }
 interface NativeButtonConstructor { new(options?:ButtonOptions):JQuery; (options?:ButtonOptions):JQuery; }
@@ -29,8 +38,9 @@ export function initializeNativeCore(options: InitializeNativeOptions): NativeRu
  const previousMouseDown=document.onmousedown, previousSelectStart=document.onselectstart;
  const existingBodyNodes=new Set(document.body.children);
  let disposed=false;
- const _ = createTranslator();
- const oldIE = false, lang = 'zh_cn';
+ const requestedLocale = options.locale;
+ const _ = createTranslator(requestedLocale);
+ const oldIE = false;
  const langs = undefined;
  let State: NativeState = {};
  const timeouts = new Set<number>(), intervals = new Set<number>();
@@ -218,7 +228,7 @@ var Button = {
             var ttPos = options.ttPos ? options.ttPos : "bottom right";
             var costTooltip = $('<div>').addClass('tooltip ' + ttPos);
             for (var k in options.cost) {
-                $("<div>").addClass('row_key').text(_(k)).appendTo(costTooltip);
+                $("<div>").addClass('row_key').attr('data-resource-key', k).text(_(k)).appendTo(costTooltip);
                 $("<div>").addClass('row_val').text(options.cost[k]).appendTo(costTooltip);
             }
             if (costTooltip.children().length > 0) {
@@ -251,7 +261,7 @@ var Button = {
         status.empty().append($('<span>')
             .addClass('purchase-result')
             .attr('data-result', result)
-            .text('✓ 已购买'));
+            .text(_('ui.action.purchase.success')));
         status.data('clearTimer', setTimeout(() => status.empty().removeData('clearTimer'), 1400));
     },
     saveCooldown: true,
@@ -750,60 +760,60 @@ var Engine = {
     Perks: {
         'boxer': {
             name: _('boxer'),
-            desc: _('punches do more damage'),
+            desc: _('perk.boxer.description'),
             /// TRANSLATORS : means with more force.
-            notify: _('learned to throw punches with purpose')
+            notify: _('perk.boxer.learned')
         },
         'martial artist': {
             name: _('martial artist'),
-            desc: _('punches do even more damage.'),
-            notify: _('learned to fight quite effectively without weapons')
+            desc: _('perk.martialArtist.description'),
+            notify: _('perk.martialArtist.learned')
         },
         'unarmed master': {
             /// TRANSLATORS : master of unarmed combat
             name: _('unarmed master'),
-            desc: _('punch twice as fast, and with even more force'),
-            notify: _('learned to strike faster without weapons')
+            desc: _('perk.unarmedMaster.description'),
+            notify: _('perk.unarmedMaster.learned')
         },
         'barbarian': {
             name: _('barbarian'),
             desc: _('melee weapons deal more damage'),
-            notify: _('learned to swing weapons with force')
+            notify: _('perk.barbarian.learned')
         },
         'slow metabolism': {
             name: _('slow metabolism'),
-            desc: _('go twice as far without eating'),
-            notify: _('learned how to ignore the hunger')
+            desc: _('perk.metabolism.description'),
+            notify: _('perk.metabolism.learned')
         },
         'desert rat': {
             name: _('desert rat'),
-            desc: _('go twice as far without drinking'),
-            notify: _('learned to love the dry air')
+            desc: _('perk.desertRat.description'),
+            notify: _('perk.desertRat.learned')
         },
         'evasive': {
             name: _('evasive'),
             desc: _('dodge attacks more effectively'),
-            notify: _("learned to be where they're not")
+            notify: _('perk.evasive.learned')
         },
         'precise': {
             name: _('precise'),
             desc: _('land blows more often'),
-            notify: _('learned to predict their movement')
+            notify: _('perk.precise.learned')
         },
         'scout': {
             name: _('scout'),
-            desc: _('see farther'),
-            notify: _('learned to look ahead')
+            desc: _('perk.scout.description'),
+            notify: _('perk.scout.learned')
         },
         'stealthy': {
             name: _('stealthy'),
-            desc: _('better avoid conflict in the wild'),
-            notify: _('learned how not to be seen')
+            desc: _('perk.stealthy.description'),
+            notify: _('perk.stealthy.learned')
         },
         'gastronome': {
             name: _('gastronome'),
-            desc: _('restore more health when eating'),
-            notify: _('learned to make the most of food')
+            desc: _('perk.gastronome.description'),
+            notify: _('perk.gastronome.learned')
         }
     },
     options: {
@@ -866,44 +876,45 @@ var Engine = {
         }
         $('<span>')
             .addClass('volume menuBtn')
-            .text(_('sound on.'))
+            .text(_("ui.native.menu.soundOn"))
             .click(() => Engine.toggleVolume())
             .appendTo(menu);
         $('<span>')
             .addClass('appStore menuBtn')
-            .text(_('get the app.'))
+            .text(_("ui.native.menu.getApp"))
             .click(Engine.getApp)
             .appendTo(menu);
         $('<span>')
             .addClass('lightsOff menuBtn')
-            .text(_('lights off.'))
+            .text(_("ui.native.menu.darkDisplay"))
             .click(Engine.turnLightsOff)
             .appendTo(menu);
         $('<span>')
             .addClass('hyper menuBtn')
-            .text(_('hyper.'))
+            .text(_("ui.native.menu.speedUp"))
             .click(Engine.confirmHyperMode)
             .appendTo(menu);
         $('<span>')
             .addClass('menuBtn')
-            .text(_('restart.'))
+            .text(_("ui.native.menu.restart"))
             .click(Engine.confirmDelete)
             .appendTo(menu);
         $('<span>')
             .addClass('menuBtn')
-            .text(_('share.'))
+            .attr('data-menu-action', 'share')
+            .text(_("ui.native.menu.share"))
             .click(Engine.share)
             .appendTo(menu);
         $('<span>')
             .addClass('menuBtn')
-            .text(_('save.'))
+            .text(_("ui.native.menu.save"))
             .click(Engine.exportImport)
             .appendTo(menu);
         if (this.options.dropbox && Engine.Dropbox) {
             this.dropbox = Engine.Dropbox.init();
             $('<span>')
                 .addClass('menuBtn')
-                .text(_('dropbox.'))
+                .text(_("ui.native.menu.dropbox"))
                 .click(Engine.Dropbox.startDropbox)
                 .appendTo(menu);
         }
@@ -945,7 +956,7 @@ var Engine = {
         if (!AudioEngine.isAudioContextRunning()) {
             document.addEventListener('click', Engine.resumeAudioContext, true);
         }
-        Engine.saveLanguage();
+        if (!requestedLocale) Engine.saveLanguage();
         Engine.travelTo(Room);
         // Ember port: audio assets are not bundled; no sound solicitation.
     },
@@ -1144,27 +1155,27 @@ var Engine = {
     },
     getApp: function () {
         Events.startEvent({
-            title: _('Get the App'),
+            title: _("ui.native.menu.appTitle"),
             scenes: {
                 start: {
-                    text: [_('bring the room with you.')],
+                    text: [_("ui.native.menu.appPrompt")],
                     buttons: {
                         'ios': {
-                            text: _('ios'),
+                            text: _("ui.native.menu.ios"),
                             nextScene: 'end',
                             onChoose: function () {
                                 window.open('https://itunes.apple.com/app/apple-store/id736683061?pt=2073437&ct=adrproper&mt=8');
                             }
                         },
                         'android': {
-                            text: _('android'),
+                            text: _("ui.native.menu.android"),
                             nextScene: 'end',
                             onChoose: function () {
                                 window.open('https://play.google.com/store/apps/details?id=com.yourcompany.adarkroom');
                             }
                         },
                         'close': {
-                            text: _('close'),
+                            text: _("ui.common.close"),
                             nextScene: 'end'
                         }
                     }
@@ -1174,41 +1185,41 @@ var Engine = {
     },
     share: function () {
         Events.startEvent({
-            title: _('Share'),
+            title: _("ui.native.menu.shareTitle"),
             scenes: {
                 start: {
-                    text: [_('bring your friends.')],
+                    text: [_("ui.native.menu.sharePrompt")],
                     buttons: {
                         'facebook': {
-                            text: _('facebook'),
+                            text: _("ui.native.menu.facebook"),
                             nextScene: 'end',
                             onChoose: function () {
                                 window.open('https://www.facebook.com/sharer/sharer.php?u=' + Engine.SITE_URL, 'sharer', 'width=626,height=436,location=no,menubar=no,resizable=no,scrollbars=no,status=no,toolbar=no');
                             }
                         },
                         'google': {
-                            text: _('google+'),
+                            text: _("ui.native.menu.googlePlus"),
                             nextScene: 'end',
                             onChoose: function () {
                                 window.open('https://plus.google.com/share?url=' + Engine.SITE_URL, 'sharer', 'width=480,height=436,location=no,menubar=no,resizable=no,scrollbars=no,status=no,toolbar=no');
                             }
                         },
                         'twitter': {
-                            text: _('twitter'),
+                            text: _("ui.native.menu.twitter"),
                             nextScene: 'end',
                             onChoose: function () {
                                 window.open('https://twitter.com/intent/tweet?text=A%20Dark%20Room&url=' + Engine.SITE_URL, 'sharer', 'width=660,height=260,location=no,menubar=no,resizable=no,scrollbars=yes,status=no,toolbar=no');
                             }
                         },
                         'reddit': {
-                            text: _('reddit'),
+                            text: _("ui.native.menu.reddit"),
                             nextScene: 'end',
                             onChoose: function () {
                                 window.open('http://www.reddit.com/submit?url=' + Engine.SITE_URL, 'sharer', 'width=960,height=700,location=no,menubar=no,resizable=no,scrollbars=yes,status=no,toolbar=no');
                             }
                         },
                         'close': {
-                            text: _('close'),
+                            text: _("ui.common.close"),
                             nextScene: 'end'
                         }
                     }
@@ -1238,28 +1249,28 @@ var Engine = {
         var darkCss = Engine.findStylesheet('darkenLights');
         if (darkCss == null) {
             $('head').append('<link rel="stylesheet" href="css/dark.css" type="text/css" title="darkenLights" />');
-            $('.lightsOff').text(_('lights on.'));
+            $('.lightsOff').text(_("ui.native.menu.lightDisplay"));
             $SM.set('config.lightsOff', true, true);
         }
         else if (darkCss.disabled) {
             darkCss.disabled = false;
-            $('.lightsOff').text(_('lights on.'));
+            $('.lightsOff').text(_("ui.native.menu.lightDisplay"));
             $SM.set('config.lightsOff', true, true);
         }
         else {
             $("#darkenLights").attr("disabled", "disabled");
             darkCss.disabled = true;
-            $('.lightsOff').text(_('lights off.'));
+            $('.lightsOff').text(_("ui.native.menu.darkDisplay"));
             $SM.set('config.lightsOff', false, true);
         }
     },
     confirmHyperMode: function () {
         if (!Engine.options.doubleTime) {
             Events.startEvent({
-                title: _('Go Hyper?'),
+                title: _("ui.native.hyper.title"),
                 scenes: {
                     start: {
-                        text: [_('turning hyper mode speeds up the game to x2 speed. do you want to do that?')],
+                        text: [_("ui.native.hyper.prompt")],
                         buttons: {
                             'yes': {
                                 text: _('yes'),
@@ -1282,9 +1293,9 @@ var Engine = {
     triggerHyperMode: function () {
         Engine.options.doubleTime = !Engine.options.doubleTime;
         if (Engine.options.doubleTime)
-            $('.hyper').text(_('classic.'));
+            $('.hyper').text(_("ui.native.hyper.normalSpeed"));
         else
-            $('.hyper').text(_('hyper.'));
+            $('.hyper').text(_("ui.native.menu.speedUp"));
         $SM.set('config.hyperMode', Engine.options.doubleTime, false);
     },
     // Gets a guid
@@ -1365,7 +1376,7 @@ var Engine = {
         slider.width((slider.children().length * 700) + 'px');
     },
     getIncomeMsg: function (num?, delay?) {
-        return _("{0} per {1}s", (num > 0 ? "+" : "") + num, delay);
+        return _("ui.native.production.rate", (num > 0 ? "+" : "") + num, delay);
         //return (num > 0 ? "+" : "") + num + " per " + delay + "s";
     },
     keyLock: false,
@@ -1493,12 +1504,12 @@ var Engine = {
             enabled = !$SM.get('config.soundOn');
         }
         if (!enabled) {
-            $('.volume').text(_('sound on.'));
+            $('.volume').text(_("ui.native.menu.soundOn"));
             $SM.set('config.soundOn', false);
             AudioEngine.setMasterVolume(0.0);
         }
         else {
-            $('.volume').text(_('sound off.'));
+            $('.volume').text(_("ui.native.menu.soundOff"));
             $SM.set('config.soundOn', true);
             AudioEngine.setMasterVolume(1.0);
         }
@@ -1535,21 +1546,21 @@ function notifyAboutSound() {
     // Tell new users that there's sound now!
     $SM.set('playStats.audioAlertShown', true);
     Events.startEvent({
-        title: _('Sound Available!'),
+        title: _("ui.native.menu.soundTitle"),
         scenes: {
             start: {
                 text: [
-                    _('ears flooded with new sensations.'),
-                    _('perhaps silence is safer?')
+                    _("ui.native.menu.soundNotice"),
+                    _("ui.native.menu.soundPrompt")
                 ],
                 buttons: {
                     'yes': {
-                        text: _('enable audio'),
+                        text: _("ui.native.menu.enableAudio"),
                         nextScene: 'end',
                         onChoose: () => Engine.toggleVolume(true)
                     },
                     'no': {
-                        text: _('disable audio'),
+                        text: _("ui.native.menu.disableAudio"),
                         nextScene: 'end',
                         onChoose: () => Engine.toggleVolume(false)
                     }
@@ -2037,7 +2048,7 @@ var Notifications = {
     notify: function (module?, text?, noQueue?) {
         if (typeof text == 'undefined')
             return;
-        if (text.slice(-1) != ".")
+        if (!/[.!?。！？]$/u.test(text))
             text += ".";
         if (module != null && Engine.activeModule != module) {
             if (!noQueue) {
@@ -2322,7 +2333,7 @@ var Events = {
                 break;
         }
         Engine.setTimeout(function () {
-            btn.children('.text').first().text(_('pause.'));
+            btn.children('.text').first().text(_("ui.native.event.confirm"));
             Events.paused = false;
             event.removeClass('paused');
             target.each(function (i?) {
@@ -2649,7 +2660,7 @@ var Events = {
         const meditating = enemy.data('status') === 'meditation';
         if (typeof dmg == 'number') {
             if (dmg < 0) {
-                msg = _('miss');
+                msg = _("ui.native.combat.miss");
                 dmg = 0;
             }
             else {
@@ -2860,7 +2871,7 @@ var Events = {
                 $('#dropMenu').empty();
             }
             else {
-                dropMenu = $('<div>').attr({ 'id': 'dropMenu', 'data-legend': _('drop:') });
+                dropMenu = $('<div>').attr({ 'id': 'dropMenu', 'data-legend': _("ui.native.loot.drop") });
                 needsAppend = true;
             }
             for (var k in Path.outfit) {
@@ -2886,7 +2897,7 @@ var Events = {
                 }
             }
             $('<div>').attr('id', 'no_drop')
-                .text(_('nothing'))
+                .text(_('event.loot.keepInventory'))
                 .mouseenter(function (e?) {
                 e.stopPropagation();
             })
@@ -2925,7 +2936,7 @@ var Events = {
     },
     drawLoot: function (lootList?) {
         var desc = $('#description', Events.eventPanel());
-        var lootButtons = $('<div>').attr({ 'id': 'lootButtons', 'data-legend': _('take:') });
+        var lootButtons = $('<div>').attr({ 'id': 'lootButtons', 'data-legend': _("ui.native.loot.take") });
         for (var k in lootList) {
             var loot = lootList[k];
             if (Math.random() < loot.chance) {
@@ -2950,7 +2961,7 @@ var Events = {
             Events.setTakeAll(lootButtons);
         }
         else {
-            var noLoot = $('<div>').addClass('noLoot').text(_('nothing to take'));
+            var noLoot = $('<div>').addClass('noLoot').text(_("ui.native.loot.empty"));
             noLoot.appendTo(lootButtons);
         }
         return takeET || false;
@@ -2981,7 +2992,7 @@ var Events = {
                 takeAll.children('span').first().text(num);
             }
             else {
-                takeAll.children('span').first().text(_('all'));
+                takeAll.children('span').first().text(_("ui.native.loot.all"));
             }
         });
         Button.setDisabled(takeETbutton, !canTakeSomething);
@@ -3003,7 +3014,7 @@ var Events = {
         var text = _(basetext);
         if (takeAndLeave) {
             Button.cooldown(btn);
-            text += _(' and ') + btn.data('leaveBtn').text();
+            text += _("log.native.trap.conjunction") + btn.data('leaveBtn').text();
         }
         textbox.text(text);
         btn.data('canLeave', takeAndLeave);
@@ -3288,7 +3299,7 @@ var Events = {
         var title = document.title;
         // every 3 seconds change title to '*** EVENT ***', then 1.5 seconds later, change it back to the original title.
         Events.BLINK_INTERVAL = setInterval(function () {
-            document.title = _('*** EVENT ***');
+            document.title = _("ui.native.title.event");
             Engine.setTimeout(function () { document.title = title; }, 1500, true);
         }, 3000);
     },
@@ -3468,6 +3479,16 @@ var Events = {
 /**
  * Module that registers the simple room functionality
  */
+const roomConditionKeys = {
+    temperature: ['freezing', 'cold', 'mild', 'warm', 'hot'],
+    fire: ['dead', 'smoldering', 'flickering', 'burning', 'roaring']
+};
+function roomConditionLog(condition: keyof typeof roomConditionKeys) {
+    const value = $SM.get(`game.${condition}.value`);
+    const keys = roomConditionKeys[condition];
+    const level = keys[Number(value)] ?? keys[0];
+    return _(`log.native.room.${condition}`, _(`log.native.room.${condition}.${level}`));
+}
 var Room = {
     tab: undefined,
     pathDiscovery: undefined,
@@ -3664,7 +3685,7 @@ var Room = {
             button: null,
             type: 'upgrade',
             maximum: 1,
-            buildMsg: _('this waterskin\'ll hold a bit of water, at least'),
+            buildMsg: _("log.native.craft.waterskin"),
             cost: function () {
                 return {
                     'leather': 50
@@ -3677,7 +3698,7 @@ var Room = {
             button: null,
             type: 'upgrade',
             maximum: 1,
-            buildMsg: _('the cask holds enough water for longer expeditions'),
+            buildMsg: _("log.native.craft.cask"),
             cost: function () {
                 return {
                     'leather': 100,
@@ -3704,7 +3725,7 @@ var Room = {
             name: _('bone spear'),
             button: null,
             type: 'weapon',
-            buildMsg: _("this spear's not elegant, but it's pretty good at stabbing"),
+            buildMsg: _("log.native.craft.boneSpear"),
             cost: function () {
                 return {
                     'wood': 100,
@@ -3718,7 +3739,7 @@ var Room = {
             button: null,
             type: 'upgrade',
             maximum: 1,
-            buildMsg: _('carrying more means longer expeditions to the wilds'),
+            buildMsg: _("log.native.craft.rucksack"),
             cost: function () {
                 return {
                     'leather': 200
@@ -3731,7 +3752,7 @@ var Room = {
             button: null,
             type: 'upgrade',
             maximum: 1,
-            buildMsg: _('the wagon can carry a lot of supplies'),
+            buildMsg: _("log.native.craft.wagon"),
             cost: function () {
                 return {
                     'wood': 500,
@@ -3745,7 +3766,7 @@ var Room = {
             button: null,
             type: 'upgrade',
             maximum: 1,
-            buildMsg: _('the convoy can haul mostly everything'),
+            buildMsg: _("log.native.craft.convoy"),
             cost: function () {
                 return {
                     'wood': 1000,
@@ -3759,7 +3780,7 @@ var Room = {
             name: _('l armour'),
             type: 'upgrade',
             maximum: 1,
-            buildMsg: _("leather's not strong. better than rags, though."),
+            buildMsg: _("log.native.craft.leatherArmor"),
             cost: function () {
                 return {
                     'leather': 200,
@@ -3772,7 +3793,7 @@ var Room = {
             name: _('i armour'),
             type: 'upgrade',
             maximum: 1,
-            buildMsg: _("iron's stronger than leather"),
+            buildMsg: _("log.native.craft.ironArmor"),
             cost: function () {
                 return {
                     'leather': 200,
@@ -3785,7 +3806,7 @@ var Room = {
             name: _('s armour'),
             type: 'upgrade',
             maximum: 1,
-            buildMsg: _("steel's stronger than iron"),
+            buildMsg: _("log.native.craft.steelArmor"),
             cost: function () {
                 return {
                     'leather': 200,
@@ -3798,7 +3819,7 @@ var Room = {
             name: _('iron sword'),
             button: null,
             type: 'weapon',
-            buildMsg: _("sword is sharp. good protection out in the wilds."),
+            buildMsg: _("log.native.craft.ironSword"),
             cost: function () {
                 return {
                     'wood': 200,
@@ -3812,7 +3833,7 @@ var Room = {
             name: _('steel sword'),
             button: null,
             type: 'weapon',
-            buildMsg: _("the steel is strong, and the blade true."),
+            buildMsg: _("log.native.craft.steelSword"),
             cost: function () {
                 return {
                     'wood': 500,
@@ -3825,7 +3846,7 @@ var Room = {
         'rifle': {
             name: _('rifle'),
             type: 'weapon',
-            buildMsg: _("black powder and bullets, like the old days."),
+            buildMsg: _("log.native.craft.rifle"),
             cost: function () {
                 return {
                     'wood': 200,
@@ -3968,7 +3989,7 @@ var Room = {
             type: 'weapon'
         }
     },
-    name: _("Room"),
+    name: _("ui.native.location.room"),
     init: function (options?) {
         this.options = $.extend(this.options, options);
         Room.pathDiscovery = Boolean($SM.get('stores["compass"]'));
@@ -3988,7 +4009,7 @@ var Room = {
         $SM.set('game.temperature', $SM.get('game.temperature.value') === undefined ? this.TempEnum.Freezing : $SM.get('game.temperature'));
         $SM.set('game.fire', $SM.get('game.fire.value') === undefined ? this.FireEnum.Dead : $SM.get('game.fire'));
         // Create the room tab
-        this.tab = Header.addLocation(_("A Dark Room"), "room", Room);
+        this.tab = Header.addLocation(_("ui.native.title.darkRoom"), "room", Room);
         // Create the Room panel
         this.panel = $('<div>')
             .attr('id', "roomPanel")
@@ -3998,7 +4019,7 @@ var Room = {
         // Create the light button
         new Button.Button({
             id: 'lightButton',
-            text: _('light fire'),
+            text: _('ui.action.fire.lightNative'),
             click: Room.lightFire,
             cooldown: Room._STOKE_COOLDOWN,
             width: '80px',
@@ -4007,7 +4028,7 @@ var Room = {
         // Create the stoke button
         new Button.Button({
             id: 'stokeButton',
-            text: _("stoke fire"),
+            text: _('ui.action.fire.stokeNative'),
             click: Room.stokeFire,
             cooldown: Room._STOKE_COOLDOWN,
             width: '80px',
@@ -4040,15 +4061,15 @@ var Room = {
             Room.scheduleOpening('gather', Room.unlockForest, Room._NEED_WOOD_DELAY);
         }
         Engine.setTimeout($SM.collectIncome, 1000);
-        Notifications.notify(Room, _("the room is {0}", Room.TempEnum.fromInt($SM.get('game.temperature.value')).text));
-        Notifications.notify(Room, _("the fire is {0}", Room.FireEnum.fromInt($SM.get('game.fire.value')).text));
+        Notifications.notify(Room, roomConditionLog('temperature'));
+        Notifications.notify(Room, roomConditionLog('fire'));
     },
     options: {}, // Nothing for now
     onArrival: function (transition_diff?) {
         Room.setTitle();
         if (Room.changed) {
-            Notifications.notify(Room, _("the fire is {0}", Room.FireEnum.fromInt($SM.get('game.fire.value')).text));
-            Notifications.notify(Room, _("the room is {0}", Room.TempEnum.fromInt($SM.get('game.temperature.value')).text));
+            Notifications.notify(Room, roomConditionLog('fire'));
+            Notifications.notify(Room, roomConditionLog('temperature'));
             Room.changed = false;
         }
         if ($SM.get('game.builder.level') == 3) {
@@ -4073,11 +4094,11 @@ var Room = {
             }
             return null;
         },
-        Freezing: { value: 0, text: _('freezing') },
-        Cold: { value: 1, text: _('cold') },
-        Mild: { value: 2, text: _('mild') },
-        Warm: { value: 3, text: _('warm') },
-        Hot: { value: 4, text: _('hot') }
+        Freezing: { value: 0, text: message('zh-Hans', 'log.native.room.temperature.freezing') },
+        Cold: { value: 1, text: message('zh-Hans', 'log.native.room.temperature.cold') },
+        Mild: { value: 2, text: message('zh-Hans', 'log.native.room.temperature.mild') },
+        Warm: { value: 3, text: message('zh-Hans', 'log.native.room.temperature.warm') },
+        Hot: { value: 4, text: message('zh-Hans', 'log.native.room.temperature.hot') }
     },
     FireEnum: {
         fromInt: function (value?) {
@@ -4088,14 +4109,14 @@ var Room = {
             }
             return null;
         },
-        Dead: { value: 0, text: _('dead') },
-        Smoldering: { value: 1, text: _('smoldering') },
-        Flickering: { value: 2, text: _('flickering') },
-        Burning: { value: 3, text: _('burning') },
-        Roaring: { value: 4, text: _('roaring') }
+        Dead: { value: 0, text: message('zh-Hans', 'log.native.room.fire.dead') },
+        Smoldering: { value: 1, text: message('zh-Hans', 'log.native.room.fire.smoldering') },
+        Flickering: { value: 2, text: message('zh-Hans', 'log.native.room.fire.flickering') },
+        Burning: { value: 3, text: message('zh-Hans', 'log.native.room.fire.burning') },
+        Roaring: { value: 4, text: message('zh-Hans', 'log.native.room.fire.roaring') }
     },
     setTitle: function () {
-        var title = $SM.get('game.fire.value') < 2 ? _("A Dark Room") : _("A Firelit Room");
+        var title = $SM.get('game.fire.value') < 2 ? _("ui.native.title.darkRoom") : _("ui.native.title.firelitRoom");
         if (Engine.activeModule == this) {
             document.title = title;
         }
@@ -4146,7 +4167,7 @@ var Room = {
     stokeFire: function () {
         var wood = $SM.get('stores.wood');
         if (wood === 0) {
-            Notifications.notify(Room, _("the wood has run out"));
+            Notifications.notify(Room, _("log.native.room.fuelEmpty"));
             Button.clearCooldown($('#stokeButton.button'));
             return;
         }
@@ -4163,10 +4184,10 @@ var Room = {
         if (Engine.activeModule != Room) {
             Room.changed = true;
         }
-        Notifications.notify(Room, _("the fire is {0}", Room.FireEnum.fromInt($SM.get('game.fire.value')).text), true);
+        Notifications.notify(Room, roomConditionLog('fire'), true);
         if ($SM.get('game.fire.value') > 1 && $SM.get('game.builder.level') < 0) {
             $SM.set('game.builder.level', 0);
-            Notifications.notify(Room, _("the light from the fire spills from the windows, out into the dark"));
+            Notifications.notify(Room, _("log.native.room.firelight"));
             Room._builderTimer = Room.scheduleOpening('builder', Room.updateBuilderState, Room._BUILDER_STATE_DELAY);
         }
         window.clearTimeout(Room._fireTimer);
@@ -4196,11 +4217,11 @@ var Room = {
         var old = $SM.get('game.temperature.value');
         if ($SM.get('game.temperature.value') > 0 && $SM.get('game.temperature.value') > $SM.get('game.fire.value')) {
             $SM.set('game.temperature', Room.TempEnum.fromInt($SM.get('game.temperature.value') - 1));
-            Notifications.notify(Room, _("the room is {0}", Room.TempEnum.fromInt($SM.get('game.temperature.value')).text), true);
+            Notifications.notify(Room, roomConditionLog('temperature'), true);
         }
         if ($SM.get('game.temperature.value') < 4 && $SM.get('game.temperature.value') < $SM.get('game.fire.value')) {
             $SM.set('game.temperature', Room.TempEnum.fromInt($SM.get('game.temperature.value') + 1));
-            Notifications.notify(Room, _("the room is {0}", Room.TempEnum.fromInt($SM.get('game.temperature.value')).text), true);
+            Notifications.notify(Room, roomConditionLog('temperature'), true);
         }
         if ($SM.get('game.temperature.value') != old) {
             Room.changed = true;
@@ -4213,8 +4234,8 @@ var Room = {
         if ($SM.get('stores.wood') !== undefined) return;
         $SM.set('stores.wood', 4);
         Outside.init();
-        Notifications.notify(Room, _("the wind howls outside"));
-        Notifications.notify(Room, _("the wood is running out"));
+        Notifications.notify(Room, _("log.native.room.wind"));
+        Notifications.notify(Room, _("log.native.room.fuelLow"));
         Engine.event('progress', 'outside');
     },
     updateBuilderState: function () {
@@ -4253,7 +4274,7 @@ var Room = {
         if (stores.length === 0) {
             stores = $('<div>').attr({
                 'id': 'stores',
-                'data-legend': _('stores')
+                'data-legend': _("ui.native.stores.title")
             }).css('opacity', 0);
             needsAppend = true;
         }
@@ -4272,7 +4293,7 @@ var Room = {
         if (weapons.length === 0) {
             weapons = $('<div>').attr({
                 'id': 'weapons',
-                'data-legend': _('weapons')
+                'data-legend': _("ui.native.stores.weapons")
             }).css('opacity', 0);
             wNeedsAppend = true;
         }
@@ -4401,7 +4422,7 @@ var Room = {
             }
             if (tt.children().length > 0) {
                 var total = totalIncome[storeName].income;
-                $('<div>').addClass('total row_key').text(_('total')).appendTo(tt);
+                $('<div>').addClass('total row_key').text(_("ui.native.production.total")).appendTo(tt);
                 $('<div>').addClass('total row_val').text(Engine.getIncomeMsg(total, totalIncome[storeName].delay)).appendTo(tt);
                 tt.appendTo(el);
             }
@@ -4421,7 +4442,7 @@ var Room = {
         for (var k in cost) {
             var have = $SM.get('stores["' + k + '"]', true);
             if (have < cost[k]) {
-                Notifications.notify(Room, _("not enough " + k));
+                Notifications.notify(Room, _('not enough {0}', _(k)));
                 Button.showPurchaseFeedback(buyBtn, 'shortage');
                 return false;
             }
@@ -4465,7 +4486,7 @@ var Room = {
         for (var k in cost) {
             var have = $SM.get('stores["' + k + '"]', true);
             if (have < cost[k]) {
-                Notifications.notify(Room, _("not enough " + k));
+                Notifications.notify(Room, _('not enough {0}', _(k)));
                 Button.showActionShortage($(buildBtn));
                 return false;
             }
@@ -4548,19 +4569,19 @@ var Room = {
         var buildSection = $('#buildBtns');
         var needsAppend = false;
         if (buildSection.length === 0) {
-            buildSection = $('<div>').attr({ 'id': 'buildBtns', 'data-legend': _('build:') }).css('opacity', 0);
+            buildSection = $('<div>').attr({ 'id': 'buildBtns', 'data-legend': _("ui.native.construction.build") }).css('opacity', 0);
             needsAppend = true;
         }
         var craftSection = $('#craftBtns');
         var cNeedsAppend = false;
         if (craftSection.length === 0 && $SM.get('game.buildings["workshop"]', true) > 0) {
-            craftSection = $('<div>').attr({ 'id': 'craftBtns', 'data-legend': _('craft:') }).css('opacity', 0);
+            craftSection = $('<div>').attr({ 'id': 'craftBtns', 'data-legend': _("ui.native.construction.craft") }).css('opacity', 0);
             cNeedsAppend = true;
         }
         var buySection = $('#buyBtns');
         var bNeedsAppend = false;
         if (buySection.length === 0 && $SM.get('game.buildings["trading post"]', true) > 0) {
-            buySection = $('<div>').attr({ 'id': 'buyBtns', 'data-legend': _('buy:') }).css('opacity', 0);
+            buySection = $('<div>').attr({ 'id': 'buyBtns', 'data-legend': _("ui.native.construction.buy") }).css('opacity', 0);
             bNeedsAppend = true;
         }
         for (var k in Room.Craftables) {
@@ -4585,7 +4606,7 @@ var Room = {
                 costTooltip.empty();
                 var cost = craftable.cost();
                 for (var c in cost) {
-                    $("<div>").addClass('row_key').text(_(c)).appendTo(costTooltip);
+                    $("<div>").addClass('row_key').attr('data-resource-key', c).text(_(c)).appendTo(costTooltip);
                     $("<div>").addClass('row_val').text(cost[c]).appendTo(costTooltip);
                 }
                 if (max && !craftable.button.hasClass('disabled')) {
@@ -4621,7 +4642,7 @@ var Room = {
                 goodsCostTooltip.empty();
                 var goodCost = good.cost();
                 for (var gc in goodCost) {
-                    $("<div>").addClass('row_key').text(_(gc)).appendTo(goodsCostTooltip);
+                    $("<div>").addClass('row_key').attr('data-resource-key', gc).text(_(gc)).appendTo(goodsCostTooltip);
                     $("<div>").addClass('row_val').text(goodCost[gc]).appendTo(goodsCostTooltip);
                 }
                 if (goodsMax && !good.button.hasClass('disabled')) {
@@ -4693,7 +4714,7 @@ var Room = {
 var Outside = {
     tab: undefined,
     _popTimeout: undefined,
-    name: _("Outside"),
+    name: _("ui.native.location.outside"),
     _STORES_OFFSET: 0,
     _GATHER_DELAY: 60,
     _TRAPS_DELAY: 90,
@@ -4787,27 +4808,27 @@ var Outside = {
         {
             rollUnder: 0.5,
             name: 'fur',
-            message: _('scraps of fur')
+            message: _("log.native.trap.fiber")
         },
         {
             rollUnder: 0.75,
             name: 'meat',
-            message: _('bits of meat')
+            message: _("log.native.trap.rawFood")
         },
         {
             rollUnder: 0.85,
             name: 'scales',
-            message: _('strange scales')
+            message: _("log.native.trap.sheets")
         },
         {
             rollUnder: 0.93,
             name: 'teeth',
-            message: _('scattered teeth')
+            message: _("log.native.trap.parts")
         },
         {
             rollUnder: 0.995,
             name: 'cloth',
-            message: _('tattered cloth')
+            message: _("log.native.trap.cloth")
         },
         {
             rollUnder: 1.0,
@@ -4822,7 +4843,7 @@ var Outside = {
             this._TRAPS_DELAY = 0;
         }
         // Create the outside tab
-        this.tab = Header.addLocation(_("A Silent Forest"), "outside", Outside);
+        this.tab = Header.addLocation(_("ui.native.title.silentCity"), "outside", Outside);
         // Create the Outside panel
         this.panel = $('<div>').attr('id', "outsidePanel")
             .addClass('location')
@@ -4845,7 +4866,7 @@ var Outside = {
         // Create the gather button
         new Button.Button({
             id: 'gatherButton',
-            text: _("gather wood"),
+            text: _('ui.action.gatherNative'),
             click: Outside.gatherWood,
             cooldown: Outside._GATHER_DELAY,
             width: '80px'
@@ -4861,20 +4882,11 @@ var Outside = {
             var num = Math.floor(Math.random() * (space / 2) + space / 2);
             if (num === 0)
                 num = 1;
-            if (num == 1) {
-                Notifications.notify(null, _('a stranger arrives in the night'));
-            }
-            else if (num < 5) {
-                Notifications.notify(null, _('a weathered family takes up in one of the huts.'));
-            }
-            else if (num < 10) {
-                Notifications.notify(null, _('a small group arrives, all dust and bones.'));
-            }
-            else if (num < 30) {
-                Notifications.notify(null, _('a convoy lurches in, equal parts worry and hope.'));
+            if (num < 30) {
+                Notifications.notify(null, CAMP_ARRIVAL_NOTICE);
             }
             else {
-                Notifications.notify(null, _("the town's booming. word does get around."));
+                Notifications.notify(null, _("log.native.camp.booming"));
             }
             Engine.log('population increased by ' + num);
             $SM.add('game.population', num);
@@ -5118,15 +5130,15 @@ var Outside = {
             }
         }
         /// TRANSLATORS : pop is short for population.
-        population.text(_('pop ') + $SM.get('game.population') + '/' + this.getMaxPopulation());
+        population.text(_("ui.native.camp.population") + $SM.get('game.population') + '/' + this.getMaxPopulation());
         var hasPeeps;
         if ($SM.get('game.buildings["hut"]', true) === 0) {
             hasPeeps = false;
-            village.attr('data-legend', _('forest'));
+            village.attr('data-legend', _("ui.native.camp.ruins"));
         }
         else {
             hasPeeps = true;
-            village.attr('data-legend', _('village'));
+            village.attr('data-legend', _("ui.native.camp.settlement"));
         }
         if (needsAppend && village.children().length > 1) {
             village.prependTo('#outsidePanel');
@@ -5203,7 +5215,7 @@ var Outside = {
             if (btn.length === 0) {
                 new Button.Button({
                     id: 'trapsButton',
-                    text: _("check traps"),
+                    text: _('ui.action.trapsNative'),
                     click: Outside.checkTraps,
                     cooldown: Outside._TRAPS_DELAY,
                     width: '80px'
@@ -5223,22 +5235,22 @@ var Outside = {
         var numHuts = $SM.get('game.buildings["hut"]', true);
         var title;
         if (numHuts === 0) {
-            title = _("A Silent Forest");
+            title = _("ui.native.title.silentCity");
         }
         else if (numHuts == 1) {
-            title = _("A Lonely Hut");
+            title = _("ui.native.title.lonelyShelter");
         }
         else if (numHuts <= 4) {
-            title = _("A Tiny Village");
+            title = _("ui.native.title.windbreaks");
         }
         else if (numHuts <= 8) {
-            title = _("A Modest Village");
+            title = _("ui.native.title.streetCorner");
         }
         else if (numHuts <= 14) {
-            title = _("A Large Village");
+            title = _("ui.native.title.survivorsDistrict");
         }
         else {
-            title = _("A Raucous Village");
+            title = _("ui.native.title.livelyDistrict");
         }
         if (Engine.activeModule == this) {
             document.title = title;
@@ -5248,7 +5260,7 @@ var Outside = {
     onArrival: function (transition_diff?) {
         Outside.setTitle();
         if (!$SM.get('game.outside.seenForest')) {
-            Notifications.notify(Outside, _("the sky is grey and the wind blows relentlessly"));
+            Notifications.notify(Outside, _("log.native.camp.graySky"));
             $SM.set('game.outside.seenForest', true);
         }
         Outside.updateTrapButton();
@@ -5281,7 +5293,7 @@ var Outside = {
         document.dispatchEvent(event);
     },
     gatherWood: function () {
-        Notifications.notify(Outside, _("dry brush and dead branches litter the forest floor"));
+        Notifications.notify(Outside, _("log.native.camp.gatherWood"));
         var gatherAmt = $SM.get('game.buildings["cart"]', true) > 0 ? 50 : 10;
         $SM.add('stores.wood', gatherAmt);
         Outside.reportHarvest('gather', { wood: gatherAmt });
@@ -5309,14 +5321,14 @@ var Outside = {
             }
         }
         /// TRANSLATORS : Mind the whitespace at the end.
-        var s = _('the traps contain ');
+        var s = _("log.native.trap.caughtPrefix");
         for (var l = 0, len = msg.length; l < len; l++) {
             if (len > 1 && l > 0 && l < len - 1) {
                 s += ", ";
             }
             else if (len > 1 && l == len - 1) {
                 /// TRANSLATORS : Mind the whitespaces at the beginning and end.
-                s += _(" and ");
+                s += _("log.native.trap.conjunction");
             }
             s += msg[l];
         }
@@ -5625,7 +5637,7 @@ var World = {
             water.prependTo(supplies);
         }
         else if (World.water > 0) {
-            $('div#supply_water', supplies).text(_('water:{0}', World.water));
+            $('div#supply_water', supplies).text(_("ui.native.outfit.waterAmount", World.water));
         }
         else {
             water.remove();
@@ -5655,13 +5667,13 @@ var World = {
             }
         }
         // Update label
-        var t = _('pockets');
+        var t = _("ui.native.outfit.backpack");
         if ($SM.get('stores.rucksack', true) > 0) {
             t = _('rucksack');
         }
         $('#backpackTitle').text(t);
         // Update bagspace
-        $('#backpackSpace').text(_('free {0}/{1}', Math.floor(Path.getCapacity() - total), Path.getCapacity()));
+        $('#backpackSpace').text(_("ui.native.outfit.freeCapacity", Math.floor(Path.getCapacity() - total), Path.getCapacity()));
     },
     setWater: function (w?) {
         World.water = w;
@@ -5682,7 +5694,7 @@ var World = {
     createItemDiv: function (name?, num?) {
         var div = $('<div>').attr('id', 'supply_' + name.replace(' ', '-'))
             .addClass('supplyItem')
-            .text(_('{0}:{1}', _(name), num));
+            .text(_("ui.native.world.readout", _(name), num));
         return div;
     },
     moveNorth: function () {
@@ -5718,10 +5730,10 @@ var World = {
         AudioEngine.playSound(AudioLibrary['FOOTSTEPS_' + randomFootstep]);
         if (World.checkDanger()) {
             if (World.danger) {
-                Notifications.notify(World, _('dangerous to be this far from the village without proper protection'));
+                Notifications.notify(World, _("log.native.expedition.unsafe"));
             }
             else {
-                Notifications.notify(World, _('safer here'));
+                Notifications.notify(World, _("log.native.expedition.safer"));
             }
         }
     },
@@ -5819,7 +5831,7 @@ var World = {
                 // Starvation! Hooray!
                 num = 0;
                 if (!World.starvation) {
-                    Notifications.notify(World, _('starvation sets in'));
+                    Notifications.notify(World, _("log.native.expedition.starvation"));
                     World.starvation = true;
                 }
                 else {
@@ -5846,12 +5858,12 @@ var World = {
             var water = World.water;
             water--;
             if (water === 0) {
-                Notifications.notify(World, _('there is no more water'));
+                Notifications.notify(World, _("log.native.expedition.waterEmpty"));
             }
             else if (water < 0) {
                 water = 0;
                 if (!World.thirst) {
-                    Notifications.notify(World, _('the thirst becomes unbearable'));
+                    Notifications.notify(World, _("log.native.expedition.thirst"));
                     World.thirst = true;
                 }
                 else {
@@ -5929,30 +5941,30 @@ var World = {
             case World.TILE.FOREST:
                 switch (newTile) {
                     case World.TILE.FIELD:
-                        msg = _("the trees yield to dry grass. the yellowed brush rustles in the wind.");
+                        msg = _("log.native.terrain.woodlandToGrassland");
                         break;
                     case World.TILE.BARRENS:
-                        msg = _("the trees are gone. parched earth and blowing dust are poor replacements.");
+                        msg = _("log.native.terrain.woodlandToBarrens");
                         break;
                 }
                 break;
             case World.TILE.FIELD:
                 switch (newTile) {
                     case World.TILE.FOREST:
-                        msg = _("trees loom on the horizon. grasses gradually yield to a forest floor of dry branches and fallen leaves.");
+                        msg = _("log.native.terrain.grasslandToWoodland");
                         break;
                     case World.TILE.BARRENS:
-                        msg = _("the grasses thin. soon, only dust remains.");
+                        msg = _("log.native.terrain.grasslandToBarrens");
                         break;
                 }
                 break;
             case World.TILE.BARRENS:
                 switch (newTile) {
                     case World.TILE.FIELD:
-                        msg = _("the barrens break at a sea of dying grass, swaying in the arid breeze.");
+                        msg = _("log.native.terrain.barrensToGrassland");
                         break;
                     case World.TILE.FOREST:
-                        msg = _("a wall of gnarled trees rises from the dust. their branches twist into a skeletal canopy overhead.");
+                        msg = _("log.native.terrain.barrensToWoodland");
                         break;
                 }
                 break;
@@ -6203,7 +6215,7 @@ var World = {
                     ttClass += " bottom";
                 }
                 if (World.curPos[0] == i && World.curPos[1] == j) {
-                    mapString += '<span class="landmark">@<div class="tooltip ' + ttClass + '">' + _('Wanderer') + '</div></span>';
+                    mapString += '<span class="landmark">@<div class="tooltip ' + ttClass + '">' + _("ui.native.world.wanderer") + '</div></span>';
                 }
                 else if (World.state.mask[i][j]) {
                     var c = World.state.map[i][j];
@@ -6239,7 +6251,7 @@ var World = {
             Engine.event('game event', 'death');
             Engine.keyLock = true;
             // Dead! Discard any world changes and go home
-            Notifications.notify(World, _('the world fades'));
+            Notifications.notify(World, _('the world fades', World.DEATH_COOLDOWN));
             World.state = null;
             Path.outfit = {};
             $SM.remove('outfit');
@@ -6313,7 +6325,7 @@ var World = {
         redeem('stim blueprint', 'stim');
         redeem('glowstone blueprint', 'glowstone');
         if (redeemed) {
-            Notifications.notify(null, 'blueprints feed into the fabricator data port. possibilities grow.');
+            Notifications.notify(null, _('blueprints feed into the fabricator data port. possibilities grow.'));
         }
     },
     returnOutfit: () => {
@@ -6372,7 +6384,7 @@ var World = {
         return typeof used != 'undefined' && used === true;
     },
     useOutpost: function () {
-        Notifications.notify(null, _('water replenished'));
+        Notifications.notify(null, _("log.native.expedition.waterRefilled"));
         World.setWater(World.getMaxWater());
         // Mark this outpost as used
         World.usedOutposts[World.curPos[0] + ',' + World.curPos[1]] = true;
@@ -6401,7 +6413,7 @@ var World = {
         $('#bagspace-world').width($('#map').width());
     },
     setTitle: function () {
-        document.title = _('A Barren World');
+        document.title = _("ui.native.title.barrenWorld");
     },
     copyPos: function (pos?) {
         return [pos[0], pos[1]];
@@ -6435,19 +6447,19 @@ var Path = {
         // Init the World
         World.init();
         // Create the path tab
-        this.tab = Header.addLocation(_("A Dusty Path"), "path", Path);
+        this.tab = Header.addLocation(_("ui.native.title.cityMap"), "path", Path);
         // Create the Path panel
         this.panel = $('<div>').attr('id', "pathPanel")
             .addClass('location')
             .appendTo('div#locationSlider');
         this.scroller = $('<div>').attr('id', 'pathScroller').appendTo(this.panel);
         // Add the outfitting area
-        var outfitting = $('<div>').attr({ 'id': 'outfitting', 'data-legend': _('supplies:') }).appendTo(this.scroller);
+        var outfitting = $('<div>').attr({ 'id': 'outfitting', 'data-legend': _("ui.native.outfit.supplies") }).appendTo(this.scroller);
         $('<div>').attr('id', 'bagspace').appendTo(outfitting);
         // Add the embark button
         new Button.Button({
             id: 'embarkButton',
-            text: _("embark"),
+            text: _('ui.action.depart'),
             click: Path.embark,
             width: '80px',
             cooldown: World.DEATH_COOLDOWN
@@ -6503,7 +6515,7 @@ var Path = {
             var needsAppend = false;
             if (perks.length === 0) {
                 needsAppend = true;
-                perks = $('<div>').attr({ 'id': 'perks', 'data-legend': _('perks') });
+                perks = $('<div>').attr({ 'id': 'perks', 'data-legend': _("ui.native.outfit.perks") });
             }
             for (var k in $SM.get('character.perks')) {
                 var id = 'perk_' + k.replace(' ', '-');
@@ -6528,19 +6540,19 @@ var Path = {
             Path.outfit = {};
         }
         // Add the armour row
-        var armour = _("none");
+        var armour = _("ui.native.outfit.noArmor");
         if ($SM.get('stores["kinetic armour"]', true) > 0)
-            armour = _("kinetic");
+            armour = _("kinetic armour");
         else if ($SM.get('stores["s armour"]', true) > 0)
-            armour = _("steel");
+            armour = _("s armour");
         else if ($SM.get('stores["i armour"]', true) > 0)
-            armour = _("iron");
+            armour = _("i armour");
         else if ($SM.get('stores["l armour"]', true) > 0)
-            armour = _("leather");
+            armour = _("l armour");
         var aRow = $('#armourRow');
         if (aRow.length === 0) {
             aRow = $('<div>').attr('id', 'armourRow').addClass('outfitRow').prependTo(outfit);
-            $('<div>').addClass('row_key').text(_('armour')).appendTo(aRow);
+            $('<div>').addClass('row_key').text(_("ui.native.outfit.armor")).appendTo(aRow);
             $('<div>').addClass('row_val').text(armour).appendTo(aRow);
             $('<div>').addClass('clear').appendTo(aRow);
         }
@@ -6551,7 +6563,7 @@ var Path = {
         var wRow = $('#waterRow');
         if (wRow.length === 0) {
             wRow = $('<div>').attr('id', 'waterRow').addClass('outfitRow').insertAfter(aRow);
-            $('<div>').addClass('row_key').text(_('water')).appendTo(wRow);
+            $('<div>').addClass('row_key').text(_("ui.native.outfit.water")).appendTo(wRow);
             $('<div>').addClass('row_val').text(World.getMaxWater()).appendTo(wRow);
             $('<div>').addClass('clear').appendTo(wRow);
         }
@@ -6562,16 +6574,16 @@ var Path = {
         var currentBagCapacity = 0;
         // Add the non-craftables to the craftables
         var carryable = $.extend({
-            'cured meat': { type: 'tool', desc: _('restores') + ' ' + World.MEAT_HEAL + ' ' + _('hp') },
-            'bullets': { type: 'tool', desc: _('use with rifle') },
+            'cured meat': { type: 'tool', desc: _('ui.native.outfit.heals', World.MEAT_HEAL) },
+            'bullets': { type: 'tool', desc: _("ui.native.outfit.rifleAmmo") },
             'grenade': { type: 'weapon' },
             'bolas': { type: 'weapon' },
             'laser rifle': { type: 'weapon' },
-            'energy cell': { type: 'tool', desc: _('emits a soft red glow') },
+            'energy cell': { type: 'tool', desc: _("ui.native.outfit.redGlow") },
             'bayonet': { type: 'weapon' },
             'charm': { type: 'tool' },
             'alien alloy': { type: 'tool' },
-            'medicine': { type: 'tool', desc: _('restores') + ' ' + World.MEDS_HEAL + ' ' + _('hp') }
+            'medicine': { type: 'tool', desc: _('ui.native.outfit.heals', World.MEDS_HEAL) }
         }, Room.Craftables, Fabricator.Craftables);
         for (var k in carryable) {
             var lk = _(k);
@@ -6636,7 +6648,7 @@ var Path = {
     },
     updateBagSpace: function (currentBagCapacity?) {
         // Update bagspace
-        $('#bagspace').text(_('free {0}/{1}', Math.floor(Path.getCapacity() - currentBagCapacity), Path.getCapacity()));
+        $('#bagspace').text(_("ui.native.outfit.freeCapacity", Math.floor(Path.getCapacity() - currentBagCapacity), Path.getCapacity()));
         if (Path.outfit['cured meat'] > 0) {
             Button.setDisabled($('#embarkButton'), false);
         }
@@ -6659,15 +6671,15 @@ var Path = {
         var numAvailable = $SM.get('stores["' + key + '"]', true);
         var tt = $('<div>').addClass('tooltip bottom right').appendTo(row);
         if (store.type == 'weapon') {
-            $('<div>').addClass('row_key').text(_('damage')).appendTo(tt);
+            $('<div>').addClass('row_key').text(_("ui.native.outfit.damage")).appendTo(tt);
             $('<div>').addClass('row_val').text(World.getDamage(key)).appendTo(tt);
         }
         else if (store.type == 'tool' && store.desc != "undefined") {
             $('<div>').addClass('row_key').text(store.desc).appendTo(tt);
         }
-        $('<div>').addClass('row_key').text(_('weight')).appendTo(tt);
+        $('<div>').addClass('row_key').text(_("ui.native.outfit.weight")).appendTo(tt);
         $('<div>').addClass('row_val').text(Path.getWeight(key)).appendTo(tt);
-        $('<div>').addClass('row_key').text(_('available')).appendTo(tt);
+        $('<div>').addClass('row_key').text(_("ui.native.outfit.available")).appendTo(tt);
         $('<div>').addClass('row_val').addClass('numAvailable').text(numAvailable).appendTo(tt);
         return row;
     },
@@ -6703,7 +6715,7 @@ var Path = {
         Engine.moveStoresView($('#perks'), transition_diff);
     },
     setTitle: function () {
-        document.title = _('A Dusty Path');
+        document.title = _("ui.native.title.cityMap");
     },
     embark: function () {
         for (var k in Path.outfit) {
@@ -6811,7 +6823,7 @@ var Ship = {
     },
     reinforceHull: function () {
         if ($SM.get('stores["alien alloy"]', true) < Ship.ALLOY_PER_HULL) {
-            Notifications.notify(Ship, _("not enough alien alloy"));
+            Notifications.notify(Ship, _('not enough {0}', _('alien alloy')));
             return false;
         }
         $SM.add('stores["alien alloy"]', -Ship.ALLOY_PER_HULL);
@@ -6824,7 +6836,7 @@ var Ship = {
     },
     upgradeEngine: function () {
         if ($SM.get('stores["alien alloy"]', true) < Ship.ALLOY_PER_THRUSTER) {
-            Notifications.notify(Ship, _("not enough alien alloy"));
+            Notifications.notify(Ship, _('not enough {0}', _('alien alloy')));
             return false;
         }
         $SM.add('stores["alien alloy"]', -Ship.ALLOY_PER_THRUSTER);
@@ -7422,7 +7434,8 @@ var Space = {
             .appendTo('.centerCont');
         $('<span>')
             .addClass('endGame endGameOption')
-            .text(_('restart.'))
+            .attr('data-ending-action', 'restart')
+            .text(_("ui.native.menu.restart"))
             .click(Engine.confirmDelete)
             .appendTo('.centerCont')
             .animate({ opacity: 1 }, 1500);
@@ -7441,6 +7454,7 @@ var Space = {
             .appendTo('.centerCont');
         $('<span>')
             .addClass('endGame endGameOption')
+            .attr('data-ending-action', 'store')
             .text(_('iOS.'))
             .click(function () { window.open('https://itunes.apple.com/app/apple-store/id736683061?pt=2073437&ct=gameover&mt=8'); })
             .appendTo('.centerCont')
@@ -7449,6 +7463,7 @@ var Space = {
             .appendTo('.centerCont');
         $('<span>')
             .addClass('endGame endGameOption')
+            .attr('data-ending-action', 'store')
             .text(_('android.'))
             .click(function () { window.open('https://play.google.com/store/apps/details?id=com.yourcompany.adarkroom'); })
             .appendTo('.centerCont')
@@ -7526,7 +7541,7 @@ const Fabricator = {
         'energy blade': {
             name: _('energy blade'),
             type: 'weapon',
-            buildMsg: _("the blade hums, charged particles sparking and fizzing."),
+            buildMsg: _("log.native.fabricate.energyBlade"),
             cost: () => ({
                 'alien alloy': 1
             })
@@ -7535,7 +7550,7 @@ const Fabricator = {
             name: _('fluid recycler'),
             type: 'upgrade',
             maximum: 1,
-            buildMsg: _('water out, water in. waste not, want not.'),
+            buildMsg: _("log.native.fabricate.waterRecycler"),
             cost: () => ({
                 'alien alloy': 2
             })
@@ -7544,7 +7559,7 @@ const Fabricator = {
             name: _('cargo drone'),
             type: 'upgrade',
             maximum: 1,
-            buildMsg: _('the workhorse of the wanderer fleet.'),
+            buildMsg: _("log.native.fabricate.cargoDrone"),
             cost: () => ({
                 'alien alloy': 2
             })
@@ -7554,7 +7569,7 @@ const Fabricator = {
             type: 'upgrade',
             maximum: 1,
             blueprintRequired: true,
-            buildMsg: _('wanderer soldiers succeed by subverting the enemy\'s rage.'),
+            buildMsg: _("log.native.fabricate.kineticArmor"),
             cost: () => ({
                 'alien alloy': 2
             })
@@ -7563,7 +7578,7 @@ const Fabricator = {
             name: _('disruptor'),
             type: 'weapon',
             blueprintRequired: true,
-            buildMsg: _("somtimes it is best not to fight."),
+            buildMsg: _("log.native.fabricate.disruptor"),
             cost: () => ({
                 'alien alloy': 1
             })
@@ -7572,7 +7587,7 @@ const Fabricator = {
             name: _('hypo'),
             type: 'tool',
             blueprintRequired: true,
-            buildMsg: _('a handful of hypos. life in a vial.'),
+            buildMsg: _("log.native.fabricate.emergencyInjector"),
             cost: () => ({
                 'alien alloy': 1
             }),
@@ -7582,7 +7597,7 @@ const Fabricator = {
             name: _('stim'),
             type: 'tool',
             blueprintRequired: true,
-            buildMsg: _('sometimes it is best to fight without restraint.'),
+            buildMsg: _("log.native.fabricate.stimulant"),
             cost: () => ({
                 'alien alloy': 1
             })
@@ -7591,7 +7606,7 @@ const Fabricator = {
             name: _('plasma rifle'),
             type: 'weapon',
             blueprintRequired: true,
-            buildMsg: _("the peak of wanderer weapons technology, sleek and deadly."),
+            buildMsg: _("log.native.fabricate.plasmaRifle"),
             cost: () => ({
                 'alien alloy': 1
             })
@@ -7600,7 +7615,7 @@ const Fabricator = {
             name: _('glow stone'),
             type: 'tool',
             blueprintRequired: true,
-            buildMsg: _('a smooth, perfect sphere. its light is inextinguishable.'),
+            buildMsg: _("log.native.fabricate.lightCore"),
             cost: () => ({
                 'alien alloy': 1
             })
@@ -7647,7 +7662,7 @@ const Fabricator = {
         let section = $('#fabricateButtons');
         let needsAppend = false;
         if (section.length === 0) {
-            section = $('<div>').attr({ 'id': 'fabricateButtons', 'data-legend': _('fabricate:') }).css('opacity', 0);
+            section = $('<div>').attr({ 'id': 'fabricateButtons', 'data-legend': _("ui.native.fabrication.craft") }).css('opacity', 0);
             needsAppend = true;
         }
         for (const [key, value] of Object.entries(Fabricator.Craftables)) {
@@ -7671,7 +7686,7 @@ const Fabricator = {
                 costTooltip.empty();
                 const cost = value.cost();
                 for (const [resource, num] of Object.entries(cost)) {
-                    $("<div>").addClass('row_key').text(_(resource)).appendTo(costTooltip);
+                    $("<div>").addClass('row_key').attr('data-resource-key', resource).text(_(resource)).appendTo(costTooltip);
                     $("<div>").addClass('row_val').text(num).appendTo(costTooltip);
                 }
                 if (max && value.maxMsg && !value.button.hasClass('disabled')) {
@@ -7697,7 +7712,7 @@ const Fabricator = {
         let needsAppend = false;
         if (blueprints.length === 0) {
             needsAppend = true;
-            blueprints = $('<div>').attr({ 'id': 'blueprints', 'data-legend': _('blueprints') });
+            blueprints = $('<div>').attr({ 'id': 'blueprints', 'data-legend': _("ui.native.fabrication.blueprints") });
         }
         for (const k in $SM.get('character.blueprints')) {
             const id = 'blueprint_' + k.replace(/ /g, '-');
@@ -7725,7 +7740,7 @@ const Fabricator = {
         for (const [key, value] of Object.entries(cost)) {
             const have = $SM.get(`stores['${key}']`, true);
             if (have < value) {
-                Notifications.notify(Fabricator, _(`not enough ${key}`));
+                Notifications.notify(Fabricator, _('not enough {0}', _(key)));
                 return false;
             }
             else {
@@ -7861,34 +7876,34 @@ var Score = {
  **/
 Events.Global = [
     {
-        title: _('The Thief'),
+        title: _("event.campExtra.thief.title"),
         isAvailable: function () {
             return (Engine.activeModule == Room || Engine.activeModule == Outside) && $SM.get('game.thieves') == 1;
         },
         scenes: {
             'start': {
                 text: [
-                    _('the villagers haul a filthy man out of the store room.'),
-                    _("say his folk have been skimming the supplies."),
-                    _('say he should be strung up as an example.')
+                    _("event.campExtra.thief.caught"),
+                    _("event.campExtra.thief.accomplices"),
+                    _("event.campExtra.thief.warning")
                 ],
-                notification: _('a thief is caught'),
+                notification: _("log.native.event.thiefCaught"),
                 blink: true,
                 buttons: {
                     'kill': {
-                        text: _('hang him'),
+                        text: _("event.campExtra.thief.hang"),
                         nextScene: { 1: 'hang' }
                     },
                     'spare': {
-                        text: _('spare him'),
+                        text: _("event.campExtra.thief.spare"),
                         nextScene: { 1: 'spare' }
                     }
                 }
             },
             'hang': {
                 text: [
-                    _('the villagers hang the thief high in front of the store room.'),
-                    _('the point is made. in the next few days, the missing supplies are returned.')
+                    _("event.campExtra.thief.hanged"),
+                    _("event.campExtra.thief.suppliesReturned")
                 ],
                 onLoad: function () {
                     $SM.set('game.thieves', 2);
@@ -7904,8 +7919,8 @@ Events.Global = [
             },
             'spare': {
                 text: [
-                    _("the man says he's grateful. says he won't come around any more."),
-                    _("shares what he knows about sneaking before he goes.")
+                    _("event.campExtra.thief.thanks"),
+                    _("event.campExtra.thief.stealth")
                 ],
                 onLoad: function () {
                     $SM.set('game.thieves', 2);
@@ -7977,37 +7992,37 @@ Events.Room = [
         audio: AudioLibrary.EVENT_NOMAD
     },
     {
-        title: _('Noises'),
+        title: _('event.camp.noises.title'),
         isAvailable: function () {
             return Engine.activeModule == Room && $SM.get('stores.wood');
         },
         scenes: {
             'start': {
                 text: [
-                    _('through the walls, shuffling noises can be heard.'),
-                    _("can't tell what they're up to.")
+                    _('event.camp.noises.outside.scraping'),
+                    _('event.camp.noises.outside.uncertain')
                 ],
-                notification: _('strange noises can be heard through the walls'),
+                notification: _('event.camp.noises.outside.notice'),
                 blink: true,
                 buttons: {
                     'investigate': {
-                        text: _('investigate'),
+                        text: _('event.action.investigate'),
                         nextScene: { 0.3: 'stuff', 1: 'nothing' }
                     },
                     'ignore': {
-                        text: _('ignore them'),
+                        text: _('event.action.ignore'),
                         nextScene: 'end'
                     }
                 }
             },
             'nothing': {
                 text: [
-                    _('vague shapes move, just out of sight.'),
-                    _('the sounds stop.')
+                    _('event.camp.noises.outside.shapes'),
+                    _('event.camp.noises.outside.quiet')
                 ],
                 buttons: {
                     'backinside': {
-                        text: _('go back inside'),
+                        text: _('event.action.returnIndoors'),
                         nextScene: 'end'
                     }
                 }
@@ -8015,12 +8030,12 @@ Events.Room = [
             'stuff': {
                 reward: { wood: 100, fur: 10 },
                 text: [
-                    _('a bundle of sticks lies just beyond the threshold, wrapped in coarse furs.'),
-                    _('the night is silent.')
+                    _('event.camp.noises.outside.bundle'),
+                    _('event.camp.noises.outside.silent')
                 ],
                 buttons: {
                     'backinside': {
-                        text: _('go back inside'),
+                        text: _('event.action.returnIndoors'),
                         nextScene: 'end'
                     }
                 }
@@ -8029,33 +8044,33 @@ Events.Room = [
         audio: AudioLibrary.EVENT_NOISES_OUTSIDE
     },
     {
-        title: _('Noises'),
+        title: _('event.camp.noises.title'),
         isAvailable: function () {
             return Engine.activeModule == Room && $SM.get('stores.wood');
         },
         scenes: {
             start: {
                 text: [
-                    _('scratching noises can be heard from the store room.'),
-                    _('something\'s in there.')
+                    _('event.camp.noises.stores.scratching'),
+                    _('event.camp.noises.stores.unknown')
                 ],
-                notification: _('something\'s in the store room'),
+                notification: _('event.camp.noises.stores.notice'),
                 blink: true,
                 buttons: {
                     'investigate': {
-                        text: _('investigate'),
+                        text: _('event.action.investigate'),
                         nextScene: { 0.5: 'scales', 0.8: 'teeth', 1: 'cloth' }
                     },
                     'ignore': {
-                        text: _('ignore them'),
+                        text: _('event.action.ignore'),
                         nextScene: 'end'
                     }
                 }
             },
             scales: {
                 text: [
-                    _('some wood is missing.'),
-                    _('the ground is littered with small scales')
+                    _('event.camp.noises.stores.wood'),
+                    _('event.camp.noises.stores.sheets')
                 ],
                 onLoad: function () {
                     var numWood = $SM.get('stores.wood', true);
@@ -8076,8 +8091,8 @@ Events.Room = [
             },
             teeth: {
                 text: [
-                    _('some wood is missing.'),
-                    _('the ground is littered with small teeth')
+                    _('event.camp.noises.stores.wood'),
+                    _('event.camp.noises.stores.parts')
                 ],
                 onLoad: function () {
                     var numWood = $SM.get('stores.wood', true);
@@ -8098,8 +8113,8 @@ Events.Room = [
             },
             cloth: {
                 text: [
-                    _('some wood is missing.'),
-                    _('the ground is littered with scraps of cloth')
+                    _('event.camp.noises.stores.wood'),
+                    _('event.camp.noises.stores.cloth')
                 ],
                 onLoad: function () {
                     var numWood = $SM.get('stores.wood', true);
@@ -8122,26 +8137,26 @@ Events.Room = [
         audio: AudioLibrary.EVENT_NOISES_INSIDE
     },
     {
-        title: _('The Beggar'),
+        title: _("event.campExtra.beggar.title"),
         isAvailable: function () {
             return Engine.activeModule == Room && $SM.get('stores.fur');
         },
         scenes: {
             start: {
                 text: [
-                    _('a beggar arrives.'),
-                    _('asks for any spare furs to keep him warm at night.')
+                    _("event.campExtra.beggar.atDoor"),
+                    _("event.campExtra.beggar.request")
                 ],
-                notification: _('a beggar arrives'),
+                notification: _("log.native.event.beggarArrives"),
                 blink: true,
                 buttons: {
                     '50furs': {
-                        text: _('give 50'),
+                        text: _("event.campExtra.action.give50"),
                         cost: { fur: 50 },
                         nextScene: { 0.5: 'scales', 0.8: 'teeth', 1: 'cloth' }
                     },
                     '100furs': {
-                        text: _('give 100'),
+                        text: _("event.campExtra.action.give100"),
                         cost: { fur: 100 },
                         nextScene: { 0.5: 'teeth', 0.8: 'scales', 1: 'cloth' }
                     },
@@ -8154,8 +8169,8 @@ Events.Room = [
             scales: {
                 reward: { scales: 20 },
                 text: [
-                    _('the beggar expresses his thanks.'),
-                    _('leaves a pile of small scales behind.')
+                    _("event.campExtra.beggar.thanks"),
+                    _("event.campExtra.beggar.sheets")
                 ],
                 buttons: {
                     'leave': {
@@ -8167,8 +8182,8 @@ Events.Room = [
             teeth: {
                 reward: { teeth: 20 },
                 text: [
-                    _('the beggar expresses his thanks.'),
-                    _('leaves a pile of small teeth behind.')
+                    _("event.campExtra.beggar.thanks"),
+                    _("event.campExtra.beggar.parts")
                 ],
                 buttons: {
                     'leave': {
@@ -8180,8 +8195,8 @@ Events.Room = [
             cloth: {
                 reward: { cloth: 20 },
                 text: [
-                    _('the beggar expresses his thanks.'),
-                    _('leaves some scraps of cloth behind.')
+                    _("event.campExtra.beggar.thanks"),
+                    _("event.campExtra.beggar.cloth")
                 ],
                 buttons: {
                     'leave': {
@@ -8194,20 +8209,20 @@ Events.Room = [
         audio: AudioLibrary.EVENT_BEGGAR
     },
     {
-        title: _('The Shady Builder'),
+        title: _("event.campExtra.shadyRepairer.title"),
         isAvailable: function () {
             return Engine.activeModule == Room && $SM.get('game.buildings["hut"]', true) >= 5 && $SM.get('game.buildings["hut"]', true) < 20;
         },
         scenes: {
             'start': {
                 text: [
-                    _('a shady builder passes through'),
-                    _('says he can build you a hut for less wood')
+                    _("log.native.event.shadyRepairerArrives"),
+                    _("event.campExtra.shadyRepairer.offer")
                 ],
-                notification: _('a shady builder passes through'),
+                notification: _("log.native.event.shadyRepairerArrives"),
                 buttons: {
                     'build': {
-                        text: _('300 wood'),
+                        text: _("event.campExtra.shadyRepairer.cost"),
                         cost: { 'wood': 300 },
                         nextScene: { 0.6: 'steal', 1: 'build' }
                     },
@@ -8219,9 +8234,9 @@ Events.Room = [
             },
             'steal': {
                 text: [
-                    _("the shady builder has made off with your wood")
+                    _("log.native.event.shadyRepairerTheft")
                 ],
-                notification: _('the shady builder has made off with your wood'),
+                notification: _("log.native.event.shadyRepairerTheft"),
                 buttons: {
                     'end': {
                         text: _('go home'),
@@ -8231,9 +8246,9 @@ Events.Room = [
             },
             'build': {
                 text: [
-                    _("the shady builder builds a hut")
+                    _("log.native.event.shadyRepairerBuilds")
                 ],
-                notification: _('the shady builder builds a hut'),
+                notification: _("log.native.event.shadyRepairerBuilds"),
                 onLoad: function () {
                     var n = $SM.get('game.buildings["hut"]', true);
                     if (n < 20) {
@@ -8251,26 +8266,26 @@ Events.Room = [
         audio: AudioLibrary.EVENT_SHADY_BUILDER
     },
     {
-        title: _('The Mysterious Wanderer'),
+        title: _("event.campExtra.wanderer.title"),
         isAvailable: function () {
             return Engine.activeModule == Room && $SM.get('stores.wood');
         },
         scenes: {
             start: {
                 text: [
-                    _('a wanderer arrives with an empty cart. says if he leaves with wood, he\'ll be back with more.'),
+                    _("event.campExtra.wanderer.woodOffer"),
                     _("builder's not sure he's to be trusted.")
                 ],
-                notification: _('a mysterious wanderer arrives'),
+                notification: _("log.native.event.wandererArrives"),
                 blink: true,
                 buttons: {
                     'wood100': {
-                        text: _('give 100'),
+                        text: _("event.campExtra.action.give100"),
                         cost: { wood: 100 },
                         nextScene: { 1: 'wood100' }
                     },
                     'wood500': {
-                        text: _('give 500'),
+                        text: _("event.campExtra.action.give500"),
                         cost: { wood: 500 },
                         nextScene: { 1: 'wood500' }
                     },
@@ -8282,13 +8297,13 @@ Events.Room = [
             },
             'wood100': {
                 text: [
-                    _('the wanderer leaves, cart loaded with wood')
+                    _("event.campExtra.wanderer.woodDeparture")
                 ],
                 action: function (inputDelay?) {
                     var delay = inputDelay || false;
                     Events.saveDelay(function () {
                         $SM.add('stores.wood', 300);
-                        Notifications.notify(Room, _('the mysterious wanderer returns, cart piled high with wood.'));
+                        Notifications.notify(Room, _("log.native.camp.wandererWood"));
                     }, 'Room[4].scenes.wood100.action', delay);
                 },
                 onLoad: function () {
@@ -8305,13 +8320,13 @@ Events.Room = [
             },
             'wood500': {
                 text: [
-                    _('the wanderer leaves, cart loaded with wood')
+                    _("event.campExtra.wanderer.woodDeparture")
                 ],
                 action: function (inputDelay?) {
                     var delay = inputDelay || false;
                     Events.saveDelay(function () {
                         $SM.add('stores.wood', 1500);
-                        Notifications.notify(Room, _('the mysterious wanderer returns, cart piled high with wood.'));
+                        Notifications.notify(Room, _("log.native.camp.wandererWood"));
                     }, 'Room[4].scenes.wood500.action', delay);
                 },
                 onLoad: function () {
@@ -8330,44 +8345,44 @@ Events.Room = [
         audio: AudioLibrary.EVENT_MYSTERIOUS_WANDERER
     },
     {
-        title: _('The Mysterious Wanderer'),
+        title: _("event.campExtra.wanderer.title"),
         isAvailable: function () {
             return Engine.activeModule == Room && $SM.get('stores.fur');
         },
         scenes: {
             start: {
                 text: [
-                    _('a wanderer arrives with an empty cart. says if she leaves with furs, she\'ll be back with more.'),
+                    _("event.campExtra.wanderer.fiberOffer"),
                     _("builder's not sure she's to be trusted.")
                 ],
-                notification: _('a mysterious wanderer arrives'),
+                notification: _("log.native.event.wandererArrives"),
                 blink: true,
                 buttons: {
                     'fur100': {
-                        text: _('give 100'),
+                        text: _("event.campExtra.action.give100"),
                         cost: { fur: 100 },
                         nextScene: { 1: 'fur100' }
                     },
                     'fur500': {
-                        text: _('give 500'),
+                        text: _("event.campExtra.action.give500"),
                         cost: { fur: 500 },
                         nextScene: { 1: 'fur500' }
                     },
                     'deny': {
-                        text: _('turn her away'),
+                        text: _("event.campExtra.wanderer.dismiss"),
                         nextScene: 'end'
                     }
                 }
             },
             'fur100': {
                 text: [
-                    _('the wanderer leaves, cart loaded with furs')
+                    _("event.campExtra.wanderer.fiberDeparture")
                 ],
                 action: function (inputDelay?) {
                     var delay = inputDelay || false;
                     Events.saveDelay(function () {
                         $SM.add('stores.fur', 300);
-                        Notifications.notify(Room, _('the mysterious wanderer returns, cart piled high with furs.'));
+                        Notifications.notify(Room, _("log.native.camp.wandererFiber"));
                     }, 'Room[5].scenes.fur100.action', delay);
                 },
                 onLoad: function () {
@@ -8384,13 +8399,13 @@ Events.Room = [
             },
             'fur500': {
                 text: [
-                    _('the wanderer leaves, cart loaded with furs')
+                    _("event.campExtra.wanderer.fiberDeparture")
                 ],
                 action: function (inputDelay?) {
                     var delay = inputDelay || false;
                     Events.saveDelay(function () {
                         $SM.add('stores.fur', 1500);
-                        Notifications.notify(Room, _('the mysterious wanderer returns, cart piled high with furs.'));
+                        Notifications.notify(Room, _("log.native.camp.wandererFiber"));
                     }, 'Room[5].scenes.fur500.action', delay);
                 },
                 onLoad: function () {
@@ -8409,30 +8424,30 @@ Events.Room = [
         audio: AudioLibrary.EVENT_MYSTERIOUS_WANDERER
     },
     {
-        title: _('The Scout'),
+        title: _('event.camp.scout.title'),
         isAvailable: function () {
             return Engine.activeModule == Room && $SM.get('features.location.world');
         },
         scenes: {
             'start': {
                 text: [
-                    _("the scout says she's been all over."),
-                    _("willing to talk about it, for a price.")
+                    _('event.camp.scout.routes'),
+                    _('event.camp.scout.price')
                 ],
-                notification: _('a scout stops for the night'),
+                notification: _('event.camp.scout.notice'),
                 blink: true,
                 buttons: {
                     'buyMap': {
-                        text: _('buy map'),
+                        text: _('event.camp.scout.buyMap'),
                         cost: { 'fur': 200, 'scales': 10 },
                         available: function () {
                             return !World.seenAll;
                         },
-                        notification: _('the map uncovers a bit of the world'),
+                        notification: _('event.camp.scout.mapRevealed'),
                         onChoose: World.applyMap
                     },
                     'learn': {
-                        text: _('learn scouting'),
+                        text: _('event.camp.scout.learn'),
                         cost: { 'fur': 1000, 'scales': 50, 'teeth': 20 },
                         available: function () {
                             return !$SM.hasPerk('scout');
@@ -8451,21 +8466,21 @@ Events.Room = [
         audio: AudioLibrary.EVENT_SCOUT
     },
     {
-        title: _('The Master'),
+        title: _('event.camp.master.title'),
         isAvailable: function () {
             return Engine.activeModule == Room && $SM.get('features.location.world');
         },
         scenes: {
             'start': {
                 text: [
-                    _('an old wanderer arrives.'),
-                    _('he smiles warmly and asks for lodgings for the night.')
+                    _('event.camp.master.visitor'),
+                    _('event.camp.master.lodging')
                 ],
-                notification: _('an old wanderer arrives'),
+                notification: _('event.camp.master.notice'),
                 blink: true,
                 buttons: {
                     'agree': {
-                        text: _('agree'),
+                        text: _('event.camp.master.accept'),
                         cost: {
                             'cured meat': 100,
                             'fur': 100,
@@ -8474,18 +8489,18 @@ Events.Room = [
                         nextScene: { 1: 'agree' }
                     },
                     'deny': {
-                        text: _('turn him away'),
+                        text: _('event.camp.master.decline'),
                         nextScene: 'end'
                     }
                 }
             },
             'agree': {
                 text: [
-                    _('in exchange, the wanderer offers his wisdom.')
+                    _('event.camp.master.offerLesson')
                 ],
                 buttons: {
                     'evasion': {
-                        text: _('evasion'),
+                        text: _('event.camp.master.evasion'),
                         available: function () {
                             return !$SM.hasPerk('evasive');
                         },
@@ -8495,7 +8510,7 @@ Events.Room = [
                         nextScene: 'end'
                     },
                     'precision': {
-                        text: _('precision'),
+                        text: _('event.camp.master.precision'),
                         available: function () {
                             return !$SM.hasPerk('precise');
                         },
@@ -8505,7 +8520,7 @@ Events.Room = [
                         nextScene: 'end'
                     },
                     'force': {
-                        text: _('force'),
+                        text: _('event.camp.master.force'),
                         available: function () {
                             return !$SM.hasPerk('barbarian');
                         },
@@ -8515,7 +8530,7 @@ Events.Room = [
                         nextScene: 'end'
                     },
                     'nothing': {
-                        text: _('nothing'),
+                        text: _('event.camp.master.skipLesson'),
                         nextScene: 'end'
                     }
                 }
@@ -8524,36 +8539,36 @@ Events.Room = [
         audio: AudioLibrary.EVENT_WANDERING_MASTER
     },
     {
-        title: _('The Sick Man'),
+        title: _('event.camp.sickMan.title'),
         isAvailable: function () {
             return Engine.activeModule == Room && $SM.get('stores.medicine', true) > 0;
         },
         scenes: {
             'start': {
                 text: [
-                    _("a man hobbles up, coughing."),
-                    _("he begs for medicine.")
+                    _('event.camp.sickMan.approach'),
+                    _('event.camp.sickMan.request')
                 ],
-                notification: _('a sick man hobbles up'),
+                notification: _('event.camp.sickMan.notice'),
                 blink: true,
                 buttons: {
                     'help': {
-                        text: _('give 1 medicine'),
+                        text: _('event.camp.sickMan.giveMedicine'),
                         cost: { 'medicine': 1 },
-                        notification: _('the man swallows the medicine eagerly'),
+                        notification: _('event.camp.sickMan.takesMedicine'),
                         nextScene: { 0.1: 'alloy', 0.3: 'cells', 0.5: 'scales', 1.0: 'nothing' }
                     },
                     'ignore': {
-                        text: _('tell him to leave'),
+                        text: _('event.camp.sickMan.decline'),
                         nextScene: 'end'
                     }
                 }
             },
             'alloy': {
                 text: [
-                    _("the man is thankful."),
-                    _('he leaves a reward.'),
-                    _('some weird metal he picked up on his travels.')
+                    _('event.camp.sickMan.thanks'),
+                    _('event.camp.sickMan.reward'),
+                    _('event.camp.sickMan.alloy')
                 ],
                 onLoad: function () {
                     $SM.add('stores["alien alloy"]', 1);
@@ -8567,9 +8582,9 @@ Events.Room = [
             },
             'cells': {
                 text: [
-                    _("the man is thankful."),
-                    _('he leaves a reward.'),
-                    _('some weird glowing boxes he picked up on his travels.')
+                    _('event.camp.sickMan.thanks'),
+                    _('event.camp.sickMan.reward'),
+                    _('event.camp.sickMan.cells')
                 ],
                 onLoad: function () {
                     $SM.add('stores["energy cell"]', 3);
@@ -8583,9 +8598,9 @@ Events.Room = [
             },
             'scales': {
                 text: [
-                    _("the man is thankful."),
-                    _('he leaves a reward.'),
-                    _('all he has are some scales.')
+                    _('event.camp.sickMan.thanks'),
+                    _('event.camp.sickMan.reward'),
+                    _('event.camp.sickMan.sheets')
                 ],
                 onLoad: function () {
                     $SM.add('stores.scales', 5);
@@ -8599,7 +8614,7 @@ Events.Room = [
             },
             'nothing': {
                 text: [
-                    _("the man expresses his thanks and hobbles off.")
+                    _('event.camp.sickMan.noReward')
                 ],
                 buttons: {
                     'bye': {
@@ -8618,15 +8633,15 @@ Events.Room = [
  **/
 Events.Outside = [
     {
-        title: _('A Ruined Trap'),
+        title: _('event.camp.trapWreck.title'),
         isAvailable: function () {
             return Engine.activeModule == Outside && $SM.get('game.buildings["trap"]', true) > 0;
         },
         scenes: {
             'start': {
                 text: [
-                    _('some of the traps have been torn apart.'),
-                    _('large prints lead away, into the forest.')
+                    _('event.camp.trapWreck.damage'),
+                    _('event.camp.trapWreck.tracks')
                 ],
                 onLoad: function () {
                     var numWrecked = Math.floor(Math.random() * $SM.get('game.buildings["trap"]', true)) + 1;
@@ -8634,38 +8649,38 @@ Events.Outside = [
                     Outside.updateVillage();
                     Outside.updateTrapButton();
                 },
-                notification: _('some traps have been destroyed'),
+                notification: _('event.camp.trapWreck.notice'),
                 blink: true,
                 buttons: {
                     'track': {
-                        text: _('track them'),
+                        text: _('event.camp.trapWreck.track'),
                         nextScene: { 0.5: 'nothing', 1: 'catch' }
                     },
                     'ignore': {
-                        text: _('ignore them'),
+                        text: _('event.action.ignore'),
                         nextScene: 'end'
                     }
                 }
             },
             'nothing': {
                 text: [
-                    _('the tracks disappear after just a few minutes.'),
-                    _('the forest is silent.')
+                    _('event.camp.trapWreck.trailLost'),
+                    _('event.camp.trapWreck.quiet')
                 ],
-                notification: _('nothing was found'),
+                notification: _('event.action.nothingFound'),
                 buttons: {
                     'end': {
-                        text: _('go home'),
+                        text: _('event.action.returnToCamp'),
                         nextScene: 'end'
                     }
                 }
             },
             'catch': {
                 text: [
-                    _('not far from the village lies a large beast, its fur matted with blood.'),
-                    _('it puts up little resistance before the knife.')
+                    _('event.camp.trapWreck.wreck'),
+                    _('event.camp.trapWreck.salvage')
                 ],
-                notification: _('there was a beast. it\'s dead now'),
+                notification: _('event.camp.trapWreck.wreckNotice'),
                 reward: {
                     fur: 100,
                     meat: 100,
@@ -8673,7 +8688,7 @@ Events.Outside = [
                 },
                 buttons: {
                     'end': {
-                        text: _('go home'),
+                        text: _('event.action.returnToCamp'),
                         nextScene: 'end'
                     }
                 }
@@ -8682,25 +8697,25 @@ Events.Outside = [
         audio: AudioLibrary.EVENT_RUINED_TRAP
     },
     {
-        title: _('Fire'),
+        title: _('event.camp.fire.title'),
         isAvailable: function () {
             return Engine.activeModule == Outside && $SM.get('game.buildings["hut"]', true) > 0 && $SM.get('game.population', true) > 50;
         },
         scenes: {
             'start': {
                 text: [
-                    _('a fire rampages through one of the huts, destroying it.'),
-                    _('all residents in the hut perished in the fire.')
+                    _('event.camp.fire.destroyed'),
+                    _('event.camp.fire.casualties')
                 ],
-                notification: _('a fire has started'),
+                notification: _('event.camp.fire.notice'),
                 blink: true,
                 onLoad: function () {
                     Outside.destroyHuts(1);
                 },
                 buttons: {
                     'mourn': {
-                        text: _('mourn'),
-                        notification: _('some villagers have died'),
+                        text: _('event.action.mourn'),
+                        notification: _('event.camp.fire.deaths'),
                         nextScene: 'end'
                     }
                 }
@@ -8709,56 +8724,56 @@ Events.Outside = [
         audio: AudioLibrary.EVENT_HUT_FIRE
     },
     {
-        title: _('Sickness'),
+        title: _('event.camp.sickness.title'),
         isAvailable: function () {
             return Engine.activeModule == Outside && $SM.get('game.population', true) > 10 && $SM.get('game.population', true) < 50 && $SM.get('stores.medicine', true) > 0;
         },
         scenes: {
             'start': {
                 text: [
-                    _('a sickness is spreading through the village.'),
-                    _('medicine is needed immediately.')
+                    _('event.camp.sickness.spreading'),
+                    _('event.camp.illness.urgent')
                 ],
-                notification: _('some villagers are ill'),
+                notification: _('event.camp.sickness.notice'),
                 blink: true,
                 buttons: {
                     'heal': {
-                        text: _('1 medicine'),
+                        text: _('event.camp.sickness.oneMedicine'),
                         cost: { 'medicine': 1 },
                         nextScene: { 1: 'healed' }
                     },
                     'ignore': {
-                        text: _('ignore it'),
+                        text: _('event.action.ignoreIt'),
                         nextScene: { 1: 'death' }
                     }
                 }
             },
             'healed': {
                 text: [
-                    _('the sickness is cured in time.')
+                    _('event.camp.sickness.contained')
                 ],
-                notification: _('sufferers are healed'),
+                notification: _('event.camp.sickness.recovered'),
                 buttons: {
                     'end': {
-                        text: _('go home'),
+                        text: _('event.action.returnToCamp'),
                         nextScene: 'end'
                     }
                 }
             },
             'death': {
                 text: [
-                    _('the sickness spreads through the village.'),
-                    _('the days are spent with burials.'),
-                    _('the nights are rent with screams.')
+                    _('event.camp.sickness.outbreak'),
+                    _('event.camp.sickness.burials'),
+                    _('event.camp.illness.nights')
                 ],
-                notification: _('sufferers are left to die'),
+                notification: _('event.camp.sickness.untreated'),
                 onLoad: function () {
                     var numKilled = Math.floor(Math.random() * Math.floor($SM.get('game.population', true) / 2)) + 1;
                     Outside.killVillagers(numKilled);
                 },
                 buttons: {
                     'end': {
-                        text: _('go home'),
+                        text: _('event.action.returnToCamp'),
                         nextScene: 'end'
                     }
                 }
@@ -8767,69 +8782,69 @@ Events.Outside = [
         audio: AudioLibrary.EVENT_SICKNESS
     },
     {
-        title: _('Plague'),
+        title: _('event.camp.plague.title'),
         isAvailable: function () {
             return Engine.activeModule == Outside && $SM.get('game.population', true) > 50 && $SM.get('stores.medicine', true) > 0;
         },
         scenes: {
             'start': {
                 text: [
-                    _('a terrible plague is fast spreading through the village.'),
-                    _('medicine is needed immediately.')
+                    _('event.camp.plague.spreading'),
+                    _('event.camp.illness.urgent')
                 ],
-                notification: _('a plague afflicts the village'),
+                notification: _('event.camp.plague.notice'),
                 blink: true,
                 buttons: {
                     /* Because there is a serious need for medicine, the price is raised. */
                     'buyMedicine': {
-                        text: _('buy medicine'),
+                        text: _('event.camp.plague.buyMedicine'),
                         cost: { 'scales': 70,
                             'teeth': 50 },
                         reward: { 'medicine': 1 }
                     },
                     'heal': {
-                        text: _('5 medicine'),
+                        text: _('event.camp.plague.fiveMedicine'),
                         cost: { 'medicine': 5 },
                         nextScene: { 1: 'healed' }
                     },
                     'ignore': {
-                        text: _('do nothing'),
+                        text: _('event.action.doNothing'),
                         nextScene: { 1: 'death' }
                     }
                 }
             },
             'healed': {
                 text: [
-                    _('the plague is kept from spreading.'),
-                    _('only a few die.'),
-                    _('the rest bury them.')
+                    _('event.camp.plague.contained'),
+                    _('event.camp.plague.losses'),
+                    _('event.camp.plague.burial')
                 ],
-                notification: _('epidemic is eradicated eventually'),
+                notification: _('event.camp.plague.recovered'),
                 onLoad: function () {
                     var numKilled = Math.floor(Math.random() * 5) + 2;
                     Outside.killVillagers(numKilled);
                 },
                 buttons: {
                     'end': {
-                        text: _('go home'),
+                        text: _('event.action.returnToCamp'),
                         nextScene: 'end'
                     }
                 }
             },
             'death': {
                 text: [
-                    _('the plague rips through the village.'),
-                    _('the nights are rent with screams.'),
-                    _('the only hope is a quick death.')
+                    _('event.camp.plague.devastation'),
+                    _('event.camp.illness.nights'),
+                    _('event.camp.plague.despair')
                 ],
-                notification: _('population is almost exterminated'),
+                notification: _('event.camp.plague.deaths'),
                 onLoad: function () {
                     var numKilled = Math.floor(Math.random() * 80) + 10;
                     Outside.killVillagers(numKilled);
                 },
                 buttons: {
                     'end': {
-                        text: _('go home'),
+                        text: _('event.action.returnToCamp'),
                         nextScene: 'end'
                     }
                 }
@@ -8838,18 +8853,18 @@ Events.Outside = [
         audio: AudioLibrary.EVENT_PLAGUE
     },
     {
-        title: _('A Beast Attack'),
+        title: _('event.camp.beastAttack.title'),
         isAvailable: function () {
             return Engine.activeModule == Outside && $SM.get('game.population', true) > 0;
         },
         scenes: {
             'start': {
                 text: [
-                    _('a pack of snarling beasts pours out of the trees.'),
-                    _('the fight is short and bloody, but the beasts are repelled.'),
-                    _('the villagers retreat to mourn the dead.')
+                    _('event.camp.beastAttack.arrival'),
+                    _('event.camp.beastAttack.repelled'),
+                    _('event.camp.beastAttack.retreat')
                 ],
-                notification: _('wild beasts attack the villagers'),
+                notification: _('event.camp.beastAttack.notice'),
                 onLoad: function () {
                     var numKilled = Math.floor(Math.random() * 10) + 1;
                     Outside.killVillagers(numKilled);
@@ -8862,8 +8877,8 @@ Events.Outside = [
                 blink: true,
                 buttons: {
                     'end': {
-                        text: _('go home'),
-                        notification: _('predators become prey. price is unfair'),
+                        text: _('event.action.returnToCamp'),
+                        notification: _('event.camp.beastAttack.deaths'),
                         nextScene: 'end'
                     }
                 }
@@ -8872,18 +8887,18 @@ Events.Outside = [
         audio: AudioLibrary.EVENT_BEAST_ATTACK
     },
     {
-        title: _('A Military Raid'),
+        title: _('event.camp.raid.title'),
         isAvailable: function () {
             return Engine.activeModule == Outside && $SM.get('game.population', true) > 0 && $SM.get('game.cityCleared');
         },
         scenes: {
             'start': {
                 text: [
-                    _('a gunshot rings through the trees.'),
-                    _('well armed men charge out of the forest, firing into the crowd.'),
-                    _('after a skirmish they are driven away, but not without losses.')
+                    _('event.camp.raid.gunshot'),
+                    _('event.camp.raid.attackers'),
+                    _('event.camp.raid.repelled')
                 ],
-                notification: _('troops storm the village'),
+                notification: _('event.camp.raid.notice'),
                 onLoad: function () {
                     var numKilled = Math.floor(Math.random() * 40) + 1;
                     Outside.killVillagers(numKilled);
@@ -8895,8 +8910,8 @@ Events.Outside = [
                 blink: true,
                 buttons: {
                     'end': {
-                        text: _('go home'),
-                        notification: _('warfare is bloodthirsty'),
+                        text: _('event.action.returnToCamp'),
+                        notification: _('event.camp.raid.deaths'),
                         nextScene: 'end'
                     }
                 }
@@ -8912,7 +8927,7 @@ Events.Outside = [
 Events.Encounters = [
     /* Tier 1 */
     {
-        title: _('A Snarling Beast'),
+        title: _("event.expedition.encounter.snarlingMechBeast.name"),
         isAvailable: function () {
             return World.getDistance() <= 10 && World.getTerrain() == World.TILE.FOREST;
         },
@@ -8920,8 +8935,8 @@ Events.Encounters = [
             'start': {
                 combat: true,
                 enemy: 'snarling beast',
-                enemyName: _('snarling beast'),
-                deathMessage: _('the snarling beast is dead'),
+                enemyName: _("event.expedition.encounter.snarlingMechBeast.name"),
+                deathMessage: _("event.expedition.encounter.snarlingMechBeast.defeated"),
                 chara: 'R',
                 damage: 1,
                 hit: 0.8,
@@ -8944,12 +8959,12 @@ Events.Encounters = [
                         chance: 0.8
                     }
                 },
-                notification: _('a snarling beast leaps out of the underbrush')
+                notification: _("log.native.encounter.mechBeast")
             }
         }
     },
     {
-        title: _('A Gaunt Man'),
+        title: _("event.expedition.encounter.gauntMan.name"),
         isAvailable: function () {
             return World.getDistance() <= 10 && World.getTerrain() == World.TILE.BARRENS;
         },
@@ -8957,8 +8972,8 @@ Events.Encounters = [
             'start': {
                 combat: true,
                 enemy: 'gaunt man',
-                enemyName: _('gaunt man'),
-                deathMessage: _('the gaunt man is dead'),
+                enemyName: _("event.expedition.encounter.gauntMan.name"),
+                deathMessage: _("event.expedition.encounter.gauntMan.defeated"),
                 chara: 'E',
                 damage: 2,
                 hit: 0.8,
@@ -8981,12 +8996,12 @@ Events.Encounters = [
                         chance: 0.5
                     }
                 },
-                notification: _('a gaunt man approaches, a crazed look in his eye')
+                notification: _("log.native.encounter.gauntMan")
             }
         }
     },
     {
-        title: _('A Strange Bird'),
+        title: _("event.expedition.encounter.strangeBird.name"),
         isAvailable: function () {
             return World.getDistance() <= 10 && World.getTerrain() == World.TILE.FIELD;
         },
@@ -8994,8 +9009,8 @@ Events.Encounters = [
             'start': {
                 combat: true,
                 enemy: 'strange bird',
-                enemyName: _('strange bird'),
-                deathMessage: _('the strange bird is dead'),
+                enemyName: _("event.expedition.encounter.strangeBird.name"),
+                deathMessage: _("event.expedition.encounter.strangeBird.defeated"),
                 chara: 'R',
                 damage: 3,
                 hit: 0.8,
@@ -9018,12 +9033,12 @@ Events.Encounters = [
                         chance: 0.8
                     }
                 },
-                notification: _('a strange looking bird speeds across the plains')
+                notification: _("log.native.encounter.strangeBird")
             }
         }
     },
     {
-        title: _('A Two-Headed Creature'),
+        title: _("event.expedition.encounter.twoHeadedSpecimen.name"),
         isAvailable: function () {
             return World.getDistance() <= 10 && World.getTerrain() == World.TILE.FIELD;
         },
@@ -9031,8 +9046,8 @@ Events.Encounters = [
             'start': {
                 combat: true,
                 enemy: 'two-headed creature',
-                enemyName: _('two-headed creature'),
-                deathMessage: _('the two creatures are dead'),
+                enemyName: _("event.expedition.encounter.twoHeadedSpecimen.name"),
+                deathMessage: _("event.expedition.encounter.twoHeadedSpecimen.defeated"),
                 chara: 'K',
                 damage: 2,
                 hit: 0.5,
@@ -9055,13 +9070,13 @@ Events.Encounters = [
                         chance: 0.8
                     }
                 },
-                notification: _('a two-headed creature appears, the smaller head trembling')
+                notification: _("log.native.encounter.twoHeadedSpecimen")
             }
         }
     },
     /* Tier 2*/
     {
-        title: _('A Shivering Man'),
+        title: _("event.expedition.encounter.shiveringMan.name"),
         isAvailable: function () {
             return World.getDistance() > 10 && World.getDistance() <= 20 && World.getTerrain() == World.TILE.BARRENS;
         },
@@ -9069,8 +9084,8 @@ Events.Encounters = [
             'start': {
                 combat: true,
                 enemy: 'shivering man',
-                enemyName: _('shivering man'),
-                deathMessage: _('the shivering man is dead'),
+                enemyName: _("event.expedition.encounter.shiveringMan.name"),
+                deathMessage: _("event.expedition.encounter.shiveringMan.defeated"),
                 chara: 'E',
                 damage: 5,
                 hit: 0.5,
@@ -9098,12 +9113,12 @@ Events.Encounters = [
                         chance: 0.7
                     }
                 },
-                notification: _('a shivering man approaches and attacks with surprising strength')
+                notification: _("log.native.encounter.shiveringMan")
             }
         }
     },
     {
-        title: _('A Man-Eater'),
+        title: _("event.expedition.encounter.manEater.name"),
         isAvailable: function () {
             return World.getDistance() > 10 && World.getDistance() <= 20 && World.getTerrain() == World.TILE.FOREST;
         },
@@ -9111,8 +9126,8 @@ Events.Encounters = [
             'start': {
                 combat: true,
                 enemy: 'man-eater',
-                enemyName: _('man-eater'),
-                deathMessage: _('the man-eater is dead'),
+                enemyName: _("event.expedition.encounter.manEater.name"),
+                deathMessage: _("event.expedition.encounter.manEater.defeated"),
                 chara: 'T',
                 damage: 3,
                 hit: 0.8,
@@ -9135,12 +9150,12 @@ Events.Encounters = [
                         chance: 0.8
                     }
                 },
-                notification: _('a large creature attacks, claws freshly bloodied')
+                notification: _("log.native.encounter.bloodiedCreature")
             }
         }
     },
     {
-        title: _('A Scavenger'),
+        title: _("event.expedition.encounter.scavenger.name"),
         isAvailable: function () {
             return World.getDistance() > 10 && World.getDistance() <= 20 && World.getTerrain() == World.TILE.BARRENS;
         },
@@ -9148,8 +9163,8 @@ Events.Encounters = [
             'start': {
                 combat: true,
                 enemy: 'scavenger',
-                enemyName: _('scavenger'),
-                deathMessage: _('the scavenger is dead'),
+                enemyName: _("event.expedition.encounter.scavenger.name"),
+                deathMessage: _("event.expedition.encounter.scavenger.defeated"),
                 chara: 'E',
                 damage: 4,
                 hit: 0.8,
@@ -9177,12 +9192,12 @@ Events.Encounters = [
                         chance: 0.1
                     }
                 },
-                notification: _('a scavenger draws close, hoping for an easy score')
+                notification: _("log.native.encounter.scavengerAmbush")
             }
         }
     },
     {
-        title: _('A Huge Lizard'),
+        title: _("event.expedition.encounter.lizard.name"),
         isAvailable: function () {
             return World.getDistance() > 10 && World.getDistance() <= 20 && World.getTerrain() == World.TILE.FIELD;
         },
@@ -9190,8 +9205,8 @@ Events.Encounters = [
             'start': {
                 combat: true,
                 enemy: 'lizard',
-                enemyName: _('lizard'),
-                deathMessage: _('the lizard is dead'),
+                enemyName: _("event.expedition.encounter.lizard.name"),
+                deathMessage: _("event.expedition.encounter.lizard.defeated"),
                 chara: 'T',
                 damage: 5,
                 hit: 0.8,
@@ -9214,13 +9229,13 @@ Events.Encounters = [
                         chance: 0.8
                     }
                 },
-                notification: _('the grass thrashes wildly as a huge lizard pushes through')
+                notification: _("log.native.encounter.lizard")
             }
         }
     },
     /* Tier 3*/
     {
-        title: _('A Feral Terror'),
+        title: _("event.expedition.encounter.feralTerror.name"),
         isAvailable: function () {
             return World.getDistance() > 20 && World.getTerrain() == World.TILE.FOREST;
         },
@@ -9228,8 +9243,8 @@ Events.Encounters = [
             'start': {
                 combat: true,
                 enemy: 'feral terror',
-                enemyName: _('feral terror'),
-                deathMessage: _('the feral terror is dead'),
+                enemyName: _("event.expedition.encounter.feralTerror.name"),
+                deathMessage: _("event.expedition.encounter.feralTerror.defeated"),
                 chara: 'T',
                 damage: 6,
                 hit: 0.8,
@@ -9252,12 +9267,12 @@ Events.Encounters = [
                         chance: 0.8
                     }
                 },
-                notification: _('a beast, wilder than imagining, erupts out of the foliage')
+                notification: _("log.native.encounter.feralTerror")
             }
         }
     },
     {
-        title: _('A Soldier'),
+        title: _("event.expedition.encounter.soldier.name"),
         isAvailable: function () {
             return World.getDistance() > 20 && World.getTerrain() == World.TILE.BARRENS;
         },
@@ -9265,8 +9280,8 @@ Events.Encounters = [
             'start': {
                 combat: true,
                 enemy: 'soldier',
-                enemyName: _('soldier'),
-                deathMessage: _('the soldier is dead'),
+                enemyName: _("event.expedition.encounter.soldier.name"),
+                deathMessage: _("event.expedition.encounter.soldier.defeated"),
                 ranged: true,
                 chara: 'D',
                 damage: 8,
@@ -9295,12 +9310,12 @@ Events.Encounters = [
                         chance: 0.1
                     }
                 },
-                notification: _('a soldier opens fire from across the desert')
+                notification: _("log.native.encounter.soldier")
             }
         }
     },
     {
-        title: _('A Sniper'),
+        title: _("event.expedition.encounter.sniper.name"),
         isAvailable: function () {
             return World.getDistance() > 20 && World.getTerrain() == World.TILE.FIELD;
         },
@@ -9308,8 +9323,8 @@ Events.Encounters = [
             'start': {
                 combat: true,
                 enemy: 'sniper',
-                enemyName: _('sniper'),
-                deathMessage: _('the sniper is dead'),
+                enemyName: _("event.expedition.encounter.sniper.name"),
+                deathMessage: _("event.expedition.encounter.sniper.defeated"),
                 chara: 'D',
                 damage: 15,
                 hit: 0.8,
@@ -9338,7 +9353,7 @@ Events.Encounters = [
                         chance: 0.1
                     }
                 },
-                notification: _('a shot rings out, from somewhere in the long grass')
+                notification: _("log.native.encounter.sniper")
             }
         }
     }
@@ -9378,48 +9393,48 @@ Events.Setpieces = {
         audio: AudioLibrary.LANDMARK_FRIENDLY_OUTPOST
     },
     "swamp": {
-        title: _('A Murky Swamp'),
+        title: _('event.swamp.title'),
         scenes: {
             'start': {
                 text: [
-                    _('rotting reeds rise out of the swampy earth.'),
-                    _('a lone frog sits in the muck, silently.')
+                    _('event.swamp.start.reeds'),
+                    _('event.swamp.start.frog')
                 ],
-                notification: _('a swamp festers in the stagnant air.'),
+                notification: _('event.swamp.arrival'),
                 buttons: {
                     'enter': {
-                        text: _('enter'),
+                        text: _('event.swamp.enter'),
                         nextScene: { 1: 'cabin' }
                     },
                     'leave': {
-                        text: _('leave'),
+                        text: _('event.swamp.leave'),
                         nextScene: 'end'
                     }
                 }
             },
             'cabin': {
                 text: [
-                    _('deep in the swamp is a moss-covered cabin.'),
-                    _('an old wanderer sits inside, in a seeming trance.')
+                    _('event.swamp.cabin.exterior'),
+                    _('event.swamp.cabin.caretaker')
                 ],
                 buttons: {
                     'talk': {
                         cost: { 'charm': 1 },
-                        text: _('talk'),
+                        text: _('event.swamp.talk'),
                         nextScene: { 1: 'talk' }
                     },
                     'leave': {
-                        text: _('leave'),
+                        text: _('event.swamp.leave'),
                         nextScene: 'end'
                     }
                 }
             },
             'talk': {
                 text: [
-                    _('the wanderer takes the charm and nods slowly.'),
-                    _('he speaks of once leading the great fleets to fresh worlds.'),
-                    _('unfathomable destruction to fuel wanderer hungers.'),
-                    _('his time here, now, is his penance.')
+                    _('event.swamp.talk.acceptChip'),
+                    _('event.swamp.talk.transfers'),
+                    _('event.swamp.talk.lostContact'),
+                    _('event.swamp.talk.warning')
                 ],
                 onLoad: function () {
                     $SM.addPerk('gastronome');
@@ -9427,7 +9442,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave'),
+                        text: _('event.swamp.leave'),
                         nextScene: 'end'
                     }
                 }
@@ -9440,10 +9455,10 @@ Events.Setpieces = {
         scenes: {
             'start': {
                 text: [
-                    _('the mouth of the cave is wide and dark.'),
-                    _("can't see what's inside.")
+                    _("event.utilityTunnel.entrance.opening"),
+                    _("event.utilityTunnel.entrance.visibility")
                 ],
-                notification: _('the earth here is split, as if bearing an ancient wound'),
+                notification: _("log.native.utilityTunnel.entrance"),
                 buttons: {
                     'enter': {
                         text: _('go inside'),
@@ -9464,7 +9479,7 @@ Events.Setpieces = {
                 hit: 0.8,
                 attackDelay: 1,
                 health: 5,
-                notification: _('a startled beast defends its home'),
+                notification: _("log.native.utilityTunnel.mechBeast"),
                 loot: {
                     'fur': {
                         min: 1,
@@ -9484,7 +9499,7 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'b1', 1: 'b2' }
                     },
                     'leave': {
-                        text: _('leave cave'),
+                        text: _("event.utilityTunnel.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -9492,16 +9507,16 @@ Events.Setpieces = {
             },
             'a2': {
                 text: [
-                    _('the cave narrows a few feet in.'),
-                    _("the walls are moist and moss-covered")
+                    _("event.utilityTunnel.passage.narrow"),
+                    _("event.utilityTunnel.passage.moss")
                 ],
                 buttons: {
                     'continue': {
-                        text: _('squeeze'),
+                        text: _("event.utilityTunnel.passage.squeeze"),
                         nextScene: { 0.5: 'b2', 1: 'b3' }
                     },
                     'leave': {
-                        text: _('leave cave'),
+                        text: _("event.utilityTunnel.leave"),
                         nextScene: 'end'
                     }
                 }
@@ -9535,7 +9550,7 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'b3', 1: 'b4' }
                     },
                     'leave': {
-                        text: _('leave cave'),
+                        text: _("event.utilityTunnel.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -9577,7 +9592,7 @@ Events.Setpieces = {
                         nextScene: { 1: 'c1' }
                     },
                     'leave': {
-                        text: _('leave cave'),
+                        text: _("event.utilityTunnel.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -9585,10 +9600,10 @@ Events.Setpieces = {
             },
             'b2': {
                 text: [
-                    _('the torch sputters and dies in the damp air'),
-                    _('the darkness is absolute')
+                    _("event.utilityTunnel.dark.torch"),
+                    _("event.utilityTunnel.dark.visibility")
                 ],
-                notification: _('the torch goes out'),
+                notification: _("log.native.utilityTunnel.torchOut"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -9596,7 +9611,7 @@ Events.Setpieces = {
                         nextScene: { 1: 'c1' }
                     },
                     'leave': {
-                        text: _('leave cave'),
+                        text: _("event.utilityTunnel.leave"),
                         nextScene: 'end'
                     }
                 }
@@ -9609,7 +9624,7 @@ Events.Setpieces = {
                 hit: 0.8,
                 attackDelay: 1,
                 health: 5,
-                notification: _('a startled beast defends its home'),
+                notification: _("log.native.utilityTunnel.mechBeast"),
                 loot: {
                     'fur': {
                         min: 1,
@@ -9629,7 +9644,7 @@ Events.Setpieces = {
                         nextScene: { 1: 'c2' }
                     },
                     'leave': {
-                        text: _('leave cave'),
+                        text: _("event.utilityTunnel.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -9643,7 +9658,7 @@ Events.Setpieces = {
                 hit: 0.8,
                 attackDelay: 2,
                 health: 6,
-                notification: _('a cave lizard attacks'),
+                notification: _("log.native.utilityTunnel.crawlerAttack"),
                 loot: {
                     'scales': {
                         min: 1,
@@ -9663,7 +9678,7 @@ Events.Setpieces = {
                         nextScene: { 1: 'c2' }
                     },
                     'leave': {
-                        text: _('leave cave'),
+                        text: _("event.utilityTunnel.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -9677,7 +9692,7 @@ Events.Setpieces = {
                 hit: 0.8,
                 attackDelay: 2,
                 health: 10,
-                notification: _('a large beast charges out of the dark'),
+                notification: _("log.native.utilityTunnel.beastCharge"),
                 loot: {
                     'fur': {
                         min: 1,
@@ -9697,7 +9712,7 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'end1', 1: 'end2' }
                     },
                     'leave': {
-                        text: _('leave cave'),
+                        text: _("event.utilityTunnel.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -9711,7 +9726,7 @@ Events.Setpieces = {
                 hit: 0.8,
                 attackDelay: 2,
                 health: 10,
-                notification: _('a giant lizard shambles forward'),
+                notification: _("log.native.utilityTunnel.crawlerApproaches"),
                 loot: {
                     'scales': {
                         min: 1,
@@ -9731,7 +9746,7 @@ Events.Setpieces = {
                         nextScene: { 0.7: 'end2', 1: 'end3' }
                     },
                     'leave': {
-                        text: _('leave cave'),
+                        text: _("event.utilityTunnel.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -9739,7 +9754,7 @@ Events.Setpieces = {
             },
             'end1': {
                 text: [
-                    _('the nest of a large animal lies at the back of the cave.')
+                    _("event.utilityTunnel.nest")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -9773,7 +9788,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave cave'),
+                        text: _("event.utilityTunnel.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -9781,7 +9796,7 @@ Events.Setpieces = {
             },
             'end2': {
                 text: [
-                    _('a small supply cache is hidden at the back of the cave.')
+                    _("event.utilityTunnel.supplyCache")
                 ],
                 loot: {
                     'cloth': {
@@ -9825,7 +9840,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave cave'),
+                        text: _("event.utilityTunnel.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -9833,7 +9848,7 @@ Events.Setpieces = {
             },
             'end3': {
                 text: [
-                    _('an old case is wedged behind a rock, covered in a thick layer of dust.')
+                    _("event.utilityTunnel.dustyCase")
                 ],
                 loot: {
                     'steel sword': {
@@ -9857,7 +9872,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave cave'),
+                        text: _("event.utilityTunnel.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -9871,13 +9886,13 @@ Events.Setpieces = {
         scenes: {
             'start': {
                 text: [
-                    _('a small suburb lays ahead, empty houses scorched and peeling.'),
-                    _("broken streetlights stand, rusting. light hasn't graced this place in a long time.")
+                    _("event.abandonedDistrict.entrance.houses"),
+                    _("event.abandonedDistrict.entrance.streetlights")
                 ],
-                notification: _("the town lies abandoned, its citizens long dead"),
+                notification: _("log.native.abandonedDistrict.entrance"),
                 buttons: {
                     'enter': {
-                        text: _('explore'),
+                        text: _("event.action.explore"),
                         nextScene: { 0.3: 'a1', 0.7: 'a3', 1: 'a2' }
                     },
                     'leave': {
@@ -9888,8 +9903,8 @@ Events.Setpieces = {
             },
             'a1': {
                 text: [
-                    _("where the windows of the schoolhouse aren't shattered, they're blackened with soot."),
-                    _('the double doors creak endlessly in the wind.')
+                    _("event.abandonedDistrict.school.soot"),
+                    _("event.abandonedDistrict.school.doors")
                 ],
                 buttons: {
                     'enter': {
@@ -9898,7 +9913,7 @@ Events.Setpieces = {
                         cost: { torch: 1 }
                     },
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         nextScene: 'end'
                     }
                 }
@@ -9928,7 +9943,7 @@ Events.Setpieces = {
                         chance: 0.5
                     }
                 },
-                notification: _('ambushed on the street.'),
+                notification: _("log.native.abandonedDistrict.streetAmbush"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -9936,7 +9951,7 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'b3', 1: 'b4' }
                     },
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -9944,8 +9959,8 @@ Events.Setpieces = {
             },
             'a3': {
                 text: [
-                    _("a squat building up ahead."),
-                    _('a green cross barely visible behind grimy windows.')
+                    _("event.abandonedDistrict.clinic.building"),
+                    _("event.abandonedDistrict.clinic.cross")
                 ],
                 buttons: {
                     'enter': {
@@ -9954,14 +9969,14 @@ Events.Setpieces = {
                         cost: { torch: 1 }
                     },
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         nextScene: 'end'
                     }
                 }
             },
             'b1': {
                 text: [
-                    _('a small cache of supplies is tucked inside a rusting locker.')
+                    _("event.abandonedDistrict.locker")
                 ],
                 loot: {
                     'cured meat': {
@@ -9992,7 +10007,7 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'c1', 1: 'c2' }
                     },
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10023,7 +10038,7 @@ Events.Setpieces = {
                         chance: 0.5
                     }
                 },
-                notification: _('a scavenger waits just inside the door.'),
+                notification: _("log.native.abandonedDistrict.scavengerDoor"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -10031,7 +10046,7 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'c2', 1: 'c3' }
                     },
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10057,7 +10072,7 @@ Events.Setpieces = {
                         chance: 1
                     }
                 },
-                notification: _('a beast stands alone in an overgrown park.'),
+                notification: _("log.native.abandonedDistrict.parkBeast"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -10065,7 +10080,7 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'c4', 1: 'c5' }
                     },
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10073,8 +10088,8 @@ Events.Setpieces = {
             },
             'b4': {
                 text: [
-                    _('an overturned caravan is spread across the pockmarked street.'),
-                    _("it's been picked over by scavengers, but there's still some things worth taking.")
+                    _("event.abandonedDistrict.caravan.wagon"),
+                    _("event.abandonedDistrict.caravan.salvage")
                 ],
                 loot: {
                     'cured meat': {
@@ -10105,7 +10120,7 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'c5', 1: 'c6' }
                     },
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10136,7 +10151,7 @@ Events.Setpieces = {
                         chance: 0.4
                     }
                 },
-                notification: _('a madman attacks, screeching.'),
+                notification: _("log.native.abandonedDistrict.screamingAttacker"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -10144,7 +10159,7 @@ Events.Setpieces = {
                         nextScene: { 0.3: 'end5', 1: 'end6' }
                     },
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10175,7 +10190,7 @@ Events.Setpieces = {
                         chance: 0.5
                     }
                 },
-                notification: _('a thug moves out of the shadows.'),
+                notification: _("log.native.abandonedDistrict.thug"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -10183,7 +10198,7 @@ Events.Setpieces = {
                         nextScene: { 1: 'd1' }
                     },
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10209,7 +10224,7 @@ Events.Setpieces = {
                         chance: 1
                     }
                 },
-                notification: _('a beast charges out of a ransacked classroom.'),
+                notification: _("log.native.abandonedDistrict.classroomBeast"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -10217,7 +10232,7 @@ Events.Setpieces = {
                         nextScene: { 1: 'd1' }
                     },
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10225,9 +10240,9 @@ Events.Setpieces = {
             },
             'c3': {
                 text: [
-                    _('through the large gymnasium doors, footsteps can be heard.'),
-                    _('the torchlight casts a flickering glow down the hallway.'),
-                    _('the footsteps stop.')
+                    _("event.abandonedDistrict.gym.footsteps"),
+                    _("event.abandonedDistrict.gym.torchlight"),
+                    _("event.abandonedDistrict.gym.silence")
                 ],
                 buttons: {
                     'continue': {
@@ -10235,7 +10250,7 @@ Events.Setpieces = {
                         nextScene: { 1: 'd1' }
                     },
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         nextScene: 'end'
                     }
                 }
@@ -10260,7 +10275,7 @@ Events.Setpieces = {
                         chance: 1
                     }
                 },
-                notification: _('another beast, draw by the noise, leaps out of a copse of trees.'),
+                notification: _("log.native.abandonedDistrict.secondBeast"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -10268,7 +10283,7 @@ Events.Setpieces = {
                         nextScene: { 1: 'd2' }
                     },
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10276,8 +10291,8 @@ Events.Setpieces = {
             },
             'c5': {
                 text: [
-                    _("something's causing a commotion a ways down the road."),
-                    _("a fight, maybe.")
+                    _("event.abandonedDistrict.commotion.ahead"),
+                    _("event.abandonedDistrict.commotion.fight")
                 ],
                 buttons: {
                     'continue': {
@@ -10285,15 +10300,15 @@ Events.Setpieces = {
                         nextScene: { 1: 'd2' }
                     },
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         nextScene: 'end'
                     }
                 }
             },
             'c6': {
                 text: [
-                    _('a small basket of food is hidden under a park bench, with a note attached.'),
-                    _("can't read the words.")
+                    _("event.abandonedDistrict.park.basket"),
+                    _("event.abandonedDistrict.park.note")
                 ],
                 loot: {
                     'cured meat': {
@@ -10309,7 +10324,7 @@ Events.Setpieces = {
                         nextScene: { 1: 'd2' }
                     },
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10340,7 +10355,7 @@ Events.Setpieces = {
                         chance: 0.5
                     }
                 },
-                notification: _('a panicked scavenger bursts through the door, screaming.'),
+                notification: _("log.native.abandonedDistrict.panickedScavenger"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -10348,7 +10363,7 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'end1', 1: 'end2' }
                     },
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10379,7 +10394,7 @@ Events.Setpieces = {
                         chance: 0.5
                     }
                 },
-                notification: _("a man stands over a dead wanderer. notices he's not alone."),
+                notification: _("log.native.abandonedDistrict.wandererCorpse"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -10387,7 +10402,7 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'end3', 1: 'end4' }
                     },
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10395,8 +10410,8 @@ Events.Setpieces = {
             },
             'end1': {
                 text: [
-                    _('scavenger had a small camp in the school.'),
-                    _('collected scraps spread across the floor like they fell from heaven.')
+                    _("event.abandonedDistrict.schoolCache.camp"),
+                    _("event.abandonedDistrict.schoolCache.scraps")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -10430,7 +10445,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10438,8 +10453,8 @@ Events.Setpieces = {
             },
             'end2': {
                 text: [
-                    _("scavenger'd been looking for supplies in here, it seems."),
-                    _("a shame to let what he'd found go to waste.")
+                    _("event.abandonedDistrict.scavengerCache.search"),
+                    _("event.abandonedDistrict.scavengerCache.use")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -10463,7 +10478,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10471,8 +10486,8 @@ Events.Setpieces = {
             },
             'end3': {
                 text: [
-                    _("beneath the wanderer's rags, clutched in one of its many hands, a glint of steel."),
-                    _("worth killing for, it seems.")
+                    _("event.abandonedDistrict.glint.hand"),
+                    _("event.abandonedDistrict.glint.worth")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -10491,7 +10506,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10499,9 +10514,9 @@ Events.Setpieces = {
             },
             'end4': {
                 text: [
-                    _("eye for an eye seems fair."),
-                    _("always worked before, at least."),
-                    _("picking the bones finds some useful trinkets.")
+                    _("event.abandonedDistrict.revenge.reckoning"),
+                    _("event.abandonedDistrict.revenge.precedent"),
+                    _("event.abandonedDistrict.revenge.bones")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -10535,7 +10550,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10543,7 +10558,7 @@ Events.Setpieces = {
             },
             'end5': {
                 text: [
-                    _('some medicine abandoned in the drawers.')
+                    _("event.abandonedDistrict.clinic.medicine")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -10557,7 +10572,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10565,15 +10580,15 @@ Events.Setpieces = {
             },
             'end6': {
                 text: [
-                    _('the clinic has been ransacked.'),
-                    _('only dust and stains remain.')
+                    _("event.abandonedDistrict.clinic.ransacked"),
+                    _("event.abandonedDistrict.clinic.traces")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave town'),
+                        text: _("event.abandonedDistrict.leave"),
                         nextScene: 'end'
                     }
                 }
@@ -10586,14 +10601,14 @@ Events.Setpieces = {
         scenes: {
             'start': {
                 text: [
-                    _('a battered highway sign stands guard at the entrance to this once-great city.'),
-                    _("the towers that haven't crumbled jut from the landscape like the ribcage of some ancient beast."),
-                    _('might be things worth having still inside.')
+                    _("event.innerCity.entrance.sign"),
+                    _("event.innerCity.entrance.towers"),
+                    _("event.innerCity.entrance.finds")
                 ],
-                notification: _("the towers of a decaying city dominate the skyline"),
+                notification: _("log.native.innerCity.entrance"),
                 buttons: {
                     'enter': {
-                        text: _('explore'),
+                        text: _("event.action.explore"),
                         nextScene: { 0.2: 'a1', 0.5: 'a2', 0.8: 'a3', 1: 'a4' }
                     },
                     'leave': {
@@ -10604,8 +10619,8 @@ Events.Setpieces = {
             },
             'a1': {
                 text: [
-                    _('the streets are empty.'),
-                    _('the air is filled with dust, driven relentlessly by the hard winds.')
+                    _("event.innerCity.streets.empty"),
+                    _("event.innerCity.streets.dust")
                 ],
                 buttons: {
                     'continue': {
@@ -10613,15 +10628,15 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'b1', 1: 'b2' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         nextScene: 'end'
                     }
                 }
             },
             'a2': {
                 text: [
-                    _('orange traffic cones are set across the street, faded and cracked.'),
-                    _('lights flash through the alleys between buildings.')
+                    _("event.innerCity.roadblock.barriers"),
+                    _("event.innerCity.roadblock.lights")
                 ],
                 buttons: {
                     'continue': {
@@ -10629,15 +10644,15 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'b3', 1: 'b4' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         nextScene: 'end'
                     }
                 }
             },
             'a3': {
                 text: [
-                    _('a large shanty town sprawls across the streets.'),
-                    _('faces, darkened by soot and blood, stare out from crooked huts.')
+                    _("event.innerCity.settlement.tents"),
+                    _("event.innerCity.settlement.faces")
                 ],
                 buttons: {
                     'continue': {
@@ -10645,14 +10660,14 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'b5', 1: 'b6' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         nextScene: 'end'
                     }
                 }
             },
             'a4': {
                 text: [
-                    _('the shell of an abandoned hospital looms ahead.')
+                    _("event.innerCity.hospital.entrance")
                 ],
                 buttons: {
                     'enter': {
@@ -10661,16 +10676,16 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'b7', 1: 'b8' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         nextScene: 'end'
                     }
                 }
             },
             'b1': {
                 text: [
-                    _('the old tower seems mostly intact.'),
-                    _('the shell of a burned out car blocks the entrance.'),
-                    _('most of the windows at ground level are busted anyway.')
+                    _("event.innerCity.tower.intact"),
+                    _("event.innerCity.tower.car"),
+                    _("event.innerCity.tower.windows")
                 ],
                 buttons: {
                     'enter': {
@@ -10678,14 +10693,14 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'c1', 1: 'c2' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         nextScene: 'end'
                     }
                 }
             },
             'b2': {
                 combat: true,
-                notification: _('a huge lizard scrambles up out of the darkness of an old metro station.'),
+                notification: _("log.native.innerCity.metroLizard"),
                 enemy: 'lizard',
                 chara: 'R',
                 damage: 5,
@@ -10711,19 +10726,19 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'descend': {
-                        text: _('descend'),
+                        text: _("event.innerCity.metro.descend"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: { 0.5: 'c2', 1: 'c3' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
                 }
             },
             'b3': {
-                notification: _('the shot echoes in the empty street.'),
+                notification: _("log.native.innerCity.streetShot"),
                 combat: true,
                 enemy: 'sniper',
                 chara: 'D',
@@ -10756,14 +10771,14 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'c4', 1: 'c5' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
                 }
             },
             'b4': {
-                notification: _('the soldier steps out from between the buildings, rifle raised.'),
+                notification: _("log.native.innerCity.soldierEmerges"),
                 combat: true,
                 enemy: 'soldier',
                 ranged: true,
@@ -10796,14 +10811,14 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'c5', 1: 'c6' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
                 }
             },
             'b5': {
-                notification: _('a frail man stands defiantly, blocking the path.'),
+                notification: _("log.native.innerCity.manBlocksPath"),
                 combat: true,
                 enemy: 'frail man',
                 chara: 'E',
@@ -10840,7 +10855,7 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'c7', 1: 'c8' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10848,8 +10863,8 @@ Events.Setpieces = {
             },
             'b6': {
                 text: [
-                    _('nothing but downcast eyes.'),
-                    _('the people here were broken a long time ago.')
+                    _("event.innerCity.settlement.eyes"),
+                    _("event.innerCity.settlement.broken")
                 ],
                 buttons: {
                     'continue': {
@@ -10857,15 +10872,15 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'c8', 1: 'c9' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         nextScene: 'end'
                     }
                 }
             },
             'b7': {
                 text: [
-                    _('empty corridors.'),
-                    _('the place has been swept clean by scavengers.')
+                    _("event.innerCity.hospital.corridors"),
+                    _("event.innerCity.hospital.pickedClean")
                 ],
                 buttons: {
                     'continue': {
@@ -10873,13 +10888,13 @@ Events.Setpieces = {
                         nextScene: { 0.3: 'c12', 0.7: 'c10', 1: 'c11' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         nextScene: 'end'
                     }
                 }
             },
             'b8': {
-                notification: _('an old man bursts through a door, wielding a scalpel.'),
+                notification: _("log.native.innerCity.scalpel"),
                 combat: true,
                 enemy: 'old man',
                 chara: 'E',
@@ -10911,14 +10926,14 @@ Events.Setpieces = {
                         nextScene: { 0.3: 'c13', 0.7: 'c11', 1: 'end15' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
                 }
             },
             'c1': {
-                notification: _('a thug is waiting on the other side of the wall.'),
+                notification: _("log.native.innerCity.thug"),
                 combat: true,
                 enemy: 'thug',
                 chara: 'E',
@@ -10950,14 +10965,14 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'd1', 1: 'd2' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
                 }
             },
             'c2': {
-                notification: _('a snarling beast jumps out from behind a car.'),
+                notification: _("log.native.innerCity.carBeast"),
                 combat: true,
                 enemy: 'beast',
                 chara: 'R',
@@ -10989,7 +11004,7 @@ Events.Setpieces = {
                         nextScene: { 1: 'd2' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -10997,9 +11012,9 @@ Events.Setpieces = {
             },
             'c3': {
                 text: [
-                    _('street above the subway platform is blown away.'),
-                    _('lets some light down into the dusty haze.'),
-                    _('a sound comes from the tunnel, just ahead.')
+                    _("event.innerCity.platform.street"),
+                    _("event.innerCity.platform.light"),
+                    _("event.innerCity.platform.sound")
                 ],
                 buttons: {
                     'enter': {
@@ -11008,17 +11023,17 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'd2', 1: 'd3' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         nextScene: 'end'
                     }
                 }
             },
             'c4': {
                 text: [
-                    _('looks like a camp of sorts up ahead.'),
+                    _("event.innerCity.courtyard.camp"),
                     /// TRANSLATORS : chainlink is a type of metal fence.
-                    _('rusted chainlink is pulled across an alleyway.'),
-                    _('fires burn in the courtyard beyond.')
+                    _("event.innerCity.courtyard.fence"),
+                    _("event.innerCity.courtyard.fires")
                 ],
                 buttons: {
                     'enter': {
@@ -11026,15 +11041,15 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'd4', 1: 'd5' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         nextScene: 'end'
                     }
                 }
             },
             'c5': {
                 text: [
-                    _('more voices can be heard ahead.'),
-                    _('they must be here for a reason.')
+                    _("event.innerCity.voices.ahead"),
+                    _("event.innerCity.voices.omen")
                 ],
                 buttons: {
                     'enter': {
@@ -11042,15 +11057,15 @@ Events.Setpieces = {
                         nextScene: { 1: 'd5' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         nextScene: 'end'
                     }
                 }
             },
             'c6': {
                 text: [
-                    _('the sound of gunfire carries on the wind.'),
-                    _('the street ahead glows with firelight.')
+                    _("event.innerCity.gunfire.sound"),
+                    _("event.innerCity.gunfire.firelight")
                 ],
                 buttons: {
                     'enter': {
@@ -11058,7 +11073,7 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'd5', 1: 'd6' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         nextScene: 'end'
                     }
                 }
@@ -11066,8 +11081,8 @@ Events.Setpieces = {
             'c7': {
                 text: [
                     /// TRANSLATORS : squatters occupy abandoned dwellings they don't own.
-                    _('more squatters are crowding around now.'),
-                    _('someone throws a stone.')
+                    _("event.innerCity.crowd.gathers"),
+                    _("event.innerCity.crowd.stone")
                 ],
                 buttons: {
                     'enter': {
@@ -11075,15 +11090,15 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'd7', 1: 'd8' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         nextScene: 'end'
                     }
                 }
             },
             'c8': {
                 text: [
-                    _('an improvised shop is set up on the sidewalk.'),
-                    _('the owner stands by, stoic.')
+                    _("event.innerCity.shop.stall"),
+                    _("event.innerCity.shop.owner")
                 ],
                 loot: {
                     'steel sword': {
@@ -11119,7 +11134,7 @@ Events.Setpieces = {
                         nextScene: { 1: 'd8' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -11127,8 +11142,8 @@ Events.Setpieces = {
             },
             'c9': {
                 text: [
-                    _('strips of meat hang drying by the side of the street.'),
-                    _('the people back away, avoiding eye contact.')
+                    _("event.innerCity.dryingMeat.street"),
+                    _("event.innerCity.dryingMeat.crowd")
                 ],
                 loot: {
                     'cured meat': {
@@ -11144,7 +11159,7 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'd8', 1: 'd9' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -11152,7 +11167,7 @@ Events.Setpieces = {
             },
             'c10': {
                 text: [
-                    _('someone has locked and barricaded the door to this operating theatre.')
+                    _("event.innerCity.operatingRoom.barricade")
                 ],
                 buttons: {
                     'enter': {
@@ -11160,13 +11175,13 @@ Events.Setpieces = {
                         nextScene: { 0.2: 'end12', 0.6: 'd10', 1: 'd11' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         nextScene: 'end'
                     }
                 }
             },
             'c11': {
-                notification: _('a tribe of elderly squatters is camped out in this ward.'),
+                notification: _("log.native.innerCity.wardSquatters"),
                 combat: true,
                 enemy: 'squatters',
                 plural: true,
@@ -11199,14 +11214,14 @@ Events.Setpieces = {
                         nextScene: { 1: 'end10' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
                 }
             },
             'c12': {
-                notification: _('a pack of lizards rounds the corner.'),
+                notification: _("log.native.innerCity.crawlerPack"),
                 combat: true,
                 enemy: 'lizards',
                 plural: true,
@@ -11239,7 +11254,7 @@ Events.Setpieces = {
                         nextScene: { 1: 'end10' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -11247,7 +11262,7 @@ Events.Setpieces = {
             },
             'c13': {
                 text: [
-                    _('strips of meat are hung up to dry in this ward.')
+                    _("event.innerCity.dryingMeat.ward")
                 ],
                 loot: {
                     'cured meat': {
@@ -11263,14 +11278,14 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'end10', 1: 'end11' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
                 }
             },
             'd1': {
-                notification: _('a large bird nests at the top of the stairs.'),
+                notification: _("log.native.innerCity.stairwellBird"),
                 combat: true,
                 enemy: 'bird',
                 chara: 'R',
@@ -11292,7 +11307,7 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'end1', 1: 'end2' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -11300,8 +11315,8 @@ Events.Setpieces = {
             },
             'd2': {
                 text: [
-                    _("the debris is denser here."),
-                    _("maybe some useful stuff in the rubble.")
+                    _("event.innerCity.rubble.debris"),
+                    _("event.innerCity.rubble.salvage")
                 ],
                 loot: {
                     'bullets': {
@@ -11332,14 +11347,14 @@ Events.Setpieces = {
                         nextScene: { 1: 'end2' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
                 }
             },
             'd3': {
-                notification: _('a swarm of rats rushes up the tunnel.'),
+                notification: _("log.native.innerCity.rats"),
                 combat: true,
                 enemy: 'rats',
                 plural: true,
@@ -11367,14 +11382,14 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'end2', 1: 'end3' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
                 }
             },
             'd4': {
-                notification: _('a large man attacks, waving a bayonet.'),
+                notification: _("log.native.innerCity.bayonet"),
                 combat: true,
                 enemy: 'veteran',
                 chara: 'D',
@@ -11401,14 +11416,14 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'end4', 1: 'end5' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
                 }
             },
             'd5': {
-                notification: _('a second soldier opens fire.'),
+                notification: _("log.native.innerCity.secondSoldier"),
                 combat: true,
                 enemy: 'soldier',
                 ranged: true,
@@ -11441,14 +11456,14 @@ Events.Setpieces = {
                         nextScene: { 1: 'end5' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
                 }
             },
             'd6': {
-                notification: _('a masked soldier rounds the corner, gun drawn'),
+                notification: _("log.native.innerCity.maskedSoldier"),
                 combat: true,
                 enemy: 'commando',
                 chara: 'D',
@@ -11481,14 +11496,14 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'end5', 1: 'end6' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
                 }
             },
             'd7': {
-                notification: _('the crowd surges forward.'),
+                notification: _("log.native.innerCity.crowd"),
                 combat: true,
                 enemy: 'squatters',
                 plural: true,
@@ -11516,14 +11531,14 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'end7', 1: 'end8' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
                 }
             },
             'd8': {
-                notification: _('a youth lashes out with a tree branch.'),
+                notification: _("log.native.innerCity.branch"),
                 combat: true,
                 enemy: 'youth',
                 chara: 'E',
@@ -11550,14 +11565,14 @@ Events.Setpieces = {
                         nextScene: { 1: 'end8' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
                 }
             },
             'd9': {
-                notification: _('a squatter stands firmly in the doorway of a small hut.'),
+                notification: _("log.native.innerCity.squatter"),
                 combat: true,
                 enemy: 'squatter',
                 chara: 'E',
@@ -11584,14 +11599,14 @@ Events.Setpieces = {
                         nextScene: { 0.5: 'end8', 1: 'end9' }
                     },
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
                 }
             },
             'd10': {
-                notification: _('behind the door, a deformed figure awakes and attacks.'),
+                notification: _("log.native.innerCity.doorAttack"),
                 combat: true,
                 enemy: 'deformed',
                 chara: 'T',
@@ -11630,7 +11645,7 @@ Events.Setpieces = {
                 }
             },
             'd11': {
-                notification: _('as soon as the door is open a little bit, hundreds of tentacles erupt.'),
+                notification: _("log.native.innerCity.tentacles"),
                 combat: true,
                 enemy: 'tentacles',
                 plural: true,
@@ -11656,8 +11671,8 @@ Events.Setpieces = {
             },
             'end1': {
                 text: [
-                    _('bird must have liked shiney things.'),
-                    _('some good stuff woven into its nest.')
+                    _("event.innerCity.birdNest.shine"),
+                    _("event.innerCity.birdNest.finds")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -11682,7 +11697,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -11690,8 +11705,8 @@ Events.Setpieces = {
             },
             'end2': {
                 text: [
-                    _('not much here.'),
-                    _('scavengers must have gotten to this place already.')
+                    _("event.innerCity.pickedClean.empty"),
+                    _("event.innerCity.pickedClean.scavengers")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -11711,7 +11726,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -11720,9 +11735,9 @@ Events.Setpieces = {
             'end3': {
                 text: [
                     /// TRANSLATORS : a platform in the subway
-                    _('the tunnel opens up at another platform.'),
-                    _('the walls are scorched from an old battle.'),
-                    _('bodies and supplies from both sides litter the ground.')
+                    _("event.innerCity.secondPlatform.exit"),
+                    _("event.innerCity.secondPlatform.scorchMarks"),
+                    _("event.innerCity.secondPlatform.casualties")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -11757,7 +11772,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -11765,9 +11780,9 @@ Events.Setpieces = {
             },
             'end4': {
                 text: [
-                    _('the small military outpost is well supplied.'),
-                    _('arms and munitions, relics from the war, are neatly arranged on the store-room floor.'),
-                    _('just as deadly now as they were then.')
+                    _("event.innerCity.militaryCache.supplies"),
+                    _("event.innerCity.militaryCache.munitions"),
+                    _("event.innerCity.militaryCache.lethal")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -11792,7 +11807,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -11800,9 +11815,9 @@ Events.Setpieces = {
             },
             'end5': {
                 text: [
-                    _('searching the bodies yields a few supplies.'),
-                    _('more soldiers will be on their way.'),
-                    _('time to move on.')
+                    _("event.innerCity.patrolAftermath.salvage"),
+                    _("event.innerCity.patrolAftermath.reinforcements"),
+                    _("event.innerCity.patrolAftermath.departure")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -11832,7 +11847,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -11840,9 +11855,9 @@ Events.Setpieces = {
             },
             'end6': {
                 text: [
-                    _('the small settlement has clearly been burning a while.'),
-                    _('the bodies of the wanderers that lived here are still visible in the flames.'),
-                    _("still time to rescue a few supplies.")
+                    _("event.innerCity.burningSettlement.fire"),
+                    _("event.innerCity.burningSettlement.casualties"),
+                    _("event.innerCity.burningSettlement.salvage")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -11867,7 +11882,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -11875,8 +11890,8 @@ Events.Setpieces = {
             },
             'end7': {
                 text: [
-                    _('the remaining settlers flee from the violence, their belongings forgotten.'),
-                    _("there's not much, but some useful things can still be found.")
+                    _("event.innerCity.abandonedBelongings.flight"),
+                    _("event.innerCity.abandonedBelongings.salvage")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -11901,7 +11916,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -11909,9 +11924,9 @@ Events.Setpieces = {
             },
             'end8': {
                 text: [
-                    _('the young settler was carrying a canvas sack.'),
-                    _("it contains travelling gear, and a few trinkets."),
-                    _("there's nothing else here.")
+                    _("event.innerCity.canvasSack.owner"),
+                    _("event.innerCity.canvasSack.contents"),
+                    _("event.innerCity.canvasSack.empty")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -11936,7 +11951,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -11944,9 +11959,9 @@ Events.Setpieces = {
             },
             'end9': {
                 text: [
-                    _('inside the hut, a child cries.'),
-                    _("a few belongings rest against the walls."),
-                    _("there's nothing else here.")
+                    _("event.innerCity.hut.child"),
+                    _("event.innerCity.hut.belongings"),
+                    _("event.innerCity.canvasSack.empty")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -11976,7 +11991,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -11984,9 +11999,9 @@ Events.Setpieces = {
             },
             'end10': {
                 text: [
-                    _('the stench of rot and death fills the operating theatres.'),
-                    _("a few items are scattered on the ground."),
-                    _('there is nothing else here.')
+                    _("event.innerCity.operatingRoom.stench"),
+                    _("event.innerCity.operatingRoom.items"),
+                    _("event.innerCity.operatingRoom.empty")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -12016,7 +12031,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -12024,8 +12039,8 @@ Events.Setpieces = {
             },
             'end11': {
                 text: [
-                    _('a pristine medicine cabinet at the end of a hallway.'),
-                    _("the rest of the hospital is empty.")
+                    _("event.innerCity.medicineCabinet.hallway"),
+                    _("event.innerCity.medicineCabinet.empty")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -12050,7 +12065,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -12058,7 +12073,7 @@ Events.Setpieces = {
             },
             'end12': {
                 text: [
-                    _('someone had been stockpiling loot here.')
+                    _("event.innerCity.stockpile")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -12098,7 +12113,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -12106,8 +12121,8 @@ Events.Setpieces = {
             },
             'end13': {
                 text: [
-                    _('the tentacular horror is defeated.'),
-                    _('inside, the remains of its victims are everywhere.')
+                    _("event.innerCity.tentacles.defeated"),
+                    _("event.innerCity.tentacles.victims")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -12142,7 +12157,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -12151,8 +12166,8 @@ Events.Setpieces = {
             'end14': {
                 text: [
                     /// TRANSLATORS : warped means extremely disfigured.
-                    _('the warped man lies dead.'),
-                    _('the operating theatre has a lot of curious equipment.')
+                    _("event.innerCity.lab.defeated"),
+                    _("event.innerCity.lab.equipment")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -12187,7 +12202,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -12195,7 +12210,7 @@ Events.Setpieces = {
             },
             'end15': {
                 text: [
-                    _('the old man had a small cache of interesting items.')
+                    _("event.innerCity.oldManCache")
                 ],
                 onLoad: function () {
                     World.clearDungeon();
@@ -12230,7 +12245,7 @@ Events.Setpieces = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('leave city'),
+                        text: _("event.innerCity.leave"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -12244,10 +12259,10 @@ Events.Setpieces = {
         scenes: {
             'start': {
                 text: [
-                    _('an old house remains here, once white siding yellowed and peeling.'),
-                    _('the door hangs open.')
+                    _("event.expedition.site.apartment.siding"),
+                    _("event.expedition.site.apartment.openDoor")
                 ],
-                notification: _('the remains of an old house stand as a monument to simpler times'),
+                notification: _("log.native.apartment.entrance"),
                 buttons: {
                     'enter': {
                         text: _('go inside'),
@@ -12261,13 +12276,13 @@ Events.Setpieces = {
             },
             'supplies': {
                 text: [
-                    _('the house is abandoned, but not yet picked over.'),
-                    _('still a few drops of water in the old well.')
+                    _("event.expedition.site.apartment.untouched"),
+                    _("event.expedition.site.apartment.oldWell")
                 ],
                 onLoad: function () {
                     World.markVisited(World.curPos[0], World.curPos[1]);
                     World.setWater(World.getMaxWater());
-                    Notifications.notify(null, _('water replenished'));
+                    Notifications.notify(null, _("log.native.expedition.waterRefilled"));
                 },
                 loot: {
                     'cured meat': {
@@ -12296,8 +12311,8 @@ Events.Setpieces = {
             },
             'medicine': {
                 text: [
-                    _('the house has been ransacked.'),
-                    _('but there is a cache of medicine under the floorboards.')
+                    _("event.expedition.site.apartment.ransacked"),
+                    _("event.expedition.site.apartment.floorboards")
                 ],
                 onLoad: function () {
                     World.markVisited(World.curPos[0], World.curPos[1]);
@@ -12325,7 +12340,7 @@ Events.Setpieces = {
                 hit: 0.8,
                 attackDelay: 2,
                 health: 10,
-                notification: _('a man charges down the hall, a rusty blade in his hand'),
+                notification: _("log.native.apartment.rustyBlade"),
                 onLoad: function () {
                     World.markVisited(World.curPos[0], World.curPos[1]);
                 },
@@ -12456,7 +12471,7 @@ Events.Setpieces = {
                 ],
                 buttons: {
                     'leavel': {
-                        text: _('salvage'),
+                        text: _("event.expedition.action.salvage"),
                         nextScene: 'end'
                     }
                 }
@@ -12469,10 +12484,10 @@ Events.Setpieces = {
         scenes: {
             'start': {
                 text: [
-                    _("the military is already set up at the mine's entrance."),
-                    _('soldiers patrol the perimeter, rifles slung over their shoulders.')
+                    _("event.expedition.site.chemicalDepot.occupation"),
+                    _("event.expedition.site.chemicalDepot.patrol")
                 ],
-                notification: _('a military perimeter is set up around the mine.'),
+                notification: _("log.native.chemicalDepot.perimeter"),
                 buttons: {
                     'attack': {
                         text: _('attack'),
@@ -12510,7 +12525,7 @@ Events.Setpieces = {
                         chance: 0.2
                     }
                 },
-                notification: _('a soldier, alerted, opens fire.'),
+                notification: _("log.native.chemicalDepot.soldier"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -12518,7 +12533,7 @@ Events.Setpieces = {
                         nextScene: { 1: 'a2' }
                     },
                     'run': {
-                        text: _('run'),
+                        text: _("event.expedition.action.run"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -12550,7 +12565,7 @@ Events.Setpieces = {
                         chance: 0.2
                     }
                 },
-                notification: _('a second soldier joins the fight.'),
+                notification: _("log.native.chemicalDepot.reinforcements"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -12558,7 +12573,7 @@ Events.Setpieces = {
                         nextScene: { 1: 'a3' }
                     },
                     'run': {
-                        text: _('run'),
+                        text: _("event.expedition.action.run"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -12584,7 +12599,7 @@ Events.Setpieces = {
                         chance: 0.8
                     }
                 },
-                notification: _('a grizzled soldier attacks, waving a bayonet.'),
+                notification: _("log.native.chemicalDepot.bayonet"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -12595,10 +12610,10 @@ Events.Setpieces = {
             },
             'cleared': {
                 text: [
-                    _('the military presence has been cleared.'),
-                    _('the mine is now safe for workers.')
+                    _("event.expedition.site.chemicalDepot.cleared"),
+                    _("event.expedition.site.chemicalDepot.safe")
                 ],
-                notification: _('the sulphur mine is clear of dangers'),
+                notification: _("log.native.chemicalDepot.secured"),
                 onLoad: function () {
                     World.drawRoad();
                     World.state.sulphurmine = true;
@@ -12619,10 +12634,10 @@ Events.Setpieces = {
         scenes: {
             'start': {
                 text: [
-                    _('camp fires burn by the entrance to the mine.'),
-                    _('men mill about, weapons at the ready.')
+                    _("event.expedition.site.thermalStation.campfire"),
+                    _("event.expedition.site.thermalStation.weaponsReady")
                 ],
-                notification: _('this old mine is not abandoned'),
+                notification: _("log.native.thermalStation.occupied"),
                 buttons: {
                     'attack': {
                         text: _('attack'),
@@ -12654,7 +12669,7 @@ Events.Setpieces = {
                         chance: 0.8
                     }
                 },
-                notification: _('a man joins the fight'),
+                notification: _("log.native.thermalStation.secondFighter"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -12662,7 +12677,7 @@ Events.Setpieces = {
                         nextScene: { 1: 'a2' }
                     },
                     'run': {
-                        text: _('run'),
+                        text: _("event.expedition.action.run"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -12688,7 +12703,7 @@ Events.Setpieces = {
                         chance: 0.8
                     }
                 },
-                notification: _('a man joins the fight'),
+                notification: _("log.native.thermalStation.secondFighter"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -12696,7 +12711,7 @@ Events.Setpieces = {
                         nextScene: { 1: 'a3' }
                     },
                     'run': {
-                        text: _('run'),
+                        text: _("event.expedition.action.run"),
                         cooldown: Events._LEAVE_COOLDOWN,
                         nextScene: 'end'
                     }
@@ -12727,7 +12742,7 @@ Events.Setpieces = {
                         chance: 0.8
                     }
                 },
-                notification: _('only the chief remains.'),
+                notification: _("log.native.thermalStation.chief"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -12738,10 +12753,10 @@ Events.Setpieces = {
             },
             'cleared': {
                 text: [
-                    _('the camp is still, save for the crackling of the fires.'),
-                    _('the mine is now safe for workers.')
+                    _("event.expedition.site.thermalStation.stillness"),
+                    _("event.expedition.site.chemicalDepot.safe")
                 ],
-                notification: _('the coal mine is clear of dangers'),
+                notification: _("log.native.thermalStation.secured"),
                 onLoad: function () {
                     World.drawRoad();
                     World.state.coalmine = true;
@@ -12762,11 +12777,11 @@ Events.Setpieces = {
         scenes: {
             'start': {
                 text: [
-                    _('an old iron mine sits here, tools abandoned and left to rust.'),
-                    _('bleached bones are strewn about the entrance. many, deeply scored with jagged grooves.'),
-                    _('feral howls echo out of the darkness.')
+                    _("event.expedition.site.metalWarehouse.abandonedTools"),
+                    _("event.expedition.site.metalWarehouse.bones"),
+                    _("event.expedition.site.metalWarehouse.howls")
                 ],
-                notification: _('the path leads to an abandoned mine'),
+                notification: _("log.native.metalWarehouse.entrance"),
                 buttons: {
                     'enter': {
                         text: _('go inside'),
@@ -12804,7 +12819,7 @@ Events.Setpieces = {
                         chance: 0.5
                     }
                 },
-                notification: _('a large creature lunges, muscles rippling in the torchlight'),
+                notification: _("log.native.metalWarehouse.creature"),
                 buttons: {
                     'leave': {
                         text: _('leave'),
@@ -12815,10 +12830,10 @@ Events.Setpieces = {
             },
             'cleared': {
                 text: [
-                    _('the beast is dead.'),
-                    _('the mine is now safe for workers.')
+                    _("event.expedition.site.metalWarehouse.beastDown"),
+                    _("event.expedition.site.chemicalDepot.safe")
                 ],
-                notification: _('the iron mine is clear of dangers'),
+                notification: _("log.native.metalWarehouse.secured"),
                 onLoad: function () {
                     World.drawRoad();
                     World.state.ironmine = true;
@@ -12892,9 +12907,9 @@ const Enemies = { Executioner: {} as Record<string, EventScene> };
 Enemies.Executioner = {
     'guard': {
         combat: true,
-        notification: _('tripped a motion sensor.'),
+        notification: _("log.native.destroyedSettlement.motionSensor"),
         enemy: 'mechanical guard',
-        enemyName: _('mechanical guard'),
+        enemyName: _("event.expedition.enemy.mechanicalGuard"),
         ranged: true,
         chara: 'G',
         damage: 10,
@@ -12921,9 +12936,9 @@ Enemies.Executioner = {
     },
     'quadruped': {
         combat: true,
-        notification: _('a mobile defence platform trundles around the corner.'),
+        notification: _("log.native.destroyedSettlement.defensePlatform"),
         enemy: 'mechanical quadruped',
-        enemyName: _('mechanical quadruped'),
+        enemyName: _("event.expedition.enemy.quadrupedSentry"),
         ranged: false,
         chara: 'Q',
         damage: 8,
@@ -12940,9 +12955,9 @@ Enemies.Executioner = {
     },
     'medic': {
         combat: true,
-        notification: _('a medical drone wheels out of control.'),
+        notification: _("log.native.destroyedSettlement.medicalDrone"),
         enemy: 'broken medic',
-        enemyName: _('broken medic'),
+        enemyName: _("event.expedition.enemy.damagedMedicalRobot"),
         ranged: false,
         chara: 'M',
         damage: 15,
@@ -12970,9 +12985,9 @@ Enemies.Executioner = {
     },
     'turret': {
         combat: true,
-        notification: _('one of the defence turrets still works.'),
+        notification: _("log.native.destroyedSettlement.turret"),
         enemy: 'defence turret',
-        enemyName: _('defence turret'),
+        enemyName: _("event.expedition.enemy.defenseTurret"),
         ranged: true,
         chara: 'T',
         damage: 25,
@@ -13004,11 +13019,11 @@ Events.Executioner = {
         audio: AudioLibrary.LANDMARK_CRASHED_SHIP,
         scenes: {
             'start': {
-                notification: _('the remains of a huge ship are embedded in the earth.'),
+                notification: _("log.native.mothership.entrance"),
                 text: [
                     _('the remains of a massive battleship lie here, like a silent sealed city.'),
-                    _('it lists to the side in a deep crevasse, cut when it fell from the sky.'),
-                    _('the hatches are all sealed, but the hull is blown out just above the dirt, providing an entrance.')
+                    _("event.expedition.site.mothership.crashTrench"),
+                    _("event.expedition.site.mothership.hullBreach")
                 ],
                 buttons: {
                     'enter': {
@@ -13024,8 +13039,8 @@ Events.Executioner = {
             },
             '1': {
                 text: [
-                    _('the interior of the ship is cold and dark. what little light there is only accentuates its harsh angles.'),
-                    _('the walls hum faintly.')
+                    _("event.expedition.site.mothership.emergencyLight"),
+                    _("event.expedition.site.mothership.liveWiring")
                 ],
                 buttons: {
                     'continue': {
@@ -13040,9 +13055,9 @@ Events.Executioner = {
             },
             '2-1': {
                 'text': [
-                    _('thick, sticky webbing covers the walls of the corridor.'),
-                    _('deeper into the ship, the darkness seems almost to writhe.'),
-                    _('a small knapsack hangs from a cluster of webs, a few feet from the floor.')
+                    _("event.expedition.site.mothership.webbedCorridor"),
+                    _("event.expedition.site.mothership.writhingDarkness"),
+                    _("event.expedition.site.mothership.suspendedPack")
                 ],
                 loot: {
                     'cured meat': {
@@ -13073,7 +13088,7 @@ Events.Executioner = {
                 }
             },
             '3-1': {
-                notification: _('a huge arthropod lunges from the shadows, its mandibles thrashing.'),
+                notification: _("log.native.mothership.arthropod"),
                 combat: true,
                 enemy: 'chitinous horror',
                 chara: 'H',
@@ -13107,7 +13122,7 @@ Events.Executioner = {
                 }
             },
             '4-1': {
-                notification: _('the webs part, and a grotesque insect lurches forward.'),
+                notification: _("log.native.mothership.insect"),
                 combat: true,
                 enemy: 'chitinous queen',
                 chara: 'Q',
@@ -13141,7 +13156,7 @@ Events.Executioner = {
                 }
             },
             '2-2': {
-                notification: _('an operative waits in ambush around the corner.'),
+                notification: _("log.native.mothership.operative"),
                 combat: true,
                 enemy: 'operative',
                 chara: 'O',
@@ -13181,10 +13196,10 @@ Events.Executioner = {
             },
             '3-2': {
                 'text': [
-                    _('the military has set up a small camp just inside the ship.'),
-                    _('crude attempts have been made to cut into the walls.'),
-                    _('scraps of copper wire litter the floor.'),
-                    _('two bedrolls are wedged into a corner.')
+                    _("event.expedition.site.mothership.securityCamp"),
+                    _("event.expedition.site.mothership.wallCuts"),
+                    _("event.expedition.site.mothership.copperWire"),
+                    _("event.expedition.site.mothership.bedrolls")
                 ],
                 loot: {
                     'cured meat': {
@@ -13220,7 +13235,7 @@ Events.Executioner = {
                 }
             },
             '4-2': {
-                notification: _('a dusty researcher clumsily hides in the shadows.'),
+                notification: _("log.native.mothership.researcher"),
                 combat: true,
                 enemy: 'researcher',
                 chara: 'R',
@@ -13260,9 +13275,9 @@ Events.Executioner = {
             },
             '2-3': {
                 'text': [
-                    _('debris is stacked in the corridor, forming a low barricade.'),
-                    _('the walls are scorched and melted.'),
-                    _('behind the barricade, a few weapons lay abandoned.')
+                    _("event.expedition.site.mothership.barricade"),
+                    _("event.expedition.site.mothership.meltedWalls"),
+                    _("event.expedition.site.mothership.abandonedWeapons")
                 ],
                 loot: {
                     'laser rifle': {
@@ -13294,8 +13309,8 @@ Events.Executioner = {
             },
             '3-3': {
                 'text': [
-                    _('the partially devoured remains of several wanderers are piled before a dark corridor.'),
-                    _('shuffling noises can be heard from within.')
+                    _("event.expedition.site.mothership.remains"),
+                    _("event.expedition.site.mothership.shuffling")
                 ],
                 loot: {
                     'energy cell': {
@@ -13323,7 +13338,7 @@ Events.Executioner = {
             '4-3': {
                 combat: true,
                 enemy: 'ancient beast',
-                enemyName: _('ancient beast'),
+                enemyName: _("event.expedition.enemy.rogueLabBeast"),
                 chara: 'A',
                 damage: 6,
                 hit: 0.8,
@@ -13346,7 +13361,7 @@ Events.Executioner = {
                         chance: 0.8
                     }
                 },
-                notification: _('an ancient beast has made these ruins its home.'),
+                notification: _("log.native.mothership.labBeast"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -13362,12 +13377,12 @@ Events.Executioner = {
             },
             '5': {
                 'text': [
-                    _('a maintenance panel is embedded in the wall next to a large sealed door.'),
-                    _('perhaps the ship’s systems are still operational.')
+                    _("event.expedition.site.mothership.maintenancePanel"),
+                    _("event.expedition.site.mothership.liveSystems")
                 ],
                 buttons: {
                     'power': {
-                        text: _('power cycle'),
+                        text: _("event.expedition.action.powerCycle"),
                         nextScene: { 1: '6' }
                     },
                     'leave': {
@@ -13378,9 +13393,9 @@ Events.Executioner = {
             },
             '6': {
                 combat: true,
-                notification: _('as the lights come online, so too do the defence systems.'),
+                notification: _("log.native.mothership.defensesOnline"),
                 enemy: 'automated turret',
-                enemyName: _('automated turret'),
+                enemyName: _("event.expedition.enemy.automatedTurret"),
                 ranged: true,
                 chara: 'T',
                 damage: 10,
@@ -13414,9 +13429,9 @@ Events.Executioner = {
             },
             '7': {
                 'text': [
-                    _('beyond the bulkhead is a small antechamber, seemingly untouched by scavengers.'),
-                    _('a large hatch grinds open, and the wind rushes in.'),
-                    _('a strange device sits on the floor. looks important.')
+                    _("event.expedition.site.mothership.antechamber"),
+                    _("event.expedition.site.mothership.openHatch"),
+                    _("event.expedition.site.mothership.device")
                 ],
                 onLoad: () => {
                     World.drawRoad();
@@ -13424,7 +13439,7 @@ Events.Executioner = {
                 },
                 buttons: {
                     'leave': {
-                        text: _('take device and leave'),
+                        text: _("event.expedition.action.takeDevice"),
                         nextScene: 'end'
                     }
                 }
@@ -13437,8 +13452,8 @@ Events.Executioner = {
         scenes: {
             'start': {
                 'text': [
-                    _('a large hatch opens into a wide corridor.'),
-                    _('the corridor leads to a bank of elevators, which appear to be functional.')
+                    _("event.expedition.site.mothership.wideCorridor"),
+                    _("event.expedition.site.mothership.elevatorBank")
                 ],
                 buttons: {
                     'engineering': {
@@ -13483,8 +13498,8 @@ Events.Executioner = {
         scenes: {
             'start': {
                 'text': [
-                    _('elevator doors open to a blasted corridor. debris covers the floor, piled into makeshift defences.'),
-                    _('emergency lighting flickers.')
+                    _("event.expedition.site.engineering.damagedCorridor"),
+                    _("event.expedition.site.engineering.flicker")
                 ],
                 buttons: {
                     'continue': {
@@ -13499,8 +13514,8 @@ Events.Executioner = {
             },
             '1-1': {
                 text: [
-                    _('an automated assembly line performs its empty routines, long since deprived of materials.'),
-                    _('its final works lie forgotten, covered by a thin layer of dust.')
+                    _("event.expedition.site.engineering.assemblyLine"),
+                    _("event.expedition.site.engineering.finalProducts")
                 ],
                 loot: {
                     'energy cell': {
@@ -13527,9 +13542,9 @@ Events.Executioner = {
             },
             '2-1a': {
                 combat: true,
-                notification: _('assembly arms spin wildly out of control.'),
+                notification: _("log.native.engineeringWing.assemblyArms"),
                 enemy: 'unruly welder',
-                enemyName: _('unruly welder'),
+                enemyName: _("event.expedition.enemy.faultyWeldingArm"),
                 ranged: false,
                 chara: 'W',
                 damage: 13,
@@ -13563,8 +13578,8 @@ Events.Executioner = {
             },
             '2-1b': {
                 text: [
-                    _('assembly arms spark and jitter.'),
-                    _('a cacophony of decrepit machinery fills the room.')
+                    _("event.expedition.site.engineering.sparkingArms"),
+                    _("event.expedition.site.engineering.machineNoise")
                 ],
                 buttons: {
                     'continue': {
@@ -13609,9 +13624,9 @@ Events.Executioner = {
             },
             '2-2': {
                 text: [
-                    _('must have been the engine room, once. the massive machines now stand inert, twisted and scorched by explosions.'),
-                    _('the destruction is uniform and precise.'),
-                    _('bits of them can be scavenged.')
+                    _("event.expedition.site.engineering.engineRoom"),
+                    _("event.expedition.site.engineering.preciseDamage"),
+                    _("event.expedition.site.engineering.recoverParts")
                 ],
                 loot: {
                     'alien alloy': {
@@ -13648,8 +13663,8 @@ Events.Executioner = {
             },
             '3-2b': {
                 text: [
-                    _('none of the ship\'s engines escaped the destruction.'),
-                    _('it\'s no mystery why she no longer flies.')
+                    _("event.expedition.site.engineering.enginesDestroyed"),
+                    _("event.expedition.site.engineering.grounded")
                 ],
                 buttons: {
                     'continue': {
@@ -13664,17 +13679,17 @@ Events.Executioner = {
             },
             '1-3': {
                 text: [
-                    _('sparks cascade from a reactivated power junction, and catch.'),
-                    _('the flames fill the corridor.')
+                    _("event.expedition.site.engineering.junctionFire"),
+                    _("event.expedition.site.engineering.corridorFire")
                 ],
                 buttons: {
                     'water': {
-                        text: _('extinguish'),
+                        text: _("event.expedition.action.extinguish"),
                         cost: { 'water': 5 },
                         nextScene: { 0.5: '2-3a', 1: '2-3b' }
                     },
                     'run': {
-                        text: _('rush through'),
+                        text: _("event.expedition.action.rushThrough"),
                         cost: { 'hp': 10 },
                         nextScene: { 0.5: '2-3a', 1: '2-3b' }
                     }
@@ -13697,8 +13712,8 @@ Events.Executioner = {
             },
             '2-3b': {
                 text: [
-                    _('rows of inert security robots hang suspended from the ceiling.'),
-                    _('wires run overhead, corroded and useless.')
+                    _("event.expedition.site.engineering.hangingRobots"),
+                    _("event.expedition.site.engineering.corrodedWiring")
                 ],
                 buttons: {
                     'continue': {
@@ -13713,8 +13728,8 @@ Events.Executioner = {
             },
             '3-3': {
                 text: [
-                    _('more signs of past combat down the hall. guard post is ransacked.'),
-                    _('still, some things can be found.')
+                    _("event.expedition.site.engineering.raidedPost"),
+                    _("event.expedition.site.engineering.remainingSupplies")
                 ],
                 loot: {
                     'energy cell': {
@@ -13751,12 +13766,12 @@ Events.Executioner = {
             },
             '4': {
                 text: [
-                    _('marks on the door read \'research and development.\' everything seems mostly untouched, but dead.'),
-                    _('one machine thrums with power, and might still work.')
+                    _("event.expedition.site.engineering.researchRoom"),
+                    _("event.expedition.site.engineering.poweredMachine")
                 ],
                 buttons: {
                     'use': {
-                        text: _('use machine'),
+                        text: _("event.expedition.action.useMachine"),
                         cost: { 'alien alloy': 1 },
                         onChoose: function () {
                             World.setHp(World.getMaxHealth());
@@ -13775,7 +13790,7 @@ Events.Executioner = {
             },
             '4-heal': {
                 text: [
-                    _('step inside, and the machine whirs. muscle and bone reknit. good as new.')
+                    _("event.expedition.site.engineering.repairTreatment")
                 ],
                 buttons: {
                     'continue': {
@@ -13805,7 +13820,7 @@ Events.Executioner = {
             },
             '5-2': {
                 text: [
-                    _('the machines here look unfinished, abandoned by their creator. wires and other scrap are scattered about the work benches.')
+                    _("event.expedition.site.engineering.unfinishedMachines")
                 ],
                 buttons: {
                     'continue': {
@@ -13820,8 +13835,8 @@ Events.Executioner = {
             },
             '6': {
                 text: [
-                    _('experimental plans cover one wall, held by an unseen force.'),
-                    _('this one looks useful.')
+                    _("event.expedition.site.engineering.experimentalPlans"),
+                    _("event.expedition.site.engineering.usefulPlan")
                 ],
                 loot: {
                     'hypo blueprint': {
@@ -13843,20 +13858,20 @@ Events.Executioner = {
             },
             '7-intro': {
                 text: [
-                    _('clattering metal and old servos. something is coming...')
+                    _("event.expedition.site.engineering.incomingMachine")
                 ],
                 buttons: {
                     'fight': {
-                        text: _('fight'),
+                        text: _("event.expedition.action.fight"),
                         nextScene: { 1: '7' }
                     }
                 }
             },
             '7': {
                 combat: true,
-                notification: _('an unfinished automaton whirs to life.'),
+                notification: _("log.native.engineeringWing.automaton"),
                 enemy: 'unstable prototype',
-                enemyName: _('unstable prototype'),
+                enemyName: _("event.expedition.enemy.unstablePrototype"),
                 ranged: false,
                 chara: 'P',
                 damage: 5,
@@ -13897,8 +13912,8 @@ Events.Executioner = {
             },
             '8': {
                 text: [
-                    _('at the back of the workshop, elevator doors twitch and buzz.'),
-                    _('looks like a way out of here.')
+                    _("event.expedition.site.engineering.exitElevator"),
+                    _("event.expedition.site.engineering.wayOut")
                 ],
                 onLoad: () => {
                     World.state.engineering = true;
@@ -13918,8 +13933,8 @@ Events.Executioner = {
         scenes: {
             'start': {
                 text: [
-                    _('metal grinds, and the elevator doors open halfway. beyond is a brightly lit battlefield. remains litter the corridor, undisturbed by scavengers.'),
-                    _('looks like they tried to barricade the elevators.')
+                    _("event.expedition.site.security.elevatorBattlefield"),
+                    _("event.expedition.site.security.blockedElevator")
                 ],
                 buttons: {
                     'continue': {
@@ -13934,17 +13949,17 @@ Events.Executioner = {
             },
             '1': {
                 text: [
-                    _('further along, the corridor branches.'),
-                    _('the door to the left is sealed and refuses to open.')
+                    _("event.expedition.site.security.fork"),
+                    _("event.expedition.site.security.sealedLeft")
                 ],
                 buttons: {
                     'explode': {
-                        text: _('blow it down'),
+                        text: _("event.expedition.action.blastDoor"),
                         cost: { grenade: 1 },
                         nextScene: { 1: '2-1' }
                     },
                     'right': {
-                        text: _('continue right'),
+                        text: _("event.expedition.action.goRight"),
                         nextScene: { 0.5: '2-2', 1: '2-3' }
                     },
                     'leave': {
@@ -13955,8 +13970,8 @@ Events.Executioner = {
             },
             '2-1': {
                 text: [
-                    _('the blast throws the door inwards.'),
-                    _('through the bulkhead is a large room, walls lined with weapon racks. fighting seems to have passed it by.')
+                    _("event.expedition.site.security.blastedDoor"),
+                    _("event.expedition.site.security.weaponHall")
                 ],
                 loot: {
                     'energy blade': {
@@ -14013,8 +14028,8 @@ Events.Executioner = {
             },
             '4-1': {
                 text: [
-                    _('another door at the end of the hall, sealed from this side.'),
-                    _('should be able to open it.')
+                    _("event.expedition.site.security.lockedDoor"),
+                    _("event.expedition.site.security.openableDoor")
                 ],
                 buttons: {
                     'continue': {
@@ -14059,7 +14074,7 @@ Events.Executioner = {
             },
             '3-2b': {
                 text: [
-                    _('the corridor is eerily silent.')
+                    _("event.expedition.site.security.silence")
                 ],
                 buttons: {
                     'continue': {
@@ -14074,8 +14089,8 @@ Events.Executioner = {
             },
             '4-2': {
                 text: [
-                    _('crew cabins flank the hall, devoid of life.'),
-                    _('a few useful items can be scavenged.')
+                    _("event.expedition.site.security.emptyCabins"),
+                    _("event.expedition.site.security.foundSupplies")
                 ],
                 loot: {
                     'energy cell': {
@@ -14102,8 +14117,8 @@ Events.Executioner = {
             },
             '2-3': {
                 text: [
-                    _('ruined defence turrets flank the corridor.'),
-                    _('could put the scrap to good use.')
+                    _("event.expedition.site.security.ruinedTurrets"),
+                    _("event.expedition.site.security.usableScrap")
                 ],
                 loot: {
                     'alien alloy': {
@@ -14140,8 +14155,8 @@ Events.Executioner = {
             },
             '3-3b': {
                 text: [
-                    _('small sensors in the walls still look to be operational.'),
-                    _('easily avoided.')
+                    _("event.expedition.site.security.liveSensors"),
+                    _("event.expedition.site.security.avoidSensors")
                 ],
                 buttons: {
                     'continue': {
@@ -14171,8 +14186,8 @@ Events.Executioner = {
             },
             '5': {
                 text: [
-                    _('large barricades bisect the corridor, scorched by weapons fire.'),
-                    _('bodies litter the ground on either side.')
+                    _("event.expedition.site.security.scorchedBarricade"),
+                    _("event.expedition.site.security.barricadeRemains")
                 ],
                 buttons: {
                     'continue': {
@@ -14210,12 +14225,12 @@ Events.Executioner = {
             },
             '7-1': {
                 text: [
-                    _('the next door leads to a ransacked planning room.'),
-                    _('maps of the surface can still be found amongst the debris.')
+                    _("event.expedition.site.security.planningRoom"),
+                    _("event.expedition.site.security.cityMaps")
                 ],
                 buttons: {
                     'scavenge': {
-                        text: _('scavenge maps'),
+                        text: _("event.expedition.action.collectMaps"),
                         onChoose: () => {
                             for (let i = 0; i < 3; i++) {
                                 World.applyMap();
@@ -14235,7 +14250,7 @@ Events.Executioner = {
             },
             '8-1a': {
                 ...Enemies.Executioner.guard,
-                notification: _('drew some attention with all that noise.'),
+                notification: _("log.native.martialWing.noise"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -14251,8 +14266,8 @@ Events.Executioner = {
             },
             '8-1b': {
                 text: [
-                    _('slipped past an automated sentry.'),
-                    _('if only they\'d been destroyed along with everything else.')
+                    _("event.expedition.site.security.avoidSentry"),
+                    _("event.expedition.site.security.workingSentries")
                 ],
                 buttons: {
                     'continue': {
@@ -14267,7 +14282,7 @@ Events.Executioner = {
             },
             '9-1': {
                 ...Enemies.Executioner.guard,
-                notification: _('ran straight into another one.'),
+                notification: _("log.native.martialWing.secondMachine"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -14283,8 +14298,8 @@ Events.Executioner = {
             },
             '7-2': {
                 text: [
-                    _('the corridor passes through a security checkpoint. the defences are blown apart, ragged edges scorched by laser fire.'),
-                    _('past the checkpoint, banks of containment cells can be seen.')
+                    _("event.expedition.site.security.breachedCheckpoint"),
+                    _("event.expedition.site.security.containmentRows")
                 ],
                 buttons: {
                     'continue': {
@@ -14299,8 +14314,8 @@ Events.Executioner = {
             },
             '8-2a': {
                 text: [
-                    _('the cells are all empty.'),
-                    _('power cables running across the ceiling are split in several places, sparking occasionally.')
+                    _("event.expedition.site.security.emptyCells"),
+                    _("event.expedition.site.security.brokenCables")
                 ],
                 buttons: {
                     'continue': {
@@ -14315,8 +14330,8 @@ Events.Executioner = {
             },
             '8-2b': {
                 text: [
-                    _('the guards died at their posts, shot through with superheated plasma.'),
-                    _('their weapons lie on the floor beside them.')
+                    _("event.expedition.site.security.fallenGuards"),
+                    _("event.expedition.site.security.guardsWeapons")
                 ],
                 loot: {
                     'laser rifle': {
@@ -14358,12 +14373,12 @@ Events.Executioner = {
             },
             '10': {
                 'text': [
-                    _('the corridor opens onto a vast training complex, obstacles and features blackened by real combat.'),
-                    _('a regenerative machine hums uncannily by one of the courses.')
+                    _("event.expedition.site.security.trainingGround"),
+                    _("event.expedition.site.security.repairChamber")
                 ],
                 buttons: {
                     'use': {
-                        text: _('use machine'),
+                        text: _("event.expedition.action.useMachine"),
                         cost: { 'alien alloy': 1 },
                         onChoose: function () {
                             World.setHp(World.getMaxHealth());
@@ -14382,21 +14397,21 @@ Events.Executioner = {
             },
             '11': {
                 'text': [
-                    _('motion from the centre of the yard.'),
-                    _('a sparring automaton, still fully function and crusted with timeworn blood, lunges forward.')
+                    _("event.expedition.site.security.yardMovement"),
+                    _("event.expedition.site.security.sparringAutomaton")
                 ],
                 buttons: {
                     'engage': {
-                        text: _('engage'),
+                        text: _("event.expedition.action.engage"),
                         nextScene: { 1: '12' }
                     }
                 }
             },
             '12': {
                 combat: true,
-                notification: _('the machine attacks, blades whirling.'),
+                notification: _("log.native.martialWing.machineAttack"),
                 enemy: 'murderous robot',
-                enemyName: _('murderous robot'),
+                enemyName: _("event.expedition.enemy.rogueCombatMachine"),
                 ranged: false,
                 chara: 'M',
                 damage: 10,
@@ -14432,8 +14447,8 @@ Events.Executioner = {
             },
             '13': {
                 'text': [
-                    _('the ruins of the sparring machine clatter to the ground.'),
-                    _('picked this deck clean.')
+                    _("event.expedition.site.security.sparringWreck"),
+                    _("event.expedition.site.security.searchedDeck")
                 ],
                 onLoad: () => {
                     World.state.martial = true;
@@ -14453,8 +14468,8 @@ Events.Executioner = {
         scenes: {
             'start': {
                 'text': [
-                    _('elevator doors open to an empty corridor.'),
-                    _('a few dusty corpses can be seen further down, but this deck appears to have been spared most of the combat.')
+                    _("event.expedition.site.medical.emptyCorridor"),
+                    _("event.expedition.site.medical.sparedDeck")
                 ],
                 buttons: {
                     'continue': {
@@ -14484,8 +14499,8 @@ Events.Executioner = {
             },
             '2': {
                 'text': [
-                    _('past the checkpoint, the corridor is undamaged save for sporadic graffiti.'),
-                    _('there was no fighting here.')
+                    _("event.expedition.site.medical.intactCorridor"),
+                    _("event.expedition.site.medical.noCombat")
                 ],
                 buttons: {
                     'continue': {
@@ -14516,7 +14531,7 @@ Events.Executioner = {
             '3b': {
                 'text': [
                     _('automated guardians still stalk the halls, unaware that their masters have long gone.'),
-                    _('clumsy machines, and easily avoided.')
+                    _("event.expedition.site.medical.slowMachines")
                 ],
                 buttons: {
                     'continue': {
@@ -14531,8 +14546,8 @@ Events.Executioner = {
             },
             '4': {
                 'text': [
-                    _('medical gurneys are fixed to grooves running down the corridor walls.'),
-                    _('the automated patient transport system now sits motionless.')
+                    _("event.expedition.site.medical.gurneyTracks"),
+                    _("event.expedition.site.medical.patientTransport")
                 ],
                 buttons: {
                     'continue': {
@@ -14562,7 +14577,7 @@ Events.Executioner = {
             },
             '6-1a': {
                 ...Enemies.Executioner.medic,
-                notification: _('it had friends.'),
+                notification: _("log.native.medicalWing.moreMachines"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -14578,8 +14593,8 @@ Events.Executioner = {
             },
             '6-1b': {
                 'text': [
-                    _('more medical robots stand frozen, attached by a network of wires.'),
-                    _('they take no notice of the intrusion.')
+                    _("event.expedition.site.medical.motionlessRobots"),
+                    _("event.expedition.site.medical.unnoticed")
                 ],
                 buttons: {
                     'continue': {
@@ -14594,8 +14609,8 @@ Events.Executioner = {
             },
             '7-1': {
                 'text': [
-                    _('weapons are strewn about the medical dispatch bay. must have been used as a muster point.'),
-                    _('more strange graffiti adorns the walls.')
+                    _("event.expedition.site.medical.dispatchBay"),
+                    _("event.expedition.site.medical.graffiti")
                 ],
                 loot: {
                     'laser rifle': {
@@ -14622,12 +14637,12 @@ Events.Executioner = {
             },
             '5-2': {
                 'text': [
-                    _('this ward has been converted to a makeshift strategy room, maps scrawled hastily on any flat surface.'),
-                    _('a secure locker is set into one wall.')
+                    _("event.expedition.site.medical.strategyRoom"),
+                    _("event.expedition.site.medical.secureLocker")
                 ],
                 buttons: {
                     'force': {
-                        text: _('force locker'),
+                        text: _("event.expedition.action.forceLocker"),
                         nextScene: { 1: '6-2a-intro' }
                     },
                     'continue': {
@@ -14642,7 +14657,7 @@ Events.Executioner = {
             },
             '6-2a-intro': {
                 'text': [
-                    _('hinges rusted through. no challenge.'),
+                    _("event.expedition.site.medical.rustedHinges"),
                 ],
                 loot: {
                     'energy cell': {
@@ -14669,7 +14684,7 @@ Events.Executioner = {
             },
             '6-2a': {
                 ...Enemies.Executioner.medic,
-                notification: _('the noise draws attention.'),
+                notification: _("log.native.medicalWing.noise"),
                 buttons: {
                     'continue': {
                         text: _('continue'),
@@ -14685,8 +14700,8 @@ Events.Executioner = {
             },
             '6-2b': {
                 'text': [
-                    _('better to move without drawing attention.'),
-                    _('noises can be heard from the corridor outside.')
+                    _("event.expedition.site.medical.stayQuiet"),
+                    _("event.expedition.site.medical.corridorNoise")
                 ],
                 buttons: {
                     'continue': {
@@ -14716,9 +14731,9 @@ Events.Executioner = {
             },
             '8': {
                 combat: true,
-                notification: _('something\'s wrong with this robot.'),
+                notification: _("log.native.medicalWing.robot"),
                 enemy: 'unstable automaton',
-                enemyName: _('unstable automaton'),
+                enemyName: _("event.expedition.enemy.faultyAutomaton"),
                 ranged: false,
                 chara: 'A',
                 damage: 10,
@@ -14748,8 +14763,8 @@ Events.Executioner = {
             },
             '9': {
                 'text': [
-                    _('another checkpoint ahead, fitted with heavy doors.'),
-                    _('security is even tighter here.')
+                    _("event.expedition.site.medical.nextCheckpoint"),
+                    _("event.expedition.site.medical.tighterSecurity")
                 ],
                 buttons: {
                     'continue': {
@@ -14779,8 +14794,8 @@ Events.Executioner = {
             },
             '10b': {
                 'text': [
-                    _('slipped through unnoticed.'),
-                    _('air whistles as the doors open. this section must have lower pressure than the rest of the ship.')
+                    _("event.expedition.site.medical.slipThrough"),
+                    _("event.expedition.site.medical.lowPressure")
                 ],
                 buttons: {
                     'continue': {
@@ -14810,8 +14825,8 @@ Events.Executioner = {
             },
             '12-1': {
                 'text': [
-                    _('the air is cooler here. low cabinets ring the room, doors dusted with frost.'),
-                    _('samples of something biological inside.')
+                    _("event.expedition.site.medical.frostedCabinets"),
+                    _("event.expedition.site.medical.biologicalSamples")
                 ],
                 loot: {
                     'cured meat': {
@@ -14848,8 +14863,8 @@ Events.Executioner = {
             },
             '13-1b': {
                 'text': [
-                    _('security drones still patrol the hallways.'),
-                    _('predictable paths.')
+                    _("event.expedition.site.medical.dronePatrol"),
+                    _("event.expedition.site.medical.fixedRoutes")
                 ],
                 buttons: {
                     'continue': {
@@ -14879,8 +14894,8 @@ Events.Executioner = {
             },
             '12-2': {
                 'text': [
-                    _('surgical tools are scattered on the floor, near what appears the be the remains of a fire.'),
-                    _('strange.')
+                    _("event.expedition.site.medical.fireRemains"),
+                    _("event.expedition.site.medical.strange")
                 ],
                 buttons: {
                     'continue': {
@@ -14910,8 +14925,8 @@ Events.Executioner = {
             },
             '13-2b': {
                 'text': [
-                    _('the air in this room has a metallic tinge. floor is covered in dark powder.'),
-                    _('some completed explosives in the corner.')
+                    _("event.expedition.site.medical.metallicAir"),
+                    _("event.expedition.site.medical.explosives")
                 ],
                 loot: {
                     'grenade': {
@@ -14948,8 +14963,8 @@ Events.Executioner = {
             },
             '15': {
                 'text': [
-                    _('containment cells arranged at the back of the room, all open.'),
-                    _('something moving up ahead.')
+                    _("event.expedition.site.medical.openCells"),
+                    _("event.expedition.site.medical.movement")
                 ],
                 buttons: {
                     'continue': {
@@ -14964,9 +14979,9 @@ Events.Executioner = {
             },
             '16': {
                 combat: true,
-                notification: _('a mutated beast leaps from its cell.'),
+                notification: _("log.native.medicalWing.specimen"),
                 enemy: 'malformed experiment',
-                enemyName: _('malformed experiment'),
+                enemyName: _("event.expedition.enemy.mutatedSpecimen"),
                 ranged: false,
                 chara: 'E',
                 damage: 5,
@@ -14997,8 +15012,8 @@ Events.Executioner = {
             },
             '17': {
                 'text': [
-                    _('the creature\'s tortured breathing ceases.'),
-                    _('nothing more here.')
+                    _("event.expedition.site.medical.lastBreath"),
+                    _("event.expedition.site.medical.nothingLeft")
                 ],
                 onLoad: () => {
                     World.state.medical = true;
@@ -15019,7 +15034,7 @@ Events.Executioner = {
             'start': {
                 'text': [
                     _('the path to the command bridge is wide, walls adorned with decorative shields.'),
-                    _('fighting hadn\'t reached here, it seems.')
+                    _("event.expedition.site.command.noFighting")
                 ],
                 buttons: {
                     'continue': {
@@ -15049,8 +15064,8 @@ Events.Executioner = {
             },
             '2': {
                 'text': [
-                    _('detour through the officer\'s lounge.'),
-                    _('might be something useful here.')
+                    _("event.expedition.site.command.lounge"),
+                    _("event.expedition.site.command.possibleSupplies")
                 ],
                 buttons: {
                     'continue': {
@@ -15065,8 +15080,8 @@ Events.Executioner = {
             },
             '3a': {
                 'text': [
-                    _('small weapons cache in a cabinet.'),
-                    _('lucky.')
+                    _("event.expedition.site.command.weaponCache"),
+                    _("event.expedition.site.command.goodLuck")
                 ],
                 loot: {
                     'energy cell': {
@@ -15093,7 +15108,7 @@ Events.Executioner = {
             },
             '3b': {
                 'text': [
-                    _('found some medical supplies in a discarded bag.')
+                    _("event.expedition.site.command.medicalSupplies")
                 ],
                 loot: {
                     'hypo': {
@@ -15116,11 +15131,11 @@ Events.Executioner = {
             '4': {
                 'text': [
                     _('the command deck is empty, save for a squat figure sitting motionless in the centre of the room.'),
-                    _('in a flash, the figure is standing.')
+                    _("event.expedition.site.command.figureRises")
                 ],
                 buttons: {
                     'approach': {
-                        text: _('approach'),
+                        text: _("event.expedition.action.approach"),
                         nextScene: { 1: '5' }
                     },
                     'leave': {
@@ -15137,16 +15152,16 @@ Events.Executioner = {
                 ],
                 buttons: {
                     'observe': {
-                        text: _('observe'),
+                        text: _("event.expedition.action.observe"),
                         nextScene: { 1: '6' }
                     }
                 }
             },
             '6': {
                 combat: true,
-                notification: _('the immortal wanderer attacks.'),
+                notification: _("log.native.commandDeck.wanderer"),
                 enemy: 'immortal wanderer',
-                enemyName: _('immortal wanderer'),
+                enemyName: _("event.expedition.enemy.regenerativeSubject"),
                 ranged: false,
                 chara: '@',
                 damage: 12,

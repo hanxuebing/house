@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { CSSProperties } from 'vue';
-import { STORY_CHAPTERS, STORY_PROLOGUE, type StoryChapter } from '../domain/story';
-const props = defineProps<{ chapter: StoryChapter; run: number; blocked: boolean; motion: boolean }>();
+import { message, type Locale, type MessageId } from '@district17/survival-engine';
+import { storyArchive, type StoryChapter } from '../domain/story';
+const props = withDefaults(defineProps<{ chapter: StoryChapter; run: number; blocked: boolean; motion: boolean; locale?: Locale }>(), { locale: 'zh-Hans' });
+const t = (id: MessageId, ...values: Array<string | number>) => message(props.locale, id, ...values);
 const dialog = ref<HTMLDialogElement>();
 const launcher = ref<HTMLButtonElement>();
 const reading = ref<HTMLElement>();
@@ -55,14 +57,15 @@ const markRead = () => {
   if (pending?.id === active.value.id) pending = null;
   if (notice.value?.id === active.value.id) hideNotice();
 };
-const chapters = computed<StoryChapter[]>(() => [STORY_PROLOGUE, ...Object.values(STORY_CHAPTERS)
+const archive = computed(() => storyArchive(props.locale));
+const chapters = computed<StoryChapter[]>(() => [archive.value.prologue, ...Object.values(archive.value.chapters)
   .filter(chapter => Number(chapter.number) <= Number(props.chapter.number))
   .map(chapter => chapter.id === props.chapter.id ? props.chapter : chapter)]);
 const active = computed(() => chapters.value.find(chapter => chapter.id === selected.value) ?? props.chapter);
 const rememberReached = () => {
   for (const chapter of chapters.value) if (Number(chapter.number) < Number(props.chapter.number)) seen.add(chapter.beat ?? chapter.id);
   seen.add(props.chapter.beat ?? props.chapter.id);
-  if (Number(props.chapter.number) >= Number(STORY_CHAPTERS.company.number)) seen.add('company-arrival');
+  if (Number(props.chapter.number) >= Number(archive.value.chapters.company.number)) seen.add('company-arrival');
 };
 const open = (id = props.chapter.id) => {
   selected.value = id;
@@ -112,30 +115,30 @@ onBeforeUnmount(() => {
     <button ref="launcher" type="button" class="chapter-launch" :data-unread="hasUnread" aria-haspopup="dialog" aria-controls="chapter-reader" @click="open()" @keydown.stop @keyup.stop>
       <span class="chapter-number" aria-hidden="true">{{ chapter.number }}</span>
       <span class="chapter-preview">
-        <span class="chapter-kicker">{{ hasUnread ? '剧情已更新' : '阶段故事' }}</span>
+        <span class="chapter-kicker">{{ t(hasUnread ? 'story.ui.updated' : 'story.ui.phase') }}</span>
         <strong class="chapter-title">{{ chapter.title }}</strong>
         <span class="chapter-excerpt">{{ chapter.summary }}</span>
       </span>
-      <span class="chapter-toggle">{{ hasUnread ? '查看新剧情' : '阅读全文' }} <span aria-hidden="true">↗</span></span>
+      <span class="chapter-toggle">{{ t(hasUnread ? 'story.ui.viewUpdate' : 'story.ui.read') }} <span aria-hidden="true">↗</span></span>
     </button>
     <dialog id="chapter-reader" ref="dialog" aria-labelledby="chapter-reader-title" @close="restoreFocus" @keydown.stop="onKey" @keyup.stop @click="event => { if (event.target === dialog) close(); }">
       <header class="reader-heading">
-        <h2 id="chapter-reader-title">灾后记录</h2>
-        <span>阶段故事 / 阅读档案</span>
-        <button type="button" aria-label="关闭阅读面板" @click="close">×</button>
+        <h2 id="chapter-reader-title">{{ t('story.ui.archiveTitle') }}</h2>
+        <span>{{ t('story.ui.archiveSubtitle') }}</span>
+        <button type="button" :aria-label="t('story.ui.closeReader')" @click="close">×</button>
       </header>
       <div class="reader-layout">
-        <nav class="reader-directory" aria-label="故事目录">
-          <p>目录</p>
+        <nav class="reader-directory" :aria-label="t('story.ui.directoryAria')">
+          <p>{{ t('story.ui.directory') }}</p>
           <button v-for="entry in chapters" :key="entry.id" :id="entry.id === 'prologue' ? 'survival-intro' : undefined" type="button" :aria-current="active.id === entry.id ? 'page' : undefined" @click="selected = entry.id">
-            <span>{{ entry.number === '00' ? '序章' : entry.number }}</span>
+            <span>{{ entry.number === '00' ? t('story.ui.prologue') : entry.number }}</span>
             <strong>{{ entry.title }}</strong>
-            <small v-if="entry.id === chapter.id">当前</small>
-            <small v-if="unread.has(entry.id)" class="reader-unread">未读</small>
+            <small v-if="entry.id === chapter.id">{{ t('story.ui.current') }}</small>
+            <small v-if="unread.has(entry.id)" class="reader-unread">{{ t('story.ui.unread') }}</small>
           </button>
         </nav>
         <article id="chapter-reading" ref="reading" class="reader-document" tabindex="0" aria-labelledby="reader-chapter-title">
-          <p class="reader-label">{{ active.number === '00' ? '序章 / 灾后记录' : '第 ' + active.number + ' 章' }}</p>
+          <p class="reader-label">{{ active.number === '00' ? t('story.ui.prologueLabel') : t('story.ui.chapterLabel', active.number) }}</p>
           <h3 id="reader-chapter-title">{{ active.title }}</h3>
           <div class="reader-prose">
             <p v-for="(paragraph, index) in active.paragraphs" :key="active.id + '-' + index">{{ paragraph }}</p>
@@ -145,10 +148,10 @@ onBeforeUnmount(() => {
     </dialog>
   </div>
   <Teleport to="body">
-    <aside v-if="notice" id="story-update-notice" ref="noticeElement" class="story-update-notice" :style="noticePosition" :data-motion="motion" aria-label="剧情更新提醒" @keydown.stop @keyup.stop>
-      <div role="status" aria-live="polite" aria-atomic="true"><strong>剧情已更新</strong><span>{{ notice.title }}</span></div>
-      <button type="button" class="story-notice-read" @click="open(notice!.id)">立即阅读 <span aria-hidden="true">↗</span></button>
-      <button type="button" class="story-notice-close" aria-label="关闭剧情更新提醒" @click="hideNotice">×</button>
+    <aside v-if="notice" id="story-update-notice" ref="noticeElement" class="story-update-notice" :style="noticePosition" :data-motion="motion" :aria-label="t('story.ui.noticeAria')" @keydown.stop @keyup.stop>
+      <div role="status" aria-live="polite" aria-atomic="true"><strong>{{ t('story.ui.updated') }}</strong><span>{{ notice.title }}</span></div>
+      <button type="button" class="story-notice-read" @click="open(notice!.id)">{{ t('story.ui.readNow') }} <span aria-hidden="true">↗</span></button>
+      <button type="button" class="story-notice-close" :aria-label="t('story.ui.closeNotice')" @click="hideNotice">×</button>
     </aside>
   </Teleport>
 </template>

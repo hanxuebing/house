@@ -1,21 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { message, term } from '@district17/survival-engine';
 import type { SurvivalUiController } from './types';
 import StoryContext from './StoryContext.vue';
 import SystemMenu from './SystemMenu.vue';
 import EmergencyBroadcast from './EmergencyBroadcast.vue';
 import LaunchTitleEffect from './LaunchTitleEffect.vue';
 const props = defineProps<{ bridge: SurvivalUiController }>();
-// Preparation panels still belong to camp; only actual travel changes the title.
+// The location plate retains its Chinese identity while archive and broadcast copy follow the UI locale.
 const heading = computed(() => {
   if (props.bridge.state.workspaceModule === 'world') return {
-    scene: 'city', title: '城市探索', section: 'CITY / RECON', registration: 'FIELD—MAP', roman: 'CITY EXPLORATION',
+    scene: 'city', title: message('zh-Hans', 'ui.workspace.title.world'), section: 'CITY / RECON', registration: 'FIELD—MAP', roman: 'CITY EXPLORATION',
   };
   if (props.bridge.state.workspaceModule === 'space') return {
-    scene: 'space', title: '逃离家园', section: 'HOME / ESCAPE', registration: 'FLIGHT—SYS', roman: 'ESCAPE FROM HOME',
+    scene: 'space', title: message('zh-Hans', 'story.heading.flight'), section: 'HOME / ESCAPE', registration: 'FLIGHT—SYS', roman: 'ESCAPE FROM HOME',
   };
   return {
-    scene: 'camp', title: '12号线高+园站', section: 'METRO / LINE 12', registration: 'CN—012', roman: 'GAO+YUAN STATION',
+    scene: 'camp', title: term('place.gaoyuanStation', 'zh-Hans'), section: 'METRO / LINE 12', registration: 'CN—012', roman: 'GAO+YUAN STATION',
   };
 });
 </script>
@@ -42,7 +43,7 @@ const heading = computed(() => {
         <span>{{ heading.section }}</span>
         <span class="station-registration">{{ heading.registration }} <i /></span>
       </div>
-      <h1 class="port-title" :title="heading.title" :aria-label="heading.title">
+      <h1 class="port-title" lang="zh-Hans" :title="heading.title" :aria-label="heading.title">
         <span class="station-route" aria-hidden="true">
           <template v-if="heading.scene === 'camp'"><span class="station-number">12</span><span class="station-line">号线</span></template>
           <svg v-else-if="heading.scene === 'city'" class="station-emblem station-compass" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1">
@@ -68,8 +69,8 @@ const heading = computed(() => {
       </h1>
       <div class="station-rule" aria-hidden="true"><span /><i /><i /><i /></div>
     </div>
-    <StoryContext :chapter="bridge.state.story" :run="bridge.state.storyRun" :blocked="!!bridge.state.dialog || bridge.state.eventActive || (bridge.state.workspaceOpen && !['world', 'space'].includes(bridge.state.workspaceModule))" :motion="bridge.state.display.motion && !bridge.state.display.reduced" />
-    <EmergencyBroadcast :status="bridge.state.status" :motion="bridge.state.display.motion && !bridge.state.display.reduced" />
+    <StoryContext :chapter="bridge.state.story" :run="bridge.state.storyRun" :blocked="!!bridge.state.dialog || bridge.state.eventActive || (bridge.state.workspaceOpen && !['world', 'space'].includes(bridge.state.workspaceModule))" :motion="bridge.state.display.motion && !bridge.state.display.reduced" :locale="bridge.state.locale" />
+    <EmergencyBroadcast :status="bridge.state.status" :motion="bridge.state.display.motion && !bridge.state.display.reduced" :locale="bridge.state.locale" />
     <SystemMenu :bridge="bridge" />
   </header>
 </template>

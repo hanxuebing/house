@@ -5,8 +5,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { Window } from 'happy-dom';
-import { initializeNativeCore } from './dist/index.js';
-import { baseTranslations, storyTranslations } from './dist/translations.js';
+import { initializeNativeCore, landmarkName, term } from './dist/index.js';
 import { stateSegments, readStatePath, writeStatePath, removeStatePath } from './dist/state-path.js';
 
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -79,6 +78,36 @@ test('new compiled TS factory has no ready side effect; explicit init and real f
   } finally { await game.close(); }
 });
 
+test('the English Field Log translates room conditions from a Chinese save and subsequent actions', async () => {
+  const original = host({ locale: 'zh-Hans' });
+  const game = host({ locale: 'en' });
+  try {
+    const { runtime: rt, $ } = game;
+    const key = 'district17-survival-state-v1';
+    original.runtime.Engine.init();
+    const save = original.window.localStorage.getItem(key);
+    assert.ok(save);
+    assert.equal(JSON.parse(save).game.temperature.text, '寒冷刺骨');
+    game.window.localStorage.setItem(key, save);
+    rt.Engine.init();
+    const log = () => $('#notifications .notification').toArray().map(row => row.textContent);
+    assert.ok(log().includes('The duty room is freezing.'));
+    assert.ok(log().includes('The stove fire is out.'));
+    assert.equal(rt.State.game.temperature.text, '寒冷刺骨');
+    $('#lightButton').click();
+    assert.equal(rt.State.game.fire.value, 3);
+    assert.ok(log().includes('Firelight spills through the shattered window onto the empty street.'));
+    const ambush = rt.Events.Encounters.find(event => event.title === rt.translate('A Snarling Beast'));
+    assert.ok(ambush);
+    rt.Path.init();
+    rt.Path.outfit = {};
+    rt.World.health = 8;
+    rt.Events.startEvent(ambush);
+    assert.ok(log().includes('A rogue mech beast leaps out of the underbrush.'));
+    assert.doesNotMatch(log().join('\n'), /\p{Script=Han}|\{term:/u);
+  } finally { await game.close(); await original.close(); }
+});
+
 test('selection prevention allows editable controls and text nodes without releasing native game drags', async () => {
   const game = host();
   try {
@@ -116,12 +145,223 @@ test('selection prevention allows editable controls and text nodes without relea
   } finally { await game.close(); }
 });
 
-test('complete original Chinese dictionaries and District 17 source-key overrides are retained', () => {
-  const parse = relative => JSON.parse(read(relative).split('_.setTranslation(')[1].trim().replace(/\);\s*$/, ''));
-  assert.deepEqual(baseTranslations, parse('lang/zh_cn/strings.js'));
-  const legacyStory = parse('adaptation/story-translation.js');
-  const expectedStory = Object.fromEntries(Object.entries(legacyStory).map(([key, label]) => [key, label.replaceAll('燃材', '废木材')]));
-  assert.deepEqual(storyTranslations, expectedStory);
+test('split language packs contain matching IDs, resolvable terms and equivalent placeholders', async () => {
+  const { formatTermReferences } = await import('./dist/index.js');
+  const placeholders = text => [...text.matchAll(/\{\d+\}/g)].map(match => match[0]).sort();
+  for (const group of ['terms', 'ui', 'events', 'swamp', 'item-help', 'engine', 'actions', 'shell', 'dialogs', 'hints', 'map', 'story', 'flight', 'camp-events', 'native-log', 'field-log', 'resident', 'camp-scene', 'resident-dialog', 'expedition-districts', 'expedition-sites', 'expedition-encounters', 'camp-extra-events', 'native-ui', 'native-menu']) {
+    const { default: zh } = await import('./dist/i18n/locales/zh-Hans/' + group + '.js');
+    const { default: en } = await import('./dist/i18n/locales/en/' + group + '.js');
+    assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), group);
+    for (const [locale, catalog] of [['zh-Hans', zh], ['en', en]]) {
+      for (const [id, value] of Object.entries(catalog)) {
+        assert.doesNotMatch(formatTermReferences(value, locale), /\{term:/, id);
+        assert.deepEqual(placeholders(value), placeholders(zh[id]), id);
+      }
+    }
+  }
+});
+
+test('bilingual catalogs resolve original income and health keys from an existing save', async () => {
+  for (const locale of ['zh-Hans', 'en']) {
+    const game = host({ locale });
+    try {
+      const { runtime: rt, window, $ } = game;
+      const income = {
+        builder: { delay: 10, stores: { wood: 2 } },
+        thieves: { delay: 10, stores: { wood: -10 } },
+      };
+      window.localStorage.setItem('district17-survival-state-v1', JSON.stringify({
+        version: 1.3, stores: { wood: 100 }, game: {}, income,
+      }));
+      rt.Engine.init();
+      assert.deepEqual(rt.State.income.builder, income.builder);
+      assert.deepEqual(rt.State.income.thieves, income.thieves);
+      assert.equal(rt.translate('builder'), locale === 'en' ? 'woman who fixes things' : '会修东西的女人');
+      assert.equal(rt.translate('thieves'), term('person.thief', locale));
+      const button = new rt.Button.Button({ id: 'health-cost', text: '', cost: { hp: 10 } });
+      assert.equal(button.find('[data-resource-key="hp"]').text(), locale === 'en' ? 'HP' : '生命');
+      assert.equal(rt.State.game.temperature.text, '寒冷刺骨');
+      assert.equal(rt.State.game.fire.text, '熄灭了');
+      assert.equal(rt.translate('freezing'), locale === 'en' ? 'freezing' : '寒冷刺骨');
+      assert.equal(rt.translate('restart.'), locale === 'en' ? 'New game' : '新的一局');
+      assert.equal(rt.translate('unknown save extension'), 'unknown save extension');
+      assert.equal(rt.translate('{0}:{1}', 2, 10), '2:10');
+    } finally { await game.close(); }
+  }
+});
+
+test('English events localize camp and expedition branches and render native choices', async () => {
+  const game = host({ locale: 'en' });
+  try {
+    const { runtime: rt } = game;
+    const english = (text, path) => {
+      if (typeof text === 'string') assert.doesNotMatch(text, /\p{Script=Han}|\{term:|\{\d+\}/u, path);
+    };
+    for (const group of ['Setpieces', 'Executioner', 'Encounters', 'Global', 'Room', 'Outside']) {
+      for (const [eventId, event] of Object.entries(rt.Events[group])) {
+        english(event.title, eventId);
+        for (const [sceneId, scene] of Object.entries(event.scenes)) {
+          const path = `${group}/${eventId}/${sceneId}`;
+          for (const text of scene.text ?? []) english(text, path);
+          for (const field of ['notification', 'enemyName', 'deathMessage']) english(scene[field], path);
+          for (const [buttonId, button] of Object.entries(scene.buttons ?? {})) {
+            english(button.text, `${path}/${buttonId}`);
+            english(button.notification, `${path}/${buttonId}`);
+          }
+        }
+      }
+    }
+    rt.Engine.init();
+    rt.Events.startEvent(rt.Events.Setpieces.cave);
+    const panel = rt.Events.eventPanel();
+    assert.equal(panel.find('.eventTitle').text(), landmarkName('V', 'en'));
+    assert.match(panel.find('#description').text(), /A wide, dark opening leads into the/);
+    assert.match(panel.find('#enter').text(), /go inside/i);
+    assert.deepEqual(rt.Events.Setpieces.cave.scenes.start.buttons.enter.cost, { torch: 1 });
+    assert.equal(rt.Events.Executioner['executioner-command'].title, term('place.mothershipCommand', 'en'));
+    assert.equal(rt.translate('command deck'), term('place.mothershipCommand', 'en'));
+  } finally { await game.close(); }
+});
+
+test('English native backpack shows the equipped armor and localized recovery tooltip', async () => {
+  const game = host({ locale: 'en' });
+  try {
+    const { runtime: rt, $ } = game;
+    rt.Engine.init();
+    rt.State.stores['i armour'] = 1;
+    rt.State.stores['cured meat'] = 2;
+    rt.Path.init();
+    rt.Path.updateOutfitting();
+    assert.equal($('#armourRow .row_key').text(), 'My armor');
+    assert.equal($('#armourRow .row_val').text(), term('item.i armour', 'en'));
+    assert.match($('#outfit_row_cured-meat .tooltip').text(), /Restores \d+ HP/);
+    assert.equal(rt.State.stores['i armour'], 1);
+    assert.equal(rt.State.stores['cured meat'], 2);
+  } finally { await game.close(); }
+});
+
+test('English ignition and the B.W.O trade dialog keep their action keys while translating controls', async () => {
+  const game = host({ locale: 'en' });
+  try {
+    const { runtime: rt, $ } = game;
+    rt.Engine.init();
+    assert.match($('#lightButton').text(), /^Light the stove/);
+    $('#lightButton').click();
+    assert.equal(rt.State.game.fire.value, 3);
+    const trader = rt.Events.Room.find(event => event.title === rt.translate('The Nomad'));
+    assert.ok(trader);
+    rt.Events.startEvent(trader);
+    assert.match($('#buyScales').text(), /^Buy metal sheets/);
+    assert.match($('#buyTeeth').text(), /^Buy salvaged parts/);
+    assert.match($('#buyBait').text(), /^Buy bait/);
+    assert.match($('#buyCompass').text(), /^Buy a handheld navigator/);
+    assert.match($('#goodbye').text(), /^Say goodbye/);
+    assert.deepEqual(trader.scenes.start.buttons.buyScales.cost, { fur: 100 });
+  } finally { await game.close(); }
+});
+
+test('English camp event branches and perk readouts share a complete localized catalog', async () => {
+  const game = host({ locale: 'en' });
+  try {
+    const { runtime: rt } = game;
+    const titles = new Set(['Noises', 'The Scout', 'The Master', 'The Sick Man', 'A Ruined Trap', 'Fire', 'Sickness', 'Plague', 'A Beast Attack', 'A Military Raid'].map(key => rt.translate(key)));
+    const events = [...rt.Events.Room, ...rt.Events.Outside].filter(event => titles.has(event.title));
+    assert.equal(events.length, 11);
+    const assertEnglish = (copy, location) => {
+      if (!copy) return;
+      assert.doesNotMatch(copy, /\p{Script=Han}|\{term:/u, location);
+    };
+    for (const event of events) {
+      assertEnglish(event.title, event.title);
+      for (const [id, scene] of Object.entries(event.scenes)) {
+        const location = event.title + '/' + id;
+        for (const line of scene.text ?? []) assertEnglish(line, location);
+        assertEnglish(scene.notification, location);
+        for (const button of Object.values(scene.buttons ?? {})) {
+          assertEnglish(button.text, location);
+          assertEnglish(button.notification, location);
+        }
+      }
+    }
+    for (const perk of Object.values(rt.Engine.Perks)) {
+      assertEnglish(perk.name, perk.name);
+      assertEnglish(perk.desc, perk.name);
+      assertEnglish(perk.notify, perk.name);
+    }
+    assert.equal(rt.Events.Outside.find(event => event.title === rt.translate('A Ruined Trap')).scenes.start.buttons.track.text, 'Follow the tracks');
+    assert.equal(events.find(event => event.title === rt.translate('The Master')).scenes.agree.buttons.nothing.text, 'Skip the lesson');
+    assert.equal(rt.translate('nothing'), 'Drop nothing');
+  } finally { await game.close(); }
+});
+
+test('the shared chip name reaches old inventory, the event cost and paid dialogue in both locales', async () => {
+  for (const locale of ['zh_cn', 'en']) {
+    const game = host({ locale });
+    try {
+      const { runtime: rt, window, $ } = game;
+      const name = term('item.charm', locale);
+      const saveKey = 'district17-survival-state-v1';
+      window.localStorage.setItem(saveKey, JSON.stringify({
+        version: 1.3, stores: { charm: 2, wood: 100 }, game: {}, district17: { custom: 'keep' }
+      }));
+      rt.Engine.init();
+      assert.equal($('#row_charm .row_key').text(), name);
+      assert.ok(rt.translate('a crudely made charm').includes(name));
+
+      rt.World.init();
+      rt.World.state = structuredClone(rt.State.game.world);
+      rt.World.curPos = [30, 30];
+      rt.Path.outfit = { charm: 1 };
+      rt.Engine.activeModule = rt.World;
+      rt.Events.startEvent(rt.Events.Setpieces.swamp);
+      assert.equal(rt.Events.eventPanel().find('.eventTitle').text(), landmarkName('M', locale));
+      rt.Events.eventPanel().find('#enter').trigger('click');
+      const cost = rt.Events.eventPanel().find('#talk .row_key');
+      assert.equal(cost.attr('data-resource-key'), 'charm');
+      assert.equal(cost.text(), name);
+      rt.Events.eventPanel().find('#talk').trigger('click');
+      assert.equal(rt.Events.activeScene, 'talk');
+      assert.ok(rt.Events.eventPanel().find('#description').text().includes(name));
+      assert.equal(rt.Path.outfit.charm, 0);
+      assert.equal(rt.State.character.perks.gastronome, true);
+
+      rt.Engine.saveGame();
+      const saved = JSON.parse(window.localStorage.getItem(saveKey));
+      assert.equal(saved.stores.charm, 2);
+      assert.equal(Object.hasOwn(saved.stores, name), false);
+      assert.deepEqual(saved.district17, { custom: 'keep' });
+    } finally { await game.close(); }
+  }
+});
+
+test('building and blueprint notices use shared terms while rewards still use their original keys', async () => {
+  for (const locale of ['zh_cn', 'en']) {
+    const game = host({ locale });
+    try {
+      const { runtime: rt, $ } = game;
+      rt.Engine.init();
+      rt.$SM.set('game.temperature.value', 3, true);
+      rt.State.stores = { wood: 1800, iron: 100, coal: 0, meat: 60 };
+      const notifications = [];
+      rt.Notifications.notify = (_module, message) => notifications.push(message);
+      assert.equal(rt.Room.build($('<div>').attr('buildThing', 'steelworks')), false);
+      assert.equal(notifications.pop(), rt.translate('not enough {0}', term('item.coal', locale)));
+      assert.equal(rt.State.stores.wood, 1800);
+
+      rt.Room.build($('<div>').attr('buildThing', 'smokehouse'));
+      assert.equal(rt.State.game.buildings.smokehouse, 1);
+      assert.equal(rt.State.stores['cured meat'], undefined);
+      assert.ok(notifications.some(message => message.includes(term('building.smokehouse', locale))));
+
+      rt.Path.outfit = { 'glowstone blueprint': 1 };
+      rt.World.redeemBlueprints();
+      assert.equal(rt.State.character.blueprints.glowstone, true);
+      assert.equal(rt.Path.outfit['glowstone blueprint'], undefined);
+      assert.ok(notifications.at(-1).includes(term('building.fabricator', locale)));
+      assert.equal(rt.translate('glowstone'), rt.translate('glow stone'));
+      assert.ok(rt.translate('glowstone blueprint').includes(term('item.glowstone', locale)));
+    } finally { await game.close(); }
+  }
 });
 
 test('live State replacement, dynamic bracket paths, clamping and exports preserve save schema', async () => {
@@ -193,6 +433,49 @@ test('rejecting an invalid import keeps the saved run and allows a corrected cod
     rt.Engine.loadGame();
     assert.equal(rt.State.game.builder.level, 4);
     assert.equal(rt.State.stores.wood, 79);
+  } finally { await game.close(); }
+});
+
+test('English export and import use the same save format and preserve progress on invalid input', async () => {
+  const game = host({ locale: 'en' });
+  try {
+    const { runtime: rt, window, $ } = game;
+    const key = 'district17-survival-state-v1';
+    let reloads = 0;
+    window.location.reload = () => reloads++;
+    rt.Engine.init();
+    rt.$SM.set('stores.wood', 42);
+    const menu = $('.menuBtn').filter((_, el) => $(el).text() === rt.translate('save.'));
+    menu.click();
+    assert.equal($('#event .eventTitle').text(), 'Export / Import');
+    assert.match($('#description').text(), /Export or import a save/);
+    assert.equal($('#export').text(), 'Export');
+    assert.equal($('#import').text(), 'Import');
+    $('#export').click();
+    assert.match($('#description').text(), /Save this code/);
+    const exported = Buffer.from($('#event textarea').val(), 'base64').toString('utf8');
+    assert.deepEqual(JSON.parse(exported), JSON.parse(window.localStorage.getItem(key)));
+    $('#done').click();
+
+    menu.click();
+    $('#import').click();
+    assert.match($('#description').text(), /This cannot be undone/);
+    $('#yes').click();
+    assert.match($('#description').text(), /Enter the save code here/);
+    const saved = window.localStorage.getItem(key);
+    const input = $('#event textarea');
+    input.val('not-a-valid-save');
+    $('#okay').click();
+    assert.match($('#import-save-error').text(), /Invalid save code/);
+    assert.equal(input[0].isConnected, true);
+    assert.equal(window.localStorage.getItem(key), saved);
+    assert.equal(reloads, 0);
+
+    const olderSave = { version: 1.2, room: { builder: 4 }, stores: { wood: 79 } };
+    input.val(btoa(JSON.stringify(olderSave)));
+    $('#okay').click();
+    assert.deepEqual(JSON.parse(window.localStorage.getItem(key)), olderSave);
+    assert.equal(reloads, 1);
   } finally { await game.close(); }
 });
 

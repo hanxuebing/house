@@ -2,22 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Window as TestWindow } from 'happy-dom';
-import { initializeNativeCore, type NativeState } from '../src/survival/engine/dist/index.js';
+import { initializeNativeCore, type Locale, type NativeState } from '../src/survival/engine/dist/index.js';
 import { ACTION_FEEDBACK_DURATION, installActionFeedback } from '../src/survival/action-feedback';
 
 type Area = 'buildBtns' | 'craftBtns' | 'buyBtns';
-function host({ state = { stores: { wood: 2000 }, game: { buildings: {}, temperature: { value: 3 } } }, motion = () => true }:
-  { state?: NativeState; motion?: () => boolean } = {}) {
+function host({ state = { stores: { wood: 2000 }, game: { buildings: {}, temperature: { value: 3 } } }, motion = () => true, locale }:
+  { state?: NativeState; motion?: () => boolean; locale?: Locale } = {}) {
   const window = new TestWindow({ url: 'http://127.0.0.1:4177/survival/' });
   window.eval(fs.readFileSync(new URL('../public/survival/lib/jquery.min.js', import.meta.url), 'utf8'));
   window.eval(fs.readFileSync(new URL('../public/survival/lib/jquery.color-2.1.2.min.js', import.meta.url), 'utf8'));
   const document = window.document as unknown as Document;
   document.body.innerHTML = '<div id="buildBtns"></div><div id="craftBtns"></div><div id="buyBtns"></div>';
   const jquery = (window as unknown as { jQuery: JQueryStatic }).jQuery;
-  const native = initializeNativeCore({ jquery, window: window as unknown as Window, document });
+  const native = initializeNativeCore({ jquery, window: window as unknown as Window, document, locale });
   native.replaceState(state);
   for (const [key, value] of Object.entries(native.AudioEngine)) if (typeof value === 'function') Reflect.set(native.AudioEngine, key, () => {});
-  const dispose = installActionFeedback(native, { document, motion });
+  const dispose = installActionFeedback(native, { document, motion, locale });
   const button = (item: string, area: Area) => {
     const buying = area === 'buyBtns';
     const catalog = Reflect.get(native.Room, buying ? 'TradeGoods' : 'Craftables') as Record<string, { cost(): Record<string, number> }>;
@@ -55,24 +55,26 @@ test('building gains show one floating increment per native hut build at its rea
 });
 
 test('tool crafting and purchases float their actual gain and preserve native purchase receipts', async () => {
-  const game = host({ state: { stores: { wood: 10, cloth: 3, scales: 100, teeth: 60 }, game: { temperature: { value: 3 }, buildings: {} } } });
-  try {
-    const torch = game.button('torch', 'craftBtns');
-    torch.element.click();
-    assert.equal(game.native.State.stores?.torch, 1);
-    assert.equal(game.native.State.stores?.wood, 9);
-    assert.equal(game.native.State.stores?.cloth, 2);
-    const medicine = game.button('medicine', 'buyBtns');
-    medicine.element.click();
-    await game.flush();
-    assert.equal(game.native.State.stores?.medicine, 1);
-    assert.equal(game.native.State.stores?.scales, 50);
-    assert.equal(game.native.State.stores?.teeth, 30);
-    assert.equal(torch.calls, 1); assert.equal(medicine.calls, 1);
-    assert.deepEqual(game.floats().map(node => node.textContent), ['+1', '+1']);
-    assert.match(medicine.element.querySelector('.purchase-feedback[role="status"]')!.textContent!, /✓ 已购买/);
-    assert.equal(medicine.element.querySelector('.purchase-result')?.getAttribute('data-result'), 'success');
-  } finally { await game.close(); }
+  for (const locale of ['zh-Hans', 'en'] as const) {
+    const game = host({ locale, state: { stores: { wood: 10, cloth: 3, scales: 100, teeth: 60 }, game: { temperature: { value: 3 }, buildings: {} } } });
+    try {
+      const torch = game.button('torch', 'craftBtns');
+      torch.element.click();
+      assert.equal(game.native.State.stores?.torch, 1);
+      assert.equal(game.native.State.stores?.wood, 9);
+      assert.equal(game.native.State.stores?.cloth, 2);
+      const medicine = game.button('medicine', 'buyBtns');
+      medicine.element.click();
+      await game.flush();
+      assert.equal(game.native.State.stores?.medicine, 1);
+      assert.equal(game.native.State.stores?.scales, 50);
+      assert.equal(game.native.State.stores?.teeth, 30);
+      assert.equal(torch.calls, 1); assert.equal(medicine.calls, 1);
+      assert.deepEqual(game.floats().map(node => node.textContent), ['+1', '+1']);
+      assert.match(medicine.element.querySelector('.purchase-feedback[role="status"]')!.textContent!, locale === 'en' ? /✓ Purchased/ : /✓ 已购买/);
+      assert.equal(medicine.element.querySelector('.purchase-result')?.getAttribute('data-result'), 'success');
+    } finally { await game.close(); }
+  }
 });
 
 test('shortage, cold, building limits and disabled native buttons do not show success or spend resources', async () => {

@@ -7,6 +7,7 @@ import { Window } from 'happy-dom';
 import { parse, compileScript } from 'vue/compiler-sfc';
 import ts from 'typescript';
 import type { Component } from 'vue';
+import * as survivalEngine from '@district17/survival-engine';
 import { createInitialUiState } from '../src/survival/ui/types';
 import type { ResidentAction, SurvivalActionId, SurvivalUiController, TerminalDialog, WorkspaceTask } from '../src/survival/ui/types';
 import { STORY_CHAPTERS, storyChapter } from '../src/survival/domain/story';
@@ -67,11 +68,12 @@ function componentLoader(Vue: VueApi, replacements = new Map<string, Record<stri
     cache.set(filename, exports);
     const resolve = (request: string): unknown => {
       if (request === 'vue') return Vue;
+      if (request === '@district17/survival-engine') return survivalEngine;
       if (!request.startsWith('.')) throw new Error('Unexpected component dependency: ' + request);
       const target = path.resolve(path.dirname(filename), request);
       return load(path.extname(target) ? target : target + '.ts');
     };
-    // The factory sees only trusted local compiled modules and Vue; it cannot load arbitrary packages.
+    // The factory sees only Vue and trusted workspace modules; it cannot load arbitrary packages.
     new Function('require', 'module', 'exports', compiled.outputText)(resolve, { exports }, exports);
     return exports;
   };
@@ -123,6 +125,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         if (kind === 'resident') { state.resident.proposal = ''; state.resident.busy = false; }
       },
       saveProgress() { calls.saves++; state.saveMessage = '已保存'; return true; },
+      setLocale(locale) { state.locale = locale; return true; },
       confirmRestart() { if (state.dialog === 'restart') { calls.resets++; bridge.closeDialog('restart'); } },
       setDisplay(patch) { Object.assign(state.display, patch); },
       setSoundEnabled(enabled) {
@@ -292,8 +295,8 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       await settle();
     });
 
-    await t.test('header follows camp, city exploration and escape from home while preparation and returns keep the camp identity', async () => {
-      const original = state.workspaceModule;
+    await t.test('header keeps the Chinese camp, city and flight titles in both locales', async () => {
+      const original = { module: state.workspaceModule, locale: state.locale };
       const title = window.document.querySelector<HTMLHeadingElement>('.port-title')!;
       const plate = window.document.querySelector<HTMLElement>('.terminal-heading')!;
       const cases = [
@@ -305,8 +308,9 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         ['ship', '12号线高+园站', 'camp'], ['space', '逃离家园', 'space'],
       ] as const;
       try {
-        for (const [module, expectedTitle, scene] of cases) {
-          state.workspaceModule = module; await settle();
+        for (const [locale, [module, expectedTitle, scene]] of (['zh-Hans', 'en'] as const).flatMap(locale => cases.map(entry => [locale, entry] as const))) {
+          state.locale = locale; state.workspaceModule = module; await settle();
+          assert.equal(title.lang, 'zh-Hans');
           assert.equal(title.getAttribute('aria-label'), expectedTitle);
           assert.equal(title.title, expectedTitle);
           assert.equal(plate.dataset.scene, scene);
@@ -320,7 +324,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
           assert.equal(window.document.querySelector('.port-title'), title, 'scene changes update the existing title');
         }
       } finally {
-        state.workspaceModule = original; await settle();
+        state.workspaceModule = original.module; state.locale = original.locale; await settle();
       }
     });
 
@@ -568,7 +572,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.ok(camera);
       assert.equal(camera.getAttribute('aria-hidden'), 'true');
       assert.equal(scene.contains(camera), false);
-      assert.match(camera.textContent!, /CAM 01.*REC/s);
+      assert.match(camera.textContent!, /监控 01.*录制/s);
       state.display.reduced = true; await settle();
       assert.equal(camera.dataset.motion, 'false');
       state.display.reduced = false;
@@ -968,6 +972,27 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         assert.equal(memory.tabIndex, 0); assert.equal(result.tabIndex, 0);
         assert.equal(window.getComputedStyle(get<HTMLElement>('resident-leave')).whiteSpace, 'nowrap');
       } finally { state.key.connected = false; state.key.configured = false; state.resident.busy = false; bridge.closeDialog('resident'); await settle(); stylesheet.remove(); }
+    });
+
+    await t.test('language selection updates the menu and inventory from the same locale', async () => {
+      const previous = state.saveAvailable;
+      try {
+        state.saveAvailable = true;
+        await settle();
+        const select = get<HTMLSelectElement>('port-language');
+        assert.equal(select.value, 'zh-Hans');
+        select.value = 'en';
+        select.dispatchEvent(new window.Event('change', { bubbles: true }));
+        await settle();
+        assert.equal(get<HTMLElement>('port-save').textContent, 'Save now');
+        assert.match(window.document.querySelector('.cctv-overlay')?.textContent ?? '', /CAM 01.*REC/s);
+        assert.match(get<HTMLElement>('materials-heading').textContent ?? '', /Materials and gear/);
+        bridge.openDialog('restart'); await settle();
+        assert.equal(get<HTMLElement>('restart-confirm').textContent, 'Yes');
+        assert.equal(get<HTMLElement>('restart-cancel').textContent, 'No');
+        click('restart-cancel'); await settle();
+        assert.equal(get<HTMLElement>('native-event-dialog').getAttribute('aria-label'), 'Current event');
+      } finally { state.locale = 'zh-Hans'; state.saveAvailable = previous; await settle(); }
     });
 
     await t.test('menu saves immediately and shows a persistent result without opening an export event', async () => {

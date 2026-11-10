@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { initializeNativeCore, type NativeRuntime } from '@district17/survival-engine';
+import { initializeNativeCore, message, type NativeRuntime } from '@district17/survival-engine';
 import { createLifecycle } from './lifecycle';
 import { loadNativeVendors } from '../survival/vendors';
 import { installNativePolicy } from '../survival/native-policy';
@@ -42,14 +42,16 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
     const jquery = await loadNativeVendors(cancellation.signal);
     if (lifecycle.isDisposed()) return;
     const eventHost = document.getElementById('native-event-host') ?? undefined;
-    const core = initializeNativeCore({ jquery, window, document, eventHost, onEventEnd: controller.synchronize });
+    const locale = controller.state.locale;
+    document.documentElement.lang = locale;
+    const core = initializeNativeCore({ jquery, window, document, eventHost, locale, onEventEnd: controller.synchronize });
     native = core;
     lifecycle.registerCleanup(core.dispose);
-    lifecycle.registerCleanup(installNativePolicy(core, document, () => controller.openDialog('restart')));
+    lifecycle.registerCleanup(installNativePolicy(core, document, () => controller.openDialog('restart'), locale));
     const departure = installDepartureSequence(core, jquery, document, {
       onPhase: phase => controller.setDeparturePhase(phase),
       onSaveFailure: () => {
-        controller.state.saveMessage = '自动保存失败，请重试'; controller.state.saveFailed = true;
+        controller.state.saveMessage = message(locale, 'ui.menu.autosaveFailed'); controller.state.saveFailed = true;
       },
     });
     lifecycle.registerCleanup(departure.dispose);
@@ -66,7 +68,7 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
     departure.synchronize();
     const notifications = document.getElementById('notifications'), logSlot = document.getElementById('scene-log-slot');
     if (notifications && logSlot) logSlot.append(notifications);
-    document.querySelectorAll('.menu .menuBtn').forEach(node => { if (node.textContent === core.translate('share.')) node.remove(); });
+    document.querySelector('.menu [data-menu-action="share"]')?.remove();
     const menu = document.querySelector('.menu'), menuSlot = document.getElementById('terminal-menu-slot');
     if (menu && menuSlot) {
       menuSlot.append(menu);
@@ -78,11 +80,12 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
       () => controller.state.musicCue === 'departure' ? 'departure' : 'gameplay',
       cue => { if (cue === 'departure') departure.musicEnded(); }));
     lifecycle.registerCleanup(installAutosave(core, document, () => {
-      controller.state.saveMessage = '自动保存失败，请重试'; controller.state.saveFailed = true;
+      controller.state.saveMessage = message(locale, 'ui.menu.autosaveFailed'); controller.state.saveFailed = true;
     }));
     if (lifecycle.isDisposed()) return;
     lifecycle.registerCleanup(installTerrainScreen(core, jquery, { ui: () => controller.state, onError: controller.reportError }));
     lifecycle.registerCleanup(installFlightScreen(core, jquery, {
+      locale,
       display: () => controller.state.display,
       phase: () => controller.state.departurePhase,
       musicCompleted: departure.musicCompleted,
@@ -90,8 +93,8 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
       onError: controller.reportError,
     }));
     lifecycle.registerCleanup(installWorkspaceSize(core));
-    lifecycle.registerCleanup(installActionFeedback(core, { motion: () => controller.state.display.motion && !controller.state.display.reduced }));
-    game = createCamp({ snapshot: controller.snapshot, onSelect: controller.selectResident, onError: controller.reportError });
+    lifecycle.registerCleanup(installActionFeedback(core, { locale, motion: () => controller.state.display.motion && !controller.state.display.reduced }));
+    game = createCamp({ snapshot: controller.snapshot, locale, onSelect: controller.selectResident, onError: controller.reportError });
     const scene = game;
     lifecycle.registerCleanup(() => scene.destroy(true));
   })().catch(error => { lifecycle.dispose(); throw error; });

@@ -1,0 +1,20 @@
+export default {
+  "Export / Import": "ui.dialog.save.title",
+  "export or import save data, for backing up": "ui.dialog.save.intro",
+  "or migrating computers": "ui.dialog.save.introContinuation",
+  "export": "ui.dialog.save.export",
+  "import": "ui.dialog.save.import",
+  "cancel": "ui.dialog.save.cancel",
+  "save this.": "ui.dialog.save.exportInstruction",
+  "got it": "ui.dialog.save.done",
+  "are you sure?": "ui.dialog.save.confirm",
+  "importing a valid save replaces your current progress.": "ui.dialog.save.replaceWarning",
+  "this is irreversible.": "ui.dialog.save.irreversibleWarning",
+  "yes": "ui.dialog.answer.yes",
+  "no": "ui.dialog.answer.no",
+  "put the save code here.": "ui.dialog.save.importInstruction",
+  "invalid save code. check the full code and try again.": "ui.dialog.save.invalidCode",
+  "could not write the imported save. try again.": "ui.dialog.save.writeFailed",
+  "Restart?": "ui.dialog.restart.title",
+  "restart the game?": "ui.dialog.restart.question"
+} as const;

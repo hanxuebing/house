@@ -12,7 +12,7 @@
 .header-system > summary span { color: #98b486; transition: transform 120ms ease; }
 .header-system[open] > summary span { transform: rotate(180deg); }
 .game-stage .header-system > summary:hover, .game-stage .header-system[open] > summary { background: #1a2b18; border-color: #a3b379; }
-.header-system :is(summary, button, .menuBtn):focus-visible { outline: 2px solid #efbd72; outline-offset: 2px; }
+.header-system :is(summary, button, select, .menuBtn):focus-visible { outline: 2px solid #efbd72; outline-offset: 2px; }
 .game-stage .header-system-panel {
   position: absolute; top: calc(100% + 8px); right: 0; box-sizing: border-box;
   width: 264px; max-width: calc(100vw - 32px); max-height: min(620px, calc(100dvh - 110px));
@@ -20,7 +20,7 @@
   box-shadow: 0 12px 36px #000b; font-size: 12px;
 }
 .game-stage .header-system-tools { display: grid; gap: 6px; }
-.game-stage .header-system-tools button {
+.game-stage .header-system-tools :is(button, select) {
   width: 100%; min-height: 38px; margin: 0; padding: 8px 10px; text-align: left;
   border: 1px solid #365339; background: #0c1b10; color: #bed3af; font-size: 12px;
 }
@@ -37,4 +37,4 @@
 .game-stage .header-save #port-save { padding-right: 126px; }
 .header-save-result { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #d7c28a; font-size: 11px; pointer-events: none; }
 .header-save-result[data-failed="true"] { color: #e5a582; }
-.game-stage .header-system-tools button:disabled { opacity: .45; cursor: default; }
+.game-stage .header-system-tools :is(button, select):disabled { opacity: .45; cursor: default; }

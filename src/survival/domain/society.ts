@@ -1,16 +1,8 @@
+import { message, type Locale } from '@district17/survival-engine';
 import { isRecord, type EmberSociety, type Resident, type ResidentActivity, type ResidentCategory, type ResidentPose, type SurvivalState, type Point } from './types';
 
 export const CATEGORIES: readonly ResidentCategory[] = ['adult-male', 'adult-female', 'elder-male', 'elder-female', 'boy', 'girl'];
 export const STATES: readonly ResidentActivity[] = ['idle', 'walk', 'work', 'rest'];
-const APPEARANCES: Record<ResidentCategory, readonly [string, string]> = {
-  'adult-male': ['戴着旧帽子、肩膀宽厚的男人', '头发凌乱、穿长外套的瘦高男人'],
-  'adult-female': ['扎着低马尾、穿短夹克的女人', '留着齐耳短发、穿长外套的女人'],
-  'elder-male': ['头发稀疏、肩背微弯的老人', '戴着软帽、步子缓慢的老人'],
-  'elder-female': ['挽着发髻、穿长外套的老妇人', '短卷发、裹着宽披肩的老妇人'],
-  boy: ['头发翘起、穿宽大上衣的男孩', '戴着小帽子、裤脚卷起的男孩'],
-  girl: ['扎着短马尾、穿连帽外套的女孩', '留着短发、穿及膝外套的女孩'],
-};
-
 export function unit(seed: unknown): number {
   let x = Number(seed) >>> 0;
   x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
@@ -22,7 +14,12 @@ export function createResident(seed: number, id: number): Resident {
   const offset = Math.floor(unit(seed) * 6);
   const category = CATEGORIES[(id - 1 + offset) % 6];
   const variant = unit(seed + id * 97) < .5 ? 'a' : 'b';
-  return { id, category, variant, appearance: APPEARANCES[category][variant === 'a' ? 0 : 1], phase: unit(seed + id * 431) * 64 };
+  const appearance = message('zh-Hans', `resident.appearance.${category}.${variant}`);
+  return { id, category, variant, appearance, phase: unit(seed + id * 431) * 64 };
+}
+
+export function residentAppearance(resident: Resident, locale: Locale): string {
+  return locale === 'zh-Hans' ? resident.appearance : message(locale, `resident.appearance.${resident.category}.${resident.variant}`);
 }
 
 export function isResident(value: unknown): value is Resident {
@@ -70,11 +67,9 @@ export function residentPose(resident: Resident, seconds: number, motion = true)
   return between(rest, home, (time - 54) / 10);
 }
 
-export function activityText(resident: Resident, state: ResidentActivity): string {
-  if (state === 'walk') return '正在慢慢走动';
-  if (state === 'rest') return '坐下歇息';
-  if (state === 'idle') return '站在灯光下';
-  return resident.category === 'boy' || resident.category === 'girl' ? '正在阅读、玩耍或照料植物' : '正在整理物品';
+export function activityText(resident: Resident, state: ResidentActivity, locale: Locale = 'zh-Hans'): string {
+  const activity = state === 'work' && (resident.category === 'boy' || resident.category === 'girl') ? 'childWork' : state;
+  return message(locale, `scene.activity.${activity}`);
 }
 
 /** IDs are never reused; departures remain recorded across saves and arrivals. */

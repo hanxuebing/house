@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Window as TestWindow } from 'happy-dom';
-import { initializeNativeCore, type NativeState } from '../src/survival/engine/dist/index.js';
+import { initializeNativeCore, type Locale, type NativeState } from '../src/survival/engine/dist/index.js';
 import { createButtonHelpResolver } from '../src/survival/hints/button-help';
 import { itemHelpDescriptions } from '../src/survival/hints/item-help';
 import type { ButtonHelp } from '../src/survival/hints/types';
@@ -14,16 +14,16 @@ const words = (help: ButtonHelp | null): string => {
   assert.ok(help);
   return [help.title, help.description, ...(help.details ?? []), ...(help.unavailableReasons ?? [])].join(' ');
 };
-function host(state: NativeState = { stores: {}, game: {} }) {
+function host(state: NativeState = { stores: {}, game: {} }, locale: Locale = 'zh-Hans') {
   const window = new TestWindow({ url: 'http://127.0.0.1:4177/survival/' });
   window.eval(fs.readFileSync(new URL('../public/survival/lib/jquery.min.js', import.meta.url), 'utf8'));
   window.eval(fs.readFileSync(new URL('../public/survival/lib/jquery.color-2.1.2.min.js', import.meta.url), 'utf8'));
   const document = window.document as unknown as Document;
   const jquery = (window as unknown as { jQuery: JQueryStatic }).jQuery;
-  const native = initializeNativeCore({ jquery, window: window as unknown as Window, document });
+  const native = initializeNativeCore({ jquery, window: window as unknown as Window, document, locale });
   native.replaceState(state);
   for (const [key, value] of Object.entries(native.AudioEngine)) if (typeof value === 'function') Reflect.set(native.AudioEngine, key, () => {});
-  const ui = createInitialUiState();
+  const ui = createInitialUiState(false, locale);
   const resolve = createButtonHelpResolver(() => ({ native, ui, jquery }));
   const element = (html: string, selector = 'button'): HTMLElement => {
     document.body.innerHTML = html;
@@ -59,6 +59,20 @@ test('hover title excludes nested native costs/cooldowns while preserving origin
   } finally { await game.close(); }
 });
 
+test('English construction hints reuse translated recipes and keep semantic costs and shortage details', async () => {
+  const game = host({ stores: { wood: 3 }, game: { temperature: { value: 3 }, buildings: {} } }, 'en');
+  try {
+    const target = game.element('<div id="buildBtns"><button id="build_hut" buildThing="hut">temporary shelter<div class="tooltip"><div class="row_key" data-resource-key="wood">scrap wood</div><div class="row_val">100</div></div></button></div>');
+    const help = game.resolve(target);
+    assert.match(words(help), /shelter/i);
+    assert.match(words(help), /Cost: scrap wood 100/);
+    assert.match(words(help), /short 97/);
+    assert.doesNotMatch(words(help), /\p{Script=Han}/u);
+    assert.deepEqual(help?.costs, [{ key: 'wood', label: 'scrap wood', required: 100, available: 3, missing: 97 }]);
+    assert.deepEqual(Object.values(help?.detailKinds ?? {}), ['cost', 'cost']);
+  } finally { await game.close(); }
+});
+
 test('cost rows read the real increasing native hut price without invoking recipe getters on hover', async () => {
   const game = host({ stores: { wood: 20 }, game: { temperature: { value: 3 }, buildings: { hut: 0 } } });
   try {
@@ -80,6 +94,18 @@ test('cost rows read the real increasing native hut price without invoking recip
       assert.equal(JSON.stringify(game.native.State), before);
       catalog.hut.cost = nativeCost;
     }
+  } finally { await game.close(); }
+});
+
+test('a native cost keeps the right resource when the displayed label matches another item', async () => {
+  const game = host({ stores: { wood: 50, coal: 2 }, game: {} });
+  try {
+    const button = new game.native.Button.Button({ id: 'build_steelworks', text: '加工', cost: { coal: 10 } });
+    game.jquery(game.document.body).append(button);
+    button.find('.row_key').text(game.native.translate('wood'));
+    assert.deepEqual(game.resolve(button[0])?.costs, [
+      { key: 'coal', label: game.native.translate('wood'), required: 10, available: 2, missing: 8 },
+    ]);
   } finally { await game.close(); }
 });
 
@@ -334,7 +360,7 @@ test('settings, menus, ending and import confirmation distinguish consequences w
     assert.match(words(game.resolve(button)), /账户额度/);
     const motion = game.element('<label>场景动态<input id="port-motion" type="checkbox"></label>', 'input');
     assert.match(words(game.resolve(motion)), /不会暂停生产、炉火衰退/);
-    const ending = game.element('<span class="endGameOption">重新开始</span>', 'span');
+    const ending = game.element('<span class="endGameOption" data-ending-action="restart">重新开始</span>', 'span');
     assert.match(words(game.resolve(ending)), /清除当前本局进度/);
     const menu = game.element('<span class="menuBtn">重启</span>', 'span');
     assert.equal(game.resolve(menu), null, 'menu entries do not show hover hints');
@@ -410,7 +436,7 @@ test('map zoom hints contain only the selected scale action', async () => {
   const game = host();
   try {
     for (const [label, title] of [['1×', '查看全图'], ['2×', '放大 2 倍'], ['4×', '放大 4 倍']]) {
-      const target = game.element(`<div class="terrain-controls" aria-label="地图缩放"><button>${label}</button></div>`);
+      const target = game.element(`<div class="terrain-controls" aria-label="Map zoom"><button data-map-zoom="${label.replace('×', '')}">${label}</button></div>`);
       assert.deepEqual(game.resolve(target), { title, description: '' });
     }
   } finally { await game.close(); }

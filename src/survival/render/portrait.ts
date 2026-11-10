@@ -1,3 +1,4 @@
+import { message, readLocale } from '@district17/survival-engine';
 import {GLYPH_RAMP,glyphDensityIndex} from '../domain/phosphor-glyphs';
 import {isRecord,type DisplaySettings} from '../domain/types';
 export interface PortraitFrame {frame: {x:number;y:number;w:number;h:number};sourceSize:{w:number;h:number};spriteSourceSize:{x:number;y:number};rotated?:boolean}
@@ -67,6 +68,6 @@ export function installPortrait(canvas: HTMLCanvasElement | null,getDisplay?: ()
   if(candidates.some(frame=>!frame))throw Error('portrait frames');
   frames=candidates.filter((frame): frame is PortraitFrame=>frame!==null);
   image=sprite;draw();timer=setInterval(update,333);
- }).catch(()=>{if(!disposed){canvas.setAttribute('aria-label','幸存者轮廓暂未载入');draw();}});
+ }).catch(()=>{if(!disposed){canvas.setAttribute('aria-label',message(readLocale(canvas.ownerDocument?.defaultView),'scene.portrait.unavailable'));draw();}});
  return()=>{if(disposed)return;disposed=true;controller.abort();clearInterval(timer);settings?.removeEventListener('change',draw);reduced.removeEventListener('change',draw);};
 }

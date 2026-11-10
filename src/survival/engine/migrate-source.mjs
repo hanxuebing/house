@@ -6,13 +6,6 @@ import ts from 'typescript';
 const out = path.dirname(fileURLToPath(import.meta.url));
 const source = 'D:/personal/house/public/survival';
 const read = name => fs.readFileSync(path.join(source, name), 'utf8');
-for (const [name, file] of [['baseTranslations', 'lang/zh_cn/strings.js'], ['storyTranslations', 'adaptation/story-translation.js']]) {
-  const text = read(file);
-  const json = JSON.parse(text.slice(text.indexOf('_.setTranslation(') + 17).trim().replace(/\);\s*$/, ''));
-  fs.writeFileSync(path.join(out, name === 'baseTranslations' ? 'translations.ts' : 'story.tmp'), `export const ${name}: Record<string, string> = ${JSON.stringify(json, null, 2)};\n`);
-}
-fs.appendFileSync(path.join(out, 'translations.ts'), fs.readFileSync(path.join(out, 'story.tmp')));
-fs.unlinkSync(path.join(out, 'story.tmp'));
 
 const files = ['lib/base64.js', 'script/Button.js', 'script/audioLibrary.js', 'script/audio.js', 'script/engine.js', 'script/state_manager.js', 'script/header.js', 'script/notifications.js', 'script/events.js', 'script/room.js', 'script/outside.js', 'script/world.js', 'script/path.js', 'script/ship.js', 'script/space.js', 'script/fabricator.js', 'script/prestige.js', 'script/scoring.js', 'script/events/global.js', 'script/events/room.js', 'script/events/outside.js', 'script/events/encounters.js', 'script/events/setpieces.js', 'script/events/executioner.js'];
 let merged = files.map(file => {

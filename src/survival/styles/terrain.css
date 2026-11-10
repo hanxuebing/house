@@ -35,11 +35,12 @@
 .terrain-inspector progress::-webkit-progress-bar { background: #1c3323; }
 .terrain-inspector progress::-webkit-progress-value { background: #8cc28e; }
 .terrain-inspector progress::-moz-progress-bar { background: #8cc28e; }
-.terrain-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 7px; font-size: 10px; line-height: 1.4; }
+.terrain-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 7px; font-size: 10px; line-height: 1.4; }
 .terrain-legend-section { display: flex; flex: 1 0 auto; flex-direction: column; }
 .terrain-legend { flex: 1; }
 .terrain-legend > span { display: flex; align-items: center; gap: 5px; min-height: 18px; padding: 1px 3px; white-space: nowrap; color: #abc3a7; background: #91ba9105; border-bottom: 1px solid #91ba9109; }
-.terrain-legend b { min-width: 32px; font-size: 11px; color: #d9cc9a; }
+.terrain-legend b { flex-shrink: 0; min-width: 32px; font-size: 11px; color: #d9cc9a; }
+.terrain-legend-name { overflow: hidden; text-overflow: ellipsis; }
 .terrain-caveat { margin: 8px 0 0; font-size: 10px; line-height: 1.4; color: #8da68f; }
 .terrain-navigation { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 8px; padding: 12px 0 8px; border-bottom: 0; }
 .terrain-navigation h3 { margin-bottom: 0; }

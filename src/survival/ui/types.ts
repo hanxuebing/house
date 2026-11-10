@@ -1,5 +1,6 @@
 /** Vue owns terminal UI state; the simulation/controller owns game rules. */
-import { STORY_CHAPTERS, type StoryChapter } from '../domain/story';
+import { message, term, type Locale } from '@district17/survival-engine';
+import { storyArchive, type StoryChapter } from '../domain/story';
 import type { NativeModuleName, RoutePayment } from '../domain/types';
 import type { ProductionResource } from '../production';
 import type { EventIllustrationKind } from './event-illustration';
@@ -33,6 +34,8 @@ export interface OpeningGuidance {
 export interface ActionView {
   label: string;
   state: string;
+  statusId?: 'locked' | 'busy' | 'cooling' | 'shortage' | 'ready' | 'unavailable' | 'loading';
+  fireMode?: 'light' | 'stoke';
   disabled: boolean;
   /** Remaining cooldown, in the inclusive range 0..1. */
   progress: number;
@@ -54,6 +57,8 @@ export interface LevelReading {
 }
 
 export interface SurvivalUiState {
+  locale: Locale;
+  languageMessage: string;
   caption: string;
   population: string;
   status: string;
@@ -112,6 +117,7 @@ export interface SurvivalUiController {
   closeDialog(kind: TerminalDialog): void;
   confirmRestart(): void;
   saveProgress(): boolean;
+  setLocale(locale: Locale): boolean;
   setDisplay(patch: Partial<DisplaySettings>): void;
   setSoundEnabled(enabled: boolean): void;
   setKeyDraft(value: string): void;
@@ -125,40 +131,43 @@ export interface SurvivalUiController {
   selectWorkspaceTask(task: WorkspaceTask): void;
 }
 
-const action = (label: string, state = '未解锁'): ActionView => ({
-  label, state, disabled: true, progress: 0, cooling: false, title: '',
+const action = (locale: Locale, label: string, statusId: 'locked' | 'loading' = 'locked'): ActionView => ({
+  label, statusId, state: message(locale, `ui.action.status.${statusId}`), disabled: true, progress: 0, cooling: false, title: '',
 });
 
 /** Original pre-initialization defaults, shared by the controller and UI tests. */
-export function createInitialUiState(jevAvailable = false): SurvivalUiState {
+export function createInitialUiState(jevAvailable = false, locale: Locale = 'zh-Hans'): SurvivalUiState {
   return {
-    caption: '12号线高+园站 / 灾后记录', population: '居民 0',
-    status: '值班室里还有一座炉子。先试着点火。', error: '',
-    mode: 'SIGNAL / SHELTER',
-    story: STORY_CHAPTERS.shelter, storyRun: 0,
-    supplies: [{ key: 'wood', label: '废木材', quantity: '—' }, { key: 'cured meat', label: '口粮', quantity: '—' }],
+    locale, languageMessage: '',
+    caption: message(locale, 'ui.camp.initial.caption'), population: message(locale, 'ui.camp.initial.population', 0),
+    status: message(locale, 'ui.camp.initial.status'), error: '',
+    mode: message(locale, 'ui.camp.mode.shelter'),
+    story: storyArchive(locale).chapters.shelter, storyRun: 0,
+    supplies: [{ key: 'wood', label: term('item.wood', locale), quantity: '—' }, { key: 'cured meat', label: term('item.cured meat', locale), quantity: '—' }],
     buildings: [],
     opening: { firstIgnition: false },
     actions: {
-      fire: action('点火', '等待终端'), gather: action('搜集'),
-      traps: action('检查陷阱'), pack: action('背包 / 出发'),
+      fire: { ...action(locale, message(locale, 'ui.action.fire.light'), 'loading'), fireMode: 'light' },
+      gather: action(locale, message(locale, 'ui.action.gather')),
+      traps: action(locale, message(locale, 'ui.action.traps')),
+      pack: action(locale, message(locale, 'ui.action.pack')),
     },
     buildDisabled: true, workersDisabled: true,
     saveAvailable: false, saveMessage: '', saveFailed: false,
-    workspaceOpen: false, eventActive: false, eventIllustration: null, workspaceRequired: false, workspaceTitle: '建设与制作', workspaceStatus: '点击展开',
+    workspaceOpen: false, eventActive: false, eventIllustration: null, workspaceRequired: false, workspaceTitle: message(locale, 'ui.workspace.title.room'), workspaceStatus: message(locale, 'ui.workspace.expand'),
     workspaceModule: 'room', workspaceTasks: [
-      { id: 'room', label: '建设与制作', available: false },
-      { id: 'outside', label: '居民与分工', available: false },
-      { id: 'path', label: '行囊与出发', available: false },
+      { id: 'room', label: message(locale, 'ui.workspace.title.room'), available: false },
+      { id: 'outside', label: message(locale, 'ui.workspace.title.outside'), available: false },
+      { id: 'path', label: message(locale, 'ui.workspace.pathLauncher'), available: false },
     ], production: [],
-    temperature: { level: null, label: '等待读数' },
-    fire: { level: null, label: '等待读数' },
+    temperature: { level: null, label: message(locale, 'ui.camp.instrument.waiting') },
+    fire: { level: null, label: message(locale, 'ui.camp.instrument.waiting') },
     display: { ascii: true, motion: true, background: 0.05, reduced: false },
     sound: { enabled: false, promptPending: true },
     musicCue: 'silent', departurePhase: 'idle',
-    key: { available: jevAvailable, draft: '', canApply: false, configured: false, connected: false, checking: false, status: '当前使用本地回应。' },
-    resident: { title: '路过的人', description: '', memory: '', proposal: '', result: '', busy: false },
-    intel: { visible: false, status: '还没有记录。可以向熟悉街道的人打听。', reports: [] },
+    key: { available: jevAvailable, draft: '', canApply: false, configured: false, connected: false, checking: false, status: message(locale, 'ui.dialog.key.status.local') },
+    resident: { title: message(locale, 'ui.resident.initialTitle'), description: '', memory: '', proposal: '', result: '', busy: false },
+    intel: { visible: false, status: message(locale, 'ui.dialog.intel.status.initial'), reports: [] },
     dialog: null,
   };
 }

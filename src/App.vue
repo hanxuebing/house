@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { message, readLocale } from '@district17/survival-engine';
 import GameShell from './components/GameShell.vue';
 import { mountSurvival, type SurvivalRuntime } from './game/runtime';
 import { createSurvivalController, type SurvivalController } from './survival/controller';
@@ -7,6 +8,7 @@ import ButtonHintLayer from './survival/ui/ButtonHintLayer.vue';
 import { createButtonHelpResolver } from './survival/hints/button-help';
 
 const controller = shallowRef<SurvivalController>();
+const startupLocale = readLocale(window);
 const startup = ref<'starting' | 'waiting' | 'failed'>('starting');
 const lifetime = new AbortController();
 let waitNotice: number | undefined;
@@ -52,6 +54,7 @@ const reloadRestoredPage = (event: PageTransitionEvent) => {
 };
 
 onMounted(() => {
+  document.documentElement.lang = startupLocale;
   window.addEventListener('pagehide', stop, { once: true });
   window.addEventListener('pageshow', reloadRestoredPage);
   const locks = window.navigator.locks;
@@ -73,18 +76,18 @@ onBeforeUnmount(() => {
 <template>
   <template v-if="controller">
     <GameShell :bridge="controller" />
-    <ButtonHintLayer :resolve="resolveButtonHelp" />
+    <ButtonHintLayer :resolve="resolveButtonHelp" :locale="controller.state.locale" />
   </template>
   <main v-else class="startup-message" :role="startup === 'failed' ? 'alert' : 'status'">
     <template v-if="startup === 'waiting'">
-      <h1>游戏已在另一个标签页运行</h1>
-      <p>请在原标签页继续游玩。关闭原标签页后，此页会自动读取最新存档。</p>
+      <h1>{{ message(startupLocale, 'ui.startup.waitingTitle') }}</h1>
+      <p>{{ message(startupLocale, 'ui.startup.waitingBody') }}</p>
     </template>
     <template v-else-if="startup === 'failed'">
-      <h1>终端启动未完成</h1>
-      <p>请刷新重试。你的存档会保留。</p>
+      <h1>{{ message(startupLocale, 'ui.startup.failedTitle') }}</h1>
+      <p>{{ message(startupLocale, 'ui.startup.failedBody') }}</p>
     </template>
-    <h1 v-else>正在启动终端…</h1>
+    <h1 v-else>{{ message(startupLocale, 'ui.startup.starting') }}</h1>
   </main>
 </template>
 

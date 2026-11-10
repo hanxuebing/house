@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { message } from '@district17/survival-engine';
 import type { SurvivalUiController, WorkspaceTask } from './types';
 
 const props = defineProps<{ bridge: SurvivalUiController }>();
 const panels = ref<HTMLDialogElement[]>([]);
-const tasks: Array<{ id: WorkspaceTask; label: string }> = [
-  { id: 'room', label: '建设与制作' }, { id: 'outside', label: '居民与分工' },
-  { id: 'path', label: '行囊与出发' }, { id: 'fabricator', label: '自动制造' },
-  { id: 'ship', label: '运输艇整备' },
-];
+const tasks: WorkspaceTask[] = ['room', 'outside', 'path', 'fabricator', 'ship'];
+const taskLabel = (task: WorkspaceTask) => message(props.bridge.state.locale, task === 'path' ? 'ui.workspace.pathLauncher' : `ui.workspace.title.${task}`);
 const programmaticClose = new WeakMap<HTMLDialogElement, number>();
 const triggerIds: Record<WorkspaceTask, string> = { room: 'field-build', outside: 'field-workers', path: 'field-pack', fabricator: 'workspace-task-fabricator', ship: 'workspace-task-ship' };
 let pointerInput = false;
@@ -74,5 +72,5 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <dialog v-for="task in tasks" :id="`camp-task-${task.id}`" :key="task.id" ref="panels" class="camp-task-panel" :data-task="task.id" :aria-label="task.label" @cancel.prevent="requestClose" @close="onClose" @click="onBackdrop"></dialog>
+  <dialog v-for="task in tasks" :id="`camp-task-${task}`" :key="task" ref="panels" class="camp-task-panel" :data-task="task" :aria-label="taskLabel(task)" @cancel.prevent="requestClose" @close="onClose" @click="onBackdrop"></dialog>
 </template>

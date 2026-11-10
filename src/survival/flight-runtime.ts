@@ -1,10 +1,11 @@
-import type { NativeRuntime } from '@district17/survival-engine';
+import { message, type Locale, type NativeRuntime } from '@district17/survival-engine';
 import type { DeparturePhase, DisplaySettings } from './ui/types';
 import { drawFlightScene } from './render/flight-scene';
 import { drawFlightInstruments } from './render/flight-instruments';
 import { getFlightLayout, FLIGHT_HEIGHT, FLIGHT_WIDTH, type FlightFrame, type FlightObstacle } from './render/flight-types';
 
 interface FlightOptions {
+  locale?: Locale;
   display(): DisplaySettings;
   phase?(): DeparturePhase;
   musicCompleted?(): boolean;
@@ -19,12 +20,13 @@ export function installFlightScreen(core: NativeRuntime, jquery: JQueryStatic, o
   const workspace = document.getElementById('native-workspace-body');
   if (!view || !modeSlot || !workspace) return () => {};
 
+  const locale = options.locale ?? 'zh-Hans';
   const canvas = document.createElement('canvas');
   canvas.className = 'flight-canvas';
   canvas.width = FLIGHT_WIDTH;
   canvas.height = FLIGHT_HEIGHT;
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', '线框飞行画面。按方向键或 WASD 操纵运输艇并躲避障碍。');
+  canvas.setAttribute('aria-label', message(locale, 'ui.flight.view.aria'));
   const context = canvas.getContext('2d', { alpha: false });
   if (!context) return () => {};
 
@@ -41,9 +43,10 @@ export function installFlightScreen(core: NativeRuntime, jquery: JQueryStatic, o
   skipButton.id = 'flight-skip';
   skipButton.type = 'button';
   skipButton.className = 'flight-return';
-  skipButton.setAttribute('aria-label', '跳过结束音乐，进入后续剧情');
-  const returnMarkup = '<svg class="flight-return-ember" viewBox="0 0 24 28" aria-hidden="true"><path d="M13 2c2 6-3 7-1 12 1-3 4-4 5-7 0 5 5 8 4 12-1 5-5 7-9 7S3 23 3 18c0-5 4-7 5-12 0 4 1 5 2 6 0-5 4-6 3-10Z"/><path d="M12 17c2 3 4 4 3 6-1 2-5 2-6-1 0-2 2-3 3-5Z"/></svg><span class="flight-return-copy"><span class="flight-return-title">重燃炉火</span><span class="flight-return-caption" aria-hidden="true">开启新的一局</span></span><span class="flight-return-arrow" aria-hidden="true">↗</span>';
-  skipButton.innerHTML = '<span class="flight-return-title">跳过</span><span class="flight-return-arrow" aria-hidden="true">↗</span>';
+  skipButton.setAttribute('aria-label', message(locale, 'ui.flight.skip.aria'));
+  const returnMarkup = '<svg class="flight-return-ember" viewBox="0 0 24 28" aria-hidden="true"><path d="M13 2c2 6-3 7-1 12 1-3 4-4 5-7 0 5 5 8 4 12-1 5-5 7-9 7S3 23 3 18c0-5 4-7 5-12 0 4 1 5 2 6 0-5 4-6 3-10Z"/><path d="M12 17c2 3 4 4 3 6-1 2-5 2-6-1 0-2 2-3 3-5Z"/></svg><span class="flight-return-copy"><span class="flight-return-title"></span><span class="flight-return-caption" aria-hidden="true"></span></span><span class="flight-return-arrow" aria-hidden="true">↗</span>';
+  skipButton.innerHTML = '<span class="flight-return-title"></span><span class="flight-return-arrow" aria-hidden="true">↗</span>';
+  skipButton.querySelector('.flight-return-title')!.textContent = message(locale, 'ui.flight.skip.title');
   skipButton.hidden = true;
   const requestSkip = () => {
     if (core.Engine.activeModule === core.Space && !core.Engine.GAME_OVER && options.phase?.() === 'cruising') options.onSkip?.();
@@ -75,8 +78,7 @@ export function installFlightScreen(core: NativeRuntime, jquery: JQueryStatic, o
     if (core.Engine.activeModule !== core.Space || !core.Engine.GAME_OVER) { restoreEndingAction(); return; }
     if (!endingAction?.node.isConnected) {
       restoreEndingAction();
-      const node = document.getElementById('outro-restart') ?? Array.from(document.querySelectorAll<HTMLElement>('.centerCont .endGameOption'))
-        .find(candidate => candidate.textContent?.trim() === core.translate('restart.'));
+      const node = document.getElementById('outro-restart') ?? document.querySelector<HTMLElement>('.centerCont [data-ending-action="restart"]');
       if (!node) return;
       const key = (event: KeyboardEvent) => {
         event.stopPropagation();
@@ -89,8 +91,10 @@ export function installFlightScreen(core: NativeRuntime, jquery: JQueryStatic, o
       // its presentation is shared by the epilogue and final score screen.
       node.classList.add('flight-return');
       node.innerHTML = returnMarkup;
+      node.querySelector('.flight-return-title')!.textContent = message(locale, 'ui.flight.restart.title');
+      node.querySelector('.flight-return-caption')!.textContent = message(locale, 'ui.flight.restart.caption');
       node.setAttribute('role', 'button'); node.tabIndex = 0;
-      node.setAttribute('aria-label', '重燃炉火，重新开始游戏');
+      node.setAttribute('aria-label', message(locale, 'ui.flight.restart.aria'));
       node.setAttribute('aria-haspopup', 'dialog'); node.setAttribute('aria-controls', 'restart-dialog');
       node.addEventListener('keydown', key); node.addEventListener('keyup', key);
     }
@@ -198,9 +202,11 @@ export function installFlightScreen(core: NativeRuntime, jquery: JQueryStatic, o
       context!.fillStyle = '#0b0907';
       context!.fillRect(0, 0, layout.width, layout.height);
       drawFlightScene(context!, frame, motionTime, layout);
-      drawFlightInstruments(context!, frame, motionTime, layout);
-      const message = `船体 ${hull}/${maxHull}　·　${phase === 'cruising' ? '巡航中' : phase === 'finishing' ? '驶离街区' : frame.elapsed < 1.3 && motion ? '离地上升' : '手动操纵'}`;
-      if (status.textContent !== message) status.textContent = message;
+      drawFlightInstruments(context!, frame, motionTime, layout, locale);
+      const phaseLabel = phase === 'cruising' ? 'ui.flight.phase.cruising' : phase === 'finishing' ? 'ui.flight.phase.finishing'
+        : frame.elapsed < 1.3 && motion ? 'ui.flight.phase.launching' : 'ui.flight.phase.manual';
+      const announcement = message(locale, 'ui.flight.announcement', hull, maxHull, message(locale, phaseLabel));
+      if (status.textContent !== announcement) status.textContent = announcement;
     } catch (error) {
       failed = true;
       visible = false;

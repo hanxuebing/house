@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { message, type Locale } from '@district17/survival-engine';
 import { defaultHover, type HoverCallback } from '../scene-hover';
 import { unit } from '../domain/society';
 import { GLYPHS, CELL_COLUMNS, CELL_ROWS } from '../domain/phosphor-glyphs';
@@ -73,7 +74,7 @@ export function gravePixels(style: number): GravePixel[] {
 
 export const MEMORIAL_ATLAS = 'memorial-ascii-v5';
 export const MEMORIAL_TINT = 0xade7ef;
-export const MEMORIAL_DESCRIPTION = '死去的同伴已找到栖身之所，安息吧...';
+export const MEMORIAL_DESCRIPTION = message('zh-Hans', 'scene.hover.memorial');
 const MEMORIAL_DIRECTORY = '/survival/assets/memorial-ascii-v5/';
 type MemorialStone = Phaser.GameObjects.Graphics | Phaser.GameObjects.Image;
 
@@ -81,7 +82,7 @@ export class CampMemorials {
   readonly root: Phaser.GameObjects.Container;
   private stones: MemorialStone[] = [];
   private hovered: MemorialStone | null = null;
-  constructor(private scene: Phaser.Scene, private onHover: HoverCallback = defaultHover) { this.root = scene.add.container(); }
+  constructor(private scene: Phaser.Scene, private onHover: HoverCallback = defaultHover, private locale: Locale = 'zh-Hans') { this.root = scene.add.container(); }
   static preload(scene: Phaser.Scene): void {
     scene.load.atlas(MEMORIAL_ATLAS, MEMORIAL_DIRECTORY + 'graves.png', MEMORIAL_DIRECTORY + 'graves.json');
   }
@@ -133,7 +134,7 @@ export class CampMemorials {
       stone.on('pointerover', () => {
         if (!stone.visible || !stone.input?.enabled) return;
         this.hovered = stone;
-        this.onHover(MEMORIAL_DESCRIPTION);
+        this.onHover(message(this.locale, 'scene.hover.memorial'));
       }).on('pointerout', () => {
         if (this.hovered === stone) this.clearHover();
       });

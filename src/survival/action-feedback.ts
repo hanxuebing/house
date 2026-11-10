@@ -1,5 +1,5 @@
 import { inventoryIconPath } from './inventory-icons';
-import type { NativeRuntime, NativeState } from '@district17/survival-engine';
+import { message, type Locale, type NativeRuntime, type NativeState } from '@district17/survival-engine';
 
 export const ACTION_FEEDBACK_DURATION = 1200;
 export const HARVEST_FEEDBACK_DURATION = 2400;
@@ -21,12 +21,14 @@ interface Attempt {
 interface ActionFeedbackOptions {
   document?: Document;
   motion?: () => boolean;
+  locale?: Locale;
 }
 
 /** Observe settled native actions without wrapping handlers or changing game state. */
 export function installActionFeedback(core: NativeRuntime, {
   document: doc = globalThis.document,
   motion = () => true,
+  locale = 'zh-Hans',
 }: ActionFeedbackOptions = {}): () => void {
   const view = doc.defaultView;
   if (!view) return () => {};
@@ -136,7 +138,7 @@ export function installActionFeedback(core: NativeRuntime, {
       if (feedback.button === button && element.dataset.result === 'shortage') remove(element);
     }
     const bounds = button.getBoundingClientRect();
-    show({ button, left: bounds.left + bounds.width / 2, top: bounds.top }, '物资不足', true);
+    show({ button, left: bounds.left + bounds.width / 2, top: bounds.top }, message(locale, 'ui.action.status.shortage'), true);
   };
   const bubble = (event: Event) => {
     const attempt = attempts.get(event);

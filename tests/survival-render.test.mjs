@@ -5,6 +5,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import * as survivalEngine from '@district17/survival-engine';
 const clone=value=>JSON.parse(JSON.stringify(value));
 
 // Compile the production TypeScript and execute it with an offscreen fixture.
@@ -19,7 +20,11 @@ function loadRenderer(globals={}){
   const module={exports:{}};cache.set(file,module);
   const source=fs.readFileSync(file,'utf8');
   const output=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText;
-  const require=name=>name==='phaser'?{__esModule:true,default:Phaser}:load(path.resolve(path.dirname(file),name+'.ts'));
+  const require=name=>{
+   if(name==='phaser')return{__esModule:true,default:Phaser};
+   if(name==='@district17/survival-engine')return survivalEngine;
+   return load(path.resolve(path.dirname(file),name+'.ts'));
+  };
   const factory=vm.runInContext('(function(require,module,exports){'+output+'\n})',context,{filename:file});
   factory(require,module,module.exports);return module.exports;
  };
@@ -92,6 +97,23 @@ test('typed scene retains approved plate colors, responsive fit, native selectio
  assert.equal(scene.crowd.records.get(0),woman,'the figure remains after recovery');
  const before=clone(state);scene.update(300,100);assert.deepEqual(state,before,'renderer never mutates authoritative snapshots');
  environment.eventHandlers.get('shutdown')();assert.equal(scene.crowd.records.size,0);assert.equal(reference.root,null);
+});
+
+test('English camp hover localizes the player, fireside woman, residents and memorial',()=>{
+ const {createCamp}=loadRenderer().load('camp-scene');
+ const resident={id:1,category:'adult-male',variant:'a',appearance:'戴着旧帽子、肩膀宽厚的男人'};
+ const state={fire:3,builder:1,population:1,roster:[resident],deaths:1,options:{ascii:true,motion:false}};
+ const hover=[],selected=[],before=clone(state);
+ const game=createCamp({snapshot:()=>state,locale:'en',onHover:text=>hover.push(text),onSelect:person=>selected.push(person.id)});
+ const scene=new game.config.scene();Object.assign(scene,rendererStub());scene.preload();scene.create();
+ scene.reference.person.handlers.get('pointerover')();assert.equal(hover.at(-1),'Me');
+ scene.crowd.records.get(0).builderFigure.image.handlers.get('pointerover')();assert.match(hover.at(-1),/^Woman by the fire · Sitting/);
+ const sprite=scene.crowd.records.get(1).sprite;
+ sprite.handlers.get('pointerover')();assert.match(hover.at(-1),/^A broad-shouldered man in a worn hat · /);
+ sprite.handlers.get('pointerdown')();assert.deepEqual(selected,[1]);
+ scene.memorials.root.children[0].handlers.get('pointerover')();assert.match(hover.at(-1),/fallen companions/);
+ for(const text of hover)assert.doesNotMatch(text,/\p{Script=Han}|\{term:/u);
+ assert.deepEqual(state,before);
 });
 
 test('reference renderer restores the character crop in the plate and keeps the transparent sprite interactive',()=>{

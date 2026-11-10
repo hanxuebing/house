@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { message, type MessageId } from '@district17/survival-engine';
 import { computed, ref, watch } from 'vue';
 import InventoryIcon from './InventoryIcon.vue';
 import QuantityCounter from './QuantityCounter.vue';
 import type { SurvivalUiController } from './types';
 const props = defineProps<{ bridge: SurvivalUiController }>();
+const t = (id: MessageId, ...values: Array<string | number>) => message(props.bridge.state.locale, id, ...values);
 const intelPending = computed(() => props.bridge.state.intel.visible && props.bridge.state.workspaceModule === 'world'
   && props.bridge.state.intel.reports.some(report => !report.verified));
 const materialPage = ref(0);
@@ -25,18 +27,18 @@ const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.bui
 </script>
 
 <template>
-  <section class="field-readout" aria-label="街区状态与记录">
+  <section class="field-readout" :aria-label="t('ui.inventory.region')">
     <div class="readout-supplies">
       <div class="inventory-groups">
         <section class="inventory-group inventory-materials" aria-labelledby="materials-heading">
-          <h2 id="materials-heading"><span class="inventory-heading-label">材料与装备</span><span class="inventory-heading-meta">{{ bridge.state.supplies.length }} 类
-            <span v-if="materialPages > 1" class="inventory-pages" role="group" aria-label="物资翻页">
-              <button type="button" data-inventory-page aria-label="上一页物资" @click="changeMaterialPage(-1)">‹</button>
-              <output aria-live="polite" aria-atomic="true" :aria-label="`物资第${materialPage + 1}页，共${materialPages}页`">{{ materialPage + 1 }}/{{ materialPages }}</output>
-              <button type="button" data-inventory-page aria-label="下一页物资" @click="changeMaterialPage(1)">›</button>
+          <h2 id="materials-heading"><span class="inventory-heading-label">{{ t('ui.inventory.materials') }}</span><span class="inventory-heading-meta">{{ t('ui.inventory.types', bridge.state.supplies.length) }}
+            <span v-if="materialPages > 1" class="inventory-pages" role="group" :aria-label="t('ui.inventory.pagination')">
+              <button type="button" data-inventory-page :aria-label="t('ui.inventory.previous')" @click="changeMaterialPage(-1)">‹</button>
+              <output aria-live="polite" aria-atomic="true" :aria-label="t('ui.inventory.page', materialPage + 1, materialPages)">{{ materialPage + 1 }}/{{ materialPages }}</output>
+              <button type="button" data-inventory-page :aria-label="t('ui.inventory.next')" @click="changeMaterialPage(1)">›</button>
             </span>
           </span></h2>
-          <div class="field-stocks tabular-nums" tabindex="0" role="region" :aria-label="`营地物资，第${materialPage + 1}页，共${materialPages}页`" :style="{ gridTemplateColumns: `repeat(${materialColumns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${materialRows}, max-content)` }">
+          <div class="field-stocks tabular-nums" tabindex="0" role="region" :aria-label="t('ui.inventory.supplies', materialPage + 1, materialPages)" :style="{ gridTemplateColumns: `repeat(${materialColumns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${materialRows}, max-content)` }">
             <div v-for="supply in visibleSupplies" :key="supply.key" :data-resource="supply.key" :data-inventory-hint="supply.key" :data-inventory-label="supply.label" :data-inventory-quantity="supply.quantity" tabindex="0">
               <InventoryIcon :item="supply.key" />
               <span class="inventory-name">{{ supply.label }}</span><QuantityCounter :id="supply.key === 'wood' ? 'field-wood' : supply.key === 'cured meat' ? 'field-food' : undefined" :value="supply.quantity" :motion="bridge.state.display.motion && !bridge.state.display.reduced" />
@@ -44,24 +46,24 @@ const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.bui
           </div>
         </section>
         <section class="inventory-group inventory-buildings" aria-labelledby="buildings-heading">
-          <h2 id="buildings-heading">营地建筑与设施 <span>{{ bridge.state.buildings.length }} 类</span></h2>
-          <div class="building-stocks tabular-nums" tabindex="0" role="region" aria-label="已建营地建筑与设施" :style="{ gridTemplateColumns: `repeat(${buildingColumns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${buildingRows}, max-content)` }">
+          <h2 id="buildings-heading">{{ t('ui.inventory.buildings') }} <span>{{ t('ui.inventory.types', bridge.state.buildings.length) }}</span></h2>
+          <div class="building-stocks tabular-nums" tabindex="0" role="region" :aria-label="t('ui.inventory.builtBuildings')" :style="{ gridTemplateColumns: `repeat(${buildingColumns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${buildingRows}, max-content)` }">
             <div v-for="building in bridge.state.buildings" :key="building.key" class="building-stock" :data-building="building.key" :data-inventory-hint="building.key" :data-inventory-label="building.label" :data-inventory-quantity="building.quantity" :data-inventory-description="building.description" tabindex="0">
               <InventoryIcon :item="building.key" building />
               <div class="building-copy"><span>{{ building.label }}</span></div>
-              <output :aria-label="`${building.label} ${building.quantity} 座`">×{{ building.quantity }}</output>
+              <output :aria-label="t('ui.inventory.buildingQuantity', building.label, building.quantity)">×{{ building.quantity }}</output>
             </div>
-            <p v-if="!bridge.state.buildings.length" class="inventory-empty">尚无建筑与设施 · 建成后在此查看</p>
+            <p v-if="!bridge.state.buildings.length" class="inventory-empty">{{ t('ui.inventory.empty') }}</p>
           </div>
         </section>
       </div>
     </div>
     <div class="scene-log field-log">
       <div class="field-log-heading">
-        <h2>FIELD LOG <span>街区记录</span></h2>
-        <button id="port-intel" type="button" class="intel-launch" :hidden="!bridge.state.intel.visible" :data-pending="intelPending" :data-animated="intelPending && bridge.state.display.motion && !bridge.state.display.reduced" :aria-label="intelPending ? '情报记录，有未核验路线' : undefined" aria-haspopup="dialog" aria-controls="intel-dialog" @click="bridge.openDialog('intel')" @keydown.stop @keyup.stop>情报记录 <span aria-hidden="true">↗</span></button>
+        <h2>{{ t('ui.log.title') }} <span>{{ t('ui.log.label') }}</span></h2>
+        <button id="port-intel" type="button" class="intel-launch" :hidden="!bridge.state.intel.visible" :data-pending="intelPending" :data-animated="intelPending && bridge.state.display.motion && !bridge.state.display.reduced" :aria-label="intelPending ? t('ui.log.intelPending') : undefined" aria-haspopup="dialog" aria-controls="intel-dialog" @click="bridge.openDialog('intel')" @keydown.stop @keyup.stop>{{ t('ui.log.intel') }} <span aria-hidden="true">↗</span></button>
       </div>
-      <div id="scene-log-slot" v-once tabindex="0" aria-label="街区记录，可用方向键翻阅"></div>
+      <div id="scene-log-slot" v-once tabindex="0" :aria-label="t('ui.log.navigation')"></div>
     </div>
   </section>
 </template>

@@ -1,8 +1,8 @@
-import type { NativeRuntime } from '@district17/survival-engine';
-import { STORY_EPILOGUE } from './domain/story';
+import { CAMP_ARRIVAL_NOTICE, message, type Locale, type NativeRuntime } from '@district17/survival-engine';
+import { storyArchive } from './domain/story';
 
 /** Preserve the established silent/local policy and the adapted optional ending. */
-export function installNativePolicy(core: NativeRuntime, doc: Document, requestRestart: () => void): () => void {
+export function installNativePolicy(core: NativeRuntime, doc: Document, requestRestart: () => void, locale: Locale = 'zh-Hans'): () => void {
   const menuEngine = core.Engine as typeof core.Engine & { confirmDelete(): void };
   const nativeConfirmDelete = menuEngine.confirmDelete;
   // Restart is a system confirmation, not a gameplay event hosted by the workspace.
@@ -13,13 +13,13 @@ export function installNativePolicy(core: NativeRuntime, doc: Document, requestR
   core.Events.Marketing = []; core.Engine.event = () => undefined; core.Engine.isMobile = () => false;
   const nativeNotify = core.Notifications.notify;
   core.Notifications.notify = function (module, text, noQueue) {
-    if (String(text).includes('__EMBER_ARRIVAL__')) return;
+    if (String(text).includes(CAMP_ARRIVAL_NOTICE)) return;
     nativeNotify.call(this, module, text, noQueue);
   };
   core.Notifications.clearHidden = () => {
     doc.querySelectorAll('#notifications .notification').forEach((node, index) => { if (index >= 24) node.remove(); });
   };
-  const copy = new Map<string, readonly string[]>(STORY_EPILOGUE.map(scene => [scene.source, scene.paragraphs]));
+  const copy = new Map(storyArchive(locale).epilogue.map(scene => [scene.source, scene]));
   const observers = new Set<MutationObserver>();
   const endingButtons = new Map<HTMLButtonElement, () => void>();
   const nativeEnding = core.Space.showExpansionEnding;
@@ -30,15 +30,15 @@ export function installNativePolicy(core: NativeRuntime, doc: Document, requestR
       const translate = () => {
         for (const node of container.querySelectorAll('.outro')) {
           const original = node.innerHTML;
-          const paragraphs = copy.get(original); if (!paragraphs) continue;
+          const scene = copy.get(original); if (!scene) continue;
           const children: Node[] = [];
-          paragraphs.forEach((text, index) => { if (index) children.push(doc.createElement('br')); children.push(doc.createTextNode(text)); });
+          scene.paragraphs.forEach((text, index) => { if (index) children.push(doc.createElement('br')); children.push(doc.createTextNode(text)); });
           node.replaceChildren(...children);
-          if (original === 'the capsule is cold.' && !container.querySelector('#outro-restart')) {
+          if (scene.restart && !container.querySelector('#outro-restart')) {
             const button = doc.createElement('button');
             button.id = 'outro-restart'; button.type = 'button'; button.className = 'button';
-            button.textContent = '重燃炉火';
-            button.setAttribute('aria-label', '重燃炉火，重新开始游戏');
+            button.textContent = message(locale, 'ui.flight.restart.title');
+            button.setAttribute('aria-label', message(locale, 'ui.flight.restart.aria'));
             button.setAttribute('aria-haspopup', 'dialog'); button.setAttribute('aria-controls', 'restart-dialog');
             const restart = () => { if (button.isConnected) requestRestart(); };
             button.addEventListener('click', restart);

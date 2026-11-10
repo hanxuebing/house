@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { message, type Locale } from '@district17/survival-engine';
 import { createBroadcastSequence } from './broadcast-sequence';
 
-const props = defineProps<{ status: string; motion: boolean }>();
+const props = withDefaults(defineProps<{ status: string; motion: boolean; locale?: Locale }>(), { locale: 'zh-Hans' });
 const position = ref('0% 0%');
 let sequence = createBroadcastSequence();
 let timer: number | undefined;
@@ -43,16 +44,16 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="emergency-broadcast" aria-label="应急广播" :data-motion="motion">
+  <section class="emergency-broadcast" :aria-label="message(locale, 'story.broadcast.label')" :data-motion="motion">
     <div class="broadcast-screen" aria-hidden="true">
       <div class="broadcast-presenter" :style="{ backgroundPosition: position }" />
-      <span class="broadcast-live">直播</span>
+      <span class="broadcast-live">{{ message(locale, 'story.broadcast.live') }}</span>
     </div>
     <div class="broadcast-copy">
       <div class="broadcast-heading" aria-hidden="true">
-        <span class="broadcast-label"><i />应急广播</span>
+        <span class="broadcast-label"><i />{{ message(locale, 'story.broadcast.label') }}</span>
         <span class="broadcast-signal"><i /><i /><i /><i /><i /></span>
-        <span class="broadcast-channel">持续播送</span>
+        <span class="broadcast-channel">{{ message(locale, 'story.broadcast.channel') }}</span>
       </div>
       <p id="port-status" class="port-status" role="status" aria-live="polite" aria-atomic="true" :title="status">{{ status }}</p>
     </div>

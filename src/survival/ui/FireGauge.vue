@@ -1,18 +1,19 @@
 <script setup lang="ts">
+import { message, type Locale } from '@district17/survival-engine';
 import type { LevelReading } from './types';
 
-defineProps<{ reading: LevelReading; motion: boolean }>();
+defineProps<{ reading: LevelReading; motion: boolean; locale: Locale }>();
 </script>
 
 <template>
-  <section id="fire-gauge" class="fire-gauge" aria-label="炉火火力" :data-level="reading.level" :data-motion="motion">
+  <section id="fire-gauge" class="fire-gauge" :aria-label="message(locale, 'ui.camp.instrument.fireAria')" :data-level="reading.level" :data-motion="motion">
     <header class="gauge-header">
-      <span>火力 <span class="gauge-caption">/ FIRE</span></span>
+      <span>{{ message(locale, 'ui.camp.instrument.fire') }} <span class="gauge-caption">{{ message(locale, 'ui.camp.instrument.fireCaption') }}</span></span>
       <span class="gauge-caption" aria-hidden="true">FR–01</span>
     </header>
     <output class="gauge-reading" aria-live="polite">
       <span>{{ reading.label }}</span>
-      <span class="gauge-level"><b>{{ reading.level === null ? '—' : '0' + reading.level }}</b> / 04 档</span>
+      <span class="gauge-level"><b>{{ reading.level === null ? '—' : '0' + reading.level }}</b> {{ message(locale, 'ui.camp.instrument.maxLevel') }}</span>
     </output>
     <svg viewBox="0 0 198 50" aria-hidden="true">
       <rect class="firebox" x="1" y="1" width="50" height="47" rx="2" />

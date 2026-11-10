@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Window } from 'happy-dom';
-import { initializeNativeCore, type NativeState } from '@district17/survival-engine';
+import { initializeNativeCore, LANGUAGE_STORAGE_KEY, type Locale, type NativeState } from '@district17/survival-engine';
 import { createSurvivalController } from '../src/survival/controller';
 import { openingGuidance } from '../src/survival/opening-guidance';
 
-function fixture(level: number, wood?: number, options: { fire?: number; temperature?: number; doubleTime?: boolean } = {}) {
+function fixture(level: number, wood?: number, options: { fire?: number; temperature?: number; doubleTime?: boolean; locale?: Locale } = {}) {
   const window = new Window({ url: 'http://localhost:4177/' });
   const doc = window.document as unknown as Document;
   doc.body.innerHTML = '<div id="wrapper"><div id="saveNotify"></div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>';
@@ -14,7 +14,7 @@ function fixture(level: number, wood?: number, options: { fire?: number; tempera
   const $ = (window as unknown as { jQuery: JQueryStatic }).jQuery; $.fx.off = true;
   let now = 0;
   Object.defineProperty(window, 'performance', { value: { now: () => now } });
-  const core = initializeNativeCore({ jquery: $, window: window as unknown as globalThis.Window, document: doc });
+  const core = initializeNativeCore({ jquery: $, window: window as unknown as globalThis.Window, document: doc, locale: options.locale });
   for (const [key, value] of Object.entries(core.AudioEngine)) if (typeof value === 'function') Reflect.set(core.AudioEngine, key, () => {});
   core.AudioEngine.isAudioContextRunning = () => true; core.Engine.event = () => {}; core.Engine.isMobile = () => false;
   // Drive the engine's actual delayed callbacks without waiting through the opening.
@@ -25,10 +25,60 @@ function fixture(level: number, wood?: number, options: { fire?: number; tempera
     district17: { introduced: true, notes: '保留原进度' } };
   window.localStorage.setItem('district17-survival-state-v1', JSON.stringify(saved));
   core.Engine.init({ doubleTime: options.doubleTime });
+  if (options.locale) window.localStorage.setItem(LANGUAGE_STORAGE_KEY, options.locale);
   const controller = createSurvivalController({ document: doc, autoTick: false }); controller.connect(core, $);
   return { core, $, doc, pending, controller, setNow(value: number) { now = value; },
     async close() { controller.dispose(); core.dispose(); await window.happyDOM.close(); } };
 }
+
+test('English quick action copy follows the native ignition and opening countdown', async () => {
+  const f = fixture(-1, undefined, { fire: 0, temperature: 0, locale: 'en' });
+  try {
+    const state = f.controller.state;
+    assert.equal(state.locale, 'en');
+    assert.equal(state.actions.fire.label, 'Light fire');
+    assert.equal(state.actions.fire.fireMode, 'light');
+    assert.equal(state.actions.fire.statusId, 'ready');
+    assert.match(f.$('#lightButton').text(), /^Light the stove/);
+    assert.equal(state.actions.gather.unlock?.label, 'Light the fire first');
+    assert.equal(state.temperature.label, 'Freezing');
+
+    f.controller.performAction('fire');
+    assert.equal(f.core.State.game?.fire?.value, 3);
+    assert.equal(state.actions.fire.label, 'Stoke fire');
+    assert.equal(state.actions.fire.fireMode, 'stoke');
+    assert.equal(state.actions.gather.unlock?.label, 'Unlocks in 00:45');
+    assert.match(f.$('#stokeButton').text(), /^Stoke the stove/);
+    assert.equal(f.core.State.stores?.wood, undefined);
+  } finally { await f.close(); }
+});
+
+test('English shortage and cooldown states keep the same wood cost and action guards', async () => {
+  const f = fixture(4, 0, { locale: 'en' });
+  try {
+    const state = f.controller.state;
+    assert.equal(state.actions.fire.fireMode, 'stoke');
+    assert.equal(state.actions.fire.statusId, 'shortage');
+    assert.equal(state.actions.fire.state, 'Not enough supplies');
+    assert.equal(state.actions.fire.disabled, true);
+    f.controller.performAction('fire');
+    assert.equal(f.core.State.stores?.wood, 0);
+
+    f.core.$SM.set('stores.wood', 3);
+    f.controller.synchronize();
+    assert.equal(state.actions.fire.statusId, 'ready');
+    f.controller.performAction('fire');
+    assert.equal(f.core.State.stores?.wood, 2);
+    // This layout fixture finishes animations synchronously. Reapply a saved
+    // timer to exercise the cooldown guard independently of visual duration.
+    f.core.$SM.set('cooldown.stokeButton', 5, true);
+    f.controller.synchronize();
+    assert.equal(state.actions.fire.statusId, 'cooling');
+    assert.equal(state.actions.fire.state, 'Cooling down');
+    f.controller.performAction('fire');
+    assert.equal(f.core.State.stores?.wood, 2);
+  } finally { await f.close(); }
+});
 
 test('first ignition starts real unlock countdowns and never stores presentation timers in the save', async () => {
   const f = fixture(-1, undefined, { fire: 0, temperature: 0 });

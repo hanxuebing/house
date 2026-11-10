@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInContext, runInNewContext, type Context } from 'node:vm';
 import ts from 'typescript';
 import { Window } from 'happy-dom';
-import type { NativeRuntime } from '@district17/survival-engine';
+import { message, type Locale, type NativeRuntime } from '@district17/survival-engine';
 import type { DeparturePhase, DisplaySettings } from '../src/survival/ui/types';
 import { drawFlightScene } from '../src/survival/render/flight-scene';
 import { drawFlightInstruments } from '../src/survival/render/flight-instruments';
@@ -15,7 +15,7 @@ type DrawCall = { method: string; args: unknown[] };
 
 /** Only the browser drawing device and frame clock are replaced. The actual
  * flight renderer reads an explicit native contract; no flight rules run here. */
-function fixture(withSkip = true) {
+function fixture(withSkip = true, locale: Locale = 'zh-Hans') {
   const window = new Window({
     url: 'http://localhost:5173/',
     settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true },
@@ -67,6 +67,7 @@ function fixture(withSkip = true) {
     requestAnimationFrame(callback: FrameRequestCallback) { pending.set(++nextId, callback); return nextId; },
     cancelAnimationFrame(id: number) { pending.delete(id); },
     require(path: string) {
+      if (path === '@district17/survival-engine') return { message };
       if (path === './render/flight-scene') return { drawFlightScene };
       if (path === './render/flight-instruments') return { drawFlightInstruments };
       if (path === './render/flight-types') return { FLIGHT_HEIGHT, FLIGHT_WIDTH, getFlightLayout };
@@ -74,7 +75,7 @@ function fixture(withSkip = true) {
     },
   }, { filename: 'flight-runtime.ts' });
   const stop = module.exports.installFlightScreen(core, jquery, {
-    display: () => display, phase: () => phase, musicCompleted: () => musicComplete,
+    locale, display: () => display, phase: () => phase, musicCompleted: () => musicComplete,
     onSkip: withSkip ? () => { skips++; } : undefined,
     onError(error) { errors.push(error); },
   });
@@ -159,6 +160,14 @@ test('skip appears only after the asteroid challenge and never restarts the game
     assert.equal(f.doc.querySelector('.flight-footer'), null);
     const labels = flying.filter(call => call.method === 'fillText').map(call => String(call.args[0]));
     assert.equal(labels.includes('原生飞行遥测'), false);
+    for (const text of ['01  运输艇', '推进器', '02  上升轨迹', '03  位置向量', '系统状态', '大气层外', '太空']) {
+      assert.ok(labels.includes(text), text);
+    }
+    f.core.Space.altitude = 0;
+    const firstLayer = f.tick().filter(call => call.method === 'fillText').map(call => String(call.args[0]));
+    assert.ok(firstLayer.includes('第 01 层'));
+    assert.ok(firstLayer.includes('对流层'));
+    f.core.Space.altitude = 60;
     f.core.Space.done = true;
     f.setPhase('cruising');
     const saved = JSON.stringify(f.core.State);
@@ -183,6 +192,43 @@ test('skip appears only after the asteroid challenge and never restarts the game
     assert.equal(gameplayKeys, 0);
     f.doc.removeEventListener('keydown', onKey);
     f.doc.removeEventListener('keyup', onKey);
+    assert.deepEqual(f.errors, []);
+  } finally { await f.close(); }
+});
+
+test('English flight presents localized canvas, announcements, skip and restart without changing progress', async () => {
+  const f = fixture(true, 'en');
+  try {
+    const saved = JSON.stringify(f.core.State);
+    const labels = f.tick().filter(call => call.method === 'fillText').map(call => String(call.args[0]));
+    for (const text of ['Hull remaining', 'Hull schematic', 'Upgrade level', 'Ascent trajectory', 'Space', 'Reached space']) {
+      assert.ok(labels.includes(text), text);
+    }
+    assert.equal(labels.some(text => /\p{Script=Han}/u.test(text)), false);
+    const canvas = f.doc.querySelector('.flight-canvas')!;
+    assert.match(canvas.getAttribute('aria-label')!, /arrow keys or WASD.*transport shuttle/);
+    const announcement = f.doc.querySelector('.flight-announcement')!;
+    assert.equal(announcement.textContent, 'Hull 8/12 · Lifting off');
+
+    f.setPhase('cruising');
+    f.tick();
+    assert.equal(announcement.textContent, 'Hull 8/12 · Cruising');
+    assert.equal(f.skipButton.textContent, 'Skip↗');
+    assert.equal(f.skipButton.getAttribute('aria-label'), 'Skip the ending music and continue the story');
+    f.skipButton.click();
+    assert.equal(f.skips, 1);
+
+    f.core.Engine.GAME_OVER = true;
+    const ending = f.doc.createElement('div');
+    ending.className = 'centerCont';
+    ending.innerHTML = '<span data-ending-action="restart">Native restart</span>';
+    f.doc.body.append(ending);
+    f.tick();
+    const restart = ending.querySelector('[data-ending-action="restart"]')!;
+    assert.equal(restart.querySelector('.flight-return-title')?.textContent, 'Rekindle the fire');
+    assert.equal(restart.querySelector('.flight-return-caption')?.textContent, 'Start a new game');
+    assert.equal(restart.getAttribute('aria-label'), 'Rekindle the fire and start a new game');
+    assert.equal(JSON.stringify(f.core.State), saved);
     assert.deepEqual(f.errors, []);
   } finally { await f.close(); }
 });
@@ -276,7 +322,7 @@ test('the final native restart inherits the completed-track cue while retaining 
     f.core.Engine.GAME_OVER = true;
     const ending = f.doc.createElement('div');
     ending.className = 'centerCont';
-    ending.innerHTML = '<span class="endGame" id="ending-score">本次得分 123</span><br><span class="endGame endGameOption" id="native-restart">新的一局</span><br><span class="endGame endGameOption" id="native-ios">iOS.</span>';
+    ending.innerHTML = '<span class="endGame" id="ending-score">本次得分 123</span><br><span class="endGame endGameOption" id="native-restart" data-ending-action="restart">新的一局</span><br><span class="endGame endGameOption" id="native-ios">iOS.</span>';
     f.doc.body.append(ending);
     const restart = f.doc.getElementById('native-restart')!;
     const score = f.doc.getElementById('ending-score')!;

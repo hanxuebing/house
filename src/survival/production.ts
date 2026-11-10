@@ -1,4 +1,4 @@
-import type { NativeState } from '@district17/survival-engine';
+import { message, type Locale, type NativeState } from '@district17/survival-engine';
 
 export interface ProductionResource {
   key: string;
@@ -14,7 +14,7 @@ function signedAmount(value: number): string {
 }
 
 /** Read saved production schedules without changing quantities or settling income. */
-export function productionReadout(state: NativeState, translate: (key: string) => string): ProductionResource[] {
+export function productionReadout(state: NativeState, translate: (key: string) => string, locale: Locale = 'zh-Hans'): ProductionResource[] {
   const resources = new Map<string, { total: number; sources: ProductionResource['sources'] }>();
   if (!state.income || typeof state.income !== 'object') return [];
   for (const [sourceKey, source] of Object.entries(state.income)) {
@@ -28,11 +28,11 @@ export function productionReadout(state: NativeState, translate: (key: string) =
       if (!Number.isFinite(perTenSeconds)) continue;
       const resource = resources.get(key) || { total: 0, sources: [] };
       resource.total += perTenSeconds;
-      resource.sources.push({ label: translate(sourceKey), rate: `${signedAmount(amount)} / ${delay}秒` });
+      resource.sources.push({ label: translate(sourceKey), rate: message(locale, 'ui.workspace.rate', signedAmount(amount), delay) });
       resources.set(key, resource);
     }
   }
   return Array.from(resources, ([key, resource]) => ({
-    key, label: translate(key), net: `${signedAmount(resource.total)} / 10秒`, sources: resource.sources,
+    key, label: translate(key), net: message(locale, 'ui.workspace.rate', signedAmount(resource.total), 10), sources: resource.sources,
   }));
 }

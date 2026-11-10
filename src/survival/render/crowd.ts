@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import {CATEGORIES,STATES,activityText,unit} from '../domain/society';
+import {message,type Locale} from '@district17/survival-engine';
+import {CATEGORIES,STATES,activityText,residentAppearance,unit} from '../domain/society';
 import type {Resident,ResidentActivity,ResidentPose} from '../domain/types';
 import {defaultHover,type HoverCallback} from './reference-scene';
 import {cleanCrowdMatte} from '../domain/crowd-matte';
@@ -7,7 +8,7 @@ import {backgroundResidentPose,backgroundPartner} from '../domain/background-res
 import {BuilderFigure,BUILDER_FIGURE_HEIGHT} from './builder-figure';
 import {backgroundResidentHeight} from '../domain/resident-depth';
 interface CrowdRecord { resident: Resident;group: Phaser.GameObjects.Container;sprite: Phaser.GameObjects.Sprite;underlay: Phaser.GameObjects.Sprite | null;referenceUnderlay: Phaser.GameObjects.Sprite | null;ground: Phaser.GameObjects.Rectangle;state: ResidentActivity | null;height: number;builderFigure?: BuilderFigure;stageSlot?: number;activity?: string }
-export interface CrowdOptions { reduced?: boolean;onSelect?: (resident: Resident)=>void;onHover?: HoverCallback }
+export interface CrowdOptions { reduced?: boolean;locale?: Locale;onSelect?: (resident: Resident)=>void;onHover?: HoverCallback }
 
 /** One cleaned atlas replaces each raw GPU texture before any animation uses it. */
 export function prepareCrowdTexture(scene:Phaser.Scene,sourceKey:string):string{
@@ -53,7 +54,8 @@ export class ShadowCrowd{
  private readonly textureKeys=new Map<string,string>();
  private readonly cleanedKeys=new Set<string>();
  private readonly ownedAnimations=new Set<string>();
- constructor(scene: Phaser.Scene,{reduced=false,onSelect=()=>{},onHover=defaultHover}: CrowdOptions={}){this.onHover=onHover;this.scene=scene;this.reduced=reduced;this.onSelect=onSelect;this.root=scene.add.container();this.records=new Map();this.seconds=0;}
+ private readonly locale: Locale;
+ constructor(scene: Phaser.Scene,{reduced=false,locale='zh-Hans',onSelect=()=>{},onHover=defaultHover}: CrowdOptions={}){this.onHover=onHover;this.scene=scene;this.reduced=reduced;this.locale=locale;this.onSelect=onSelect;this.root=scene.add.container();this.records=new Map();this.seconds=0;}
  static preload(scene: Phaser.Scene): void{BuilderFigure.preload(scene);for(const category of CATEGORIES)for(const sheet of ['motion','activity'])scene.load.atlas('crowd-'+category+'-'+sheet,'/survival/assets/crowd/'+category+'-'+sheet+'.png','/survival/assets/crowd/'+category+'-'+sheet+'.json');}
  private texture(category:string,sheet:string):string{const key='crowd-'+category+'-'+sheet;return this.textureKeys.get(key)??key;}
  installAnimations(): void{
@@ -89,10 +91,15 @@ export class ShadowCrowd{
    const record: CrowdRecord={resident,group,sprite,underlay,referenceUnderlay,ground,state:null,height};this.records.set(resident.id,record);
    const hover=this.onHover;
    if(resident.id===0){
-    const figure=BuilderFigure.create(this.scene,group,hover);
+    const figure=BuilderFigure.create(this.scene,group,hover,this.locale);
     if(figure){record.builderFigure=figure;record.height=BUILDER_FIGURE_HEIGHT;sprite.setVisible(false);if(sprite.input)sprite.input.enabled=false;underlay?.setVisible(false);}
    }
-   sprite.setInteractive({useHandCursor:resident.id>0}).on('pointerover',()=>hover(resident.id===-1?'我':resident.appearance+' · '+(record.activity??activityText(resident,record.state||'idle')))).on('pointerout',()=>hover('')).on('pointerdown',()=>{if(resident.id>0)this.onSelect(resident);});
+   sprite.setInteractive({useHandCursor:resident.id>0}).on('pointerover',()=>{
+    if(resident.id===-1){hover(message(this.locale,'scene.hover.player'));return;}
+    const appearance=resident.id===0?resident.appearance:residentAppearance(resident,this.locale);
+    const activity=record.activity??activityText(resident,record.state||'idle',this.locale);
+    hover(message(this.locale,'scene.hover.resident',appearance,activity));
+   }).on('pointerout',()=>hover('')).on('pointerdown',()=>{if(resident.id>0)this.onSelect(resident);});
    if(record.builderFigure&&sprite.input)sprite.input.enabled=false;
   }
   // The roster remains complete. A restrained sample stands for the larger
@@ -120,10 +127,10 @@ export class ShadowCrowd{
    }
    let pose: ResidentPose;
    if(resident.id===-1)pose={x:334,y:596,state:'idle',flipX:false};
-   else if(resident.id===0){pose={x:219,y:567,state:'rest',flipX:true};record.activity='坐着望向远处，好像在思索什么...';}
+   else if(resident.id===0){pose={x:219,y:567,state:'rest',flipX:true};record.activity=message(this.locale,'scene.activity.builderSeated');}
    else{
     const slot=record.stageSlot??resident.id%8;
-    const original=backgroundResidentPose(resident,this.seconds,slot,slots.has(backgroundPartner(slot)));record.activity=original.activity;
+    const original=backgroundResidentPose(resident,this.seconds,slot,slots.has(backgroundPartner(slot)),this.locale);record.activity=original.activity;
     const u=Math.max(0,Math.min(1,(original.x-55)/845)),v=Math.max(0,Math.min(1,(original.y-525)/97));
     const right=(record.stageSlot??resident.id)%3===2;
     pose={...original,x:right?638+u*267:37+u*207,y:right?539+v*78:493+v*125};

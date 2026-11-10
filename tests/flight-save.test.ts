@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Window } from 'happy-dom';
-import { initializeNativeCore, type NativeState } from '../src/survival/engine/dist/index.js';
+import { initializeNativeCore, type Locale, type NativeState } from '../src/survival/engine/dist/index.js';
 import { installFlightSave, FLIGHT_SAVE_KEY, type FlightCheckpoint } from '../src/survival/flight-save';
 
 type Animation = { node: HTMLElement; props: Record<string, unknown>; options: { duration?: number; progress?: (this: HTMLElement) => void; complete?: () => void } };
-function fixture(state?: NativeState) {
+function fixture(state?: NativeState, locale: Locale = 'zh-Hans') {
   const window = new Window({ url: 'http://127.0.0.1:4177/survival/' });
   const doc = window.document as unknown as Document;
   doc.body.innerHTML = '<div id="wrapper"><div id="saveNotify"></div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>';
@@ -35,7 +35,7 @@ function fixture(state?: NativeState) {
     }
     now = target;
   };
-  const core = initializeNativeCore({ jquery, window: window as unknown as globalThis.Window, document: doc });
+  const core = initializeNativeCore({ jquery, window: window as unknown as globalThis.Window, document: doc, locale });
   for (const [name, value] of Object.entries(core.AudioEngine)) if (typeof value === 'function') Reflect.set(core.AudioEngine, name, () => {});
   core.AudioEngine.isAudioContextRunning = () => true; core.Engine.event = () => {}; core.Engine.isMobile = () => false;
   const checkpoint = installFlightSave(core, jquery, doc);
@@ -70,11 +70,14 @@ test('active flight saves and resumes exact ship, hull, altitude, obstacles and 
     assert.equal(f.current().ascentRemaining, 23000); assert.equal(f.current().altitudeRemaining, 450);
     assert.equal(f.current().asteroidRemaining, 300); assert.equal(f.current().asteroids.length, 2);
   } finally { await f.close(); }
-  const r = fixture(saved!);
+  const r = fixture(saved!, 'en');
   try {
     const space = r.core.Space;
     assert.equal(r.core.Engine.activeModule, space); assert.equal(space.altitude, 37); assert.equal(space.hull, 6);
     assert.equal(space.shipX, 321); assert.equal(space.shipY, 123);
+    assert.equal(r.jquery('#hullRemaining .row_key').text(), 'Hull:');
+    assert.equal(r.jquery('#reinforceButton').text().startsWith('Reinforce hull'), true);
+    assert.equal(r.doc.title, 'Thermosphere');
     assert.equal(space.up, false); assert.equal(space.right, false); assert.equal(space.lastMove, null);
     assert.equal(space.ascentEndsAt! - Date.now(), 23000);
     assert.equal(r.doc.querySelectorAll('.asteroid').length, 2, 'restoration does not generate a fresh asteroid wave');

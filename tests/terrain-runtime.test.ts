@@ -4,15 +4,16 @@ import { readFileSync } from 'node:fs';
 import { runInContext, runInNewContext, type Context } from 'node:vm';
 import ts from 'typescript';
 import { Window } from 'happy-dom';
-import { initializeNativeCore, type NativeState } from '@district17/survival-engine';
+import { initializeNativeCore, landmarkName, message, type Locale, type NativeState } from '@district17/survival-engine';
 import { createInitialUiState } from '../src/survival/ui/types';
+import { reportDetails } from '../src/survival/domain/decisions';
 import { createTerrainModel, type TerrainFrame } from '../src/survival/domain/terrain';
 
 const read = (file: string) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 
 /** Exercise the real native rules and DOM integration. Only GPU-independent
  * drawing and the animation clock are replaced by observable browser fixtures. */
-function fixture(savedState?: NativeState) {
+function fixture(savedState?: NativeState, locale: Locale = 'zh-Hans') {
   const window = new Window({
     url: 'http://127.0.0.1:5184/',
     settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true },
@@ -23,7 +24,7 @@ function fixture(savedState?: NativeState) {
   runInContext(read('public/survival/lib/jquery.color-2.1.2.min.js'), window as unknown as Context);
   const jquery = runInContext('jQuery', window as unknown as Context) as JQueryStatic;
   jquery.fx.off = true;
-  const core = initializeNativeCore({ jquery, window: window as unknown as globalThis.Window, document: doc });
+  const core = initializeNativeCore({ jquery, window: window as unknown as globalThis.Window, document: doc, locale });
   const audio = core.AudioEngine as unknown as Record<string, unknown>;
   for (const name of Object.keys(audio)) if (typeof audio[name] === 'function') audio[name] = () => {};
   core.AudioEngine.isAudioContextRunning = () => true;
@@ -35,7 +36,7 @@ function fixture(savedState?: NativeState) {
   // Keep the nearby moves reproducible without replacing native settlement.
   for (const [x, y] of [[31, 30], [30, 29], [30, 31], [29, 30]]) core.World.state!.map![x][y] = '.';
 
-  const ui = createInitialUiState(); ui.workspaceOpen = true;
+  const ui = createInitialUiState(false, locale); ui.workspaceOpen = true;
   const frames: Array<{ frame: TerrainFrame; seconds: number; motion?: boolean; zoom?: number }> = [];
   const errors: unknown[] = [];
   const pending = new Map<number, (now: number) => void>();
@@ -54,6 +55,7 @@ function fixture(savedState?: NativeState) {
     requestAnimationFrame(callback: (now: number) => void) { pending.set(++nextId, callback); return nextId; },
     cancelAnimationFrame(id: number) { pending.delete(id); },
     require(name: string) {
+      if (name === '@district17/survival-engine') return { landmarkName, message };
       if (name === './domain/terrain') return { createTerrainModel };
       if (name === './render/terrain-display') return { TerrainDisplay: Display, TERRAIN_WIDTH: 1144, TERRAIN_HEIGHT: 580 };
       throw new Error('Unexpected runtime dependency: ' + name);
@@ -257,6 +259,75 @@ test('map hover names identify us, respect fog and dismiss without moving', asyn
     assert.equal(tooltip.hidden, true);
     assert.deepEqual(f.core.World.curPos, position);
     assert.equal(f.core.World.water, water);
+  } finally { await f.close(); }
+});
+
+test('terrain hover, legend, route intel and native map use the same landmark name', async () => {
+  const f = fixture();
+  try {
+    const [x, y] = [31, 30];
+    const expedition = f.core.World.state!;
+    expedition.map![x][y] = 'I';
+    expedition.mask![x][y] = true;
+    f.tick();
+    f.setHit([x, y]);
+    f.canvas.dispatchEvent(new f.window.MouseEvent('pointermove'));
+    const intel = reportDetails({ id: 'route-1', tile: 'I', x, y, distance: 1, detail: 'precise', sourceId: 1, verified: false });
+    assert.equal(intel.landmark, landmarkName('I'));
+    assert.equal(f.frames.at(-1)!.frame.cells[x][y]?.label, intel.landmark);
+    assert.equal(f.doc.querySelector('.terrain-hover-name')!.textContent, `${intel.landmark} · X 31 / Y 30`);
+    const resourceLegend = [...f.doc.querySelectorAll<HTMLElement>('.terrain-legend > span')]
+      .find(item => item.querySelector('b')?.textContent === 'I C S');
+    assert.equal(resourceLegend?.title, ['I', 'C', 'S'].map(tile => landmarkName(tile)).join(' / '));
+    const nativeWorld = f.core.World as typeof f.core.World & { drawMap(): void };
+    nativeWorld.drawMap();
+    const nativeLandmark = [...f.doc.querySelectorAll('#map .landmark')]
+      .find(item => item.firstChild?.textContent === 'I');
+    assert.equal(nativeLandmark?.querySelector('.tooltip')?.textContent, intel.landmark);
+    assert.equal(expedition.map![x][y], 'I');
+  } finally { await f.close(); }
+});
+
+test('English terrain localizes supplies, landmarks and zoom without altering exploration state', async () => {
+  const f = fixture(undefined, 'en');
+  try {
+    const expedition = f.core.World.state!;
+    expedition.map![31][30] = 'I';
+    expedition.mask![31][30] = true;
+    const position = [...f.core.World.curPos], water = f.core.World.water;
+    f.tick();
+    assert.match(f.canvas.getAttribute('aria-label')!, /^Live city terrain map/);
+    assert.equal(f.doc.querySelector('.terrain-health small')!.textContent, 'Health');
+    assert.equal(f.doc.querySelector('.terrain-water small')!.textContent, 'Water');
+    assert.match(f.doc.querySelector('.terrain-capacity')!.textContent!, /^Pack space /);
+    assert.match(f.doc.querySelector('.terrain-coverage')!.textContent!, /^Explored \d+\.\d% · \d+ \/ \d+ tiles$/);
+    assert.equal(f.doc.querySelector('.terrain-controls')!.getAttribute('aria-label'), 'Map zoom');
+    assert.ok(Array.from(f.doc.querySelectorAll('.terrain-item-name')).some(item => item.textContent === f.core.translate('cured meat')));
+
+    f.setHit([31, 30]);
+    f.canvas.dispatchEvent(new f.window.MouseEvent('pointermove'));
+    const label = landmarkName('I', 'en');
+    assert.ok(label);
+    assert.equal(f.frames.at(-1)!.frame.cells[31][30]?.label, label);
+    assert.equal(f.doc.querySelector('.terrain-hover-name')!.textContent, `${label} · X 31 / Y 30`);
+    const resourceLegend = [...f.doc.querySelectorAll<HTMLElement>('.terrain-legend > span')]
+      .find(item => item.querySelector('b')?.textContent === 'I C S');
+    assert.equal(resourceLegend?.title, ['I', 'C', 'S'].map(tile => landmarkName(tile, 'en')).join(' / '));
+    f.setHit([0, 0]);
+    f.canvas.dispatchEvent(new f.window.MouseEvent('pointermove'));
+    assert.equal(f.doc.querySelector('.terrain-hover-name')!.textContent, 'Unexplored · X 0 / Y 0');
+
+    const zoom = f.button('Zoom in ×4');
+    assert.equal(zoom.dataset.mapZoom, '4');
+    zoom.click(); f.tick();
+    assert.equal(f.frames.at(-1)!.zoom, 4);
+    assert.equal(zoom.getAttribute('aria-pressed'), 'true');
+    const saved = JSON.parse(f.window.localStorage.getItem('district17-survival-state-v1')!) as NativeState;
+    assert.equal(saved.config?.terrainZoom, 4);
+    assert.equal(expedition.map![31][30], 'I');
+    assert.deepEqual(f.core.World.curPos, position);
+    assert.equal(f.core.World.water, water);
+    assert.deepEqual(f.errors, []);
   } finally { await f.close(); }
 });
 

@@ -1,3 +1,4 @@
+import { message, type Locale } from '@district17/survival-engine';
 import { getFlightLayout, FLIGHT_WIDTH, type FlightFrame, type FlightLayout } from './flight-types';
 
 const amber = '#f4b96f';
@@ -8,9 +9,8 @@ const grid = '#273b33';
 const alert = '#ff8969';
 const font = 'Consolas, "Cascadia Mono", "Microsoft YaHei", monospace';
 const stages = [
-  [0, 'TROPOSPHERE', '对流层'], [10, 'STRATOSPHERE', '平流层'],
-  [20, 'MESOSPHERE', '中间层'], [30, 'THERMOSPHERE', '热层'],
-  [45, 'EXOSPHERE', '外逸层'], [60, 'SPACE', '太空'],
+  [0, 'troposphere'], [10, 'stratosphere'], [20, 'mesosphere'],
+  [30, 'thermosphere'], [45, 'exosphere'], [60, 'space'],
 ] as const;
 
 function label(ctx: CanvasRenderingContext2D, value: string, x: number, y: number,
@@ -40,7 +40,7 @@ function digits(value: number): string {
   return Math.round(value).toString().padStart(2, '0');
 }
 
-function drawChassis(ctx: CanvasRenderingContext2D, fraction: number, color: string, time: number | null): void {
+function drawChassis(ctx: CanvasRenderingContext2D, fraction: number, color: string, time: number | null, locale: Locale): void {
   const cx = 109, cy = 321;
   for (let x = 27; x <= 201; x += 12) line(ctx, x, 235, x, 417, '#1a2923');
   for (let y = 237; y <= 417; y += 12) line(ctx, 27, y, 201, y, '#1a2923');
@@ -107,14 +107,14 @@ function drawChassis(ctx: CanvasRenderingContext2D, fraction: number, color: str
   ctx.setLineDash([]);
   label(ctx, 'A', 28, cy - 15, 10, teal);
   label(ctx, 'B', 201, cy + 41, 10, teal, 'right');
-  label(ctx, '船体结构示意', 24, 439, 12, teal);
+  label(ctx, message(locale, 'ui.flight.hud.chassis'), 24, 439, 12, teal);
   label(ctx, 'A / B', 203, 439, 11, dim, 'right');
 }
 
-function drawVehicle(ctx: CanvasRenderingContext2D, frame: FlightFrame, hullColor: string, time: number | null): void {
+function drawVehicle(ctx: CanvasRenderingContext2D, frame: FlightFrame, hullColor: string, time: number | null, locale: Locale): void {
   const fraction = frame.maxHull > 0 ? Math.min(1, Math.max(0, frame.hull / frame.maxHull)) : 0;
-  label(ctx, '01  VEHICLE', 23, 70, 13, amber);
-  label(ctx, '船体余量', 23, 104, 15);
+  label(ctx, message(locale, 'ui.flight.hud.vehicle'), 23, 70, 13, amber);
+  label(ctx, message(locale, 'ui.flight.hud.hull'), 23, 104, 15);
   label(ctx, digits(frame.hull), 20, 163, 54, hullColor, 'left', 112);
   label(ctx, `/ ${digits(frame.maxHull)}`, 201, 159, 20, amberLow, 'right', 66);
   const segments = 16;
@@ -130,12 +130,12 @@ function drawVehicle(ctx: CanvasRenderingContext2D, frame: FlightFrame, hullColo
   }
   label(ctx, '0', 23, 211, 10, dim);
   label(ctx, '100%', 201, 211, 10, dim, 'right');
-  drawChassis(ctx, fraction, hullColor, time);
+  drawChassis(ctx, fraction, hullColor, time, locale);
 
   line(ctx, 23, 460, 203, 460, grid);
-  label(ctx, 'THRUSTERS', 23, 483, 13, amber);
+  label(ctx, message(locale, 'ui.flight.hud.thrusters'), 23, 483, 13, amber);
   label(ctx, digits(frame.thrusters), 23, 533, 38, amber, 'left', 101);
-  label(ctx, '推进等级', 201, 529, 14, teal, 'right');
+  label(ctx, message(locale, 'ui.flight.hud.thrusterLevel'), 201, 529, 14, teal, 'right');
   // Engine activity is an optical trace; the upgrade readout remains native.
   if (time !== null) {
     ctx.save();
@@ -148,11 +148,11 @@ function drawVehicle(ctx: CanvasRenderingContext2D, frame: FlightFrame, hullColo
     ctx.restore();
   }
   line(ctx, 23, 556, 203, 556, grid);
-  label(ctx, 'WASD / 方向键', 23, 582, 13, teal);
-  label(ctx, '飞行操纵', 23, 600, 11, dim);
+  label(ctx, message(locale, 'ui.flight.hud.input'), 23, 582, 13, teal);
+  label(ctx, message(locale, 'ui.flight.hud.controls'), 23, 600, 11, dim);
 }
 
-function drawAscentPath(ctx: CanvasRenderingContext2D, progress: number, time: number | null): void {
+function drawAscentPath(ctx: CanvasRenderingContext2D, progress: number, time: number | null, locale: Locale): void {
   const x = 828, y = 165, width = 285, height = 137;
   for (let gx = x; gx <= x + width; gx += 19) line(ctx, gx, y, gx, y + height, '#1b2d26');
   for (let gy = y; gy <= y + height; gy += 17) line(ctx, x, gy, x + width, gy, '#1b2d26');
@@ -211,21 +211,21 @@ function drawAscentPath(ctx: CanvasRenderingContext2D, progress: number, time: n
   }
   ctx.restore();
   line(ctx, x, y + height, x + width, y + height, dim);
-  label(ctx, '上升阶段示意', x + width, y + 13, 11, teal, 'right');
+  label(ctx, message(locale, 'ui.flight.hud.ascentPath'), x + width, y + 13, 11, teal, 'right');
 }
 
-function drawTelemetry(ctx: CanvasRenderingContext2D, frame: FlightFrame, time: number | null, hullColor: string): void {
+function drawTelemetry(ctx: CanvasRenderingContext2D, frame: FlightFrame, time: number | null, hullColor: string, locale: Locale): void {
   const altitude = Math.min(60, Math.max(0, frame.altitude));
   const stage = [...stages].reverse().find(([start]) => altitude >= start) ?? stages[0];
-  label(ctx, '02  ASCENT PROFILE', 822, 70, 13, amber);
+  label(ctx, message(locale, 'ui.flight.hud.ascent'), 822, 70, 13, amber);
   label(ctx, `${digits(altitude)} / 60`, 822, 125, 37, amber);
-  label(ctx, '上升阶段', 1118, 123, 14, teal, 'right');
-  label(ctx, stage[1], 823, 148, 12, teal);
-  label(ctx, stage[2], 1118, 148, 14, amber, 'right');
-  drawAscentPath(ctx, altitude / 60, time);
+  label(ctx, message(locale, 'ui.flight.hud.ascentStage'), 1118, 123, 14, teal, 'right');
+  label(ctx, message(locale, `ui.flight.band.${stage[1]}`), 823, 148, 12, teal);
+  label(ctx, message(locale, `ui.flight.layer.${stage[1]}`), 1118, 148, 14, amber, 'right');
+  drawAscentPath(ctx, altitude / 60, time, locale);
 
   line(ctx, 822, 341, 1118, 341, grid);
-  label(ctx, '03  POSITION VECTOR', 822, 368, 13, amber);
+  label(ctx, message(locale, 'ui.flight.hud.positionVector'), 822, 368, 13, amber);
   label(ctx, 'X', 823, 398, 13, teal);
   label(ctx, String(Math.round(frame.x)).padStart(3, '0'), 823, 435, 32, amber);
   label(ctx, 'Y', 912, 398, 13, teal);
@@ -258,30 +258,31 @@ function drawTelemetry(ctx: CanvasRenderingContext2D, frame: FlightFrame, time: 
     ctx.restore();
   }
   cross(ctx, positionX, positionY, 3.5, amber);
-  label(ctx, '飞行视场坐标', 823, 464, 12, teal);
+  label(ctx, message(locale, 'ui.flight.hud.coordinates'), 823, 464, 12, teal);
 
   line(ctx, 822, 492, 1118, 492, grid);
-  label(ctx, 'SYSTEM STATUS', 822, 519, 13, amber);
+  label(ctx, message(locale, 'ui.flight.hud.systemStatus'), 822, 519, 13, amber);
   const warning = frame.damage > .04 || frame.hull <= 0;
-  const status = frame.hull <= 0 ? '船体失效' : warning ? '船体受击' : altitude >= 60 ? '抵达太空' : '上升中';
+  const status = frame.hull <= 0 ? 'ui.flight.status.failed' : warning ? 'ui.flight.status.damaged'
+    : altitude >= 60 ? 'ui.flight.status.space' : 'ui.flight.status.ascent';
   ctx.save();
   ctx.fillStyle = warning ? hullColor : teal;
   ctx.globalAlpha = time === null ? 1 : .6 + .4 * (.5 + .5 * Math.sin(time * 2.8));
   ctx.fillRect(822, 540, 7, 7);
   ctx.restore();
-  label(ctx, status, 837, 549, 16, warning ? hullColor : teal);
+  label(ctx, message(locale, status), 837, 549, 16, warning ? hullColor : teal);
   if (time !== null) {
     for (let i = 0; i < 5; i++) {
       const amplitude = 3 + 8 * (.5 + .5 * Math.sin(time * 2.4 - i * .65));
       line(ctx, 1082 + i * 7, 544 - amplitude / 2, 1082 + i * 7, 544 + amplitude / 2, '#84b9a680');
     }
   }
-  label(ctx, '飞行视场障碍', 822, 584, 13, teal);
+  label(ctx, message(locale, 'ui.flight.hud.obstacles'), 822, 584, 13, teal);
   label(ctx, digits(frame.obstacles.length), 1118, 584, 16, amber, 'right');
 }
 
 /** The centre is reserved for the native collision view at all times. */
-export function drawFlightInstruments(ctx: CanvasRenderingContext2D, frame: FlightFrame, motionTime: number, layout: FlightLayout = getFlightLayout()): void {
+export function drawFlightInstruments(ctx: CanvasRenderingContext2D, frame: FlightFrame, motionTime: number, layout: FlightLayout = getFlightLayout(), locale: Locale = 'zh-Hans'): void {
   const { width, height, field } = layout;
   const { x, y } = field;
   const rightOffset = width - FLIGHT_WIDTH;
@@ -313,11 +314,11 @@ export function drawFlightInstruments(ctx: CanvasRenderingContext2D, frame: Flig
 
   ctx.save();
   ctx.translate(0, instrumentOffset);
-  drawVehicle(ctx, frame, hullColor, time);
+  drawVehicle(ctx, frame, hullColor, time, locale);
   ctx.restore();
   ctx.save();
   ctx.translate(rightOffset, instrumentOffset);
-  drawTelemetry(ctx, frame, time, hullColor);
+  drawTelemetry(ctx, frame, time, hullColor, locale);
   ctx.restore();
 
   // Subtle phosphor detail stays behind a stationary, readable instrument face.

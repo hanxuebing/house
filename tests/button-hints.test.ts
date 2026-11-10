@@ -7,6 +7,7 @@ import { Window } from 'happy-dom';
 import { parse, compileScript } from 'vue/compiler-sfc';
 import ts from 'typescript';
 import type { Component } from 'vue';
+import * as engine from '@district17/survival-engine';
 import type { ButtonHelpResolver } from '../src/survival/hints/types';
 import { placeButtonHint } from '../src/survival/hints/overlay';
 
@@ -25,6 +26,7 @@ function componentLoader(Vue: VueApi) {
     const exports: Record<string, unknown> = {}; cache.set(filename, exports);
     const requireLocal = (request: string): unknown => {
       if (request === 'vue') return Vue;
+      if (request === '@district17/survival-engine') return engine;
       if (!request.startsWith('.')) throw Error('Unexpected local test dependency ' + request);
       const target = path.resolve(path.dirname(filename), request);
       assert.ok(target.startsWith(path.join(root, 'src') + path.sep));
@@ -68,13 +70,21 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
   try {
     doc.body.innerHTML = '<div id="app"></div><div id="controls"><button id="first" title="燃材 1" aria-describedby="existing  help">添柴<span class="inner">+</span><span class="tooltip">燃材 1</span></button></div>';
     const Vue = await import('vue');
+    const locale = Vue.ref<engine.Locale>('zh-Hans');
     const resolve: ButtonHelpResolver = (target, originalTitle) => {
       resolved.push({ id: target.id, title: originalTitle });
+      if (target.id === 'english-recipe') return {
+        title: 'Temporary shelter', description: 'Expand your living space.',
+        costs: [{ key: 'wood', label: 'scrap wood', required: 10, available: 3, missing: 7 }],
+        details: ['Cost: scrap wood 10.', 'Warm the room first.'],
+        detailKinds: { 'Cost: scrap wood 10.': 'cost' },
+      };
       if (target.id === 'owned-navigation') return { title: '手持导航仪', description: '最多拥有1个。', unavailableReasons: target.hasAttribute('disabled') ? ['已拥有1个，无需重复购买'] : [] };
       if (target.id === 'combat-attack') return {
         title: '射击', description: '使用步枪攻击当前敌人。',
         costs: [{ key: 'bullets', label: '弹药', required: 1, available: Number(target.dataset.ammo ?? 2), missing: Number(target.dataset.ammo ?? 2) > 0 ? 0 : 1 }],
         details: [target.hasAttribute('disabled') ? '冷却中：约1.0秒后可再次使用。' : '可立即使用。'],
+        detailKinds: { '冷却中：约1.0秒后可再次使用。': 'reason' },
         unavailableReasons: target.hasAttribute('disabled') ? ['冷却中：约1.0秒后可再次使用。'] : [],
       };
       if (target.id === 'cost-recipe') {
@@ -84,6 +94,7 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
             { key: 'wood', label: '废木材', required: 10, available, missing: Math.max(0, 10 - available) },
             { key: 'steel', label: '钢材', required: 2, available: 2, missing: 0 },
           ],
+          detailKinds: { '费用：废木材 10；钢材 2。': 'cost', [`物资不足：废木材需要10，现有${available}，还缺${10 - available}。`]: 'cost' },
           details: ['费用：废木材 10；钢材 2。', ...(available < 10 ? [`物资不足：废木材需要10，现有${available}，还缺${10 - available}。`] : []), '先让屋内暖到温和档。'],
         };
       }
@@ -93,7 +104,7 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
       };
     };
     const layer = componentLoader(Vue)('src/survival/ui/ButtonHintLayer.vue');
-    const mounted = Vue.createApp({ setup: () => () => Vue.h(layer, { resolve }) });
+    const mounted = Vue.createApp({ setup: () => () => Vue.h(layer, { resolve, locale: locale.value }) });
     app = mounted; mounted.mount('#app');
     const settle = async () => { await Vue.nextTick(); await wait(0); await Vue.nextTick(); };
     const hint = () => doc.querySelector<HTMLElement>('.game-button-hint');
@@ -378,6 +389,19 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
       assert.equal(hint(), null);
       assert.equal(button.textContent, '临时住所', 'the action and panel keep their compact original content');
       dialog.close(); dialog.remove();
+    });
+
+    await t.test('English hint headings and shortages read the current locale without repeating semantic details', async () => {
+      locale.value = 'en';
+      const button = doc.createElement('button'); button.id = 'english-recipe';
+      doc.body.append(button); rect(button);
+      button.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true })); await settle();
+      assert.deepEqual([...hint()!.querySelectorAll('thead th')].map(cell => cell.textContent), ['Resource', 'Cost', 'In stock', 'Short']);
+      assert.match(hint()!.querySelector('.game-button-hint__shortage')!.textContent!, /Insufficient supplies: scrap wood: short 7/);
+      assert.equal(hint()!.querySelector('.game-button-hint__details')!.textContent, 'Warm the room first.');
+      assert.doesNotMatch(hint()!.textContent!, /\p{Script=Han}/u);
+      button.dispatchEvent(new window.FocusEvent('focusout', { bubbles: true, relatedTarget: doc.body })); await settle();
+      button.remove(); locale.value = 'zh-Hans'; await settle();
     });
 
     await t.test('endgame/drop rows and checkbox/range controls match, private inputs never become targets', async () => {

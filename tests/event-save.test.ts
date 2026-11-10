@@ -3,18 +3,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInContext, type Context } from 'node:vm';
 import { Window } from 'happy-dom';
-import { initializeNativeCore, type NativeState, type EventDefinition } from '@district17/survival-engine';
+import { initializeNativeCore, type NativeState, type EventDefinition, type Locale } from '@district17/survival-engine';
 import { installEventSave } from '../src/survival/event-save';
 
 const read = (file: string) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
-async function fixture(state?: NativeState) {
+async function fixture(state?: NativeState, locale: Locale = 'zh-Hans') {
   const window = new Window({ url: 'http://127.0.0.1:4177/', settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true } });
   const doc = window.document as unknown as Document;
   doc.body.innerHTML = '<div id="native-event-host"></div><div id="wrapper"><div id="saveNotify"></div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>';
   runInContext(read('public/survival/lib/jquery.min.js'), window as unknown as Context);
   runInContext(read('public/survival/lib/jquery.color-2.1.2.min.js'), window as unknown as Context);
   const $ = runInContext('jQuery', window as unknown as Context) as JQueryStatic; $.fx.off = true;
-  const core = initializeNativeCore({ jquery: $, window: window as unknown as globalThis.Window, document: doc, eventHost: doc.getElementById('native-event-host')! });
+  const core = initializeNativeCore({ jquery: $, window: window as unknown as globalThis.Window, document: doc, locale, eventHost: doc.getElementById('native-event-host')! });
   for (const name of Object.keys(core.AudioEngine)) if (typeof core.AudioEngine[name as keyof typeof core.AudioEngine] === 'function') Reflect.set(core.AudioEngine, name, () => {});
   core.AudioEngine.isAudioContextRunning = () => true; core.Engine.event = () => {}; core.Engine.isMobile = () => false;
   let loaded = 0;
@@ -34,6 +34,22 @@ async function fixture(state?: NativeState) {
     async close() { save.dispose(); core.dispose(); await window.happyDOM.close(); },
   };
 }
+
+test('the same saved swamp scene resumes in English with its original choice and resource keys', async () => {
+  const first = await fixture({ stores: { wood: 100, charm: 1 }, game: {} });
+  let second: Awaited<ReturnType<typeof fixture>> | undefined;
+  try {
+    first.core.Events.startEvent(first.core.Events.Setpieces.swamp);
+    first.$('#enter').click();
+    assert.equal(first.$('#talk .row_key').text(), '通行芯片');
+    second = await fixture(first.snapshot(), 'en');
+    assert.equal(second.core.Events.activeScene, 'cabin');
+    assert.match(second.$('#talk').text(), /^Talk/);
+    assert.equal(second.$('#talk .row_key').text(), 'access chip');
+    assert.equal(second.$('#talk .row_key').attr('data-resource-key'), 'charm');
+    assert.equal(second.snapshot().stores?.charm, 1);
+  } finally { await first.close(); await second?.close(); }
+});
 
 test('purchase scene restores without paying twice, repeating onLoad or granting its reward again', async () => {
   const first = await fixture(); let second: Awaited<ReturnType<typeof fixture>> | undefined;
