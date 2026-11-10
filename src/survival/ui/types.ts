@@ -62,6 +62,7 @@ export interface SurvivalUiState {
   caption: string;
   population: string;
   status: string;
+  statusAttention: boolean;
   error: string;
   mode: string;
   story: StoryChapter;
@@ -141,7 +142,7 @@ export function createInitialUiState(jevAvailable = false, locale: Locale = 'zh-
   return {
     locale, languageMessage: '',
     caption: message(locale, 'ui.camp.initial.caption'), population: message(locale, 'ui.camp.initial.population', 0),
-    status: message(locale, 'ui.camp.initial.status'), error: '',
+    status: message(locale, 'ui.camp.initial.status'), statusAttention: false, error: '',
     mode: message(locale, 'ui.camp.mode.shelter'),
     story: storyArchive(locale).chapters.shelter, storyRun: 0,
     supplies: [{ key: 'wood', label: term('item.wood', locale), quantity: '—' }, { key: 'cured meat', label: term('item.cured meat', locale), quantity: '—' }],

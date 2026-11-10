@@ -8,10 +8,11 @@ import { DAY_SECONDS, districtState, advanceDistrict, prepareInteraction, localR
 import { checkJevConnection, requestReaction } from './domain/decision-client';
 import { isRecord } from './domain/types';
 import type { Resident, InteractionAction, NativeModuleName, RoutePayment, SceneSnapshot } from './domain/types';
-import { actionView, controlNode, dispatchNative, fireControlId, hasLocation, nativeAway, nativeRequired, usesStarterFuel } from './native-controls';
+import { actionView, controlNode, dispatchNative, fireControlId, hasLocation, nativeAway, nativeRequired } from './native-controls';
 import { storyArchive, storyChapter } from './domain/story';
 import { eventIllustration } from './ui/event-illustration';
 import { openingGuidance } from './opening-guidance';
+import { broadcastBulletin } from './ui/broadcast-bulletin';
 
 const TEMPERATURE_LABELS = ['freezing', 'cold', 'mild', 'warm', 'hot'] as const;
 const FIRE_LABELS = ['dead', 'smoldering', 'flickering', 'burning', 'roaring'] as const;
@@ -249,6 +250,9 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       label: message(locale, 'ui.action.pack'), state: message(locale, canPack ? 'ui.action.status.packReady' : 'ui.action.status.locked'),
       statusId: !canPack ? 'locked' : blocked ? 'busy' : 'ready', disabled: blocked || !canPack, progress: 0, cooling: false, title: '',
     };
+    const bulletin = broadcastBulletin(core, state);
+    state.status = bulletin.text;
+    state.statusAttention = bulletin.attention;
     state.buildDisabled = blocked || !doc.querySelector('#buildBtns .button, #craftBtns .button, #buyBtns .button');
     state.workersDisabled = blocked || !hasLocation(core.Outside);
     state.workspaceStatus = message(locale, !state.workspaceOpen ? 'ui.workspace.expand' : required ? 'ui.workspace.active' : 'ui.workspace.collapse');
@@ -291,9 +295,6 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     state.population = message(locale, 'ui.camp.population', roster.length, 80);
     const view = snapshot();
     state.caption = message(locale, view.away ? 'ui.camp.caption.away' : 'ui.camp.caption.home', view.day ?? 1);
-    const status = view.module === 'world' || view.module === 'path' || view.module === 'space' ? view.module
-      : usesStarterFuel(core) ? 'starterFuel' : roster.length ? 'residents' : 'shelter';
-    state.status = message(locale, `ui.camp.status.${status}`);
     if (selected && !roster.some(resident => resident.id === selected?.id)) closeDialog('resident');
     if (selected) state.resident.memory = memorySummary(run, selected.id, locale);
     state.intel.visible = !!run.game?.world?.map || data.reports.length > 0;

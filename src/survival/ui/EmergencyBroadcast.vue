@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { message, type Locale } from '@district17/survival-engine';
 import { createBroadcastSequence } from './broadcast-sequence';
 
-const props = withDefaults(defineProps<{ status: string; motion: boolean; locale?: Locale }>(), { locale: 'zh-Hans' });
+const props = withDefaults(defineProps<{ status: string; attention?: boolean; motion: boolean; locale?: Locale }>(), { locale: 'zh-Hans' });
 const position = ref('0% 0%');
 let sequence = createBroadcastSequence();
 let timer: number | undefined;
@@ -55,7 +55,7 @@ onBeforeUnmount(() => {
         <span class="broadcast-signal"><i /><i /><i /><i /><i /></span>
         <span class="broadcast-channel">{{ message(locale, 'story.broadcast.channel') }}</span>
       </div>
-      <p id="port-status" class="port-status" role="status" aria-live="polite" aria-atomic="true" :title="status">{{ status }}</p>
+      <p id="port-status" class="port-status" role="status" aria-live="polite" aria-atomic="true" :data-attention="attention" :title="status">{{ status }}</p>
     </div>
   </section>
 </template>
@@ -66,7 +66,7 @@ onBeforeUnmount(() => {
   grid-template-columns: 70px minmax(0, 1fr);
   gap: 12px;
   min-width: 0;
-  height: 64px;
+  min-height: 64px;
   padding-right: 12px;
   border: 1px solid #3e5f3b;
   background: linear-gradient(100deg, #14231980, #061009);
@@ -109,7 +109,7 @@ onBeforeUnmount(() => {
   font: 8px/1.2 Consolas, 'Microsoft YaHei', monospace;
   letter-spacing: 1px;
 }
-.broadcast-copy { display: flex; flex-direction: column; justify-content: center; gap: 5px; min-width: 0; }
+.broadcast-copy { display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; padding-block: 2px; }
 .broadcast-heading { display: flex; align-items: center; gap: 10px; height: 12px; }
 .broadcast-label { display: flex; align-items: center; gap: 6px; color: #dfbe83; font-size: 10px; line-height: 12px; letter-spacing: 2px; white-space: nowrap; }
 .broadcast-label > i { width: 4px; height: 4px; background: #d5bd83; box-shadow: 0 0 5px #d5bd8344; }
@@ -121,19 +121,17 @@ onBeforeUnmount(() => {
 .broadcast-signal > i:nth-child(4) { height: 7px; animation-delay: -100ms; }
 .broadcast-signal > i:nth-child(5) { height: 4px; animation-delay: -400ms; }
 .broadcast-copy .port-status {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
   color: #c2d2b6;
-  font: 11px/16px Consolas, 'Microsoft YaHei', monospace;
+  font: 11px/15px Consolas, 'Microsoft YaHei', monospace;
   letter-spacing: .3px;
   text-shadow: none;
 }
+.broadcast-copy .port-status[data-attention="true"] { color: var(--attention-color); }
 @keyframes broadcast-signal { from { transform: scaleY(.4); opacity: .5; } to { transform: scaleY(1); opacity: 1; } }
 .emergency-broadcast[data-motion="false"] :is(.broadcast-presenter, .broadcast-signal > i) { animation: none; }
 .emergency-broadcast[data-motion="false"] .broadcast-presenter { background-position: 0 0 !important; }

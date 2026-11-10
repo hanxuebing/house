@@ -53,7 +53,7 @@ function fixture({ jevAvailable = true, savedJevKey, reload, locale }: { jevAvai
   const location = (name: string): NativeLocation => ({ name, tab: jquery('<div>'), panel: jquery('<div>'), init: unused });
   const room = { ...location('room'), _STOKE_COOLDOWN: 10, lightFire: unused, stokeFire: unused, coolFire: unused,
     adjustTemp: unused, updateBuilderState: unused, buy: unused, build: unused };
-  const outside = { ...location('outside'), _HUT_ROOM: 4, gatherWood: unused, checkTraps: unused, increasePopulation: unused,
+  const outside = { ...location('outside'), _HUT_ROOM: 4, _INCOME: native.Outside._INCOME, gatherWood: unused, checkTraps: unused, increasePopulation: unused,
     getMaxPopulation: unused, updateWorkersView: unused, increaseWorker: unused, decreaseWorker: unused };
   const world = { ...location('world'), RADIUS: 30, TILE: {}, health: 10, water: 10, curPos: [30, 30] as [number, number],
     state: null, getMaxHealth: unused, getDistance: unused, setHp: unused, setWater: unused, useSupplies: unused,
@@ -538,6 +538,8 @@ test('building readout follows built counts and save replacement without changin
 test('startup readout distinguishes starter fuel from a depleted wood inventory', async () => {
   const f = fixture();
   try {
+    const outsideTab = f.core.Outside.tab;
+    f.core.Outside.tab = f.core.Path.tab = f.core.Ship.tab = undefined;
     const stores = f.core.State.stores!;
     delete stores.wood;
     f.tick();
@@ -549,6 +551,7 @@ test('startup readout distinguishes starter fuel from a depleted wood inventory'
     assert.equal(Object.hasOwn(stores, 'wood'), false);
 
     stores.wood = 0;
+    f.core.Outside.tab = outsideTab;
     f.tick();
     assert.equal(ui.actions.fire.disabled, true);
     assert.equal(ui.actions.fire.state, '物资不足');
@@ -558,6 +561,51 @@ test('startup readout distinguishes starter fuel from a depleted wood inventory'
     f.tick();
     assert.equal(ui.supplies.find(supply => supply.key === 'wood')?.quantity, '4');
     assert.equal(ui.actions.fire.state, '废木材 1');
+  } finally { await f.dispose(); }
+});
+
+test('broadcast follows trade, expedition and launch milestones without waiting for a district sample', async () => {
+  const f = fixture({ locale: 'en' });
+  try {
+    const { core, controller } = f;
+    const { Path, World, Ship, Space, Engine } = core;
+    const { game, stores } = core.State;
+    const pathTab = Path.tab, shipTab = Ship.tab;
+    const status = () => { f.tick(0); return controller.state.status; };
+
+    Path.tab = Ship.tab = undefined;
+    game!.buildings!['trading post'] = 1;
+    assert.match(status(), /Travel advisory.*for a handheld navigator/);
+    Path.tab = pathTab;
+    assert.match(status(), /Pack at least one portion of rations/);
+    Path.outfit = { 'cured meat': 2 };
+    assert.match(status(), /Your pack contains rations/);
+
+    Engine.activeModule = World;
+    World.state = {};
+    assert.match(status(), /follow the handheld navigator toward the crashed shuttle/);
+    World.water = 1;
+    assert.match(status(), /Field supply alert.*safe route back/);
+    World.state.ship = true;
+    assert.match(status(), /Breaking update.*Return to camp safely/);
+
+    Ship.tab = shipTab;
+    Engine.activeModule = Path; // Safe return closes the workspace in Path.
+    assert.match(status(), /Launch on hold.*high-density alloy.*abandoned shaft/);
+    controller.setWorkspaceOpen(true);
+    assert.match(status(), /Departure advisory/);
+    controller.setWorkspaceOpen(false);
+    stores!['alien alloy'] = 1;
+    assert.match(status(), /Launch advisory.*Reinforce/i);
+    game!.spaceShip = { hull: 1 };
+    assert.match(status(), /cleared for takeoff/);
+
+    Engine.activeModule = Space;
+    const before = JSON.stringify(core.State);
+    assert.match(status(), /Flight alert.*Dodge debris/);
+    controller.setDeparturePhase('cruising');
+    assert.match(status(), /cleared the debris.*Course locked/);
+    assert.equal(JSON.stringify(core.State), before);
   } finally { await f.dispose(); }
 });
 

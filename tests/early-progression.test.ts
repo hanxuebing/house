@@ -44,6 +44,8 @@ test('English quick action copy follows the native ignition and opening countdow
     assert.match(f.$('#lightButton').text(), /^Light the stove/);
     assert.equal(state.actions.gather.unlock?.label, 'Light the fire first');
     assert.equal(state.temperature.label, 'Freezing');
+    assert.match(state.status, /Cold alert.*Select “Light fire”/);
+    assert.equal(state.statusAttention, true);
 
     f.controller.performAction('fire');
     assert.equal(f.core.State.game?.fire?.value, 3);
@@ -52,6 +54,8 @@ test('English quick action copy follows the native ignition and opening countdow
     assert.equal(state.actions.gather.unlock?.label, 'Unlocks in 00:45');
     assert.match(f.$('#stokeButton').text(), /^Stoke the stove/);
     assert.equal(f.core.State.stores?.wood, undefined);
+    assert.match(state.status, /Shelter advisory.*starter firewood.*camp supplies/);
+    assert.equal(state.statusAttention, false);
   } finally { await f.close(); }
 });
 
@@ -201,7 +205,9 @@ test('first ignition starts real unlock countdowns and never stores presentation
     assert.equal(f.controller.state.actions.gather.unlock, undefined);
     assert.equal(f.controller.state.actions.gather.disabled, false);
     assert.equal(f.core.Room.openingTimers?.gather, undefined);
+    assert.match(f.controller.state.status, /救援通报.*搜集.*废木材/);
     f.core.$SM.set('game.fire.value', 1); f.controller.synchronize();
+    assert.match(f.controller.state.status, /低温警报.*添柴/);
     assert.equal(f.controller.state.opening.construction?.label, '请添柴，保持温暖');
     assert.equal(f.controller.state.opening.construction?.progress, undefined, 'conditional recovery must not show a false countdown');
     assert.equal(f.controller.state.opening.firstIgnition, false);
@@ -220,6 +226,7 @@ test('loaded opening saves use restored deadlines, double time, and completed co
     assert.equal(JSON.stringify(f.core.State), saved, 'reading guidance cannot advance the run');
     f.core.$SM.set('game.builder.level', 3); f.controller.synchronize();
     assert.equal(f.controller.state.opening.construction?.label, '已恢复 · 点击查看');
+    assert.match(f.controller.state.status, /来客已恢复.*建设与制作/);
     f.controller.selectWorkspaceTask('room');
     assert.equal(f.core.State.game?.builder?.level, 4);
     f.pending.find(timer => timer.delay === 15000)!.callback();
@@ -228,9 +235,11 @@ test('loaded opening saves use restored deadlines, double time, and completed co
     assert.equal(f.controller.state.opening.construction?.progress, .4);
     f.core.$SM.set('stores.wood', 10); f.controller.synchronize();
     assert.equal(f.controller.state.opening.construction, undefined);
+    assert.match(f.controller.state.status, /建造感应陷阱/);
     f.$('#build_trap').trigger('click'); f.controller.synchronize();
     assert.equal(f.controller.state.actions.traps.unlock, undefined);
     assert.equal(f.controller.state.actions.traps.disabled, false);
+    assert.match(f.controller.state.status, /检查陷阱.*手推车/);
   } finally { await f.close(); }
 });
 
