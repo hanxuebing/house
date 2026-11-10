@@ -5,7 +5,7 @@ import type { EventDefinition } from '@district17/survival-engine';
 import { EVENT_ARTWORKS, eventIllustration } from '../src/survival/ui/event-illustration';
 
 test('every event illustration resolves to a packaged image and bounded local effects', () => {
-  assert.equal(Object.keys(EVENT_ARTWORKS).length, 16);
+  assert.equal(Object.keys(EVENT_ARTWORKS).length, 17);
   for (const art of Object.values(EVENT_ARTWORKS)) {
     const image = readFileSync(new URL('../public' + art.src, import.meta.url));
     assert.equal(image.readUInt16BE(0), 0xffd8, 'each scene ships a real JPEG');
@@ -29,10 +29,21 @@ test('event artwork follows translated subjects and scene changes without execut
   assert.equal(eventIllustration({ ...event, title: '潮湿地下管廊' }, {}, translate), 'cave');
   assert.equal(eventIllustration({ ...event, title: 'The Sulphur Mine' }, {}, translate), 'chemical-depot');
   assert.equal(eventIllustration({ ...event, title: '化学库' }, { combat: true, loot: {} }, translate), 'chemical-depot');
-  assert.equal(eventIllustration({ ...event, title: 'A Ruined Trap' }, {}, translate), 'trap');
   assert.equal(eventIllustration({ ...event, title: 'A Snarling Beast' }, { combat: true, loot: {} }, translate), 'beast', 'combat loot must not replace the live threat illustration');
   assert.equal(eventIllustration({ ...event, title: '扩展事件' }, { combat: true }, translate), 'raid');
   assert.equal(eventIllustration({ ...event, title: '扩展事件' }, undefined, translate), 'signal');
   assert.equal(eventIllustration(null, undefined, translate), null);
   assert.equal(settled, 0, 'drawing never repeats event rewards or onLoad callbacks');
+});
+
+test('the ruined trap reveals the mech wreck only when tracking succeeds', () => {
+  const translate = (text: string) => text === 'A Ruined Trap' ? '损毁的感应陷阱' : text;
+  const event: EventDefinition = { title: translate('A Ruined Trap'), scenes: {
+    start: {},
+    nothing: {},
+    catch: { reward: { fur: 100, meat: 100, teeth: 10 } },
+  } };
+  assert.equal(eventIllustration(event, event.scenes.start, translate), 'trap');
+  assert.equal(eventIllustration(event, event.scenes.nothing, translate), 'trap');
+  assert.equal(eventIllustration(event, event.scenes.catch, translate), 'trap-wreck');
 });

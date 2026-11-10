@@ -1,7 +1,7 @@
 import type { EventDefinition, EventScene } from '@district17/survival-engine';
 
 export type EventIllustrationKind = 'visitor' | 'trader' | 'noises' | 'supplies' | 'fire' | 'sickness'
-  | 'trap' | 'beast' | 'raid' | 'thief' | 'ruins' | 'cave' | 'chemical-depot' | 'swamp' | 'ship' | 'signal';
+  | 'trap' | 'trap-wreck' | 'beast' | 'raid' | 'thief' | 'ruins' | 'cave' | 'chemical-depot' | 'swamp' | 'ship' | 'signal';
 
 interface EventArtwork {
   src: string;
@@ -23,6 +23,7 @@ export const EVENT_ARTWORKS: Record<EventIllustrationKind, EventArtwork> = {
   supplies: artwork('supplies', [37, 83]),
   sickness: artwork('sickness', [56, 40]),
   trap: artwork('trap', [24, 69]),
+  'trap-wreck': artwork('trap-wreck', [51, 46], 'dust', '50% 60%'),
   beast: artwork('beast', [66, 49], 'vapor'),
   raid: artwork('raid', [53, 54]),
   thief: artwork('thief', [28, 54]),
@@ -40,7 +41,6 @@ const subjects: Array<[EventIllustrationKind, string[]]> = [
   ['noises', ['Noises']],
   ['fire', ['Fire']],
   ['sickness', ['Sickness', 'Plague', 'The Sick Man', 'Medical Wing']],
-  ['trap', ['A Ruined Trap']],
   ['beast', ['A Beast Attack', 'A Snarling Beast', 'A Strange Bird', 'A Two-Headed Creature', 'A Man-Eater', 'A Huge Lizard', 'A Feral Terror']],
   ['raid', ['A Military Raid', 'A Gaunt Man', 'A Scavenger', 'A Soldier', 'A Sniper', 'Martial Wing']],
   ['thief', ['The Thief']],
@@ -56,6 +56,9 @@ export function eventIllustration(
   event: EventDefinition | null, scene: EventScene | undefined, translate: (text: string) => string,
 ): EventIllustrationKind | null {
   if (!event) return null;
+  if (event.title === 'A Ruined Trap' || event.title === translate('A Ruined Trap')) {
+    return scene && scene === event.scenes.catch ? 'trap-wreck' : 'trap';
+  }
   if (!scene?.combat && (scene?.loot || scene?.reward)) return 'supplies';
   for (const [kind, titles] of subjects) {
     if (titles.some(title => event.title === title || event.title === translate(title))) return kind;
