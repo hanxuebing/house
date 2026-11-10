@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Window } from 'happy-dom';
-import { initializeNativeCore, LANGUAGE_STORAGE_KEY, type Locale, type NativeState } from '@district17/survival-engine';
+import { initializeNativeCore, LANGUAGE_STORAGE_KEY, message, type Locale, type NativeState } from '@district17/survival-engine';
 import { createSurvivalController } from '../src/survival/controller';
+import { createButtonHelpResolver } from '../src/survival/hints/button-help';
+import { installNativePolicy } from '../src/survival/native-policy';
 import { openingGuidance } from '../src/survival/opening-guidance';
 
 function fixture(level: number, wood?: number, options: { fire?: number; temperature?: number; doubleTime?: boolean; locale?: Locale } = {}) {
@@ -50,6 +52,100 @@ test('English quick action copy follows the native ignition and opening countdow
     assert.equal(state.actions.gather.unlock?.label, 'Unlocks in 00:45');
     assert.match(f.$('#stokeButton').text(), /^Stoke the stove/);
     assert.equal(f.core.State.stores?.wood, undefined);
+  } finally { await f.close(); }
+});
+
+test('cold construction highlights its reason in the field log and tooltip in both languages', async () => {
+  for (const locale of ['zh-Hans', 'en'] as const) {
+    const f = fixture(4, 100, { temperature: 1, locale });
+    const uninstall = installNativePolicy(f.core, f.doc, () => {}, locale);
+    try {
+      const button = f.doc.querySelector<HTMLElement>('#build_trap');
+      assert.ok(button);
+      const resolve = createButtonHelpResolver(() => ({ native: f.core, ui: f.controller.state, jquery: f.$ }));
+      const reason = message(locale, 'hint.blocked.temperature');
+      assert.equal(resolve(button)?.detailKinds?.[reason], 'warning');
+
+      f.$(button).trigger('click');
+      const row = f.doc.querySelector('#notifications .notification');
+      assert.equal(row?.querySelector('strong.notification-warning')?.textContent, message(locale, 'log.native.room.tooCold'));
+      assert.ok(row?.textContent?.includes(f.core.translate('builder just shivers')));
+      assert.equal(f.core.State.stores?.wood, 100);
+      assert.equal(f.core.$SM.get('game.buildings.trap', true), 0);
+
+      f.core.$SM.set('game.temperature.value', 2, true);
+      assert.equal(resolve(button)?.detailKinds?.[reason], undefined);
+      f.$(button).trigger('click');
+      assert.equal(f.core.$SM.get('game.buildings.trap'), 1);
+      assert.equal(f.doc.querySelector('#notifications .notification')?.matches('.notification-warning, :has(.notification-warning)'), false);
+    } finally { uninstall(); await f.close(); }
+  }
+});
+
+test('cold slows staffed indoor batches, preserves progress across temperature changes, and updates their readouts', async () => {
+  const f = fixture(4, 100, { temperature: 2 });
+  try {
+    const { core, $, doc, controller } = f;
+    core.$SM.set('game.buildings.smokehouse', 1);
+    core.$SM.set('game.population', 2);
+    core.$SM.set('stores.meat', 100);
+    controller.selectWorkspaceTask('outside');
+    $('#workers_row_charcutier .upBtn').trigger('click');
+    assert.equal(core.State.game?.workers?.charcutier, 1);
+    core.State.income!.charcutier.timeLeft = 10;
+    core.State.income!.gatherer.timeLeft = 10;
+    const row = doc.querySelector<HTMLElement>('#workers_row_charcutier')!;
+    const badge = row.querySelector<HTMLElement>('.worker-cold-badge')!;
+    const resolve = createButtonHelpResolver(() => ({ native: core, ui: controller.state, jquery: $ }));
+    const tick = (seconds: number) => { for (let second = 0; second < seconds; second++) core.$SM.collectIncome(); };
+    assert.equal(badge.hidden, true);
+    assert.equal(doc.querySelector('#workers_row_gatherer .worker-cold-badge'), null);
+
+    core.$SM.set('game.temperature.value', 1);
+    controller.synchronize();
+    assert.equal(controller.state.indoorProductionSlowdown, 20);
+    assert.equal(badge.hidden, false);
+    assert.match(resolve(row)?.details?.[0] ?? '', /原本每10秒一轮，当前约每12\.5秒一轮/);
+    const wood = controller.state.production.find(resource => resource.key === 'wood')!;
+    assert.equal(wood.net, '-3 / 10秒');
+    assert.ok(wood.sources.some(source => source.rate === '-5 / 12.5秒'));
+    assert.match(doc.querySelector('#notifications .notification-warning')!.textContent!, /降低了 20%/);
+
+    tick(12);
+    assert.equal(core.State.stores?.wood, 101, 'the gatherer settles on the original ten-second schedule');
+    assert.equal(core.State.stores?.meat, 100);
+    assert.equal(core.State.stores?.['cured meat'], undefined);
+    tick(1);
+    assert.equal(core.State.stores?.wood, 96);
+    assert.equal(core.State.stores?.meat, 95);
+    assert.equal(core.State.stores?.['cured meat'], 1);
+    assert.equal(core.State.income?.charcutier.timeLeft, 9.6);
+    assert.equal(core.State.income?.charcutier.delay, 10);
+    core.Engine.saveGame();
+    core.Engine.loadGame();
+    assert.equal(core.State.income?.charcutier.timeLeft, 9.6);
+
+    core.$SM.set('game.temperature.value', 0);
+    controller.synchronize();
+    assert.equal(controller.state.indoorProductionSlowdown, 40);
+    assert.match(resolve(row)?.details?.[0] ?? '', /16\.67秒/);
+    tick(15);
+    assert.equal(core.State.stores?.['cured meat'], 1);
+    tick(1);
+    assert.equal(core.State.stores?.['cured meat'], 2);
+    assert.equal(doc.querySelectorAll('#notifications .notification-warning').length, 1);
+
+    tick(5);
+    assert.equal(core.State.income?.charcutier.timeLeft, 7);
+    core.$SM.set('game.temperature.value', 2);
+    controller.synchronize();
+    assert.equal(controller.state.indoorProductionSlowdown, 0);
+    assert.equal(badge.hidden, true);
+    assert.match(doc.querySelector('#notifications .notification')!.textContent!, /室内生产已恢复正常/);
+    tick(6);
+    assert.equal(core.State.stores?.['cured meat'], 2);
+    tick(1);
+    assert.equal(core.State.stores?.['cured meat'], 3);
   } finally { await f.close(); }
 });
 

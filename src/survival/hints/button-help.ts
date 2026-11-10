@@ -1,5 +1,5 @@
 import { eventDisabledReasons } from './event-reasons';
-import { message, renderItemHelpDescriptions, term, type Locale, type MessageId, type NativeRuntime } from '@district17/survival-engine';
+import { message, productionCycleSeconds, renderItemHelpDescriptions, term, type Locale, type MessageId, type NativeRuntime } from '@district17/survival-engine';
 import { usesStarterFuel } from '../native-controls';
 import { explorationUnlock } from '../opening-guidance';
 import { ROUTE_COST } from '../domain/interactions';
@@ -69,35 +69,41 @@ function rowLabel(row: Element, fallback: string): string {
   return clean(key?.textContent) || fallback;
 }
 
-function rowHelp(target: HTMLElement, context: ButtonHelpContext): ButtonHelp | null {
+function workerHelp(row: HTMLElement, context: ButtonHelpContext): ButtonHelp | null {
+  const native = context.native;
+  const key = row.getAttribute('key') ?? '';
+  if (!native || !Object.hasOwn(native.Outside._INCOME, key)) return null;
+  const income = native.Outside._INCOME[key];
   const t = hintText(context);
-  const worker = target.closest('.workerRow'), outfit = target.closest('.outfitRow');
-  const arrow = target.matches('.upBtn,.dnBtn,.upManyBtn,.dnManyBtn');
-  if ((!worker && !outfit) || (!arrow && !target.matches('.workerRow'))) return null;
-  const row = worker ?? outfit!;
+  const details: string[] = [];
+  const detailKinds: NonNullable<ButtonHelp['detailKinds']> = {};
+  const delay = productionCycleSeconds(key, income.delay, native.State.game?.temperature?.value);
+  if (delay > income.delay) {
+    const line = t('hint.row.coldPeriod', income.delay, Number(delay.toFixed(2)));
+    details.push(line);
+    detailKinds[line] = 'warning';
+  }
+  for (const [resource, amount] of Object.entries(income.stores)) {
+    const line = t('hint.row.resourceChange', native.translate(resource), amount > 0 ? '+' + amount : amount);
+    details.push(line);
+    if (amount !== 0) detailKinds[line] = amount < 0 ? 'consumption' : 'production';
+  }
+  return {
+    title: native.translate(key),
+    description: t('hint.row.perPerson', Number(delay.toFixed(2))),
+    details,
+    detailKinds,
+  };
+}
+
+function outfitHelp(target: HTMLElement, context: ButtonHelpContext): ButtonHelp | null {
+  const row = target.closest('.outfitRow');
+  if (!row || !target.matches('.upBtn,.dnBtn,.upManyBtn,.dnManyBtn')) return null;
+  const t = hintText(context);
   const key = row.getAttribute('key') ?? '';
   const name = rowLabel(row, context.native?.translate(key) || key || t('hint.row.item'));
   const increase = target.matches('.upBtn,.upManyBtn'), amount = target.matches('.upManyBtn,.dnManyBtn') ? 10 : 1;
   const details: string[] = [];
-  if (worker) {
-    const assigned = numeric(context.native?.State.game?.workers?.[key]);
-    const population = numeric(context.native?.State.game?.population);
-    const workers = context.native?.State.game?.workers;
-    const gatherers = population === undefined ? undefined : Math.max(0, population - Object.values(workers ?? {}).reduce<number>((sum, count) => sum + (numeric(count) ?? 0), 0));
-    if (!arrow) {
-      const production = [...row.querySelectorAll('.tooltip .storeRow')].map(node => `${clean(node.querySelector('.row_key')?.textContent)} ${clean(node.querySelector('.row_val')?.textContent)}`.trim()).filter(Boolean);
-      const count = key === 'gatherer' ? gatherers : assigned;
-      return { title: name, description: production.length ? t('hint.row.perPerson', production.join(t('hint.list.separator'))) : t('hint.row.job'),
-        details: count === undefined ? [] : [t('hint.row.headcount', count)] };
-    }
-    if (increase && gatherers !== undefined) details.push(t('hint.row.canAdd', gatherers, Math.min(amount, gatherers)));
-    if (!increase && assigned !== undefined) details.push(t('hint.row.canRemove', assigned, Math.min(amount, assigned)));
-    const production = [...row.querySelectorAll('.tooltip .storeRow')].map(node => `${clean(node.querySelector('.row_key')?.textContent)} ${clean(node.querySelector('.row_val')?.textContent)}`.trim()).filter(Boolean);
-    if (production.length) details.push(t('hint.row.production', production.join(t('hint.list.separator'))));
-    return { title: t(increase ? 'hint.row.addJob' : 'hint.row.removeJob', amount, name), description: increase
-      ? t('hint.row.assign', amount, name)
-      : t('hint.row.unassign', amount, name), details };
-  }
   const carried = numeric(context.native?.Path.outfit?.[key]) ?? 0;
   const stocked = numeric(context.native?.State.stores?.[key]);
   if (stocked !== undefined) details.push(t('hint.row.stock', carried, stocked));
@@ -214,7 +220,7 @@ function nativeHelp(target: HTMLElement, context: ButtonHelpContext, label: stri
   // A nested drop-menu option belongs to its own action, not its enclosing loot button.
   if (id === 'no_drop') return { title: t('hint.loot.cancel.title'), description: t('hint.loot.cancel.description') };
   if (target.closest('#dropMenu') && id.startsWith('drop_')) return { title: label || t('hint.loot.drop.title'), description: t('hint.loot.drop.description') };
-  const row = rowHelp(target, context);
+  const row = outfitHelp(target, context);
   if (row) return row;
   if (id === 'lightButton' || id === 'field-fire' && !isStoking(context)) return { title: t('ui.action.fire.lightNative'), description: t('hint.fire.light.description'), details: [t('hint.fire.light.fuel'), temperatureHelp, t('hint.fire.warmth')] };
   if (id === 'stokeButton' || id === 'field-fire') {
@@ -279,7 +285,7 @@ function hasNoMaterialCost(target: HTMLElement): boolean {
     'workspace-close', 'terminal-system-toggle', 'flight-skip', 'outro-restart', 'port-intel', 'port-key', 'key-apply', 'key-clear',
     'key-check', 'resident-leave', 'port-ascii', 'port-motion', 'port-background', 'restart-cancel', 'gatherButton',
     'field-gather', 'no_drop'].includes(target.id)
-    || target.matches('summary, .headerButton, .workerRow .upBtn, .workerRow .dnBtn, .workerRow .upManyBtn, .workerRow .dnManyBtn, .outfitRow .upBtn, .outfitRow .dnBtn, .outfitRow .upManyBtn, .outfitRow .dnManyBtn')
+    || target.matches('summary, .headerButton, .outfitRow .upBtn, .outfitRow .dnBtn, .outfitRow .upManyBtn, .outfitRow .dnManyBtn')
     || target.getAttribute('data-resident-action') === 'explain';
 }
 
@@ -288,12 +294,13 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
   return (target, originalTitle): ButtonHelp | null => {
     if (target.closest('#terminal-system, #terminal-system-toggle, .menuBtn, .chapter-record, .resident-proposal-options > summary, #sound-dialog')) return null;
     const context = readContext(), t = hintText(context);
+    const workerRow = target.closest<HTMLElement>('.workerRow');
+    if (workerRow) return target === workerRow ? workerHelp(workerRow, context) : null;
     const scale = target.closest<HTMLElement>('[data-map-zoom]')?.dataset.mapZoom;
     if (scale) {
       return { title: scale === '1' ? t('hint.terrain.overview') : t('hint.terrain.zoom', scale), description: '' };
     }
     const label = labelOf(target), real = resolvedNativeNode(target, context);
-    if (target.matches('#workers .workerRow')) return rowHelp(target, context);
     const eventReasons = target.closest('.eventPanel') ? eventDisabledReasons(target, context) : undefined;
     if (target.hasAttribute('data-inventory-hint')) {
       const key = target.dataset.inventoryHint || '';
@@ -318,6 +325,7 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
       details.push(text);
       detailKinds.set(clean(text), kind);
     };
+    const warn = (id: MessageId, ...values: Array<string | number>) => addDetail(t(id, ...values), 'warning');
     const preservedTitle = clean(originalTitle ?? target.getAttribute('title'));
     const isFire = ['lightButton', 'stokeButton', 'field-fire'].includes(target.id);
     const initialFire = isFire && !!context.native && usesStarterFuel(context.native);
@@ -347,27 +355,28 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
     const quick = target.id.startsWith('field-') ? target.id.slice(6) : '';
     if (['fire', 'gather', 'traps', 'pack'].includes(quick)) {
       const action = quick === 'fire' || quick === 'gather' || quick === 'traps' || quick === 'pack' ? context.ui?.actions[quick] : undefined;
-      if (action?.disabled && action.state && action.statusId !== 'cooling' && action.statusId !== 'shortage' && action.statusId !== 'busy') details.push(t('hint.detail.current', action.state));
+      if (action?.disabled && action.state && action.statusId !== 'cooling' && action.statusId !== 'shortage' && action.statusId !== 'busy') warn('hint.detail.current', action.state);
     }
     if (disabled) {
       const limit = recipeLimit(real, context);
-      if (limit) addDetail(limit, 'reason');
-      if (target.id === 'embarkButton' && (numeric(context.native?.Path.outfit?.['cured meat']) ?? 0) <= 0) details.push(t('hint.blocked.rations'));
-      if (target.id === 'liftoffButton' && context.native && (numeric(context.native.State.game?.spaceShip?.hull) ?? 0) <= 0) details.push(t('hint.blocked.hull'));
-      if (target.hasAttribute('data-resident-action') && context.ui?.resident.busy) details.push(t('hint.blocked.resident'));
-      if (target.id === 'workspace-close' && context.ui?.workspaceRequired) details.push(t('hint.blocked.workspace'));
-      if (target.id === 'workspace-task-fabricator' && !context.native?.Fabricator.tab) details.push(t('hint.blocked.fabricator'));
-      if (target.id === 'workspace-task-ship' && !context.native?.Ship.tab) details.push(t('hint.blocked.ship'));
+      if (limit) addDetail(limit, 'warning');
+      if (target.id === 'embarkButton' && (numeric(context.native?.Path.outfit?.['cured meat']) ?? 0) <= 0) warn('hint.blocked.rations');
+      if (target.id === 'liftoffButton' && context.native && (numeric(context.native.State.game?.spaceShip?.hull) ?? 0) <= 0) warn('hint.blocked.hull');
+      if (target.hasAttribute('data-resident-action') && context.ui?.resident.busy) warn('hint.blocked.resident');
+      if (target.id === 'workspace-close' && context.ui?.workspaceRequired) warn('hint.blocked.workspace');
+      if (target.id === 'workspace-task-fabricator' && !context.native?.Fabricator.tab) warn('hint.blocked.fabricator');
+      if (target.id === 'workspace-task-ship' && !context.native?.Ship.tab) warn('hint.blocked.ship');
       if (['field-fire', 'field-gather', 'field-traps', 'field-pack', 'field-build', 'field-workers'].includes(target.id)) {
-        if (context.native?.Events.activeEvent()) details.push(t('hint.blocked.event'));
-        else if (context.native && (context.native.Engine.activeModule === context.native.World || context.native.Engine.activeModule === context.native.Space)) details.push(t('hint.blocked.away'));
-        else if (target.id === 'field-build' && !target.ownerDocument.querySelector('#buildBtns .button,#craftBtns .button,#buyBtns .button')) details.push(t('hint.blocked.construction'));
-        else if (target.id === 'field-workers' && !context.native?.Outside.tab) details.push(t('hint.blocked.jobs'));
-        else if (target.id === 'field-pack' && !context.native?.Path.tab) details.push(t('hint.blocked.departure', explorationUnlock(hintLocale(context)).detail));
+        if (context.native?.Events.activeEvent()) warn('hint.blocked.event');
+        else if (context.native && (context.native.Engine.activeModule === context.native.World || context.native.Engine.activeModule === context.native.Space)) warn('hint.blocked.away');
+        else if (target.id === 'field-build' && !target.ownerDocument.querySelector('#buildBtns .button,#craftBtns .button,#buyBtns .button')) warn('hint.blocked.construction');
+        else if (target.id === 'field-workers' && !context.native?.Outside.tab) warn('hint.blocked.jobs');
+        else if (target.id === 'field-pack' && !context.native?.Path.tab) warn('hint.blocked.departure', explorationUnlock(hintLocale(context)).detail);
       }
-      if (!cooling && !shortage.length && details.length === reasonsBefore) addDetail(t('hint.blocked.generic'), 'reason');
+      if (!cooling && !shortage.length && details.length === reasonsBefore) warn('hint.blocked.generic');
     }
-    if (real.matches('[buildThing]') && !real.closest('#buyBtns') && numeric(context.native?.State.game?.temperature?.value) !== undefined && Number(context.native?.State.game?.temperature?.value) <= 1) details.push(t('hint.blocked.temperature'));
+    const temperature = numeric(context.native?.State.game?.temperature?.value);
+    if (temperature !== undefined && temperature <= 1 && real.matches('[buildThing]') && !real.closest('#buyBtns')) warn('hint.blocked.temperature');
     return { ...help, ...(eventReasons ? { unavailableReasons: eventReasons } : {}), ...(costRows.length ? { costs: costRows } : {}),
       ...(detailKinds.size ? { detailKinds: Object.fromEntries(detailKinds) } : {}),
       details: [...new Set(details.map(clean).filter(Boolean))] };

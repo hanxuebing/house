@@ -1,4 +1,4 @@
-import { message, type Locale, type NativeState } from '@district17/survival-engine';
+import { message, productionCycleSeconds, type Locale, type NativeState } from '@district17/survival-engine';
 
 export interface ProductionResource {
   key: string;
@@ -19,8 +19,9 @@ export function productionReadout(state: NativeState, translate: (key: string) =
   if (!state.income || typeof state.income !== 'object') return [];
   for (const [sourceKey, source] of Object.entries(state.income)) {
     if (!source || typeof source !== 'object') continue;
-    const delay = source.delay;
-    if (typeof delay !== 'number' || !Number.isFinite(delay) || delay <= 0) continue;
+    const baseDelay = source.delay;
+    if (typeof baseDelay !== 'number' || !Number.isFinite(baseDelay) || baseDelay <= 0) continue;
+    const delay = productionCycleSeconds(sourceKey, baseDelay, state.game?.temperature?.value);
     if (!source.stores || typeof source.stores !== 'object') continue;
     for (const [key, amount] of Object.entries(source.stores)) {
       if (typeof amount !== 'number' || !Number.isFinite(amount) || amount === 0) continue;
@@ -28,7 +29,7 @@ export function productionReadout(state: NativeState, translate: (key: string) =
       if (!Number.isFinite(perTenSeconds)) continue;
       const resource = resources.get(key) || { total: 0, sources: [] };
       resource.total += perTenSeconds;
-      resource.sources.push({ label: translate(sourceKey), rate: message(locale, 'ui.workspace.rate', signedAmount(amount), delay) });
+      resource.sources.push({ label: translate(sourceKey), rate: message(locale, 'ui.workspace.rate', signedAmount(amount), Number(delay.toFixed(2))) });
       resources.set(key, resource);
     }
   }

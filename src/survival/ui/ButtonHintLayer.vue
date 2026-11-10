@@ -12,7 +12,7 @@ const shortage = computed(() => hint.value?.help.costs?.filter(cost => (cost.mis
 const reasons = computed(() => hint.value?.help.unavailableReasons ?? []);
 const details = computed(() => (hint.value?.help.details ?? []).filter(line => {
   const kind = hint.value?.help.detailKinds?.[line];
-  return !(kind === 'cost' && hint.value?.help.costs?.length || kind === 'reason' && reasons.value.length);
+  return !(kind === 'cost' && hint.value?.help.costs?.length || (kind === 'reason' || kind === 'warning') && reasons.value.length);
 }));
 const joinedReasons = computed(() => reasons.value.join(t('hint.list.separator')));
 const combatCosts = computed(() => (hint.value?.help.costs ?? []).map(cost => (cost.missing ?? 0) > 0
@@ -50,7 +50,9 @@ onBeforeUnmount(() => overlay?.dispose());
         <tbody><tr v-for="(cost, index) in hint.help.costs" :key="cost.key ?? index" :data-missing="(cost.missing ?? 0) > 0"><th scope="row">{{ cost.label }}</th><td>{{ cost.required }}</td><td>{{ cost.available ?? '—' }}</td><td>{{ (cost.missing ?? 0) > 0 ? cost.missing : '—' }}</td></tr></tbody>
       </table>
       <p v-if="shortage.length && !reasons.length" class="game-button-hint__shortage">{{ t('hint.detail.shortages', shortages) }}</p>
-      <ul v-if="details.length" class="game-button-hint__details"><li v-for="(detail, index) in details" :key="index">{{ detail }}</li></ul>
+      <ul v-if="details.length" class="game-button-hint__details">
+        <li v-for="(detail, index) in details" :key="index" :data-kind="hint.help.detailKinds?.[detail]">{{ detail }}</li>
+      </ul>
     </div>
   </Teleport>
 </template>

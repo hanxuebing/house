@@ -272,18 +272,20 @@ test('cost and item help stays read-only even when native getters and handlers w
   } finally { await game.close(); }
 });
 
-test('worker +10 explains available gatherers and agrees with the original handler limit', async () => {
+test('worker arrows have no hints and retain the native assignment limits', async () => {
   const game = host({ stores: {}, game: { population: 8, workers: { hunter: 6 } } });
   try {
-    const target = game.element('<div class="workerRow" key="hunter"><div class="row_key">回收员</div><div class="upManyBtn"></div><div class="tooltip"><div class="storeRow"><div class="row_key">食物</div><div class="row_val">0.5 / 10秒</div></div></div></div>', '.upManyBtn');
-    const description = words(game.resolve(target));
-    assert.match(description, /最多调配10人/);
-    assert.match(description, /当前可调配收集员：2人/);
-    assert.match(description, /这次最多增加2人/);
-    assert.match(description, /生产与消耗：食物 0.5 \/ 10秒/);
-    assert.doesNotMatch(description, /费用：|库存：/);
-    Reflect.apply(game.native.Outside.increaseWorker, target, [{ data: [10] }]);
+    const panel = game.element('<div id="outsidePanel"></div>', '#outsidePanel');
+    game.native.Outside.updateWorkersView();
+    const row = panel.querySelector<HTMLElement>('#workers_row_hunter')!;
+    assert.equal(row.querySelector('.tooltip'), null);
+    for (const selector of ['.upBtn', '.upManyBtn', '.dnBtn', '.dnManyBtn']) {
+      assert.equal(game.resolve(row.querySelector<HTMLElement>(selector)!), null);
+    }
+    row.querySelector<HTMLElement>('.upManyBtn')!.click();
     assert.equal(game.native.State.game?.workers?.hunter, 8);
+    row.querySelector<HTMLElement>('.dnManyBtn')!.click();
+    assert.equal(game.native.State.game?.workers?.hunter, 0);
   } finally { await game.close(); }
 });
 
@@ -527,16 +529,39 @@ test('Master lessons explain the actual permanent benefit, one-choice limit and 
 });
 
 
-test('hovering a job name exposes its complete per-person income without changing assignment', async () => {
-  const game = host({ stores: {}, game: { population: 8, workers: { hunter: 3 } } });
+test('job rows list signed per-person consumption and output independently of staffing', async () => {
+  const game = host({ stores: {}, game: { population: 8, workers: { charcutier: 0, hunter: 0 } } });
   try {
-    const target = game.element('<div id="workers"><div class="workerRow" key="hunter"><div class="row_key">回收员</div><div class="tooltip"><div class="storeRow"><div class="row_key">生食</div><div class="row_val">+0.5 /10秒</div></div><div class="storeRow"><div class="row_key">纤维</div><div class="row_val">+0.5 /10秒</div></div></div></div></div>', '.workerRow');
-    const before = JSON.stringify(game.native.State);
-    const help = game.resolve(target)!;
-    assert.equal(help.title, '回收员');
-    assert.equal(help.costs, undefined, 'income is a readout, not an action cost');
-    assert.match(help.description, /每人收支.*生食.*0.5.*纤维.*0.5/);
-    assert.match(help.details!.join(' '), /当前人数：3人/);
-    assert.equal(JSON.stringify(game.native.State), before);
+    const panel = game.element('<div id="outsidePanel"></div>', '#outsidePanel');
+    const expected = {
+      title: '配餐员',
+      description: '每人 / 每10秒',
+      details: ['生食 -5', '废木材 -5', '口粮 +1'],
+      detailKinds: { '生食 -5': 'consumption', '废木材 -5': 'consumption', '口粮 +1': 'production' },
+    };
+    for (const count of [0, 1, 3]) {
+      game.native.State.game!.workers!.charcutier = count;
+      game.native.Outside.updateWorkersView();
+      const row = panel.querySelector<HTMLElement>('#workers_row_charcutier')!;
+      assert.equal(row.querySelector('.row_val > span')!.textContent, String(count));
+      const before = JSON.stringify(game.native.State);
+      assert.deepEqual(game.resolve(row), expected);
+      assert.equal(JSON.stringify(game.native.State), before);
+    }
+    assert.deepEqual(game.resolve(panel.querySelector<HTMLElement>('#workers_row_hunter')!)?.details, ['纤维 +0.5', '生食 +0.5']);
+    assert.deepEqual(game.resolve(panel.querySelector<HTMLElement>('#workers_row_gatherer')!)?.details, ['废木材 +1']);
+  } finally { await game.close(); }
+});
+
+test('job row descriptions and resource terms are localized in English', async () => {
+  const game = host({}, 'en');
+  try {
+    const row = game.element('<div id="workers"><div class="workerRow" key="charcutier"></div></div>', '.workerRow');
+    assert.deepEqual(game.resolve(row), {
+      title: 'ration cook',
+      description: 'Per worker / 10s',
+      details: ['raw food -5', 'scrap wood -5', 'rations +1'],
+      detailKinds: { 'raw food -5': 'consumption', 'scrap wood -5': 'consumption', 'rations +1': 'production' },
+    });
   } finally { await game.close(); }
 });

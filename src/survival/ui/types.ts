@@ -84,6 +84,7 @@ export interface SurvivalUiState {
   workspaceModule: NativeModuleName;
   workspaceTasks: Array<{ id: WorkspaceTask; label: string; available: boolean }>;
   production: ProductionResource[];
+  indoorProductionSlowdown: number;
   workspaceStatus: string;
   temperature: LevelReading;
   fire: LevelReading;
@@ -159,7 +160,7 @@ export function createInitialUiState(jevAvailable = false, locale: Locale = 'zh-
       { id: 'room', label: message(locale, 'ui.workspace.title.room'), available: false },
       { id: 'outside', label: message(locale, 'ui.workspace.title.outside'), available: false },
       { id: 'path', label: message(locale, 'ui.workspace.pathLauncher'), available: false },
-    ], production: [],
+    ], production: [], indoorProductionSlowdown: 0,
     temperature: { level: null, label: message(locale, 'ui.camp.instrument.waiting') },
     fire: { level: null, label: message(locale, 'ui.camp.instrument.waiting') },
     display: { ascii: true, motion: true, background: 0.05, reduced: false },

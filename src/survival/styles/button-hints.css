@@ -41,23 +41,27 @@
   list-style: none;
 }
 .game-button-hint__details > li { margin: 2px 0 0; padding: 0; }
+.game-button-hint__details > li[data-kind="consumption"] { color: #f09a9a; }
+.game-button-hint__details > li[data-kind="production"] { color: #a4dc9a; }
 .game-button-hint__costs { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
 .game-button-hint__costs th, .game-button-hint__costs td { padding: 4px 0 4px 10px; text-align: right; font-weight: 400; }
 .game-button-hint__costs th:first-child { padding-left: 0; text-align: left; }
 .game-button-hint__costs thead { color: #91aa82; border-top: 1px solid #315438; border-bottom: 1px solid #203c28; }
-.game-button-hint__costs tr[data-missing="true"] { color: #e8ba84; }
-.game-button-hint__shortage { margin: 8px 0 0; padding-top: 6px; border-top: 1px solid #58452e; color: #efbd87; font-size: 11px; }
+.game-button-hint__details > li[data-kind="warning"],
+.game-button-hint__costs tr[data-missing="true"],
+.game-button-hint__shortage { color: var(--attention-color); }
+.game-button-hint__shortage { margin: 8px 0 0; padding-top: 6px; border-top: 1px solid #58452e; font-size: 11px; }
 /* Suppress native popups until the pointer/focus leaves, including after a click.
-   Worker/outfit arrows share their row's tooltip. Ordinary inventory hover keeps
+   Outfit arrows share their row's tooltip. Ordinary inventory hover keeps
    that tooltip when no managed action in the row owns the interaction. */
 [data-game-hint-managed] > .tooltip,
-:is(.workerRow, .outfitRow):has([data-game-hint-managed]) > .tooltip { display: none !important; }
+.outfitRow:has([data-game-hint-managed]) > .tooltip { display: none !important; }
 @media (max-width: 640px) {
   .game-button-hint { max-width: calc(100vw - 20px); padding: 9px 11px; }
 }
 @media (forced-colors: active) {
   .game-button-hint { border: 1px solid CanvasText; color: CanvasText; background: Canvas; box-shadow: none; }
-  .game-button-hint__title, .game-button-hint__details, .game-button-hint__shortage, .game-button-hint__costs tr[data-missing="true"] { color: CanvasText; }
+  .game-button-hint__title, .game-button-hint__details, .game-button-hint__details > li[data-kind="warning"], .game-button-hint__shortage, .game-button-hint__costs tr[data-missing="true"] { color: CanvasText; }
 }
 
 /* Combat help belongs below the whole action panel, never above another button.
@@ -80,7 +84,6 @@
 .game-button-hint__title:last-child { margin-bottom: 0; }
 
 /* Disabled event actions use the same red reason in a floating hint or fight rail. */
-.event-disabled-reasons { color: #f09a9a; font-weight: 500; }
+.event-disabled-reasons { color: var(--attention-color); font-weight: 500; }
 .game-button-hint__unavailable { margin: 0 0 6px; }
-.game-button-hint__costs tr[data-missing="true"] { color: #f09a9a; }
 @media (forced-colors: active) { .event-disabled-reasons { color: CanvasText; } }

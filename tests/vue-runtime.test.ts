@@ -1281,6 +1281,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.deepEqual(calls.tasks, ['outside']);
       assert.equal(state.workspaceModule, 'room', 'the UI emits intent and waits for the controller');
       state.workspaceModule = 'outside'; state.workspaceTitle = '居民与分工';
+      state.indoorProductionSlowdown = 20;
       state.production = [{ key: 'wood', label: '废木材', net: '+3 / 10秒', sources: [
         { label: '拾荒者', rate: '+5 / 10秒' }, { label: '熔炉', rate: '-1 / 5秒' },
       ] }];
@@ -1291,6 +1292,10 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(scroll.scrollTop, 0);
       assert.equal(scroll.scrollLeft, 0);
       assert.equal(get<HTMLElement>('field-workers').getAttribute('aria-current'), 'page');
+      assert.match(panel.querySelector('.production-cold-notice')!.textContent!, /室内生产速度 −20%.*很宜人/);
+      state.indoorProductionSlowdown = 0;
+      await settle();
+      assert.equal(panel.querySelector('.production-cold-notice'), null);
       const production = panel.querySelector<HTMLDetailsElement>('.production-resource')!;
       assert.ok(production);
       assert.match(production.querySelector('summary')!.textContent!, /废木材\+3 \/ 10秒/);

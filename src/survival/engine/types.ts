@@ -91,6 +91,7 @@ export interface RoomSystem extends NativeLocation {
 }
 export interface OutsideSystem extends NativeLocation {
   _HUT_ROOM: number;
+  readonly _INCOME: Readonly<Record<string, { readonly delay: number; readonly stores: Readonly<ResourceMap> }>>;
   gatherWood(): void;
   checkTraps(): void;
   increasePopulation(): void;
@@ -241,7 +242,7 @@ export interface StateManagerSystem {
   updateOldState(): void;
 }
 export interface NotificationsSystem {
-  notify(module: NativeLocation | null, text: string, noQueue?: boolean): void;
+  notify(module: NativeLocation | null, text: string, noQueue?: boolean, warning?: true | string): void;
   clearHidden(): void;
 }
 export interface AudioSystem {

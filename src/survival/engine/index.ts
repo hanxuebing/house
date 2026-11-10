@@ -10,6 +10,7 @@ import type { NativeRuntime, NativeState, ButtonOptions, EventScene, EngineOptio
 import { createTranslator } from './translation.js';
 import { message } from './i18n/messages.js';
 import type { LocaleInput } from './i18n/locale.js';
+import { indoorProductionSpeed, isIndoorProduction, productionCycleSeconds } from './production-temperature.js';
 import {readStatePath,writeStatePath,removeStatePath} from './state-path.js';
 export type * from './types.js';
 export { term, formatTermReferences, landmarkName } from './terminology.js';
@@ -17,6 +18,7 @@ export { LANGUAGE_STORAGE_KEY, normalizeLocale, readLocale } from './i18n/locale
 export type { Locale } from './i18n/locale.js';
 export { message, renderItemHelpDescriptions } from './i18n/messages.js';
 export type { MessageId } from './i18n/messages.js';
+export { indoorProductionSpeed, isIndoorProduction, productionCycleSeconds } from './production-temperature.js';
 
 export const CAMP_ARRIVAL_NOTICE = '__EMBER_ARRIVAL__';
 
@@ -1920,12 +1922,13 @@ var StateManager = {
     collectIncome: function () {
         var changed = false;
         if (typeof $SM.get('income') != 'undefined' && Engine.activeModule != Space) {
+            const indoorSpeed = indoorProductionSpeed(State.game?.temperature?.value);
             for (var source in $SM.get('income')) {
                 var income = $SM.get('income["' + source + '"]');
-                if (typeof income.timeLeft != 'number') {
-                    income.timeLeft = 0;
-                }
-                income.timeLeft--;
+                const indoor = isIndoorProduction(source);
+                const previous = typeof income.timeLeft === 'number' ? income.timeLeft : 0;
+                // Remaining time uses work-seconds at normal speed, including in old saves.
+                income.timeLeft = indoor ? (Math.round(previous * 100) - indoorSpeed) / 100 : previous - 1;
                 if (income.timeLeft <= 0) {
                     Engine.log('collection income from ' + source);
                     if (source == 'thieves')
@@ -1946,7 +1949,9 @@ var StateManager = {
                     }
                     changed = true;
                     if (typeof income.delay == 'number') {
-                        income.timeLeft = income.delay;
+                        // Carry fractional work across the boundary so the one-second tick
+                        // can sustain a 12.5- or 16.67-second average cycle.
+                        income.timeLeft = income.delay + (indoor && previous > 0 ? income.timeLeft : 0);
                     }
                 }
             }
@@ -2026,6 +2031,8 @@ var Header = {
     }
 };
 // ── Original MPL-2.0 source: script/notifications.js ──
+type NotificationMessage = { text: string; warning?: true | string };
+
 /**
  * Module that registers the notification box and handles messages
  */
@@ -2043,23 +2050,27 @@ var Notifications = {
     },
     options: {}, // Nothing for now
     elem: null,
-    notifyQueue: {},
+    notifyQueue: {} as Record<string, NotificationMessage[]>,
+    warn: function (module, text: string, heading?: string) {
+        Notifications.notify(module, text, false, heading ?? true);
+    },
     // Allow notification to the player
-    notify: function (module?, text?, noQueue?) {
+    notify: function (module?, text?, noQueue?, warning?: NotificationMessage['warning']) {
         if (typeof text == 'undefined')
             return;
         if (!/[.!?。！？]$/u.test(text))
             text += ".";
+        const message = { text, warning };
         if (module != null && Engine.activeModule != module) {
             if (!noQueue) {
                 if (typeof this.notifyQueue[module] == 'undefined') {
                     this.notifyQueue[module] = [];
                 }
-                this.notifyQueue[module].push(text);
+                this.notifyQueue[module].push(message);
             }
         }
         else {
-            Notifications.printMessage(text);
+            Notifications.printMessage(message);
         }
         Engine.saveGame();
     },
@@ -2073,9 +2084,16 @@ var Notifications = {
             }
         });
     },
-    printMessage: function (t?) {
-        var text = $('<div>').addClass('notification').css('opacity', '0').text(t).prependTo('div#notifications');
-        text.animate({ opacity: 1 }, 500, 'linear', function () {
+    printMessage: function ({ text, warning }: NotificationMessage) {
+        const row = $('<div>').addClass('notification').css('opacity', '0');
+        if (typeof warning === 'string') {
+            $('<strong>').addClass('notification-warning').text(warning).appendTo(row);
+            row.append(document.createTextNode(' ' + text));
+        }
+        else {
+            row.toggleClass('notification-warning', warning === true).text(text);
+        }
+        row.prependTo('div#notifications').animate({ opacity: 1 }, 500, 'linear', function () {
             // Do this every time we add a new message, this way we never have a large backlog to iterate through. Keeps things faster.
             Notifications.clearHidden();
         });
@@ -3494,6 +3512,7 @@ var Room = {
     pathDiscovery: undefined,
     _builderTimer: undefined,
     changed: undefined,
+    indoorProductionSlowed: false,
     // times in (minutes * seconds * milliseconds)
     _FIRE_COOL_DELAY: 5 * 60 * 1000, // time after a stoke before the fire cools
     _ROOM_WARM_DELAY: 30 * 1000, // time between room temperature updates
@@ -4008,6 +4027,7 @@ var Room = {
         // Otherwise grab past save state temp and fire level.
         $SM.set('game.temperature', $SM.get('game.temperature.value') === undefined ? this.TempEnum.Freezing : $SM.get('game.temperature'));
         $SM.set('game.fire', $SM.get('game.fire.value') === undefined ? this.FireEnum.Dead : $SM.get('game.fire'));
+        Room.indoorProductionSlowed = indoorProductionSpeed(State.game?.temperature?.value) < 100 && Room.hasIndoorWorkers();
         // Create the room tab
         this.tab = Header.addLocation(_("ui.native.title.darkRoom"), "room", Room);
         // Create the Room panel
@@ -4153,7 +4173,7 @@ var Room = {
     lightFire: function () {
         var wood = $SM.get('stores.wood');
         if (wood < 5) {
-            Notifications.notify(Room, _("not enough wood to get the fire going"));
+            Notifications.warn(Room, _("not enough wood to get the fire going"));
             Button.clearCooldown($('#lightButton.button'));
             return;
         }
@@ -4167,7 +4187,7 @@ var Room = {
     stokeFire: function () {
         var wood = $SM.get('stores.wood');
         if (wood === 0) {
-            Notifications.notify(Room, _("log.native.room.fuelEmpty"));
+            Notifications.warn(Room, _("log.native.room.fuelEmpty"));
             Button.clearCooldown($('#stokeButton.button'));
             return;
         }
@@ -4228,6 +4248,18 @@ var Room = {
         }
         Room._tempTimer = Room.scheduleOpening('warmth', Room.adjustTemp, Room._ROOM_WARM_DELAY);
     },
+    hasIndoorWorkers: function () {
+        return Object.entries(State.game?.workers ?? {}).some(([job, count]) => count > 0 && isIndoorProduction(job));
+    },
+    updateProductionNotice: function () {
+        const speed = indoorProductionSpeed(State.game?.temperature?.value);
+        const staffed = Room.hasIndoorWorkers();
+        const slowed = staffed && speed < 100;
+        if (slowed === Room.indoorProductionSlowed) return;
+        Room.indoorProductionSlowed = slowed;
+        if (slowed) Notifications.warn(null, _("log.native.room.productionCold", 100 - speed));
+        else if (staffed) Notifications.notify(null, _("log.native.room.productionRecovered"));
+    },
     unlockForest: function () {
         // A delayed/restored callback must never reset an existing stockpile or
         // register another outside panel and production subscription.
@@ -4235,7 +4267,7 @@ var Room = {
         $SM.set('stores.wood', 4);
         Outside.init();
         Notifications.notify(Room, _("log.native.room.wind"));
-        Notifications.notify(Room, _("log.native.room.fuelLow"));
+        Notifications.warn(Room, _("log.native.room.fuelLow"));
         Engine.event('progress', 'outside');
     },
     updateBuilderState: function () {
@@ -4394,36 +4426,35 @@ var Room = {
     },
     updateIncomeView: function () {
         var stores = $('div#resources');
-        var totalIncome = {};
         if (stores.length === 0 || typeof $SM.get('income') == 'undefined')
             return;
+        const temperature = State.game?.temperature?.value;
         $('div.storeRow', stores).each(function (index?, element?) {
             const el = $(element);
             $('div.tooltip', el).remove();
             var ttPos = index > 10 ? 'top right' : 'bottom right';
             var tt = $('<div>').addClass('tooltip ' + ttPos);
             var storeName = el.attr('id').substring(4).replace('-', ' ');
+            let totalPerTenSeconds = 0;
             for (var incomeSource in $SM.get('income')) {
                 var income = $SM.get('income["' + incomeSource + '"]');
                 for (var store in income.stores) {
                     if (store == storeName && income.stores[store] !== 0) {
+                        if (!Number.isFinite(income.delay) || income.delay <= 0) continue;
+                        const delay = productionCycleSeconds(incomeSource, income.delay, temperature);
                         $('<div>').addClass('row_key').text(_(incomeSource)).appendTo(tt);
                         $('<div>')
                             .addClass('row_val')
-                            .text(Engine.getIncomeMsg(income.stores[store], income.delay))
+                            .text(Engine.getIncomeMsg(income.stores[store], Number(delay.toFixed(2))))
                             .appendTo(tt);
-                        if (!totalIncome[store] || totalIncome[store].income === undefined) {
-                            totalIncome[store] = { income: 0 };
-                        }
-                        totalIncome[store].income += Number(income.stores[store]);
-                        totalIncome[store].delay = income.delay;
+                        totalPerTenSeconds += Number(income.stores[store]) * 10 / delay;
                     }
                 }
             }
             if (tt.children().length > 0) {
-                var total = totalIncome[storeName].income;
+                const total = Number(totalPerTenSeconds.toFixed(2));
                 $('<div>').addClass('total row_key').text(_("ui.native.production.total")).appendTo(tt);
-                $('<div>').addClass('total row_val').text(Engine.getIncomeMsg(total, totalIncome[storeName].delay)).appendTo(tt);
+                $('<div>').addClass('total row_val').text(Engine.getIncomeMsg(total, 10)).appendTo(tt);
                 tt.appendTo(el);
             }
         });
@@ -4442,7 +4473,7 @@ var Room = {
         for (var k in cost) {
             var have = $SM.get('stores["' + k + '"]', true);
             if (have < cost[k]) {
-                Notifications.notify(Room, _('not enough {0}', _(k)));
+                Notifications.warn(Room, _('not enough {0}', _(k)));
                 Button.showPurchaseFeedback(buyBtn, 'shortage');
                 return false;
             }
@@ -4460,7 +4491,7 @@ var Room = {
     build: function (buildBtn?) {
         var thing = $(buildBtn).attr('buildThing');
         if ($SM.get('game.temperature.value') <= Room.TempEnum.Cold.value) {
-            Notifications.notify(Room, _("builder just shivers"));
+            Notifications.warn(Room, _("builder just shivers"), _("log.native.room.tooCold"));
             return false;
         }
         var craftable = Room.Craftables[thing];
@@ -4486,7 +4517,7 @@ var Room = {
         for (var k in cost) {
             var have = $SM.get('stores["' + k + '"]', true);
             if (have < cost[k]) {
-                Notifications.notify(Room, _('not enough {0}', _(k)));
+                Notifications.warn(Room, _('not enough {0}', _(k)));
                 Button.showActionShortage($(buildBtn));
                 return false;
             }
@@ -4683,6 +4714,14 @@ var Room = {
         }
         else if (e.stateName.indexOf('game.buildings') === 0) {
             Room.updateBuildButtons();
+        }
+        else if (e.stateName === 'game.temperature' || e.stateName === 'game.temperature.value') {
+            $('#workers .worker-cold-badge').prop('hidden', indoorProductionSpeed(State.game?.temperature?.value) === 100);
+            Room.updateIncomeView();
+            Room.updateProductionNotice();
+        }
+        else if (e.stateName.indexOf('game.workers') === 0) {
+            Room.updateProductionNotice();
         }
     },
     setMusic() {
@@ -5036,6 +5075,12 @@ var Outside = {
             .attr('id', 'workers_row_' + key.replace(' ', '-'))
             .addClass('workerRow');
         $('<div>').addClass('row_key').text(name).appendTo(row);
+        if (isIndoorProduction(key)) {
+            row.attr('tabindex', 0);
+            $('<span>').addClass('worker-cold-badge')
+                .prop('hidden', indoorProductionSpeed(State.game?.temperature?.value) === 100)
+                .text(_("ui.workspace.productionColdBadge")).appendTo(row);
+        }
         var val = $('<div>').addClass('row_val').appendTo(row);
         $('<span>').text(num).appendTo(val);
         if (key != 'gatherer') {
@@ -5045,14 +5090,6 @@ var Outside = {
             $('<div>').addClass('dnManyBtn').appendTo(val).click([10], Outside.decreaseWorker);
         }
         $('<div>').addClass('clear').appendTo(row);
-        var tooltip = $('<div>').addClass('tooltip bottom right').appendTo(row);
-        var income = Outside._INCOME[key];
-        for (var s in income.stores) {
-            var r = $('<div>').addClass('storeRow');
-            $('<div>').addClass('row_key').text(_(s)).appendTo(r);
-            $('<div>').addClass('row_val').text(Engine.getIncomeMsg(income.stores[s], income.delay)).appendTo(r);
-            r.appendTo(tooltip);
-        }
         return row;
     },
     increaseWorker: function (btn?) {
@@ -5186,18 +5223,12 @@ var Outside = {
                 var stores = { animate: undefined, length: undefined, find: undefined, appendTo: undefined, push: undefined };
                 if (num < 0)
                     num = 0;
-                var tooltip = $('.tooltip', 'div#workers_row_' + worker.replace(' ', '-'));
-                tooltip.empty();
                 var needsUpdate = false;
                 var curIncome = $SM.getIncome(worker);
                 for (var store in income.stores) {
                     stores[store] = income.stores[store] * num;
                     if (curIncome[store] != stores[store])
                         needsUpdate = true;
-                    var row = $('<div>').addClass('storeRow');
-                    $('<div>').addClass('row_key').text(_(store)).appendTo(row);
-                    $('<div>').addClass('row_val').text(Engine.getIncomeMsg(stores[store], income.delay)).appendTo(row);
-                    row.appendTo(tooltip);
                 }
                 if (needsUpdate) {
                     $SM.setIncome(worker, {
@@ -5730,7 +5761,7 @@ var World = {
         AudioEngine.playSound(AudioLibrary['FOOTSTEPS_' + randomFootstep]);
         if (World.checkDanger()) {
             if (World.danger) {
-                Notifications.notify(World, _("log.native.expedition.unsafe"));
+                Notifications.warn(World, _("log.native.expedition.unsafe"));
             }
             else {
                 Notifications.notify(World, _("log.native.expedition.safer"));
@@ -5825,13 +5856,13 @@ var World = {
             var num = Path.outfit['cured meat'];
             num--;
             if (num === 0) {
-                Notifications.notify(World, _('the meat has run out'));
+                Notifications.warn(World, _('the meat has run out'));
             }
             else if (num < 0) {
                 // Starvation! Hooray!
                 num = 0;
                 if (!World.starvation) {
-                    Notifications.notify(World, _("log.native.expedition.starvation"));
+                    Notifications.warn(World, _("log.native.expedition.starvation"));
                     World.starvation = true;
                 }
                 else {
@@ -5858,12 +5889,12 @@ var World = {
             var water = World.water;
             water--;
             if (water === 0) {
-                Notifications.notify(World, _("log.native.expedition.waterEmpty"));
+                Notifications.warn(World, _("log.native.expedition.waterEmpty"));
             }
             else if (water < 0) {
                 water = 0;
                 if (!World.thirst) {
-                    Notifications.notify(World, _("log.native.expedition.thirst"));
+                    Notifications.warn(World, _("log.native.expedition.thirst"));
                     World.thirst = true;
                 }
                 else {
@@ -6251,7 +6282,7 @@ var World = {
             Engine.event('game event', 'death');
             Engine.keyLock = true;
             // Dead! Discard any world changes and go home
-            Notifications.notify(World, _('the world fades', World.DEATH_COOLDOWN));
+            Notifications.warn(World, _('the world fades', World.DEATH_COOLDOWN));
             World.state = null;
             Path.outfit = {};
             $SM.remove('outfit');
@@ -6823,7 +6854,7 @@ var Ship = {
     },
     reinforceHull: function () {
         if ($SM.get('stores["alien alloy"]', true) < Ship.ALLOY_PER_HULL) {
-            Notifications.notify(Ship, _('not enough {0}', _('alien alloy')));
+            Notifications.warn(Ship, _('not enough {0}', _('alien alloy')));
             return false;
         }
         $SM.add('stores["alien alloy"]', -Ship.ALLOY_PER_HULL);
@@ -6836,7 +6867,7 @@ var Ship = {
     },
     upgradeEngine: function () {
         if ($SM.get('stores["alien alloy"]', true) < Ship.ALLOY_PER_THRUSTER) {
-            Notifications.notify(Ship, _('not enough {0}', _('alien alloy')));
+            Notifications.warn(Ship, _('not enough {0}', _('alien alloy')));
             return false;
         }
         $SM.add('stores["alien alloy"]', -Ship.ALLOY_PER_THRUSTER);
@@ -7740,7 +7771,7 @@ const Fabricator = {
         for (const [key, value] of Object.entries(cost)) {
             const have = $SM.get(`stores['${key}']`, true);
             if (have < value) {
-                Notifications.notify(Fabricator, _('not enough {0}', _(key)));
+                Notifications.warn(Fabricator, _('not enough {0}', _(key)));
                 return false;
             }
             else {

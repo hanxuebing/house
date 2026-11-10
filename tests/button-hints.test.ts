@@ -80,6 +80,11 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
         detailKinds: { 'Cost: scrap wood 10.': 'cost' },
       };
       if (target.id === 'owned-navigation') return { title: '手持导航仪', description: '最多拥有1个。', unavailableReasons: target.hasAttribute('disabled') ? ['已拥有1个，无需重复购买'] : [] };
+      if (target.id === 'job-charcutier') return {
+        title: '配餐员', description: '每人 / 每10秒',
+        details: ['生食 -5', '废木材 -5', '口粮 +1'],
+        detailKinds: { '生食 -5': 'consumption', '废木材 -5': 'consumption', '口粮 +1': 'production' },
+      };
       if (target.id === 'combat-attack') return {
         title: '射击', description: '使用步枪攻击当前敌人。',
         costs: [{ key: 'bullets', label: '弹药', required: 1, available: Number(target.dataset.ammo ?? 2), missing: Number(target.dataset.ammo ?? 2) > 0 ? 0 : 1 }],
@@ -343,9 +348,13 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
       dialog.close(); await settle(); dialog.remove();
     });
 
-    await t.test('job-name hints escape the clipped worker column into the dialog top layer', async () => {
+    await t.test('job hints color consumption and production in the dialog top layer', async t => {
+      const stylesheet = doc.createElement('style');
+      stylesheet.textContent = fs.readFileSync(path.join(root, 'src/survival/styles/button-hints.css'), 'utf8');
+      doc.head.append(stylesheet);
+      t.after(() => stylesheet.remove());
       const dialog = doc.createElement('dialog');
-      dialog.innerHTML = '<div style="overflow:hidden;height:40px"><div id="workers" style="overflow:auto"><div id="job-hunter" class="workerRow"><span class="row_key">回收员</span><div class="tooltip">生食 +0.5</div></div></div></div>';
+      dialog.innerHTML = '<div style="overflow:hidden;height:40px"><div id="workers" style="overflow:auto"><div id="job-charcutier" class="workerRow"><span class="row_key">配餐员</span></div></div></div>';
       doc.body.append(dialog); dialog.showModal();
       const row = dialog.querySelector<HTMLElement>('.workerRow')!, label = row.querySelector('.row_key')!;
       rect(dialog, 20, 30, 360, 180);
@@ -357,6 +366,11 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
       assert.ok(parseFloat(hint()!.style.top) >= 30);
       assert.ok(parseFloat(hint()!.style.top) + 96 <= 210, 'job help stays above the inventory, inside the dialog');
       assert.equal(row.getAttribute('data-game-hint-managed'), 'true');
+      assert.equal(hint()!.querySelector('.game-button-hint__description')?.textContent, '每人 / 每10秒');
+      const lines = [...hint()!.querySelectorAll('.game-button-hint__details > li')];
+      assert.deepEqual(lines.map(line => [line.textContent, window.getComputedStyle(line).color]), [
+        ['生食 -5', '#f09a9a'], ['废木材 -5', '#f09a9a'], ['口粮 +1', '#a4dc9a'],
+      ]);
       leave(row); dialog.close(); await settle(); dialog.remove();
     });
 

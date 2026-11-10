@@ -32,6 +32,7 @@ body::after{content:'';position:fixed;inset:0;z-index:101;pointer-events:none;op
 .scene-log h2 span{color:#6f9b69;font-size:9px;letter-spacing:1.5px}
 div#notifications{color:#c3d6bb;scrollbar-color:#568e4a #010603;text-shadow:none;font-size:14px}
 .notification{border-bottom-color:#31533066!important}
+.notification-warning{color:var(--attention-color)}
 .port-status{color:#bed5b0;background:#020a05;border-bottom:1px solid #315d35;font-size:12px;line-height:1.9;text-shadow:none}
 #header{padding-top:7px!important;gap:5px}
 .headerButton{color:#9cc58e!important;font-size:13px!important;letter-spacing:.2px;border-right:0!important;padding:0 9px!important;text-shadow:none}
@@ -72,7 +73,7 @@ dialog input[type=password],dialog textarea{background:#000503;border-color:#608
 #intel-list li{border-bottom-color:#3b6334}#intel-status{color:#b0ce9e}
 div#saveNotify{background:#061206;border-color:#86b36c;color:#b4d99e}
 .menu{color:#8eb27c}.port-credit{color:#608255;border-top-color:#355331}.port-credit summary,.port-credit a{color:#96b783}
-#port-error{color:#edaa75}
+#port-error,#import-save-error{color:var(--attention-color)}
 @media(max-width:1160px){.scene-card{position:relative}.scene-log{grid-row:2/6}.port-top nav{align-self:center}}
 @media(max-width:640px){.port-title{font-size:28px;letter-spacing:3px}.port-title small{display:block;margin:7px 0 0;font-size:10px;letter-spacing:4px}.terminal-kicker{font-size:8px;letter-spacing:1px}.port-top nav button{font-size:12px}.control-index{font-size:8px;padding-left:10px;padding-right:10px}.scene-log{height:208px}}
 @media(prefers-reduced-motion:reduce){body::before{opacity:.08}.legacy-card div.button{transition:none}}

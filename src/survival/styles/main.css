@@ -1,3 +1,5 @@
+:root { --attention-color: #f09a9a; }
+
 /* Fonts */
 body, .tooltip, select.menuBtn {
 	font-family: "Times New Roman", Times, serif;
@@ -294,7 +296,7 @@ div.button div.cooldown {
 }
 
 .purchase-result[data-result="shortage"] {
-	--receipt-color: var(--amber);
+	--receipt-color: var(--attention-color);
 	background: #24180d;
 }
 

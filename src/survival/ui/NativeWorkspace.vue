@@ -55,7 +55,13 @@ onBeforeUnmount(() => panel.value?.ownerDocument.removeEventListener('keydown', 
     <div id="terrain-viewport" v-once></div>
     <div id="flight-viewport" v-once></div>
     <div ref="scroll" class="workspace-scroll overflow-x-auto">
-      <p v-if="taskCopy.description" class="workspace-context">{{ taskCopy.description }}</p>
+      <div v-if="taskCopy.description" class="workspace-context">
+        {{ taskCopy.description }}
+        <p v-if="bridge.state.workspaceModule === 'outside' && bridge.state.indoorProductionSlowdown" class="production-cold-notice" role="status">
+          <strong>{{ t('ui.workspace.productionColdNotice', bridge.state.indoorProductionSlowdown) }}</strong>
+          <span>{{ t('ui.workspace.productionColdRecovery', t(bridge.state.actions.fire.fireMode === 'stoke' ? 'ui.action.fire.stoke' : 'ui.action.fire.light'), t('ui.camp.temperature.mild')) }}</span>
+        </p>
+      </div>
       <p v-if="!bridge.state.workspaceRequired && bridge.state.buildDisabled && bridge.state.workspaceModule === 'room'" class="workspace-empty">{{ t('ui.workspace.empty') }}</p>
       <section class="legacy-card" :aria-label="bridge.state.workspaceModule === 'outside' ? t('ui.workspace.assign') : t('ui.workspace.control')">
         <h3 v-if="bridge.state.workspaceModule === 'outside'" class="workers-heading">{{ t('ui.workspace.assign') }}</h3>

@@ -28,7 +28,7 @@
   .action-result-float { animation-name: action-result-fade; }
 }
 
-.action-result-float[data-result="shortage"] { color: #efbd87; font-size: 14px; }
+.action-result-float[data-result="shortage"] { color: var(--attention-color); font-size: 14px; }
 
 .action-harvest-float {
   display: grid;

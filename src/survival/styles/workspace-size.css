@@ -51,6 +51,8 @@
 }
 .game-stage .camp-task-panel #native-workspace-body .workspace-scroll { max-height: calc(100dvh - 98px); }
 .game-stage .workspace-context { width: var(--task-width); margin: 0 auto 20px; color: var(--task-muted); font-size: 12px; line-height: 1.8; }
+.game-stage .production-cold-notice { margin: 4px 0 0; }
+.game-stage .production-cold-notice strong { color: var(--attention-color); margin-inline-end: 8px; }
 .game-stage #native-workspace-body #header, .game-stage #native-workspace-body #storesContainer { display: none; }
 .game-stage #native-workspace-body :is(#roomPanel, #outsidePanel, #pathPanel, #fabricatorPanel, #shipPanel, #worldPanel, #spacePanel) { visibility: hidden; }
 .game-stage #native-workspace-body:is([data-task="room"]) #roomPanel,
@@ -87,7 +89,6 @@
    Keep the native node for population/job updates, without a duplicate overview. */
 .game-stage #native-workspace-body #outsidePanel #village { display: none; }
 .game-stage #native-workspace-body #workers { order: -1; min-width: 230px; }
-.game-stage #native-workspace-body #workers .workerRow { min-height: 26px; margin: 8px 20px 8px 0; }
 .game-stage #native-workspace-body #pathPanel {
   display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 40px;
   box-sizing: border-box; padding-right: calc(700px - var(--task-width));
@@ -182,13 +183,6 @@
   overflow-y: auto; overflow-x: hidden; overflow-anchor: none; scrollbar-width: thin; scrollbar-gutter: stable;
 }
 .game-stage .camp-task-panel[data-task="outside"] .production-resource > summary { min-height: 26px; gap: 10px; }
-.game-stage .camp-task-panel[data-task="outside"] #workers .workerRow { margin-block: 3px; }
-
-.game-stage #native-workspace-body[data-task="outside"] #workers .workerRow {
-  box-sizing: border-box;
-  height: 26px;
-  min-height: 26px;
-}
 .game-stage #native-workspace-body[data-task="outside"] #workers .workerRow > .row_key {
   max-width: calc(100% - 80px);
   white-space: nowrap;
@@ -223,7 +217,6 @@
 
 .game-stage #native-workspace-body[data-task="outside"] .production-heading { margin-bottom: 8px; }
 .game-stage #native-workspace-body[data-task="outside"] .production-footnote { margin-top: 8px; }
-.game-stage #native-workspace-body[data-task="outside"] #workers .workerRow { margin: 3px 20px 3px 0; }
 
 /* Fill the whole allocation column; keep the original native arrow handlers. */
 .game-stage #native-workspace-body[data-task="outside"] #outsidePanel #workers {
@@ -231,7 +224,8 @@
 }
 .game-stage #native-workspace-body[data-task="outside"] #workers .workerRow {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  width: 100%; margin: 3px 0; border-bottom: 1px solid #203c28;
+  box-sizing: border-box; flex: 0 0 30px; width: 100%; height: 30px;
+  margin: 0; border-bottom: 1px solid #203c28;
 }
 .game-stage #native-workspace-body[data-task="outside"] #workers .workerRow > .row_key {
   flex: 1; min-width: 0; max-width: none;
@@ -250,8 +244,5 @@
     display: flex; flex-direction: column; gap: 0;
     height: var(--workers-list-height, calc(var(--workers-panel-height) - 154px));
     max-height: var(--workers-list-height, calc(var(--workers-panel-height) - 154px));
-  }
-  .game-stage #native-workspace-body[data-task="outside"] #workers .workerRow {
-    flex: 1 0 30px; height: auto; min-height: 30px; margin: 0;
   }
 }

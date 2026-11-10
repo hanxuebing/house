@@ -1,12 +1,12 @@
 import type { NativeRuntime } from '@district17/survival-engine';
 import type { SurvivalUiState } from '../ui/types';
 
-export type ButtonHelpDetailKind = 'cost' | 'reason';
+export type ButtonHelpDetailKind = 'cost' | 'reason' | 'warning' | 'consumption' | 'production';
 export interface ButtonHelp {
   title: string;
   description: string;
   details?: string[];
-  /** Details that may also be shown in the cost table or unavailable banner. */
+  /** Semantic detail types for styling or display in the cost table and unavailable banner. */
   detailKinds?: Partial<Record<string, ButtonHelpDetailKind>>;
   unavailableReasons?: string[];
   costs?: Array<{ key?: string; label: string; required: number; available?: number; missing?: number }>;

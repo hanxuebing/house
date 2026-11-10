@@ -1,5 +1,5 @@
 import { nextTick, reactive } from 'vue';
-import { LANGUAGE_STORAGE_KEY, message, readLocale, renderItemHelpDescriptions, term, type NativeRuntime, type NativeLocation, type NativeState } from '@district17/survival-engine';
+import { indoorProductionSpeed, isIndoorProduction, LANGUAGE_STORAGE_KEY, message, readLocale, renderItemHelpDescriptions, term, type NativeRuntime, type NativeLocation, type NativeState } from '@district17/survival-engine';
 import { createInitialUiState, isSettingsDialog, type DeparturePhase, type SurvivalUiController, type SurvivalActionId, type TerminalDialog, type WorkspaceTask } from './ui/types';
 import { productionReadout } from './production';
 import { memorialCount, reconcileSociety, residentAppearance } from './domain/society';
@@ -232,6 +232,8 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       available: hasLocation(taskLocation(id)!),
     }));
     state.production = productionReadout(core.State, key => core!.translate(key), locale);
+    state.indoorProductionSlowdown = Object.keys(core.State.game?.workers ?? {}).some(isIndoorProduction)
+      ? 100 - indoorProductionSpeed(core.State.game?.temperature?.value) : 0;
     const fireMode = fireControlId(core) === 'stokeButton' ? 'stoke' : 'light';
     state.actions.fire = {
       ...actionView(controlNode(doc, 'fire', core), core, jquery, message(locale, `ui.action.fire.${fireMode}`), blocked, locale),

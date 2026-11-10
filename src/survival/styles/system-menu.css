@@ -36,5 +36,5 @@
 .game-stage .header-save { position: relative; }
 .game-stage .header-save #port-save { padding-right: 126px; }
 .header-save-result { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #d7c28a; font-size: 11px; pointer-events: none; }
-.header-save-result[data-failed="true"] { color: #e5a582; }
+.header-save-result[data-failed="true"], .header-system-tools [role="alert"] { color: var(--attention-color); }
 .game-stage .header-system-tools :is(button, select):disabled { opacity: .45; cursor: default; }
