@@ -19,7 +19,7 @@ export default {
   "log.native.camp.wandererFiber": "{term:person.mysteriousWanderer}回来了，货车上{term:item.fur}堆得更高了",
   "log.native.event.thiefCaught": "抓到一名{term:person.thief}",
   "log.native.event.beggarArrives": "{term:person.beggar}来了",
-  "log.native.event.shadyRepairerArrives": "{term:person.shadyRepairer}经过",
+  "log.native.event.shadyRepairerArrives": "一位{term:person.shadyRepairer}路过营地",
   "log.native.event.shadyRepairerTheft": "{term:person.shadyRepairer}偷走了我的{term:item.wood}",
   "log.native.event.shadyRepairerBuilds": "{term:person.shadyRepairer}建造了{term:building.hut}",
   "log.native.event.wandererArrives": "{term:person.mysteriousWanderer}来了",

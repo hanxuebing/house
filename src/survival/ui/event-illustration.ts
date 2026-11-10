@@ -1,7 +1,7 @@
 import type { EventDefinition, EventScene } from '@district17/survival-engine';
 
-export type EventIllustrationKind = 'visitor' | 'trader' | 'noises' | 'supplies' | 'fire' | 'sickness'
-  | 'trap' | 'trap-wreck' | 'beast' | 'raid' | 'thief' | 'ruins' | 'cave' | 'chemical-depot' | 'swamp' | 'ship' | 'signal';
+export type EventIllustrationKind = 'visitor' | 'trader' | 'craftswoman' | 'noises' | 'supplies' | 'fire' | 'sickness'
+  | 'trap' | 'trap-wreck' | 'beast' | 'beast-attack' | 'raid' | 'thief' | 'ruins' | 'cave' | 'chemical-depot' | 'swamp' | 'ship' | 'signal';
 
 interface EventArtwork {
   src: string;
@@ -18,6 +18,7 @@ const artwork = (kind: EventIllustrationKind, light: [number, number], atmospher
 export const EVENT_ARTWORKS: Record<EventIllustrationKind, EventArtwork> = {
   fire: artwork('fire', [61, 52], 'embers'),
   trader: artwork('trader', [51, 83]),
+  craftswoman: artwork('craftswoman', [45, 27], 'dust', '50% 23%'),
   visitor: artwork('visitor', [25, 26], 'vapor', '50% 35%'),
   noises: artwork('noises', [30, 69]),
   supplies: artwork('supplies', [37, 83]),
@@ -25,6 +26,7 @@ export const EVENT_ARTWORKS: Record<EventIllustrationKind, EventArtwork> = {
   trap: artwork('trap', [24, 69]),
   'trap-wreck': artwork('trap-wreck', [51, 46], 'dust', '50% 60%'),
   beast: artwork('beast', [66, 49], 'vapor'),
+  'beast-attack': artwork('beast-attack', [53, 37], 'dust', '50% 35%'),
   raid: artwork('raid', [53, 54]),
   thief: artwork('thief', [28, 54]),
   ruins: artwork('ruins', [87, 25]),
@@ -36,12 +38,13 @@ export const EVENT_ARTWORKS: Record<EventIllustrationKind, EventArtwork> = {
 };
 
 const subjects: Array<[EventIllustrationKind, string[]]> = [
-  ['trader', ['The Nomad', 'The Shady Builder']],
+  ['trader', ['The Nomad']],
+  ['craftswoman', ['The Shady Builder']],
   ['visitor', ['The Beggar', 'The Mysterious Wanderer', 'The Scout', 'The Master', 'A Shivering Man']],
   ['noises', ['Noises']],
   ['fire', ['Fire']],
   ['sickness', ['Sickness', 'Plague', 'The Sick Man', 'Medical Wing']],
-  ['beast', ['A Beast Attack', 'A Snarling Beast', 'A Strange Bird', 'A Two-Headed Creature', 'A Man-Eater', 'A Huge Lizard', 'A Feral Terror']],
+  ['beast', ['A Snarling Beast', 'A Strange Bird', 'A Two-Headed Creature', 'A Man-Eater', 'A Huge Lizard', 'A Feral Terror']],
   ['raid', ['A Military Raid', 'A Gaunt Man', 'A Scavenger', 'A Soldier', 'A Sniper', 'Martial Wing']],
   ['thief', ['The Thief']],
   ['cave', ['A Damp Cave', 'A Huge Borehole', 'The Coal Mine', 'The Iron Mine']],
@@ -58,6 +61,9 @@ export function eventIllustration(
   if (!event) return null;
   if (event.title === 'A Ruined Trap' || event.title === translate('A Ruined Trap')) {
     return scene && scene === event.scenes.catch ? 'trap-wreck' : 'trap';
+  }
+  if (event.title === 'A Beast Attack' || event.title === translate('event.camp.beastAttack.title')) {
+    return 'beast-attack';
   }
   if (!scene?.combat && (scene?.loot || scene?.reward)) return 'supplies';
   for (const [kind, titles] of subjects) {

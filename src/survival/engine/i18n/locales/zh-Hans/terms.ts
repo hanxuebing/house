@@ -4,7 +4,7 @@ export default {
   "format.blueprint": "{0}蓝图",
   "person.thief": "小偷",
   "person.beggar": "乞丐",
-  "person.shadyRepairer": "可疑的会修东西的女人",
+  "person.shadyRepairer": "来历不明的女工匠",
   "person.mysteriousWanderer": "神秘流浪者",
   "person.linCen": "林岑",
   "person.firesideWoman": "火边的女人",

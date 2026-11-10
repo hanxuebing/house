@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { EventDefinition } from '@district17/survival-engine';
+import { createTranslator } from '../src/survival/engine/translation';
 import { EVENT_ARTWORKS, eventIllustration } from '../src/survival/ui/event-illustration';
 
 test('every event illustration resolves to a packaged image and bounded local effects', () => {
-  assert.equal(Object.keys(EVENT_ARTWORKS).length, 17);
+  assert.equal(Object.keys(EVENT_ARTWORKS).length, 19);
   for (const art of Object.values(EVENT_ARTWORKS)) {
     const image = readFileSync(new URL('../public' + art.src, import.meta.url));
     assert.equal(image.readUInt16BE(0), 0xffd8, 'each scene ships a real JPEG');
@@ -46,4 +47,33 @@ test('the ruined trap reveals the mech wreck only when tracking succeeds', () =>
   assert.equal(eventIllustration(event, event.scenes.start, translate), 'trap');
   assert.equal(eventIllustration(event, event.scenes.nothing, translate), 'trap');
   assert.equal(eventIllustration(event, event.scenes.catch, translate), 'trap-wreck');
+});
+
+test('the camp mech beast attack keeps its own artwork when it grants salvage', () => {
+  for (const locale of ['zh-Hans', 'en'] as const) {
+    const translate = createTranslator(locale);
+    const scene = { reward: { fur: 100, meat: 100, teeth: 10 } };
+    const event = { title: translate('event.camp.beastAttack.title'), scenes: { start: scene } };
+    assert.equal(eventIllustration(event, scene, translate), 'beast-attack');
+    assert.equal(eventIllustration({ ...event, title: 'A Beast Attack' }, scene, translate), 'beast-attack');
+  }
+});
+
+test('the visiting craftswoman has her own portrait throughout the event in both languages', () => {
+  for (const [locale, title] of [
+    ['zh-Hans', '来历不明的女工匠'],
+    ['en', 'The mysterious craftswoman'],
+  ] as const) {
+    const translate = createTranslator(locale);
+    const event: EventDefinition = {
+      title: translate('event.campExtra.shadyRepairer.title'),
+      scenes: { start: {}, build: {}, steal: {} },
+    };
+    assert.equal(event.title, title);
+    for (const scene of Object.values(event.scenes)) {
+      assert.equal(eventIllustration(event, scene, translate), 'craftswoman');
+    }
+    assert.equal(eventIllustration({ ...event, title: 'The Shady Builder' }, event.scenes.start, translate), 'craftswoman');
+    assert.equal(eventIllustration({ ...event, title: translate('The Nomad') }, event.scenes.start, translate), 'trader');
+  }
 });

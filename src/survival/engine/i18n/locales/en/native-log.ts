@@ -19,7 +19,7 @@ export default {
   "log.native.camp.wandererFiber": "The {term:person.mysteriousWanderer} returns with a vehicle piled high with {term:item.fur}.",
   "log.native.event.thiefCaught": "A {term:person.thief} has been caught.",
   "log.native.event.beggarArrives": "A {term:person.beggar} arrives.",
-  "log.native.event.shadyRepairerArrives": "A {term:person.shadyRepairer} passes through.",
+  "log.native.event.shadyRepairerArrives": "A {term:person.shadyRepairer} passes through the camp.",
   "log.native.event.shadyRepairerTheft": "The {term:person.shadyRepairer} has stolen my {term:item.wood}.",
   "log.native.event.shadyRepairerBuilds": "The {term:person.shadyRepairer} builds a {term:building.hut}.",
   "log.native.event.wandererArrives": "A {term:person.mysteriousWanderer} arrives.",

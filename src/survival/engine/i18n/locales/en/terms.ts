@@ -4,7 +4,7 @@ export default {
   "format.blueprint": "{0} blueprint",
   "person.thief": "thief",
   "person.beggar": "beggar",
-  "person.shadyRepairer": "suspicious woman who fixes things",
+  "person.shadyRepairer": "mysterious craftswoman",
   "person.mysteriousWanderer": "mysterious wanderer",
   "person.linCen": "Lin Cen",
   "person.firesideWoman": "Woman by the fire",
