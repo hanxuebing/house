@@ -4,7 +4,6 @@ export default {
   'scene.hover.builderAppearance': '袖口磨损、留着低马尾的女人',
   'scene.hover.resident': '{0} · {1}',
   'scene.hover.memorial': '死去的同伴已找到栖身之所，安息吧...',
-  'scene.portrait.unavailable': '幸存者轮廓暂未载入',
   'scene.activity.builderSeated': '坐着望向远处，好像在思索什么...',
   'scene.activity.builderStanding': '自然站立，呼吸平稳',
   'scene.activity.walk': '正在慢慢走动',

@@ -1,6 +1,4 @@
 export default {
-  "ui.dialog.display.title": "终端显示",
-  "ui.dialog.display.description": "字符画保留冷青与琥珀色。信号底色默认5%，可调0–18%；关闭字符显示可查看像素场景，动态跟随系统减少动态设置。",
   "ui.dialog.answer.yes": "是",
   "ui.dialog.answer.no": "否",
   "ui.dialog.sound.title": "开启游戏声音？",

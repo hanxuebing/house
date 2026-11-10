@@ -432,33 +432,6 @@ test('missing plate textures preserve the original pixel/ASCII fallback without 
  env.eventHandlers.get('shutdown')();
 });
 
-test('typed portrait reads Vue display settings, freezes its scan and disposes pending resources without auto-install',async()=>{
- const rectangles=[],listeners=new Set(),timers=new Map(),requests=[],imagePaths=[];
- const ctx={clearRect(){},fillRect(...args){rectangles.push([this.fillStyle,...args]);},beginPath(){},moveTo(){},lineTo(){},stroke(){}};
- const ink={clearRect(){},drawImage(){},getImageData(){return{data:new Uint8ClampedArray(160*184*4)};}};
- const source={getContext:()=>ink},canvas={width:160,height:184,getContext:()=>ctx,setAttribute(){}};
- let display={motion:false,reduced:false};
- const media={matches:false,addEventListener(type,fn){listeners.add(fn);},removeEventListener(type,fn){listeners.delete(fn);}};
- const atlas=JSON.parse(fs.readFileSync(new URL('../public/survival/assets/crowd/adult-male-motion.json',import.meta.url),'utf8'));
- const runtime=loadRenderer({
-  document:{hidden:false,getElementById:()=>null,createElement:()=>source},
-  matchMedia:()=>media,
-  fetch:async(url,init)=>{requests.push([url,init.signal]);return{ok:true,json:async()=>atlas};},
-  Image:class{set src(value){imagePaths.push(value);queueMicrotask(()=>this.onload?.());}},
-  setInterval(fn){timers.set(1,fn);return 1;},clearInterval(id){timers.delete(id);},
- });
- const {installPortrait}=runtime.load('portrait');assert.equal(requests.length,0,'imports have no DOM/network side effect');
- const dispose=installPortrait(canvas,()=>display);await new Promise(resolve=>setImmediate(resolve));
- assert.equal(requests[0][0],'/survival/assets/crowd/adult-male-motion.json');assert.equal(imagePaths[0],'/survival/assets/crowd/adult-male-motion.png');assert.equal(timers.size,1);
- const scan=()=>rectangles.filter(([style])=>style==='#9ff4db0c').at(-1)[2],tick=timers.get(1);
- assert.equal(scan(),14);tick();assert.equal(scan(),14);
- display={motion:true,reduced:false};tick();assert.equal(scan(),21);
- display={motion:true,reduced:true};tick();assert.equal(scan(),21);
- const count=rectangles.length;dispose();dispose();tick();assert.equal(rectangles.length,count);
- assert.equal(timers.size,0);assert.equal(listeners.size,0);assert.equal(requests[0][1].aborted,true);
-});
-
-
 test('rare sky trails reuse graphics, remain decorative and disappear for reduced motion and exploration',()=>{
  const runtime=loadRenderer(),{NightSky}=runtime.load('night-sky'),{distantTrailFrame}=runtime.load('../domain/distant-trails');
  const env=rendererStub(),night=new NightSky(env,41),count=env.nodes.length;

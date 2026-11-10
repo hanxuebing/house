@@ -4,7 +4,6 @@ export default {
   'scene.hover.builderAppearance': 'A woman with worn cuffs and a low ponytail',
   'scene.hover.resident': '{0} · {1}',
   'scene.hover.memorial': 'Our fallen companions have found a place to rest. May they rest in peace...',
-  'scene.portrait.unavailable': 'The survivor portrait has not loaded yet',
   'scene.activity.builderSeated': 'Sitting and gazing into the distance, lost in thought...',
   'scene.activity.builderStanding': 'Standing at ease, breathing steadily',
   'scene.activity.walk': 'Walking slowly',

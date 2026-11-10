@@ -1,6 +1,4 @@
 export default {
-  "ui.dialog.display.title": "Terminal display",
-  "ui.dialog.display.description": "Character art keeps the cool cyan and amber palette. Signal background defaults to 5% and ranges from 0 to 18%. Turn off character art to see the pixel scene. Animation follows the system's reduced motion setting.",
   "ui.dialog.answer.yes": "Yes",
   "ui.dialog.answer.no": "No",
   "ui.dialog.sound.title": "Enable game audio?",
