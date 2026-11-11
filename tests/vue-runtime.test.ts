@@ -178,12 +178,12 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(art.getAttribute('aria-hidden'), 'true');
       assert.equal(host.contains(art), false, 'artwork stays outside the engine save observer');
       assert.ok(art.querySelector('.flame'));
-      assert.match(art.querySelector('img')!.getAttribute('src')!, /event-scenes-v2\/fire\.jpg$/);
+      assert.match(art.querySelector('img')!.getAttribute('src')!, /event-scenes-v4\/fire\.jpg$/);
       state.eventIllustration = 'supplies'; state.display.motion = false; await settle();
       assert.equal(art.dataset.kind, 'supplies');
       assert.equal(art.dataset.motion, 'false');
       assert.equal(art.querySelector('.flame'), null);
-      assert.match(art.querySelector('img')!.getAttribute('src')!, /event-scenes-v2\/supplies\.jpg$/);
+      assert.match(art.querySelector('img')!.getAttribute('src')!, /event-scenes-v4\/supplies\.jpg$/);
       assert.equal(host.firstChild, choice, 'native choices retain their DOM identity and handlers');
       choice.click(); assert.equal(choices, 1);
       art.querySelector('img')!.dispatchEvent(new window.Event('error')); await settle();

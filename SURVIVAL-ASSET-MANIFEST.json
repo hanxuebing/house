@@ -34,6 +34,16 @@
     ]
   },
   "rendering": "Default camp uses original-color reference base/person/stove/flame layers with AI-outpainted side extensions; one centered wide camera fills the main viewport; native people/fire remain dynamic with original world coordinates; pixel scene and runtime ASCII remain fallback views",
+  "backgroundArt": {
+    "eventDirectory": "public/survival/assets/event-scenes-v4/",
+    "eventCount": 54,
+    "eventFormat": "JPEG at original dimensions",
+    "map": "public/survival/assets/backgrounds-v1/urban-encounter-ascii.jpg",
+    "mapPainted": "public/survival/assets/backgrounds-v1/urban-encounter.jpg",
+    "boarding": "public/survival/assets/backgrounds-v1/ship-boarding-ascii.jpg",
+    "boardingPainted": "public/survival/assets/backgrounds-v1/ship-boarding.jpg",
+    "method": "ImageGen ink illustrations in the event panels. Map and boarding include separately rasterized ASCII variants."
+  },
   "phosphorAtlas": {
     "sha256": "28db940f88a6452731e9e67efb7f7082f1b525ff9c37876d4dfb72ab33ff3911",
     "inspection": "public/survival/assets/inspection-phosphor-v11.json",

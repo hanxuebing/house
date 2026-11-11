@@ -17,10 +17,12 @@ const P=Phaser;
 const URBAN='/survival/assets/urban-ruins';
 const PHOSPHOR='/survival/assets/phosphor-objects-v11';
 const HERO='/survival/assets/phosphor-hero-building-v13';
-const ENCOUNTER_ART='urban-encounter-v1';
-const ENCOUNTER_ASCII_ART='urban-encounter-ascii-v3';
-const SHIP_BOARDING_ART='ship-boarding-v1';
-const SHIP_BOARDING_ASCII_ART='ship-boarding-ascii-v1';
+const BACKGROUND_ART='/survival/assets/backgrounds-v1/';
+const ENCOUNTER_ART='urban-encounter';
+const ENCOUNTER_ASCII_ART='urban-encounter-ascii';
+const SHIP_BOARDING_ART='ship-boarding';
+const SHIP_BOARDING_ASCII_ART='ship-boarding-ascii';
+const REMOTE_ART=[ENCOUNTER_ASCII_ART,ENCOUNTER_ART,SHIP_BOARDING_ASCII_ART,SHIP_BOARDING_ART];
 
 export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=console.error,onHover,parent='port-scene'}: CampOptions): Phaser.Game{
  class Camp extends P.Scene{
@@ -47,16 +49,13 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    this.load.atlas('urban-ruins',URBAN+'.png',URBAN+'.json');
    this.load.atlas('phosphor-objects-v11',PHOSPHOR+'.png',PHOSPHOR+'.json');
    this.load.atlas('phosphor-hero-building-v13',HERO+'.png',HERO+'.json');
-   this.load.image(ENCOUNTER_ART,`/survival/assets/${ENCOUNTER_ART}.jpg`);
-   this.load.image(ENCOUNTER_ASCII_ART,`/survival/assets/${ENCOUNTER_ASCII_ART}.jpg`);
-   this.load.image(SHIP_BOARDING_ART,`/survival/assets/${SHIP_BOARDING_ART}.jpg`);
-   this.load.image(SHIP_BOARDING_ASCII_ART,`/survival/assets/${SHIP_BOARDING_ASCII_ART}.jpg`);
+   for(const key of REMOTE_ART)this.load.image(key,`${BACKGROUND_ART}${key}.jpg`);
    this.load.atlas('machines','/assets/sprites/machines.png','/assets/sprites/machines.json');
    CampMemorials.preload(this);
    ShadowCrowd.preload(this);
    ReferenceScene.preload(this);
    // The previous atlas remains a source-art fallback, never a second layer.
-   this.load.on('loaderror',(file: Phaser.Loader.File)=>{if(!ReferenceScene.isAsset(file.key)&&!BuilderFigure.isAsset(file.key)&&file.key!==MEMORIAL_ATLAS&&file.key!==STRONG_WORKER_ATLAS&&!['phosphor-objects-v11','phosphor-hero-building-v13',ENCOUNTER_ART,ENCOUNTER_ASCII_ART,SHIP_BOARDING_ART,SHIP_BOARDING_ASCII_ART].includes(file.key))onError(new Error('Missing district asset: '+file.key));});
+   this.load.on('loaderror',(file: Phaser.Loader.File)=>{if(!ReferenceScene.isAsset(file.key)&&!BuilderFigure.isAsset(file.key)&&file.key!==MEMORIAL_ATLAS&&file.key!==STRONG_WORKER_ATLAS&&!['phosphor-objects-v11','phosphor-hero-building-v13',...REMOTE_ART].includes(file.key))onError(new Error('Missing district asset: '+file.key));});
   }
   prop(group: Phaser.GameObjects.Container,frame: string,x: number,y: number,height: number,alpha=1,key=this.artKey): Phaser.GameObjects.Image{
    const sprite=this.add.image(x,y,key,frame).setOrigin(.5,1).setAlpha(alpha);
@@ -121,7 +120,7 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    this.fireField=installRadialFireLight(this,this.litWorld);
    if(!this.fireField&&this.reference.ready)this.canvasFireLight=installCanvasFireLight(this,this.litWorld,CAMP_FRAME.scrollX);
    this.remote=this.add.container().setVisible(false);this.remoteScreen=this.add.graphics();this.remote.add(this.remoteScreen);
-   const remoteTexture=[ENCOUNTER_ASCII_ART,ENCOUNTER_ART,SHIP_BOARDING_ASCII_ART,SHIP_BOARDING_ART].find(key=>this.textures.exists(key));
+   const remoteTexture=REMOTE_ART.find(key=>this.textures.exists(key));
    if(remoteTexture){
     this.remoteArtwork=this.add.image(CAMP_FRAME.scrollX+CAMP_FRAME.width/2,CAMP_FRAME.height/2,remoteTexture);
     this.remote.add(this.remoteArtwork);
@@ -162,14 +161,12 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    const boardingTexture=view.ascii&&this.textures.exists(SHIP_BOARDING_ASCII_ART)?SHIP_BOARDING_ASCII_ART:SHIP_BOARDING_ART;
    const remoteTexture=state.launchConfirmation?boardingTexture:view.mode==='map'?encounterTexture:null;
    const artworkVisible=remoteTexture!==null&&this.textures.exists(remoteTexture);
-   const bypassAscii=artworkVisible&&remoteTexture!==SHIP_BOARDING_ART;
+   const bypassAscii=artworkVisible&&(remoteTexture===ENCOUNTER_ASCII_ART||remoteTexture===SHIP_BOARDING_ASCII_ART);
    this.remoteArtwork?.setVisible(artworkVisible);
    this.remoteScreen.setVisible(!artworkVisible);
    if(artworkVisible&&this.remoteArtwork){
     if(this.remoteArtwork.texture.key!==remoteTexture)this.remoteArtwork.setTexture(remoteTexture);
-    // Crop the edge glyphs from the painted variant when ASCII is off.
-    const scale=view.mode==='map'&&!view.ascii?1.25:1;
-    this.remoteArtwork.setDisplaySize(CAMP_FRAME.width*scale,CAMP_FRAME.height*scale);
+    this.remoteArtwork.setDisplaySize(CAMP_FRAME.width,CAMP_FRAME.height);
    }
    const reveal=this.ignition.update(state.ignition,campVisible?dt:0,view.heat>0,view.motion),emission=Math.sqrt(reveal);
    const heat=this.fireHeat.update(view.heat,campVisible?dt:0,view.motion,reveal===0);

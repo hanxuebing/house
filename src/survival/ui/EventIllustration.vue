@@ -24,7 +24,7 @@ const particles = computed(() => Array.from({ length: artwork.value.atmosphere =
 
 <template>
   <!-- Separate from the native DOM/save observer; only the current event image loads. -->
-  <div v-show="!failed" class="event-illustration" :data-kind="kind" :data-motion="motion" :data-atmosphere="artwork.atmosphere" :style="{ '--scene-image': 'url(' + artwork.src + ')', '--scene-focus': artwork.focus, '--light-x': artwork.light[0] + '%', '--light-y': artwork.light[1] + '%' }" aria-hidden="true">
+  <div v-show="!failed" class="event-illustration" :data-kind="kind" :data-motion="motion" :data-atmosphere="artwork.atmosphere" :style="{ '--scene-image': 'url(' + artwork.src + ')', '--light-x': artwork.light[0] + '%', '--light-y': artwork.light[1] + '%' }" aria-hidden="true">
     <img :key="kind" class="scene-image" :src="artwork.src" alt="" decoding="async" draggable="false" @error="failed = true" />
     <div class="scene-light" :class="{ flame: kind === 'fire' }"></div>
     <div class="scene-atmosphere">
@@ -41,7 +41,7 @@ const particles = computed(() => Array.from({ length: artwork.value.atmosphere =
 .event-illustration {
   position: relative;
   box-sizing: border-box;
-  height: clamp(100px, 18dvh, 160px);
+  flex: none;
   overflow: hidden;
   border: 1px solid #58764a;
   border-bottom: 0;
@@ -49,10 +49,10 @@ const particles = computed(() => Array.from({ length: artwork.value.atmosphere =
   pointer-events: none;
   isolation: isolate;
 }
-.scene-image { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--scene-focus); }
+.scene-image { display: block; width: 100%; height: auto; aspect-ratio: auto 12 / 5; }
 .scene-light, .scene-atmosphere, .scene-reticle, .scene-water { position: absolute; inset: 0; }
 .scene-light {
-  background: var(--scene-image) var(--scene-focus) / cover no-repeat;
+  background: var(--scene-image) center / 100% auto no-repeat;
   filter: brightness(1.6);
   mask-image: radial-gradient(ellipse 26% 55% at var(--light-x) var(--light-y), #000 0%, transparent 75%);
   opacity: .15;
@@ -94,12 +94,8 @@ const particles = computed(() => Array.from({ length: artwork.value.atmosphere =
 @keyframes scene-ripple { 0% { opacity: 0; transform: scale(.3); } 20% { opacity: .25; } 100% { opacity: 0; transform: scale(1.6); } }
 @keyframes scene-signal { from { transform: translateX(-25%); opacity: .1; } 50% { opacity: .5; } to { transform: translateX(25%); opacity: .1; } }
 @media (max-width: 440px) {
-  .event-illustration { height: 110px; }
   .illustration-label { inset-inline: 12px; font-size: 8px; }
   .illustration-index { font-size: 7px; }
-}
-@media (max-height: 560px) {
-  .event-illustration { height: 80px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .event-illustration[data-motion="true"] * { animation: none; }

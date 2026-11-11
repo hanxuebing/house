@@ -252,31 +252,42 @@ test('typed fire intensity, extinguishing smoke, reduced motion and map/display 
  assert.equal(scene.reference.smoke.commands.filter(([name])=>name==='fillRect').length,0,'extinguishing smoke fades after 5.5 seconds');
  state={...state,module:'world',away:true,location:{x:29,y:34}};scene.update(7000,100);
  assert.equal(scene.reference.root.visible,false);assert.equal(scene.remote.visible,true);assert.equal(scene.crowd.root.visible,false);
- assert.equal(scene.remoteArtwork.texture.key,'urban-encounter-ascii-v3');
+ assert.equal(scene.remoteArtwork.texture.key,'urban-encounter-ascii');
  assert.equal(scene.remoteArtwork.visible,true);assert.equal(scene.remoteScreen.visible,false);
  assert.equal(scene.remoteArtwork.x,480);assert.equal(scene.remoteArtwork.width,game.config.width);
  assert.equal(scene.ascii.enabled,0,'the authored glyphs bypass the camera glyph conversion');
  assert.equal(scene.crt.enabled,1);
  state={...state,options:{...state.options,ascii:false,motion:false}};scene.update(7000,0);
- assert.equal(scene.remoteArtwork.texture.key,'urban-encounter-v1');
+ assert.equal(scene.remoteArtwork.texture.key,'urban-encounter');
  assert.equal(scene.remoteArtwork.visible,true);assert.equal(scene.remoteScreen.visible,false);
- assert.ok(scene.remoteArtwork.width>game.config.width,'the ASCII edges are cropped when the toggle is off');
+ assert.equal(scene.remoteArtwork.width,game.config.width,'the painted version fills the same frame');
  state={...state,module:'ship',options:{...state.options,ascii:true}};scene.update(7000,0);
  assert.equal(scene.remoteArtwork.visible,false);assert.equal(scene.remoteScreen.visible,true);
  assert.ok(scene.remoteScreen.commands.some(([name])=>name==='strokeRect'),'ship keeps its own drawing');
  assert.equal(scene.ascii.enabled,1);
  state={...state,launchConfirmation:true};scene.update(7000,0);
- assert.equal(scene.remoteArtwork.texture.key,'ship-boarding-ascii-v1');
+ assert.equal(scene.remoteArtwork.texture.key,'ship-boarding-ascii');
  assert.equal(scene.remoteArtwork.visible,true);assert.equal(scene.remoteScreen.visible,false);
  assert.equal(scene.ascii.enabled,0,'the boarding illustration already contains its own glyphs');
  state={...state,options:{...state.options,ascii:false}};scene.update(7000,0);
- assert.equal(scene.remoteArtwork.texture.key,'ship-boarding-v1');
+ assert.equal(scene.remoteArtwork.texture.key,'ship-boarding');
  state={...state,launchConfirmation:false,options:{...state.options,ascii:true}};scene.update(7000,0);
  assert.equal(scene.remoteArtwork.visible,false);assert.equal(scene.remoteScreen.visible,true);
  state={...state,module:'room',away:false};scene.update(7100,100);assert.equal(scene.reference.root.visible,true);assert.equal(scene.remote.visible,false);
  state={...state,options:{...state.options,ascii:false}};scene.update(7200,100);
  assert.equal(scene.reference.root.visible,false);assert.equal(scene.environment.visible,true);assert.equal(scene.ascii.enabled,0);assert.equal(scene.crt.enabled,1);
  env.eventHandlers.get('shutdown')();
+
+ const missing=rendererStub({gl:true,missingAtlases:['urban-encounter-ascii','ship-boarding-ascii']});
+ const fallback=new game.config.scene();Object.assign(fallback,missing);
+ state={...state,module:'world',away:true,options:{...state.options,ascii:true}};
+ fallback.preload();fallback.create();
+ assert.equal(fallback.remoteArtwork.texture.key,'urban-encounter');
+ assert.equal(fallback.ascii.enabled,1,'the painted map can pass through the runtime ASCII filter');
+ state={...state,launchConfirmation:true};fallback.update(7300,100);
+ assert.equal(fallback.remoteArtwork.texture.key,'ship-boarding');
+ assert.equal(fallback.ascii.enabled,1);
+ missing.eventHandlers.get('shutdown')();
 });
 
 test('one surface group owns fire exposure while emissive fire stays outside and native heat is unchanged',()=>{
