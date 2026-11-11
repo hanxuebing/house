@@ -219,6 +219,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       : module === core.Space ? 'departure' : core.Engine.GAME_OVER ? 'silent' : 'gameplay';
     const activeEvent = core.Events.activeEvent();
     state.eventActive = !!activeEvent;
+    state.combatIntro = !!activeEvent && core.Events.combatIntro;
     state.eventIllustration = eventIllustration(activeEvent || null, activeEvent?.scenes?.[core.Events.activeScene || ''], core.translate);
     state.saveAvailable = !core.Engine.GAME_OVER && !(core.Engine.activeModule === core.Space && core.Space.done);
     state.workspaceRequired = required;

@@ -44,7 +44,11 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
     const eventHost = document.getElementById('native-event-host') ?? undefined;
     const locale = controller.state.locale;
     document.documentElement.lang = locale;
-    const core = initializeNativeCore({ jquery, window, document, eventHost, locale, onEventEnd: controller.synchronize });
+    const core = initializeNativeCore({
+      jquery, window, document, eventHost, locale,
+      onEventEnd: controller.synchronize,
+      onCombatIntroChange: controller.synchronize,
+    });
     native = core;
     lifecycle.registerCleanup(core.dispose);
     lifecycle.registerCleanup(installNativePolicy(core, document, () => controller.openDialog('restart'), locale));

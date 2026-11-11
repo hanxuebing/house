@@ -160,13 +160,14 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
     animation = requestAnimationFrame(tick);
     const delta = lastTime ? Math.min(100, Math.max(0, now - lastTime)) : 0; lastTime = now;
     const active = exploring(), eventActive = !!core.Events.activeEvent();
-    const visible = active && !eventActive && !failed;
+    const intro = core.Events.combatIntro;
+    const visible = active && (!eventActive || intro) && !failed;
     workspace!.dataset.terrain = visible ? 'active' : 'native';
-    view!.setAttribute('aria-hidden', String(!visible)); view!.inert = !visible;
+    view!.setAttribute('aria-hidden', String(!visible || intro)); view!.inert = !visible || intro;
     if (!visible) tooltip.hidden = true;
     if (!active) { frame = null; hover = null; expedition = null; lastSample = -Infinity; return; }
     if (!visible || doc.hidden) return;
-    const settings = options.ui().display, motion = settings.motion && !settings.reduced;
+    const settings = options.ui().display, motion = settings.motion && !settings.reduced && !intro;
     if (motion) elapsed += delta / 1000;
     if (now - lastPaint < 1000 / 24) return; lastPaint = now;
     try {

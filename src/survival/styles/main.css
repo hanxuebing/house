@@ -572,87 +572,242 @@ body.noMask #description {
 	margin-right: 15px;
 }
 
-/* Combat! */
-#description div.fighter {
-	padding: 0px;
+/* Combat positions are also the anchors for the engine's attack animations. */
+#description > .combat-notice { padding-bottom: 8px; }
+
+#description > #fight {
+	position: relative;
+	min-height: 184px;
+	margin-bottom: 10px;
+	padding: 0;
+	background:
+		radial-gradient(ellipse at 76% 33%, #68885f1a, transparent 45%),
+		radial-gradient(ellipse at 25% 73%, #9d8a531a, transparent 45%);
+}
+
+#fight .fighter {
+	--fighter-ink: #e9a283;
+	--fighter-entry: 6px;
 	position: absolute;
-	bottom: 15px;
+	inset: 0;
+	pointer-events: none;
 }
 
-#wanderer {
-	left: 25%;
+#fight #wanderer {
+	--fighter-ink: #f0ca80;
+	--fighter-entry: -6px;
+	z-index: 1;
 }
 
-#enemy {
-	right: 25%;
+#fight :is([data-portrait="mechanicalBeast"], [data-portrait="robot"], [data-portrait="turret"], [data-portrait="arm"], [data-portrait="crawlerPack"]) {
+	--fighter-ink: #9ed4c6;
 }
 
-.hp {
+#fight .fighter-art {
 	position: absolute;
-	top: -15px;
-	margin-left: -50%;
+	display: grid;
+	justify-content: center;
+	align-items: end;
+	box-sizing: border-box;
+	width: 46%;
+	height: 47%;
+	transform: translateX(-50%);
+	border: 1px solid transparent;
+	border-radius: 50%;
+	color: var(--fighter-ink);
 }
 
-.fighter.shield > .label::before {
-	content: '(';
+#fight .fighter-art::before {
+	content: '';
 	position: absolute;
-	left: -8px;
+	inset: auto 10% -9%;
+	height: 24%;
+	z-index: -1;
+	border-bottom: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+	border-radius: 50%;
+	background: radial-gradient(ellipse, color-mix(in srgb, currentColor 18%, transparent), transparent 74%);
 }
 
-.fighter.shield > .label::after {
-	content: ')';
+#fight .label {
+	margin: 0;
+	padding: 0;
+	font: 700 clamp(3.4px, 1.02vw, 5.3px)/1 ui-monospace, Menlo, Consolas, monospace;
+	white-space: pre;
+	text-align: left;
+	text-shadow: 0 0 4px color-mix(in srgb, currentColor 24%, transparent);
+}
+
+#fight #wanderer .label { font-size: clamp(3.25px, .92vw, 4.65px); }
+
+#fight .fighter-readout {
 	position: absolute;
-	right: -8px;
+	box-sizing: border-box;
+	width: 44%;
+	padding: 6px 9px;
+	border-inline-start: 2px solid var(--fighter-ink);
+	background: linear-gradient(90deg, #17251b, #101b14 78%, #101b1470);
+	box-shadow: inset 0 -1px #7f9c6842;
 }
 
-.fighter.energised > .label {
-	font-size: 2em;
-	font-style: bold;
+#fight #enemy .fighter-readout { top: 5%; left: 2%; }
+#fight #wanderer .fighter-readout { bottom: 9%; right: 2%; }
+
+#fight .fighter-name {
+	margin: 0 0 6px;
+	color: #dce3c7;
+	font-size: 12px;
+	line-height: 1.25;
+	overflow-wrap: anywhere;
 }
 
-.fighter.meditation > .label {
-	font-size: 1.5em;
-	opacity: 0.3;
+#fight .fighter-hp-track {
+	height: 3px;
+	border-radius: 2px;
+	background: #314537;
+	overflow: hidden;
 }
 
-@keyframes exploding {
-	0% { transform: translate(0, 0); }
-	25% { transform: translate(-10px, 0); }
-	75% { transform: translate(10px, 0); }
-	100% { transform: translate(0, 0); }
+#fight .fighter-hp-fill {
+	height: 100%;
+	background: var(--fighter-ink);
 }
 
-.fighter.exploding > .label {
-	animation: exploding 200ms linear infinite;
+#fight .hp {
+	position: relative;
+	margin: 3px 0 0;
+	color: #adbea7;
+	font-size: 11px;
+	line-height: 1.2;
+	font-variant-numeric: tabular-nums;
 }
 
-.fighter.venomous > .label {
-	font-size: 1.5em;
-	font-style: bold;
-}
-
-.fighter.enraged > .label {
-	font-size: 1.5em;
-	font-style: italic;
-}
-
-.fighter.boost > .label {
-	font-style: italic;
-}
-
-#description .bullet {
-	padding: 0px 20px 0px 20px;
-	bottom: 25px;
+#fight .fighter-effects {
 	position: absolute;
-	height: 1px;
-	line-height: 1px;
+	inset: 0;
+	color: #e7d4ac;
+	font: 700 12px/1 ui-monospace, Menlo, Consolas, monospace;
+	text-shadow: 0 1px 3px #080604, 0 0 5px #080604;
+}
+
+#fight .shield .fighter-art {
+	border-inline-color: #88e0d0;
+	box-shadow: inset 0 0 14px #88e0d02a;
+}
+
+#fight .energised .label { color: #ffe29a; filter: brightness(1.35); }
+#fight .meditation .label { opacity: .45; }
+#fight .venomous .label { color: #d4a2e4; }
+#fight .enraged .label { color: #ff8f7b; transform: scale(1.06); }
+#fight .boost .label { color: #b6e98b; }
+#fight .exploding .label { color: #ffbf7c; }
+#fight .damageText--hit { color: #ffe2bc; }
+#fight .damageText--heal { color: #b7f69b; text-shadow: 0 0 6px #6acc6e; }
+#fight .fighter:has(.damageText--heal) .fighter-hp-fill { background: #a2df83; box-shadow: 0 0 7px #89da78; }
+
+#fight .bullet {
+	position: absolute;
+	z-index: 2;
+	width: 24px;
+	height: 3px;
+	transform: translate(-50%, -50%) rotate(-19deg);
+	background: linear-gradient(90deg, #ffc26300, #efb473 72%, #fff1cf 86%, #ffe7a9);
+	filter: drop-shadow(0 0 3px #ecaa61);
+	pointer-events: none;
+}
+#fight .bullet[data-source="enemy"] { transform: translate(-50%, -50%) rotate(161deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+	#fight .fighter-art { animation: fighter-enter 280ms ease-out both; }
+	#fight .fighter-hp-fill { transition: width 180ms ease-out; }
+	#fight .exploding .label { animation: fighter-explosion 200ms linear infinite; }
+	#fight .fighter-art[data-attacking="melee"] .label { animation: fighter-strike 200ms ease-out; }
+	#fight:has(.bullet[data-source="wanderer"]) #wanderer .label,
+	#fight:has(.bullet[data-source="enemy"]) #enemy .label { animation: fighter-recoil 160ms ease-out; }
+	#fight .fighter:has(.damageText--hit):not(.exploding) .label { animation: fighter-hit 230ms ease-out; }
+	#fight .fighter-art[data-attacking="melee"]::after,
+	#fight .fighter:has(.damageText--hit, .damageText--heal) .fighter-art::after {
+		content: '';
+		position: absolute;
+		inset: 8% 4%;
+		pointer-events: none;
+	}
+	#fight .fighter-art[data-attacking="melee"]::after {
+		background: linear-gradient(100deg, #f3b36e00 10%, #f5c18f 58%, #fff3d9 81%, #f5c18f00);
+		clip-path: polygon(0 89%, 100% 11%, 79% 48%, 25% 87%, 97% 36%, 88% 52%, 17% 96%);
+		transform: scaleX(var(--strike-direction, 1));
+		animation: fighter-spark 200ms ease-out both;
+	}
+	#fight #enemy .fighter-art { --strike-direction: -1; }
+	#fight .fighter:has(.damageText--hit) .fighter-art::after {
+		background: radial-gradient(ellipse, #fff1dca6, #ffab5f00 50%);
+		clip-path: polygon(48% 44%, 18% 7%, 51% 34%, 59% 5%, 62% 42%, 98% 35%, 69% 55%, 88% 86%, 57% 66%, 30% 99%, 43% 58%, 7% 54%);
+		transform: none;
+		animation: fighter-spark 300ms ease-out both;
+	}
+	#fight .fighter:has(.damageText--heal) .fighter-art::after {
+		background:
+			radial-gradient(circle at 22% 52%, #d2f9a5 1px, transparent 3px),
+			radial-gradient(circle at 39% 32%, #a7f18d 2px, transparent 4px),
+			radial-gradient(circle at 67% 55%, #d2f9a5 1px, transparent 3px),
+			radial-gradient(circle at 77% 23%, #bffbb2 2px, transparent 4px),
+			radial-gradient(ellipse, #93ed796b, #60b95400 66%);
+		clip-path: none;
+		transform: none;
+		animation: fighter-heal 580ms ease-out both;
+	}
+	#native-event-dialog[data-motion="false"] #fight :is(.fighter-art, .label) { animation: none; }
+	#native-event-dialog[data-motion="false"] #fight .fighter-art::after { content: none; }
+	#native-event-dialog[data-motion="false"] #fight .fighter-hp-fill { transition: none; }
+}
+
+@keyframes fighter-enter {
+	from { opacity: .25; translate: var(--fighter-entry) 0; }
+}
+
+@keyframes fighter-hit {
+	from { filter: brightness(1.8); translate: var(--fighter-entry) 0; }
+}
+
+@keyframes fighter-strike {
+	35% { rotate: calc(9deg * var(--strike-direction, 1)); scale: 1.06 .96; }
+}
+
+@keyframes fighter-recoil {
+	25% { translate: var(--fighter-entry) 0; filter: brightness(1.45); }
+}
+
+@keyframes fighter-spark {
+	0% { opacity: 0; scale: .7; }
+	25% { opacity: .95; }
+	100% { opacity: 0; scale: 1.25; }
+}
+
+@keyframes fighter-heal {
+	0% { opacity: 0; translate: 0 12px; }
+	24% { opacity: 1; }
+	100% { opacity: 0; translate: 0 -23px; scale: 1.16; }
+}
+
+@keyframes fighter-explosion {
+	25% { translate: -3px 0; }
+	75% { translate: 3px 0; }
 }
 
 .damageText {
 	position: absolute;
 	bottom: 15px;
 	left: 50%;
-	margin-left: -50%;
+	transform: translateX(-50%);
+	white-space: nowrap;
+	z-index: 1;
+}
+
+@media (max-width: 540px) {
+	#description > #fight { min-height: 138px; margin-bottom: 4px; }
+	#fight #wanderer .label { font-size: clamp(3.05px, .84vw, 3.8px); }
+	#fight .fighter-readout { padding: 5px 7px; }
+	#fight #enemy .fighter-readout { top: 0; }
+	#fight .fighter-name { margin-bottom: 4px; font-size: 11px; line-height: 1.2; }
 }
 
 #lootButtons {

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { message, recordButtonResult, type MessageId } from '@district17/survival-engine';
+import EncounterIntro from './EncounterIntro.vue';
 import type { SurvivalUiController } from './types';
 const props = defineProps<{ bridge: SurvivalUiController }>();
 const panel = ref<HTMLElement>();
 const scroll = ref<HTMLElement>();
 const t = (id: MessageId, ...values: Array<string | number>) => message(props.bridge.state.locale, id, ...values);
+const eventCoversMap = computed(() => props.bridge.state.eventActive && !props.bridge.state.combatIntro);
 const taskCopy = computed(() => {
   const module = props.bridge.state.workspaceModule;
   return { label: t(`ui.workspace.taskLabel.${module}`), description: t(`ui.workspace.taskDescription.${module}`) };
@@ -43,8 +45,8 @@ onBeforeUnmount(() => panel.value?.ownerDocument.removeEventListener('keydown', 
 
 <template>
   <div id="native-workspace" class="native-workspace">
-  <section id="native-workspace-body" ref="panel" class="native-workspace-body" :data-open="bridge.state.workspaceOpen" :data-task="bridge.state.workspaceModule" :data-required="bridge.state.workspaceRequired" :data-event-active="bridge.state.eventActive" tabindex="-1" aria-labelledby="workspace-title" :aria-hidden="!bridge.state.workspaceOpen || bridge.state.eventActive" :inert="!bridge.state.workspaceOpen || bridge.state.eventActive">
-    <div class="workspace-heading">
+  <section id="native-workspace-body" ref="panel" class="native-workspace-body" :data-open="bridge.state.workspaceOpen" :data-task="bridge.state.workspaceModule" :data-required="bridge.state.workspaceRequired" :data-event-active="eventCoversMap" tabindex="-1" aria-labelledby="workspace-title" :aria-hidden="!bridge.state.workspaceOpen || eventCoversMap" :inert="!bridge.state.workspaceOpen || eventCoversMap">
+    <div class="workspace-heading" :inert="bridge.state.combatIntro">
       <div class="workspace-note"><h2 id="workspace-title">{{ bridge.state.workspaceTitle }}</h2><span id="workspace-state" class="workspace-state">{{ bridge.state.workspaceRequired ? t('ui.workspace.active') : taskCopy.label }}</span></div>
       <div id="flight-mode-slot" v-once></div>
       <div class="workspace-actions">
@@ -53,8 +55,9 @@ onBeforeUnmount(() => panel.value?.ownerDocument.removeEventListener('keydown', 
     </div>
     <!-- Runtime owns this measured canvas/controls island, like the native slider below. -->
     <div id="terrain-viewport" v-once></div>
+    <EncounterIntro v-if="bridge.state.combatIntro" :locale="bridge.state.locale" :motion="bridge.state.display.motion && !bridge.state.display.reduced" />
     <div id="flight-viewport" v-once></div>
-    <div ref="scroll" class="workspace-scroll overflow-x-auto">
+    <div ref="scroll" class="workspace-scroll overflow-x-auto" :inert="bridge.state.combatIntro">
       <div v-if="taskCopy.description" class="workspace-context">
         {{ taskCopy.description }}
         <p v-if="bridge.state.workspaceModule === 'outside' && bridge.state.indoorProductionSlowdown" class="production-cold-notice" role="status">

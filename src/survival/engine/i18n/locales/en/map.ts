@@ -5,6 +5,7 @@ export default {
   'ui.map.capacity': 'Pack space {0}/{1}',
   'ui.map.canvasLabel': 'Live city terrain map. Move with WASD or the arrow keys, or click a direction to move one step.',
   'ui.map.controlsHelp': 'WASD / Arrow keys · Click the map to move',
+  'ui.map.encounter': 'Enemy encounter',
   'ui.map.inspectorLabel': 'Expedition supplies, progress, and map legend',
   'ui.map.progressLabel': 'Map exploration progress',
   'ui.map.coverage': 'Explored {0}% · {1} / {2} tiles',

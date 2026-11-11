@@ -9,6 +9,7 @@ export default {
   "ui.native.hyper.normalSpeed": "原速",
   "ui.native.production.rate": "{0} /{1}秒",
   "ui.native.combat.miss": "失手",
+  "ui.native.combat.enemy": "敌人",
   "ui.native.loot.drop": "丢弃:",
   "ui.native.loot.take": "获得:",
   "ui.native.loot.empty": "一无所获",

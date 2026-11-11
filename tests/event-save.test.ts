@@ -9,14 +9,14 @@ import { installActionFeedback } from '../src/survival/action-feedback';
 import { createButtonHelpResolver } from '../src/survival/hints/button-help';
 
 const read = (file: string) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
-async function fixture(state?: NativeState, locale: Locale = 'zh-Hans') {
+async function fixture(state?: NativeState, locale: Locale = 'zh-Hans', onCombatIntroChange?: () => void) {
   const window = new Window({ url: 'http://127.0.0.1:4177/', settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true } });
   const doc = window.document as unknown as Document;
   doc.body.innerHTML = '<div id="native-event-host"></div><div id="wrapper"><div id="saveNotify"></div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>';
   runInContext(read('public/survival/lib/jquery.min.js'), window as unknown as Context);
   runInContext(read('public/survival/lib/jquery.color-2.1.2.min.js'), window as unknown as Context);
   const $ = runInContext('jQuery', window as unknown as Context) as JQueryStatic; $.fx.off = true;
-  const core = initializeNativeCore({ jquery: $, window: window as unknown as globalThis.Window, document: doc, locale, eventHost: doc.getElementById('native-event-host')! });
+  const core = initializeNativeCore({ jquery: $, window: window as unknown as globalThis.Window, document: doc, locale, eventHost: doc.getElementById('native-event-host')!, onCombatIntroChange });
   for (const name of Object.keys(core.AudioEngine)) if (typeof core.AudioEngine[name as keyof typeof core.AudioEngine] === 'function') Reflect.set(core.AudioEngine, name, () => {});
   core.AudioEngine.isAudioContextRunning = () => true; core.Engine.event = () => {}; core.Engine.isMobile = () => false;
   let loaded = 0;
@@ -134,10 +134,38 @@ test('an active fight restores enemy hp and live actions while retaining the sav
     assert.equal(second.core.Events.activeScene, 'fight');
     assert.equal(second.$('#enemy').data('hp'), 11);
     assert.equal(second.$('#enemy').data('status'), 'shield');
+    assert.equal(second.$('#enemy').attr('data-portrait'), 'beast');
+    assert.ok(second.$('#enemy').hasClass('shield'));
+    assert.equal(second.$('#enemy .fighter-hp-fill')[0].style.width, '55%');
     assert.equal(second.$('#wanderer').data('hp'), 8);
     assert.ok(second.doc.querySelector('#attack_fists'));
     assert.equal(second.core.Engine.keyLock, true);
   } finally { await first.close(); await second?.close(); }
+});
+
+test('saving during the encounter warning restores combat with the full first attack delay', async () => {
+  let shown = 0;
+  const first = await fixture(undefined, 'zh-Hans', () => { shown++; });
+  let restored: Awaited<ReturnType<typeof fixture>> | undefined;
+  try {
+    first.core.Engine.activeModule = first.core.World;
+    first.core.World.health = 8;
+    first.core.Path.outfit = {};
+    first.core.Events.startEvent(first.core.Events.Encounters[0]!);
+    await Promise.resolve();
+    assert.equal(shown, 1);
+    assert.equal(first.core.Events.combatIntro, true);
+    assert.equal(Reflect.get(first.core.Events, '_enemyAttackTimer'), undefined);
+    const state = first.snapshot();
+    const saved = state.district17Event as { phase: string; enemyAttackLeft: number };
+    assert.equal(saved.phase, 'combat');
+    assert.equal(saved.enemyAttackLeft, 1000);
+    restored = await fixture(state, 'zh-Hans', () => { shown++; });
+    assert.equal(restored.core.Events.combatIntro, false);
+    assert.equal(restored.$('#wanderer').data('hp'), 8);
+    assert.equal(restored.$('#enemy').data('hp'), 5);
+    assert.equal(shown, 1);
+  } finally { await first.close(); await restored?.close(); }
 });
 
 test('unknown or malformed snapshots do not execute arbitrary event data', async () => {

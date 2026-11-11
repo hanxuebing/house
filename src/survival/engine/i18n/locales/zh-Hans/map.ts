@@ -5,6 +5,7 @@ export default {
   'ui.map.capacity': '背包余量 {0}/{1}',
   'ui.map.canvasLabel': '实时城市地形图。方向键或WASD移动，也可点击玩家周围的方向单步移动。',
   'ui.map.controlsHelp': 'WASD / 方向键 · 点击地图移动',
+  'ui.map.encounter': '遭遇敌人',
   'ui.map.inspectorLabel': '探索补给、进度与地图图例',
   'ui.map.progressLabel': '地图探索进度',
   'ui.map.coverage': '已探索 {0}% · {1} / {2} 格',

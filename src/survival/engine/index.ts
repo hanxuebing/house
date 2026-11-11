@@ -13,6 +13,7 @@ import type { LocaleInput } from './i18n/locale.js';
 import { indoorProductionSpeed, isIndoorProduction, productionCycleSeconds } from './production-temperature.js';
 import {readStatePath,writeStatePath,removeStatePath} from './state-path.js';
 import { recordButtonResult } from './button-result.js';
+import { combatPortraits, enemyAppearance } from './combat-portraits.js';
 export type * from './types.js';
 export { buttonResult, recordButtonResult } from './button-result.js';
 export { term, formatTermReferences, landmarkName } from './terminology.js';
@@ -23,13 +24,19 @@ export type { MessageId } from './i18n/messages.js';
 export { indoorProductionSpeed, isIndoorProduction, productionCycleSeconds } from './production-temperature.js';
 
 export const CAMP_ARRIVAL_NOTICE = '__EMBER_ARRIVAL__';
+export const COMBAT_INTRO_MS = 1500;
 
-export interface InitializeNativeOptions { jquery: JQueryStatic; window?: Window; document?: Document; eventHost?: HTMLElement; onEventEnd?: () => void; locale?: LocaleInput; }
+export interface InitializeNativeOptions { jquery: JQueryStatic; window?: Window; document?: Document; eventHost?: HTMLElement; onEventEnd?: () => void; onCombatIntroChange?: () => void; locale?: LocaleInput; }
 interface DispatchTopic { publish(value: unknown): void; subscribe(callback: (value: unknown) => void): void; unsubscribe(callback: (value: unknown) => void): void; }
 interface SurvivalJQuery extends JQueryStatic { Dispatch(id: string): DispatchTopic; }
 interface NativeButtonConstructor { new(options?:ButtonOptions):JQuery; (options?:ButtonOptions):JQuery; }
 interface AudioWindow extends Window { AudioContext: typeof AudioContext; webkitAudioContext?: typeof AudioContext; ga?: (...args: string[])=>void; Storage?: typeof Storage; }
 interface FabricationRecipe { name:string;type:string;buildMsg:string;cost:()=>ResourceMap;maximum?:number;quantity?:number;button?:JQuery;maxMsg?:string;blueprintRequired?:boolean; }
+
+const combatSlots = {
+    wanderer: { home: { left: '25%', top: '43%' }, lunge: { left: '43%', top: '27%' }, shot: { left: '25%', top: '69%' } },
+    enemy: { home: { left: '75%', top: '4%' }, lunge: { left: '57%', top: '20%' }, shot: { left: '75%', top: '30%' } },
+};
 
 export function initializeNativeCore(options: InitializeNativeOptions): NativeRuntime {
  const window = (options.window ?? globalThis.window) as AudioWindow;
@@ -2169,10 +2176,19 @@ var Events = {
     options: {}, // Nothing for now
     delayState: 'wait',
     activeScene: null,
+    combatIntro: false,
+    _combatIntroTimer: undefined as number | undefined,
+    cancelCombatIntro: function () {
+        clearTimeout(Events._combatIntroTimer);
+        Events._combatIntroTimer = undefined;
+        Events.combatIntro = false;
+    },
     loadScene: function (name?) {
+        Events.cancelCombatIntro();
         Engine.log('loading scene: ' + name);
         Events.activeScene = name;
         var scene = Events.activeEvent().scenes[name];
+        Events.combatIntro = !!(scene.combat && Engine.activeModule === World && options.onCombatIntroChange);
         // onLoad
         if (scene.onLoad) {
             scene.onLoad();
@@ -2194,12 +2210,12 @@ var Events = {
             Events.startStory(scene);
         }
     },
-    startCombat: function (scene?) {
+    startCombat: function (scene: EventScene) {
         Engine.event('game event', 'combat');
         Events.fought = false;
         Events.won = false;
         var desc = $('#description', Events.eventPanel());
-        $('<div>').text(scene.notification).appendTo(desc);
+        if (scene.notification) $('<div>').addClass('combat-notice').text(scene.notification).appendTo(desc);
         // Draw pause button
         /* Disable for now, because it doesn't work and looks weird
         var pauseBox = $('<div>').attr('id', 'pauseButton').appendTo(desc);
@@ -2215,10 +2231,9 @@ var Events = {
         Events.removePause(pause, 'set');
         */
         var fightBox = $('<div>').attr('id', 'fight').appendTo(desc);
-        // Draw the wanderer
-        Events.createFighterDiv('@', World.health, World.getMaxHealth()).attr('id', 'wanderer').appendTo(fightBox);
-        // Draw the enemy
-        Events.createFighterDiv(scene.chara, scene.health, scene.health).attr('id', 'enemy').appendTo(fightBox);
+        const appearance = enemyAppearance(scene);
+        Events.createFighterDiv('@', World.health, World.getMaxHealth(), _('scene.hover.player'), 'wanderer').attr('id', 'wanderer').appendTo(fightBox);
+        Events.createFighterDiv(scene.chara, scene.health, scene.health, scene.enemyName ?? _(appearance.nameId), appearance.portrait).attr('id', 'enemy').appendTo(fightBox);
         // Draw the action buttons
         var btns = $('#buttons', Events.eventPanel());
         var attackBtns = $('<div>').appendTo(btns).attr('id', 'attackButtons');
@@ -2264,16 +2279,28 @@ var Events = {
         }
         $('<div>').addClass('clear').appendTo(healBtns);
         Events.setHeal(healBtns);
-        // Set up the enemy attack timers
-        Events.startEnemyAttacks();
-        Events._specialTimers = (scene.specials ?? []).map((s?) => Engine.setInterval(() => {
-            const enemy = $('#enemy');
-            const text = s.action(enemy);
-            Events.updateFighterDiv(enemy);
-            if (text) {
-                Events.drawFloatText(text, $('.hp', enemy));
-            }
-        }, s.delay * 1000));
+        const specials = (scene.specials ?? []) as { action: (fighter: JQuery) => string | void; delay: number }[];
+        const startAttacks = () => {
+            Events.startEnemyAttacks();
+            Events._specialTimers = specials.map(s => Engine.setInterval(() => {
+                const enemy = $('#enemy');
+                const text = s.action(enemy);
+                Events.updateFighterDiv(enemy);
+                if (text) Events.drawFloatText(text, $('.fighter-effects', enemy));
+            }, s.delay * 1000));
+        };
+        if (Events.combatIntro) {
+            Events._specialTimers = [];
+            Events._combatIntroTimer = setTimeout(() => {
+                Events.cancelCombatIntro();
+                startAttacks();
+                options.onCombatIntroChange?.();
+            }, COMBAT_INTRO_MS);
+            // startEvent appends its panel after loadScene returns.
+            window.queueMicrotask(() => {
+                if (!disposed && Events.combatIntro) options.onCombatIntroChange?.();
+            });
+        } else startAttacks();
     },
     startEnemyAttacks: (delay?) => {
         clearInterval(Events._enemyAttackTimer);
@@ -2470,8 +2497,8 @@ var Events = {
         }
         return btn;
     },
-    drawFloatText: function (text?, parent?, cb?) {
-        $('<div>').text(text).addClass('damageText').appendTo(parent).animate({
+    drawFloatText: function (text?, parent?, cb?, effect?: 'hit' | 'heal') {
+        $('<div>').text(text).addClass(effect ? `damageText damageText--${effect}` : 'damageText').appendTo(parent).animate({
             'bottom': '70px',
             'opacity': '0'
         }, 700, 'linear', function () {
@@ -2500,13 +2527,14 @@ var Events = {
             }
             var hp = World.health + cured;
             hp = Math.min(World.getMaxHealth(), hp);
+            const restored = hp - World.health;
             World.setHp(hp);
             Events.setHeal();
             if (Events.activeEvent()) {
                 var w = $('#wanderer');
                 w.data('hp', hp);
                 Events.updateFighterDiv(w);
-                Events.drawFloatText('+' + cured, '#wanderer .hp');
+                Events.drawFloatText('+' + restored, '#wanderer .fighter-effects', undefined, healing === 'cured meat' ? 'heal' : undefined);
                 var takeETbutton = Events.setTakeAll();
                 Events.canLeave(takeETbutton);
             }
@@ -2656,7 +2684,7 @@ var Events = {
         enemy.addClass('exploding');
         setTimeout(() => {
             enemy.removeClass('exploding');
-            $('.label', enemy).text('*');
+            $('.label', enemy).text(combatPortraits.blast.slice(1, -1));
             Events.damage(enemy, player, dmg, 'ranged', () => {
                 if (!Events.checkPlayerDeath()) {
                     Events.winFight();
@@ -2677,7 +2705,7 @@ var Events = {
             Events.winFight();
         }
         Events.updateFighterDiv(target);
-        Events.drawFloatText(`-${dmg}`, $('.hp', target));
+        Events.drawFloatText(`-${dmg}`, $('.fighter-effects', target), undefined, dmg > 0 ? 'hit' : undefined);
     },
     damage: function (fighter?, enemy?, dmg?, type?, cb?) {
         var enemyHp = enemy.data('hp');
@@ -2747,39 +2775,28 @@ var Events = {
             fighter.data('status', 'none');
             Events.updateFighterDiv(fighter);
         }
-        Events.drawFloatText(msg, $('.hp', enemy), cb);
+        const impact = typeof dmg === 'number' && dmg > 0 && !shielded && !meditating;
+        Events.drawFloatText(msg, $('.fighter-effects', enemy), cb, impact ? 'hit' : undefined);
     },
     animateMelee: function (fighter?, dmg?, callback?) {
-        var start, end, enemy;
-        if (fighter.attr('id') == 'wanderer') {
-            start = { 'left': '50%' };
-            end = { 'left': '25%' };
-            enemy = $('#enemy');
-        }
-        else {
-            start = { 'right': '50%' };
-            end = { 'right': '25%' };
-            enemy = $('#wanderer');
-        }
-        fighter.stop(true, true).animate(start, Events._FIGHT_SPEED, function () {
+        const fromWanderer = fighter.attr('id') === 'wanderer';
+        const slot = combatSlots[fromWanderer ? 'wanderer' : 'enemy'];
+        const enemy = $(fromWanderer ? '#enemy' : '#wanderer');
+        $('.fighter-art', fighter).stop(true, true).attr('data-attacking', 'melee').animate(slot.lunge, Events._FIGHT_SPEED, function () {
             Events.damage(fighter, enemy, dmg, 'melee');
-            $(this).animate(end, Events._FIGHT_SPEED, callback);
+            $(this).animate(slot.home, Events._FIGHT_SPEED, function () {
+                $(this).removeAttr('data-attacking');
+                callback?.call(this);
+            });
         });
     },
     animateRanged: function (fighter?, dmg?, callback?) {
-        var start, end, enemy;
-        if (fighter.attr('id') == 'wanderer') {
-            start = { 'left': '25%' };
-            end = { 'left': '50%' };
-            enemy = $('#enemy');
-        }
-        else {
-            start = { 'right': '25%' };
-            end = { 'right': '50%' };
-            enemy = $('#wanderer');
-        }
-        $('<div>').css(start).addClass('bullet').text('o').appendTo('#description')
-            .animate(end, Events._FIGHT_SPEED * 2, 'linear', function () {
+        const fromWanderer = fighter.attr('id') === 'wanderer';
+        const source = fromWanderer ? 'wanderer' : 'enemy';
+        const target = fromWanderer ? 'enemy' : 'wanderer';
+        const enemy = $('#' + target);
+        $('<div>').attr({ 'aria-hidden': 'true', 'data-source': source }).css(combatSlots[source].shot).addClass('bullet').appendTo('#fight')
+            .animate(combatSlots[target].shot, Events._FIGHT_SPEED * 2, 'linear', function () {
             Events.damage(fighter, enemy, dmg, 'ranged');
             $(this).remove();
             if (typeof callback == 'function') {
@@ -3133,18 +3150,31 @@ var Events = {
         }
         return taken;
     },
-    createFighterDiv: function (chara?, hp?, maxhp?) {
+    createFighterDiv: function (chara: string, hp: number, maxhp: number, name: string, portrait: keyof typeof combatPortraits) {
         var fighter = $('<div>')
             .addClass('fighter')
+            .attr('data-portrait', portrait)
             .data('hp', hp)
             .data('maxHp', maxhp)
             .data('refname', chara);
-        $('<div>').addClass('label').text(_(chara)).appendTo(fighter);
-        $('<div>').addClass('hp').text(hp + '/' + maxhp).appendTo(fighter);
+        const slot = combatSlots[portrait === 'wanderer' ? 'wanderer' : 'enemy'];
+        const art = $('<div>').addClass('fighter-art').attr('aria-hidden', 'true').css(slot.home).appendTo(fighter);
+        $('<pre>').addClass('label').text(combatPortraits[portrait].slice(1, -1)).appendTo(art);
+        $('<div>').addClass('fighter-effects').appendTo(art);
+        const readout = $('<div>').addClass('fighter-readout').appendTo(fighter);
+        $('<div>').addClass('fighter-name').text(name).appendTo(readout);
+        const track = $('<div>').addClass('fighter-hp-track').attr('aria-hidden', 'true').appendTo(readout);
+        $('<div>').addClass('fighter-hp-fill').appendTo(track);
+        $('<div>').addClass('hp').appendTo(readout);
+        Events.updateFighterDiv(fighter);
         return fighter;
     },
     updateFighterDiv: function (fighter?) {
-        $('.hp', fighter).text(fighter.data('hp') + '/' + fighter.data('maxHp'));
+        const hp = fighter.data('hp');
+        const maxHp = fighter.data('maxHp');
+        $('.hp', fighter).text(_('event.status.health', hp, maxHp));
+        const percent = maxHp > 0 ? Math.min(100, Math.max(0, 100 * hp / maxHp)) : 0;
+        $('.fighter-hp-fill', fighter).css('width', `${percent}%`);
         const status = fighter.data('status');
         const hasStatus = status && status !== 'none';
         fighter.attr('class', `fighter${hasStatus ? ` ${status}` : ''}`);
@@ -3447,6 +3477,7 @@ var Events = {
     endEvent: function () {
         const event = Events.activeEvent();
         if (!event) return;
+        Events.cancelCombatIntro();
         AudioEngine.stopEventMusic();
         // Cancel a pending entrance too, so closing never queues behind it.
         event.eventPanel.stop(true, false).remove();
@@ -9529,6 +9560,8 @@ Events.Setpieces = {
             'a1': {
                 combat: true,
                 enemy: 'beast',
+                enemyPortrait: 'mechanicalBeast',
+                enemyName: _('event.expedition.enemy.mechBeast'),
                 chara: 'R',
                 damage: 1,
                 hit: 0.8,
@@ -9674,6 +9707,8 @@ Events.Setpieces = {
             'b3': {
                 combat: true,
                 enemy: 'beast',
+                enemyPortrait: 'mechanicalBeast',
+                enemyName: _('event.expedition.enemy.mechBeast'),
                 chara: 'R',
                 damage: 1,
                 hit: 0.8,
@@ -9776,6 +9811,8 @@ Events.Setpieces = {
             'c2': {
                 combat: true,
                 enemy: 'lizard',
+                enemyPortrait: 'mechanicalBeast',
+                enemyName: _('event.expedition.enemy.crawler'),
                 chara: 'T',
                 damage: 4,
                 hit: 0.8,
@@ -10110,6 +10147,8 @@ Events.Setpieces = {
             'b3': {
                 combat: true,
                 enemy: 'beast',
+                enemyPortrait: 'mechanicalBeast',
+                enemyName: _('event.expedition.enemy.mechBeast'),
                 chara: 'R',
                 damage: 3,
                 hit: 0.8,
@@ -10313,6 +10352,8 @@ Events.Setpieces = {
             'c4': {
                 combat: true,
                 enemy: 'beast',
+                enemyPortrait: 'mechanicalBeast',
+                enemyName: _('event.expedition.enemy.mechBeast'),
                 chara: 'R',
                 damage: 4,
                 hit: 0.8,
@@ -11030,6 +11071,8 @@ Events.Setpieces = {
                 notification: _("log.native.innerCity.carBeast"),
                 combat: true,
                 enemy: 'beast',
+                enemyPortrait: 'mechanicalBeast',
+                enemyName: _('event.expedition.enemy.mechBeast'),
                 chara: 'R',
                 damage: 2,
                 hit: 0.8,

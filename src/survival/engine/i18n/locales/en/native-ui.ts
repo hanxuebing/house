@@ -9,6 +9,7 @@ export default {
   "ui.native.hyper.normalSpeed": "Normal speed",
   "ui.native.production.rate": "{0} / {1}s",
   "ui.native.combat.miss": "Miss",
+  "ui.native.combat.enemy": "Enemy",
   "ui.native.loot.drop": "Drop:",
   "ui.native.loot.take": "Loot:",
   "ui.native.loot.empty": "Nothing to take",

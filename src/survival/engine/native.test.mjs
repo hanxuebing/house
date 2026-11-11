@@ -593,8 +593,12 @@ test('new compiled combat opens its real panel, creates attack controls and sett
     assert.equal(rt.Events.activeScene, 'start');
     assert.ok(window.document.getElementById('attack_fists'));
     assert.equal($('#enemy').data('hp'), 10);
+    assert.equal($('#enemy .fighter-name').text(), '测试敌人');
+    assert.ok($('#enemy .label').text().split('\n').length >= 12);
     rt.Events.damage($('#wanderer'), $('#enemy'), 2, 'melee', () => {});
     assert.equal($('#enemy').data('hp'), 8);
+    assert.match($('#enemy .hp').text(), /8\/10/);
+    assert.equal($('#enemy .fighter-hp-fill')[0].style.width, '80%');
     assert.equal($('#wanderer').data('hp'), 10);
   } finally { await game.close(); }
 });
@@ -613,13 +617,13 @@ const originalRuleHashes = {
   'Outside._INCOME': '9086ef35b3fa8b9c04e2ce204e9217042bd050faffa028532c0669282d142546',
   'Fabricator.Craftables': '9958a2ca78513fb0ee194031ebb935ccda25482ac6b9e2bdcca0416bc5d27321',
 };
-const translatedFields = new Set(['name', 'title', 'text', 'desc', 'notify', 'notification', 'buildMsg', 'maxMsg', 'availableMsg', 'deathMessage', 'enemyName', 'verb', 'label']);
+const presentationFields = new Set(['name', 'title', 'text', 'desc', 'notify', 'notification', 'buildMsg', 'maxMsg', 'availableMsg', 'deathMessage', 'enemyName', 'enemyPortrait', 'verb', 'label']);
 function rulesOnly(value) {
   if (typeof value === 'function') return '[callback]';
   if (Array.isArray(value)) return Array.from(value, rulesOnly);
   if (value && typeof value === 'object') {
     const entries = Object.keys(value).sort()
-      .filter(key => !translatedFields.has(key))
+      .filter(key => !presentationFields.has(key))
       .map(key => [key, rulesOnly(value[key])]);
     return Object.fromEntries(entries);
   }

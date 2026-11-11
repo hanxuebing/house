@@ -85,7 +85,9 @@ export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Docu
     core.State[KEY] = { version: 1, path, scene, module, phase, loot, fighters, cooldowns,
       attacks: attacks.map(({ due, ...attack }) => ({ ...attack, left: Math.max(0, due - now()) })),
       explosionLeft: Math.max(0, explosionDue - now()),
-      enemyAttackLeft: Math.max(0, (timers.get(events._enemyAttackTimer)?.due ?? now()) - now()),
+      enemyAttackLeft: events.combatIntro
+        ? (active.scenes[scene].attackDelay ?? 0) * 1000 / (engine.options.doubleTime ? 2 : 1)
+        : Math.max(0, (timers.get(events._enemyAttackTimer)?.due ?? now()) - now()),
       specialLeft: (events._specialTimers ?? []).map((id: number) => Math.max(0, (timers.get(id)?.due ?? now()) - now())),
       meditateDamage: Number(events._meditateDmg) || 0, lastSpecial: String(events._lastSpecial || 'none'), ...(dot ? { dot } : {}),
     } satisfies EventSave;

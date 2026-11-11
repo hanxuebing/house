@@ -1,4 +1,6 @@
 /// <reference types="jquery" preserve="true" />
+import type { EnemyPortrait } from './combat-portraits.js';
+
 /** Public engine boundary. Original JSON save names and primitive values are retained. */
 export type ResourceMap = Record<string, number>;
 export interface WorldSave {
@@ -192,6 +194,8 @@ export interface EventScene {
   notification?: string;
   enemy?: string;
   enemyName?: string;
+  enemyPortrait?: EnemyPortrait;
+  plural?: boolean;
   chara?: string;
   damage?: number;
   health?: number;
@@ -219,6 +223,7 @@ export interface EventsSystem {
   Setpieces: Record<string, EventDefinition>;
   Executioner: Record<string, EventDefinition>;
   activeScene?: string;
+  combatIntro: boolean;
   _dotTimer?: number;
   BLINK_INTERVAL: number | false;
   init(options?: Record<string, unknown>): void;

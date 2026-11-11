@@ -5,6 +5,10 @@ import { installSceneHover } from '../scene-hover';
 import type { SurvivalUiController } from './types';
 const props = defineProps<{ bridge: SurvivalUiController }>();
 const surveillance = computed(() => !['path', 'world', 'space'].includes(props.bridge.state.workspaceModule));
+const workspaceCoversScene = computed(() => {
+  const state = props.bridge.state;
+  return state.workspaceOpen && state.workspaceRequired && (!state.eventActive || state.combatIntro);
+});
 const sceneHost = ref<HTMLElement>();
 const hoverLabel = ref<HTMLElement>();
 let sceneHover: ReturnType<typeof installSceneHover> | undefined;
@@ -16,8 +20,8 @@ onBeforeUnmount(() => sceneHover?.destroy());
 </script>
 
 <template>
-  <section class="scene-card study-viewport relative min-w-0" :data-workspace-open="bridge.state.workspaceOpen && bridge.state.workspaceRequired && !bridge.state.eventActive" :aria-label="message(bridge.state.locale, 'ui.scene.region')">
-    <div class="scene-surface" :inert="bridge.state.workspaceOpen && bridge.state.workspaceRequired && !bridge.state.eventActive" :aria-hidden="bridge.state.workspaceOpen && bridge.state.workspaceRequired && !bridge.state.eventActive">
+  <section class="scene-card study-viewport relative min-w-0" :data-workspace-open="workspaceCoversScene" :aria-label="message(bridge.state.locale, 'ui.scene.region')">
+    <div class="scene-surface" :inert="workspaceCoversScene" :aria-hidden="workspaceCoversScene">
     <!-- Phaser owns only this canvas container. -->
     <div id="port-scene" ref="sceneHost" v-once></div>
     </div>
