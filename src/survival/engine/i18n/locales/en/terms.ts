@@ -8,6 +8,8 @@ export default {
   "person.mysteriousWanderer": "mysterious wanderer",
   "person.linCen": "Lin Cen",
   "person.firesideWoman": "Woman by the fire",
+  "faction.spaceHomelandDefenseForce": "Space Homeland Defense Force",
+  "faction.centralMilitary": "Central Military",
   "place.gaoyuanStation": "Gao+Yuan Station, Line 12",
   "item.wood": "scrap wood",
   "item.fur": "fiber",

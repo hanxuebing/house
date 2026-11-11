@@ -43,7 +43,7 @@ test('the actual restart menu uses independent confirmation and never opens a wo
   } finally { controller.dispose(); restore(); core.dispose(); await window.happyDOM.close(); }
 });
 
-for (const locale of ['zh-Hans', 'en'] as const) test(`the actual beacon epilogue in ${locale} reaches another Earth before offering restart and scores`, async () => {
+for (const locale of ['zh-Hans', 'en'] as const) test(`the actual beacon epilogue in ${locale} shows the rescue before offering restart and scores`, async () => {
   const window = new Window({ url: 'http://127.0.0.1:5173/' });
   const doc = window.document as unknown as Document;
   doc.body.innerHTML = '<div id="wrapper"><div id="saveNotify"></div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>';
@@ -78,9 +78,12 @@ for (const locale of ['zh-Hans', 'en'] as const) test(`the actual beacon epilogu
     assert.ok(button);
     const finalProse = button.previousElementSibling!.textContent!;
     assert.match(finalProse, locale === 'zh-Hans'
-      ? /这只救生舱很冷。.*林岑.*空间折起来.*另一个地球.*我活下来了.*不再数着余量呼吸。$/
-      : /This capsule is cold..*Lin Cen.*wormhole.*another Earth.*I made it.*without counting how much air is left.$/);
-    assert.match(finalProse, locale === 'zh-Hans' ? /晚归的人留灯/ : /left a lamp for everyone who came back late/);
+      ? /小时候.*林岑.*晚归的人.*这只救生舱很冷。.*舷窗边缘慢慢暗下去.*我睁开眼.*太空国土防卫军.*轨道避难信标/
+      : /When I was a child.*Lin Cen.*came home late.*This capsule is cold\..*The edges of the window go dark.*I open my eyes.*Space Homeland Defense Force.*orbital refuge beacon/i);
+    assert.match(finalProse, locale === 'zh-Hans'
+      ? /ASI接管了中央军.*朝彼此开火.*检修.*断开了连接.*把人从ASI手里救出来.*有人还在等我回信。”$/
+      : /the ASI took over the Central Military.*firing on each other.*maintenance.*disconnected.*get people out from under the ASI.*Someone’s waiting to hear from me\.”$/);
+    assert.doesNotMatch(doc.querySelector('.outroContainer')!.textContent!, /虫洞|另一个地球|星光弯成|wormhole|another Earth|starlight bends/i);
     assert.equal(button.textContent, locale === 'zh-Hans' ? '重燃炉火' : 'Rekindle the fire');
     assert.equal(doc.querySelectorAll('.outroContainer .outro').length, 4, 'expanded prose keeps the four timed native scenes');
     assert.doesNotMatch(doc.querySelector('.outroContainer')!.textContent!, /the beacon pulses gently|the capsule is cold./);

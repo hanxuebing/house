@@ -8,6 +8,8 @@ export default {
   "person.mysteriousWanderer": "神秘流浪者",
   "person.linCen": "林岑",
   "person.firesideWoman": "火边的女人",
+  "faction.spaceHomelandDefenseForce": "太空国土防卫军",
+  "faction.centralMilitary": "中央军",
   "place.gaoyuanStation": "12号线高+园站",
   "item.wood": "废木材",
   "item.fur": "纤维",
