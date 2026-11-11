@@ -3,6 +3,7 @@ import { message, type Locale } from '@district17/survival-engine';
 import {GLYPHS} from '../domain/phosphor-glyphs';
 import {CAMP_FRAME} from './scene-frame';
 import {NightSky} from './night-sky';
+import {skyCeiling} from '../domain/skyline';
 import {cleanFlamePixels} from '../domain/fire-light';
 import {cleanReferencePersonPixels,referencePersonMask} from '../domain/character-matte';
 import {blendSurfaceRepair} from '../domain/surface-repair';
@@ -20,6 +21,19 @@ export const REFERENCE_SCALE=640/665;
 export const REFERENCE_OFFSET_X=(960-967*REFERENCE_SCALE)/2;
 export const REFERENCE_EXTENSION=Object.freeze({key:'study-live-wide-extension',file:'wide-extension-v2.png'});
 export const REFERENCE_REPAIR=Object.freeze({key:'study-live-base-repair',file:'base-clean-v1.png',x:418,y:400,width:140,height:238});
+const CITY_HORIZON={key:'study-live-city-horizon',file:'city-fire-horizon-v1.png',x:-6,y:190,width:788,height:267};
+// Topmost visible roof in each 12px column of the composited art, in camera pixels.
+// Infinity marks a column with no city silhouette.
+const CITY_ROOF_STEP=12;
+const OPEN=Infinity;
+const CITY_LAYERS=[
+ {key:'study-live-city-business',file:'city-business-v2.png',x:295,y:170,needsExtension:false,
+  roof:[408,406,388,387,343,336,334,OPEN,OPEN,OPEN,349,348,172,177,174,175,181,341,229,229,226,357,357,272,270,273,284,304,368,371,389,OPEN,389,380,380,406,OPEN,OPEN,OPEN],
+  blastSites:[{x:478,y:221},{x:537,y:299},{x:616,y:306}]},
+ {key:'study-live-city-residential',file:'city-residential-v2.png',x:0,y:319,needsExtension:true,
+  roof:[361,357,357,360,367,394,365,357,354,354,366,371,365,367,373,409,416,372,365,365,334,330,323,323,334,347,359,359,395,399,OPEN,OPEN,OPEN],
+  blastSites:[{x:110,y:380},{x:289,y:358}]},
+];
 const extendedWidth=CAMP_FRAME.width/REFERENCE_SCALE;
 const extendedLeft=(967-extendedWidth)/2;
 const glyphs=new Map(GLYPHS);
@@ -116,8 +130,10 @@ export class ReferenceScene{
   for(const layer of Object.values(REFERENCE_LAYERS))scene.load.image(layer.key,DIRECTORY+layer.file);
   scene.load.image(REFERENCE_EXTENSION.key,DIRECTORY+REFERENCE_EXTENSION.file);
   scene.load.image(REFERENCE_REPAIR.key,DIRECTORY+REFERENCE_REPAIR.file);
+  scene.load.image(CITY_HORIZON.key,DIRECTORY+CITY_HORIZON.file);
+  for(const layer of CITY_LAYERS)scene.load.image(layer.key,DIRECTORY+layer.file);
  }
- static isAsset(key: string): boolean{return key===REFERENCE_REPAIR.key||key===REFERENCE_EXTENSION.key||Object.values(REFERENCE_LAYERS).some(layer=>layer.key===key);}
+ static isAsset(key: string): boolean{return key===REFERENCE_REPAIR.key||key===REFERENCE_EXTENSION.key||key===CITY_HORIZON.key||CITY_LAYERS.some(layer=>layer.key===key)||Object.values(REFERENCE_LAYERS).some(layer=>layer.key===key);}
  constructor(scene: Phaser.Scene,onHover: HoverCallback=defaultHover,locale: Locale='zh-Hans'){
   this.ready=Object.values(REFERENCE_LAYERS).every(layer=>scene.textures.exists(layer.key));this.wasBurning=false;this.extinguishedAt=null;this.root=null;
   if(!this.ready)return;
@@ -136,7 +152,20 @@ export class ReferenceScene{
   }
   this.base=scene.add.image(0,0,backgroundTexture(scene)).setOrigin(0,0).setDisplaySize(967,665);this.root.add(this.base);
   this.tone=scene.add.graphics();this.root.add(this.tone);
-  this.nightSky=new NightSky(scene);
+  const city=CITY_LAYERS.filter(layer=>scene.textures.exists(layer.key)&&(!layer.needsExtension||this.extension.length>0));
+  let backdrop;
+  if(city.length){
+   // The horizon sits behind the city cutouts in camera space, outside campfire exposure.
+   const root=scene.add.container();
+   const horizon=this.extension.length&&scene.textures.exists(CITY_HORIZON.key)
+    ?scene.add.image(CITY_HORIZON.x,CITY_HORIZON.y,CITY_HORIZON.key).setOrigin(0,0).setDisplaySize(CITY_HORIZON.width,CITY_HORIZON.height)
+    :undefined;
+   if(horizon)root.add(horizon);
+   for(const layer of city)root.add(scene.add.image(layer.x,layer.y,layer.key).setOrigin(0,0));
+   backdrop={root,horizon:horizon?{image:horizon,y:CITY_HORIZON.y}:undefined,sites:city.flatMap(layer=>layer.blastSites)};
+  }
+  const ceiling=(x:number)=>city.reduce((height,layer)=>Math.min(height,layer.roof[Math.floor((x-layer.x)/CITY_ROOF_STEP)]??OPEN),skyCeiling(x));
+  this.nightSky=new NightSky(scene,undefined,ceiling,backdrop);
   this.nightSky.root.setPosition(extendedLeft,0).setScale(1/REFERENCE_SCALE);
   this.emissionRoot.add(this.nightSky.root);
   this.person=scene.add.image(378,632,personTexture(scene)).setOrigin(.5,1);this.root.add(this.person);

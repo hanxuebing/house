@@ -1,6 +1,63 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nightSkyFrame } from '../src/survival/domain/night-sky';
+import { CITY_BLAST_SLOTS, cityBlastFrames, cityHorizonFrame, nightSkyFrame } from '../src/survival/domain/night-sky';
+
+test('city blasts are irregular, slightly more frequent than meteors, and leave sustained fire and spreading haze', () => {
+  const sites = [{x:110,y:380}, {x:474,y:217}, {x:614,y:305}];
+  const starts = new Map<number, number>();
+  const locations = new Set<number>();
+  for (let time = 0; time < 1800; time += .1) {
+    const frames = cityBlastFrames(time, 41, sites);
+    assert.ok(frames.length <= CITY_BLAST_SLOTS);
+    assert.equal(new Set(frames.map(frame => frame.id % CITY_BLAST_SLOTS)).size, frames.length);
+    for (const frame of frames) {
+      if (starts.has(frame.id)) continue;
+      starts.set(frame.id, time);
+      locations.add(frame.x);
+    }
+  }
+  const times = [...starts.values()];
+  assert.ok(times.length >= 71 && times.length <= 73, 'about 2.4 blasts per minute against two meteors');
+  assert.equal(locations.size, sites.length);
+  const intervals = times.slice(1).map((time, index) => time - times[index]!);
+  assert.ok(intervals.every(interval => interval > 10 && interval < 40));
+  assert.ok(new Set(intervals.map(Math.round)).size > 10);
+  const first = times[0]!;
+  const frameAt = (age: number) => cityBlastFrames(first + age, 41, sites).find(frame => frame.id === 0);
+  const ignition = frameAt(.08)!;
+  const dust = frameAt(1)!;
+  const drifting = frameAt(5)!;
+  const haze = frameAt(37)!;
+  assert.ok(ignition.flash > .5);
+  assert.equal(dust.flash, 0);
+  assert.ok(dust.dust > .3);
+  assert.ok(drifting.smoke[0]!.y < dust.smoke[0]!.y && drifting.smoke[0]!.alpha > .1);
+  assert.ok(haze.fog.some(bank => bank.width > 80 && bank.alpha > .08));
+  assert.ok(haze.fire > .1 && haze.smoke.some(puff => puff.alpha > .08));
+  assert.equal(frameAt(77)?.fire ?? 0, 0);
+  assert.equal(frameAt(89), undefined);
+  assert.ok(cityBlastFrames(first + 38, 41, sites).length > 1);
+  assert.deepEqual(frameAt(.08), ignition);
+  assert.notDeepEqual(cityBlastFrames(first + .08, 42, sites)[0], ignition);
+  assert.deepEqual(cityBlastFrames(first + .08, 41, []), []);
+});
+
+test('the horizon wavers in place and only jolts during a nearby flash', () => {
+  const sites = [{x:478,y:221}];
+  const values = Array.from({length:40}, (_, index) => cityHorizonFrame(index / 10, 41, [], true));
+  assert.ok(new Set(values.map(frame => frame.alpha)).size > 30);
+  assert.ok(values.every(frame => frame.shakeX === 0 && frame.shakeY === 0 && Math.abs(frame.lift) < 4));
+  let time = 5;
+  while (!cityBlastFrames(time, 41, sites).length) time += .025;
+  const moments = Array.from({length:10}, (_, index) => time + index * .055);
+  const jolts = moments.map(at => cityHorizonFrame(at, 41, cityBlastFrames(at, 41, sites), true));
+  assert.ok(jolts.some(frame => Math.abs(frame.shakeX) > 1));
+  assert.ok(jolts.every(frame => Math.abs(frame.shakeX) <= 3 && Math.abs(frame.shakeY) <= 1.6));
+  const settled = cityHorizonFrame(time + .8, 41, cityBlastFrames(time + .8, 41, sites), true);
+  assert.ok(settled.shakeX === 0 && settled.shakeY === 0);
+  const paused = cityHorizonFrame(time, 41, cityBlastFrames(time, 41, sites), false);
+  assert.deepEqual(paused, {alpha:.86, lift:0, shakeX:0, shakeY:0});
+});
 
 test('night atmosphere is deterministic while its visual seed changes the sky and flight routes', () => {
   const before = nightSkyFrame(12.25, 1729);

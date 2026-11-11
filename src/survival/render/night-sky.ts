@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { GLYPHS } from '../domain/phosphor-glyphs';
-import { nightSkyFrame } from '../domain/night-sky';
+import { CITY_BLAST_SLOTS, CITY_FOG_BANKS, CITY_SMOKE_PUFFS, cityBlastFrames, cityHorizonFrame, nightSkyFrame, type CityBlastFrame, type CityBlastSite } from '../domain/night-sky';
 import { distantTrailFrame, type DistantTrail } from '../domain/distant-trails';
 import { scanLight,SCAN_SEGMENTS } from '../domain/scan-light';
 
@@ -8,6 +8,20 @@ import { skyCeiling } from '../domain/skyline';
 export { skyCeiling } from '../domain/skyline';
 const glyphs=new Map(GLYPHS);
 type Star = ReturnType<typeof nightSkyFrame>['stars'][number];
+interface CityBlastEffects {
+  root: Phaser.GameObjects.Container;
+  flash: Phaser.GameObjects.Image;
+  fire: Phaser.GameObjects.Image;
+  dust: Phaser.GameObjects.Image;
+  smoke: Phaser.GameObjects.Image[];
+  fog: Phaser.GameObjects.Image[];
+  sparks: Phaser.GameObjects.Graphics;
+}
+interface CityBackdrop {
+  root: Phaser.GameObjects.Container;
+  horizon?: { image: Phaser.GameObjects.Image; y: number };
+  sites: readonly CityBlastSite[];
+}
 
 /** Decorative only: no inputs, physics, timers, saved state, or second camera. */
 export class NightSky {
@@ -21,12 +35,15 @@ export class NightSky {
   private readonly starGlows=new Map<number,Phaser.GameObjects.Image>();
   private readonly droneGlows: Phaser.GameObjects.Image[]=[];
   private readonly groundGlows: Phaser.GameObjects.Image[]=[];
+  private readonly cityEffects:CityBlastEffects[]=[];
   private lastTick=-1;
   private readonly seed: number;
 
-  constructor(scene: Phaser.Scene, seed=Math.floor(Math.random()*0xffffffff)) {
+  constructor(scene: Phaser.Scene, seed=Math.floor(Math.random()*0xffffffff), private readonly ceiling=skyCeiling,
+    private readonly city?:CityBackdrop) {
     this.seed=seed;
     this.root=scene.add.container();
+    if(city)this.root.add(city.root);
     this.beams=scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
     this.stars=scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
     this.aircraft=scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
@@ -40,8 +57,21 @@ export class NightSky {
     for(let i=0;i<3;i++) { this.droneGlows.push(glow(0xff91cf));this.groundGlows.push(glow(0xffedf8)); }
     this.trailGlow=glow(0xb7cbd1);
     this.root.add([this.stars,this.trails,this.aircraft]);
+    const haze=(color:number)=>scene.add.image(0,0,'district-soft-light').setTint(color);
+    for(let slot=0;city?.sites.length&&slot<CITY_BLAST_SLOTS;slot++){
+      const root=scene.add.container().setVisible(false);
+      const smoke=Array.from({length:CITY_SMOKE_PUFFS},(_,index)=>haze(index%3===0?0x80848a:0x5b6168));
+      const fog=Array.from({length:CITY_FOG_BANKS},(_,index)=>haze(index===1?0x8b959c:0x747e86));
+      const dust=haze(0x8a7e6e);
+      const flash=haze(0xffc895).setBlendMode(Phaser.BlendModes.ADD);
+      const fire=haze(0xe88950).setBlendMode(Phaser.BlendModes.ADD);
+      const sparks=scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+      root.add([...fog,...smoke,dust,fire,flash,sparks]);
+      this.root.add(root);
+      this.cityEffects.push({root,flash,fire,dust,smoke,fog,sparks});
+    }
   }
-  private inSky(star:Star):boolean { return star.y+24<skyCeiling(star.x); }
+  private inSky(star:Star):boolean { return star.y+24<this.ceiling(star.x); }
   private glyph(char:string,x:number,y:number,color:number,alpha:number,size=1,angle=0):void {
     const c=Math.cos(angle),s=Math.sin(angle);
     this.aircraft.fillStyle(color,alpha);
@@ -54,7 +84,7 @@ export class NightSky {
     const g=this.trails;
     this.trailGlow.setVisible(false);
     if(!trail)return;
-    const open=(x:number,y:number)=>y>=6&&y<skyCeiling(x)-12;
+    const open=(x:number,y:number)=>y>=6&&y<this.ceiling(x)-12;
     if(trail.alpha>0&&open(trail.x,trail.y)){
       // A thin, fading return rather than a bright laser or a large particle fan.
       for(let i=0;i<7;i++){
@@ -77,6 +107,54 @@ export class NightSky {
       }
     }
   }
+  private drawCityBlast(effects:CityBlastEffects,frame:CityBlastFrame):void {
+    effects.root.setVisible(true);
+    const {x,y,age,strength,flash,fire,dust,smoke,fog}=frame;
+    const bloom=28+strength*34+Math.min(age,.4)*54;
+    effects.flash.setPosition(x,y).setDisplaySize(bloom,bloom*.67).setAlpha(flash*.77);
+    effects.fire.setPosition(x,y+2).setDisplaySize(25+strength*24,25).setAlpha(fire*.52);
+    effects.dust.setPosition(x,y+8).setDisplaySize(22+Math.min(age,3)*24,12+Math.min(age,3)*7).setAlpha(dust*.43);
+    effects.fog.forEach((image,index)=>{
+      const bank=fog[index]!;
+      image.setPosition(bank.x,bank.y).setDisplaySize(bank.width,bank.width*.34).setAlpha(bank.alpha);
+    });
+    effects.smoke.forEach((image,index)=>{
+      const puff=smoke[index]!;
+      image.setPosition(puff.x,puff.y).setDisplaySize(puff.width,puff.width*.8).setAlpha(puff.alpha);
+    });
+    const sparks=effects.sparks;
+    sparks.clear();
+    if(flash>0)sparks.fillStyle(0xffead5,flash*.88).fillRect(x-2,y-1,4+strength*2,3);
+    if(fire>0)sparks.fillStyle(0xffb57e,fire*.78).fillRect(x-1,y-2-fire*2,2,2+fire*3);
+    if(age<1.8 && fire>0){
+      sparks.fillStyle(0xf9aa69,fire*.62);
+      for(let i=0;i<6;i++){
+        const spread=(i-2.5)*(3+age*6);
+        const lift=(8+(i*17)%19)*age;
+        sparks.fillRect(Math.round(x+spread),Math.round(y-lift+age*age*8),1.2,1.2);
+      }
+    }else if(fire>0){
+      for(let i=0;i<3;i++){
+        const drift=(age*(.68+i*.11)+i*.29+frame.id*.37)%1;
+        sparks.fillStyle(0xf7bd91,fire*(1-drift)*.47);
+        sparks.fillRect(Math.round(x+(i-1)*(2+drift*9)),Math.round(y-3-drift*(10+i*3)),1,1);
+      }
+    }
+  }
+  private updateCity(seconds:number,motion:boolean):void {
+    if(!this.city)return;
+    const blasts=motion?cityBlastFrames(seconds,this.seed,this.city.sites):[];
+    const {alpha,lift,shakeX,shakeY}=cityHorizonFrame(seconds,this.seed,blasts,motion);
+    this.city.root.setPosition(shakeX,shakeY);
+    const horizon=this.city.horizon;
+    if(horizon)horizon.image.setPosition(horizon.image.x,horizon.y+lift).setAlpha(alpha);
+    this.cityEffects.forEach(effects=>effects.root.setVisible(false));
+    for(const blast of blasts){
+      const effects=this.cityEffects[blast.id%CITY_BLAST_SLOTS]!;
+      effects.root.setPosition(shakeX,shakeY);
+      this.drawCityBlast(effects,blast);
+    }
+  }
   update(seconds:number,active:boolean,motion=true):void {
     this.root.setVisible(active);
     if(!active)return;
@@ -87,7 +165,8 @@ export class NightSky {
     const frame=nightSkyFrame(seconds,this.seed);
     this.stars.clear();this.beams.clear();this.aircraft.clear();this.trails.clear();
     this.trails.setVisible(motion);
-    this.distantTrail(motion?distantTrailFrame(seconds,this.seed):null);
+    this.distantTrail(motion?distantTrailFrame(seconds,this.seed,this.ceiling):null);
+    this.updateCity(seconds,motion);
     for(const star of frame.stars){
       if(!this.inSky(star))continue;
       const size=Math.max(1,star.size),glow=this.starGlows.get(star.id);
@@ -102,7 +181,7 @@ export class NightSky {
     this.groundGlows.forEach(light=>light.setVisible(false));
     frame.drones.slice(0,3).forEach((drone,index)=>{
       const {x,y,angle,scale}=drone;
-      const visibility=Math.max(0,Math.min(1,(skyCeiling(x)-y-7)/27));
+      const visibility=Math.max(0,Math.min(1,(this.ceiling(x)-y-7)/27));
       const alpha=drone.alpha*visibility;
       if(alpha<.01)return;
       const c=Math.cos(angle),s=Math.sin(angle);

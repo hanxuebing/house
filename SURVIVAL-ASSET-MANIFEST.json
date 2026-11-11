@@ -90,6 +90,14 @@
       "camera": { "width": 1506, "height": 640, "scrollX": -273 },
       "optional": true
     },
+    "distantCity": {
+      "business": "public/survival/assets/study-live-v1/city-business-v2.png",
+      "residential": "public/survival/assets/study-live-v1/city-residential-v2.png",
+      "horizon": "public/survival/assets/study-live-v1/city-fire-horizon-v1.png",
+      "method": "ImageGen transparent ASCII city clusters depicting a fictional district after nuclear war, with muted gray-white linework composited behind the foreground ruins",
+      "effects": "A dark red firelit horizon behind the skyline, randomly timed flashes about every 25 active seconds, short localized shake, 45–76 seconds of fire, sustained smoke and spreading haze. All motion follows the existing reduced-motion setting.",
+      "optional": true
+    },
     "nightAtmosphere": {
       "implementation": "src/survival/render/night-sky.ts",
       "motion": "src/survival/domain/night-sky.ts",

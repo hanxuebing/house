@@ -75,7 +75,7 @@ test('typed scene retains approved plate colors, responsive fit, native selectio
  const selected=[],hover=[],game=createCamp({snapshot:()=>state,onSelect:r=>selected.push(r.id),onHover:text=>hover.push(text)});
  const scene=new game.config.scene(),environment=rendererStub({gl:true});Object.assign(scene,environment);
  scene.preload();scene.create();const reference=scene.reference;
- assert.equal(environment.atlases.length,18+runtime.load('builder-figure').BUILDER_FIGURES.filter(asset=>asset.ready).length);assert.equal(environment.images.length,10);
+ assert.equal(environment.atlases.length,18+runtime.load('builder-figure').BUILDER_FIGURES.filter(asset=>asset.ready).length);assert.equal(environment.images.length,13);
  assert.equal(game.config.width,1506);assert.equal(game.config.height,640);
  assert.equal(environment.cameras.main.scrollX,-273);assert.equal(environment.cameras.main.scrollY,0);
  assert.equal(reference.ready,true);assert.equal(scene.referenceMode,true);assert.equal(stage.dataset.art,'reference');
@@ -197,6 +197,20 @@ test('wide shelter draws only the two outpainted side strips while preserving th
  const worldX=x=>reference.root.x+x*reference.root.scaleX;
  close(worldX(leftBounds.left),env.cameras.main.scrollX,'left extension reaches wide camera edge');
  close(worldX(rightBounds.right),env.cameras.main.scrollX+env.cameras.main.width,'right extension reaches wide camera edge');
+ const [sky]=reference.emissionRoot.children;
+ const [city]=sky.children;
+ const [horizon,business,residential]=city.children;
+ assert.equal(horizon.texture.key,'study-live-city-horizon');
+ assert.equal(horizon.input,undefined);
+ assert.equal(business.texture.key,'study-live-city-business');
+ assert.equal(residential.texture.key,'study-live-city-residential');
+ assert.equal(sky,reference.nightSky.root);
+ for(const [image,x,y] of [[business,295,170],[residential,0,319]]){
+  close(worldX(sky.x+image.x*sky.scaleX)-env.cameras.main.scrollX,x,'city layer aligns with its camera-space cutout');
+  close(image.y*sky.scaleY*reference.root.scaleY,y,'city layer keeps its original elevation');
+  assert.equal(image.input,undefined);
+ }
+ assert.ok(reference.nightSky.ceiling(470)<180,'the tallest building occludes sky effects');
  assert.equal(reference.person.x,378);assert.equal(reference.person.y,632);
  assert.equal(reference.stove.x,441);assert.equal(reference.stove.y,427);
  assert.equal(reference.flame.visible,false,'outpainting does not replace the extinguishable fire');
@@ -223,9 +237,11 @@ test('an unavailable optional panorama keeps the original live plate and interac
  const runtime=loadRenderer(),{createCamp}=runtime.load('camp-scene'),{ReferenceScene}=runtime.load('reference-scene');
  const state={fire:3,builder:4,population:0,roster:[],options:{ascii:true,motion:false}};
  const hover=[],game=createCamp({snapshot:()=>state,onHover:text=>hover.push(text)}),scene=new game.config.scene();
- const env=rendererStub({missingAtlases:['study-live-wide-extension']});Object.assign(scene,env);
+ const env=rendererStub({missingAtlases:['study-live-wide-extension','study-live-city-business']});Object.assign(scene,env);
  scene.preload();scene.create();
  assert.equal(ReferenceScene.isAsset('study-live-wide-extension'),true,'optional extension uses normal reference-asset load-error handling');
+ assert.equal(ReferenceScene.isAsset('study-live-city-business'),true);
+ assert.equal(scene.reference.emissionRoot.children[0],scene.reference.nightSky.root,'missing city art or its foreground plate leaves the original sky');
  assert.equal(scene.reference.ready,true);assert.equal(scene.referenceMode,true);
  assert.equal(scene.reference.extension.length,0);
  assert.equal(scene.reference.root.children[0],scene.reference.base);
@@ -489,6 +505,41 @@ test('distant sky trails reuse graphics, remain decorative and disappear for red
  for(let t=0;t<600;t+=.25)night.update(t,true,true);
  assert.equal(env.nodes.length,count,'no new particles, textures or timers are allocated for a sighting');
  night.update(streakTime,false,true);assert.equal(night.root.visible,false);
+});
+
+test('distant city blasts use local light and pooled smoke and fog, and honor motion controls',()=>{
+ const runtime=loadRenderer(),{NightSky}=runtime.load('night-sky'),{cityBlastFrames}=runtime.load('../domain/night-sky');
+ const sites=[{x:474,y:217}],env=rendererStub();
+ const city=env.add.container(),horizon=env.add.image(0,0,'study-live-city-horizon');
+ const night=new NightSky(env,41,undefined,{root:city,horizon:{image:horizon,y:190},sites});
+ const [effects]=night.cityEffects,count=env.nodes.length;
+ let start=5;
+ while(start<13&&!cityBlastFrames(start,41,sites).length)start+=.025;
+ assert.ok(start<13);
+ night.update(start+.1,true,true);
+ assert.equal(effects.root.visible,true);
+ assert.ok(effects.flash.alpha>.4 && effects.flash.width<100);
+ assert.equal(effects.flash.x,sites[0].x);
+ assert.equal(effects.root.x,city.x);assert.equal(effects.root.y,city.y);
+ assert.notEqual(Math.abs(city.x)+Math.abs(city.y),0);
+ assert.equal(effects.root.input,undefined);
+ night.update(start+4,true,true);
+ assert.equal(effects.flash.alpha,0);
+ assert.ok(effects.smoke.some(puff=>puff.alpha>.12 && puff.y<sites[0].y-20));
+ night.update(start+4,true,false);
+ assert.equal(effects.root.visible,false);
+ assert.equal(city.x,0);assert.equal(city.y,0);assert.equal(horizon.alpha,.86);
+ night.update(start+4,true,true);
+ assert.equal(effects.root.visible,true);
+ night.update(start+37,true,true);
+ assert.ok(effects.fire.alpha>.03);
+ assert.ok(effects.fog.some(bank=>bank.alpha>.08&&bank.width>80));
+ assert.ok(night.cityEffects.filter(slot=>slot.root.visible).length>1);
+ night.update(start+89,true,true);
+ assert.equal(effects.root.visible,false);
+ assert.equal(env.nodes.length,count);
+ night.update(start+4,false,true);
+ assert.equal(night.root.visible,false);
 });
 
 test('background representatives follow varied daily routines without spawning people or advancing hidden/reduced scenes',()=>{

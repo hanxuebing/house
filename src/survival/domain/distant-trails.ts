@@ -26,7 +26,7 @@ const ease = (value: number) => { const t = clamp(value, 0, 1); return t * t * (
 /** Stateless sampling avoids a timer backlog or a burst of missed trails on resume.
  * The first sighting starts after 4..8s, then starts are 24..36s apart.
  * Each crossing lasts 11..15s, with at most one active. */
-export function distantTrailFrame(seconds: number, seed: number): DistantTrail | null {
+export function distantTrailFrame(seconds: number, seed: number, ceiling=skyCeiling): DistantTrail | null {
   const time = Number.isFinite(seconds) ? clamp(seconds, 0, 1e9) : 0;
   const key = Number.isFinite(seed) ? seed >>> 0 : 0;
   const first = 4 + sample(key, 0, 0) * 4;
@@ -55,7 +55,7 @@ export function distantTrailFrame(seconds: number, seed: number): DistantTrail |
       const steps=Math.max(20,Math.ceil(Math.abs(vx)*2));
       for(let step=0;step<=steps;step++){
         const x=px+vx*step/steps,y=py+vy*step/steps;
-        if(x<20||x>1486||y<10||y>skyCeiling(x)-24){clear=false;break;}
+        if(x<20||x>1486||y<10||y>ceiling(x)-24){clear=false;break;}
       }
       if(clear){x0=px;y0=py;dx=vx;dy=vy;break;}
     }
