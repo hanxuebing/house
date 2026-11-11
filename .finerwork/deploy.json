@@ -22,7 +22,7 @@
     "environments": {
       "prod": {
         "pipelineId": 2820,
-        "address": ""
+        "address": "https://district17-house.eai.qihoo.net"
       }
     }
   }
