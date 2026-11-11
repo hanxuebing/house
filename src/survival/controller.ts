@@ -2,7 +2,7 @@ import { nextTick, reactive } from 'vue';
 import { indoorProductionSpeed, isIndoorProduction, LANGUAGE_STORAGE_KEY, message, readLocale, renderItemHelpDescriptions, term, type NativeRuntime, type NativeLocation, type NativeState } from '@district17/survival-engine';
 import { createInitialUiState, isSettingsDialog, type DeparturePhase, type SurvivalUiController, type SurvivalActionId, type TerminalDialog, type WorkspaceTask } from './ui/types';
 import { productionReadout } from './production';
-import { memorialCount, reconcileSociety, residentAppearance } from './domain/society';
+import { campPopulation, memorialCount, reconcileSociety, residentAppearance } from './domain/society';
 import { DAY_SECONDS, districtState, advanceDistrict, prepareInteraction, localReaction, settlePrepared,
   decisionPayload, memorySummary, reportDetails, reportText } from './domain/interactions';
 import { checkJevConnection, requestReaction } from './domain/decision-client';
@@ -36,6 +36,7 @@ export interface SurvivalController extends SurvivalUiController {
   connect(core: NativeRuntime, jquery: JQueryStatic): void;
   requestSoundChoice(): void;
   setDeparturePhase(phase: DeparturePhase): void;
+  reportCasualties(count: number): void;
   synchronize(): void;
   snapshot(): SceneSnapshot;
   selectResident(resident: Resident): void;
@@ -62,6 +63,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   let pending: AbortController | null = null, requestVersion = 0, priorKeyLock = false;
   let keyCheck: AbortController | null = null;
   let lastState: NativeState | undefined, lastModule: NativeLocation | undefined;
+  let lastPopulation: number | undefined, populationChangeTimer: number | undefined;
   let lastClock = clock(), lastDistrictSample = -Infinity;
   let timer: ReturnType<typeof setInterval> | undefined;
   let ignition = 0, firstFireArmed = false;
@@ -87,6 +89,18 @@ export function createSurvivalController({ document: doc = globalThis.document, 
 
   function cancelPending(): void {
     requestVersion++; pending?.abort(); pending = null; state.resident.busy = false;
+  }
+
+  function clearPopulationChange(): void {
+    view?.clearTimeout(populationChangeTimer);
+    populationChangeTimer = undefined;
+    state.populationChange = 0;
+  }
+
+  function showPopulationChange(delta: number): void {
+    clearPopulationChange();
+    state.populationChange = delta;
+    populationChangeTimer = view?.setTimeout(clearPopulationChange, 2400);
   }
 
   function resetKeyCheck(): void {
@@ -294,7 +308,6 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       if (remaining > 0) core.Notifications.notify(null, message(locale, remaining === 1 ? 'fieldLog.resident.moreArrivals.one' : 'fieldLog.resident.moreArrivals.many', remaining));
     }
     if (!existed || previousPopulation !== roster.length) core.Engine.saveGame();
-    state.population = message(locale, 'ui.camp.population', roster.length, 80);
     const view = snapshot();
     state.caption = message(locale, view.away ? 'ui.camp.caption.away' : 'ui.camp.caption.home', view.day ?? 1);
     if (selected && !roster.some(resident => resident.id === selected?.id)) closeDialog('resident');
@@ -313,6 +326,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       if (lastState && core.Engine.activeModule !== core.Space) state.departurePhase = 'idle';
       if (state.dialog && !isSettingsDialog(state.dialog)) closeDialog(state.dialog);
       cancelPending(); roster = []; selected = null; lastState = core.State; lastDistrictSample = -Infinity;
+      clearPopulationChange(); lastPopulation = undefined;
       firstFireArmed = Number(core.State.game?.fire?.value || 0) <= 0 && Number(core.State.game?.builder?.level ?? -1) < 0;
     }
     if (firstFireArmed && Number(core.State.game?.fire?.value) > 0) { firstFireArmed = false; ignition++; }
@@ -325,7 +339,18 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     // ending save. Keep the sampling clocks current so this time is never caught up.
     if (districtFrozen) { lastClock = now; lastDistrictSample = now; }
     if (doc.hidden) return;
-    if (!districtFrozen && now - lastDistrictSample >= 750) { syncDistrict(now); lastDistrictSample = now; }
+    if (!districtFrozen) {
+      const population = campPopulation(core.State.game?.population);
+      if (population !== lastPopulation) {
+        state.population = message(locale, 'ui.camp.population', population, 80);
+        if (lastPopulation !== undefined) {
+          if (population > lastPopulation) showPopulationChange(population - lastPopulation);
+          else clearPopulationChange();
+        }
+        lastPopulation = population;
+      }
+      if (now - lastDistrictSample >= 750) { syncDistrict(now); lastDistrictSample = now; }
+    }
     const value = core.State.game?.temperature?.value;
     const level = value !== undefined && TEMPERATURE_LABELS[value] ? value : null;
     if (state.temperature.level !== level) {
@@ -395,6 +420,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
 
   return {
     state, snapshot, synchronize, selectResident, openDialog, closeDialog, interact,
+    reportCasualties(count) { if (!disposed) showPopulationChange(-count); },
     requestSoundChoice() { soundPromptRequested = true; synchronize(); },
     setDeparturePhase(phase) {
       if (disposed) return;
@@ -529,7 +555,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     dispose() {
       if (disposed) return;
       if (state.dialog) closeDialog(state.dialog);
-      disposed = true; state.musicCue = 'silent'; state.departurePhase = 'idle'; state.saveAvailable = false; clearInterval(timer); cancelPending(); key = ''; verifiedDraft = ''; state.key.draft = ''; state.key.configured = false; state.key.connected = false; resetKeyCheck(); selected = null;
+      disposed = true; state.musicCue = 'silent'; state.departurePhase = 'idle'; state.saveAvailable = false; clearInterval(timer); clearPopulationChange(); cancelPending(); key = ''; verifiedDraft = ''; state.key.draft = ''; state.key.configured = false; state.key.connected = false; resetKeyCheck(); selected = null;
       for (const cleanup of cleanups.reverse()) cleanup();
     },
   };

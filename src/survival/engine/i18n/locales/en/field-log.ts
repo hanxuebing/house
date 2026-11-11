@@ -1,4 +1,10 @@
 export default {
+  'fieldLog.event.title': '“{0}” outcome',
+  'fieldLog.event.gained': 'Gained {0}',
+  'fieldLog.event.lost': 'Lost {0}',
+  'fieldLog.event.casualties': 'Lives lost ×{0}',
+  'fieldLog.event.resource': '{0} ×{1}',
+  'fieldLog.event.resourceSeparator': ', ',
   'fieldLog.routeVerified': 'You returned safely and confirmed the route: {0}. The person who shared it will remember that you made it back.',
   'fieldLog.resident.arrival': '{0} brushed the dust off their shoulders, stood by the fire for a moment, then set down their belongings.',
   'fieldLog.resident.moreArrivals.one': '{0} more person followed them in. Quiet voices finally filled the empty courtyard.',

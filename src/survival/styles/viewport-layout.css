@@ -184,7 +184,7 @@ body#survival-terminal #app { width: 100%; height: 100%; overflow: hidden; }
 
 body#survival-terminal dialog { max-height: calc(100dvh - 32px); overflow: auto; }
 
-/* Material deltas live outside the clipped grid and never affect row geometry. */
+/* Quantity deltas float above the readout without shifting the row. */
 .quantity-change {
   position: fixed; inset: auto; z-index: 2147483000; margin: 0; padding: 0 2px;
   width: max-content; max-width: calc(100vw - 8px); border: 0; background: #020905e8;

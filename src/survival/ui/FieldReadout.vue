@@ -63,7 +63,7 @@ const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.bui
         <h2>{{ t('ui.log.title') }} <span>{{ t('ui.log.label') }}</span></h2>
         <button id="port-intel" type="button" class="intel-launch" :hidden="!bridge.state.intel.visible" :data-pending="intelPending" :data-animated="intelPending && bridge.state.display.motion && !bridge.state.display.reduced" :aria-label="intelPending ? t('ui.log.intelPending') : undefined" aria-haspopup="dialog" aria-controls="intel-dialog" @click="recordButtonResult($event, bridge.openDialog('intel'))" @keydown.stop @keyup.stop>{{ t('ui.log.intel') }} <span aria-hidden="true">↗</span></button>
       </div>
-      <div id="scene-log-slot" v-once tabindex="0" :aria-label="t('ui.log.navigation')"></div>
+      <div id="scene-log-slot" v-once tabindex="0" role="log" :aria-label="t('ui.log.navigation')"></div>
     </div>
   </section>
 </template>

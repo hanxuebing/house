@@ -61,6 +61,7 @@ export interface SurvivalUiState {
   languageMessage: string;
   caption: string;
   population: string;
+  populationChange: number;
   status: string;
   statusAttention: boolean;
   error: string;
@@ -143,6 +144,7 @@ export function createInitialUiState(jevAvailable = false, locale: Locale = 'zh-
   return {
     locale, languageMessage: '',
     caption: message(locale, 'ui.camp.initial.caption'), population: message(locale, 'ui.camp.initial.population', 0),
+    populationChange: 0,
     status: message(locale, 'ui.camp.initial.status'), statusAttention: false, error: '',
     mode: message(locale, 'ui.camp.mode.shelter'),
     story: storyArchive(locale).chapters.shelter, storyRun: 0,

@@ -790,6 +790,34 @@ test('no-Key interactions settle locally, charge one real cost and verify discov
   } finally { globalThis.fetch = oldFetch; await f.dispose(); }
 });
 
+test('the survivor count shows arrivals and reports event casualties when the panel closes', async () => {
+  const f = fixture();
+  try {
+    const { state, reportCasualties } = f.controller;
+    assert.equal(state.populationChange, 0);
+    f.core.State.game!.population = 5;
+    f.tick(1);
+    assert.equal(state.population, '幸存者 5 / 80');
+    assert.equal(state.populationChange, 4);
+
+    f.core.Events.startEvent({ title: '袭击', scenes: { start: {} } });
+    f.core.State.game!.population = 3;
+    f.tick(1);
+    assert.equal(state.population, '幸存者 3 / 80');
+    assert.equal(state.populationChange, 0, 'the casualty delta waits for event settlement');
+    f.core.State.game!.population = 4;
+    f.core.Events.endEvent();
+    f.tick(1);
+    reportCasualties(2);
+    assert.equal(state.population, '幸存者 4 / 80');
+    assert.equal(state.populationChange, -2, 'an arrival does not offset the casualty count');
+
+    f.core.replaceState(structuredClone(f.core.State));
+    f.tick(0);
+    assert.equal(state.populationChange, 0);
+  } finally { await f.dispose(); }
+});
+
 test('English Field Log localizes resident arrivals, conversations and verified routes', async () => {
   const f = fixture({ locale: 'en' });
   try {

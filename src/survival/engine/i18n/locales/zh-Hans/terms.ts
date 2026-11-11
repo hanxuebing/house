@@ -30,6 +30,7 @@ export default {
   "item.hypo": "急救针",
   "item.stim": "强化剂",
   "item.charm": "通行芯片",
+  "item.water": "水",
   "item.waterskin": "便携水袋",
   "item.cask": "储水桶",
   "item.water tank": "随行水箱",

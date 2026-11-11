@@ -1485,6 +1485,28 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       } finally { state.supplies = original; await settle(); }
     });
 
+    await t.test('survivor deltas float above the total with the material increase and decrease styles', async () => {
+      const count = get<HTMLElement>('camp-count');
+      Object.defineProperty(count, 'getBoundingClientRect', { configurable: true, value: () => ({ left: 220, right: 290, top: 180, bottom: 195, width: 70, height: 15 }) });
+      const floatingDelta = () => window.document.querySelector<HTMLElement>('body > .quantity-change');
+      try {
+        for (const [amount, direction, text] of [[3, 'increase', '+3'], [-2, 'decrease', '-2']] as const) {
+          state.populationChange = amount;
+          await settle();
+          const delta = floatingDelta();
+          assert.ok(delta);
+          assert.equal(delta.dataset.direction, direction);
+          assert.equal(delta.textContent, text);
+          assert.equal(delta.getAttribute('popover'), 'manual');
+          assert.equal(delta.style.left, '290px');
+          assert.equal(delta.style.top, '177px');
+          assert.equal(count.nextElementSibling?.textContent, text, 'the status region also announces the change');
+        }
+      } finally { state.populationChange = 0; await settle(); }
+      assert.equal(floatingDelta(), null);
+      assert.equal(count.nextElementSibling, null);
+    });
+
     await t.test('material deltas show signed latest changes for one second and clean up when the item disappears', async () => {
       const original = state.supplies, quantity = original[0]!.quantity;
       const wood = get<HTMLElement>('field-wood');

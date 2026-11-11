@@ -63,7 +63,7 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
     lifecycle.registerCleanup(expeditionSave.dispose);
     const flightSave = installFlightSave(core, jquery, document);
     lifecycle.registerCleanup(flightSave.dispose);
-    const eventSave = installEventSave(core, jquery, document);
+    const eventSave = installEventSave(core, jquery, document, controller.reportCasualties);
     lifecycle.registerCleanup(eventSave.dispose);
     core.Engine.init();
     expeditionSave.restore();

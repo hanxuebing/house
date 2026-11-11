@@ -1,4 +1,5 @@
 import type { EventDefinition, EventScene, NativeRuntime } from '@district17/survival-engine';
+import { createEventOutcome, type EventOutcome } from './event-outcome';
 
 type Method = (...args: any[]) => any;
 type Events = NativeRuntime['Events'] & Record<string, any>;
@@ -20,6 +21,7 @@ interface EventSave {
   meditateDamage: number;
   lastSpecial: string;
   dot?: { target: string; damage: number };
+  outcome?: EventOutcome;
 }
 const KEY = 'district17Event';
 const catalogs = ['Global', 'Room', 'Outside', 'Encounters', 'Setpieces', 'Executioner'] as const;
@@ -27,10 +29,13 @@ const finite = (value: unknown): value is number => typeof value === 'number' &&
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
 /** Save references to original event code, never function source or HTML from a save. */
-export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Document): { restore(): void; dispose(): void } {
+export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Document, onCasualties?: (count: number) => void): { restore(): void; dispose(): void } {
   const events = core.Events as Events, engine = core.Engine;
   const view = doc.defaultView!;
   let ready = false, restoring = false, disposed = false, depth = 0;
+  const outcome = createEventOutcome(core, doc);
+  let trackingOutcome = false;
+  let closedEvent: EventDefinition | null = null;
   let statusExpiry = new Map<string, number>(), stunExpiry = new Map<string, number>();
   let dot: EventSave['dot'];
   let attacks: Array<PendingAttack & { due: number }> = [];
@@ -82,6 +87,7 @@ export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Docu
       if (remaining > 0) cooldowns[id] = remaining;
     });
     const module = ['Room', 'Outside', 'Path', 'World', 'Fabricator', 'Ship', 'Space'].find(name => core.Engine.activeModule === (core as unknown as Record<string, unknown>)[name]) || 'Room';
+    const recap = outcome.snapshot();
     core.State[KEY] = { version: 1, path, scene, module, phase, loot, fighters, cooldowns,
       attacks: attacks.map(({ due, ...attack }) => ({ ...attack, left: Math.max(0, due - now()) })),
       explosionLeft: Math.max(0, explosionDue - now()),
@@ -90,6 +96,7 @@ export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Docu
         : Math.max(0, (timers.get(events._enemyAttackTimer)?.due ?? now()) - now()),
       specialLeft: (events._specialTimers ?? []).map((id: number) => Math.max(0, (timers.get(id)?.due ?? now()) - now())),
       meditateDamage: Number(events._meditateDmg) || 0, lastSpecial: String(events._lastSpecial || 'none'), ...(dot ? { dot } : {}),
+      ...(recap ? { outcome: recap } : {}),
     } satisfies EventSave;
   };
   const rollLoot = (scene: EventScene): Record<string, number> => {
@@ -120,19 +127,35 @@ export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Docu
   };
   engine.saveGame = saved;
   cleanup.push(() => { engine.saveGame = nativeSave; });
-  const safeSave = () => { if (ready && !restoring && !disposed) { try { engine.saveGame(); } catch { /* Manual save reports storage failures; simulation must continue. */ } } };
+  const safeSave = () => {
+    if (!ready || restoring || disposed || depth) return;
+    const closed = closedEvent; closedEvent = null;
+    try {
+      if (closed && !events.activeEvent() && outcome.publish(closed.title, onCasualties)) return;
+      engine.saveGame();
+    } catch { /* Manual save reports storage failures; simulation must continue. */ }
+  };
+  const outcomeActions = new Set(['loadScene', 'buttonClick', 'getLoot', 'takeAll', 'takeEverything', 'dropStuff', 'doHeal', 'useStim', 'useWeapon']);
   const wrap = (object: Record<string, any>, key: string, before?: (args: any[]) => void) => {
     const original = object[key] as Method | undefined;
     if (typeof original !== 'function') return;
     object[key] = function (...args: any[]) {
+      // Sample only synchronous event actions. Income and arrivals can tick while the panel is open.
+      const settle = ready && !restoring && !trackingOutcome && outcomeActions.has(key) && events.activeEvent()
+        ? outcome.capture() : undefined;
+      if (settle) trackingOutcome = true;
       depth++;
       try { before?.(args); return original.apply(this, args); }
-      finally { depth--; if (!depth) safeSave(); }
+      finally {
+        if (settle) { trackingOutcome = false; settle(); }
+        depth--; if (!depth) safeSave();
+      }
     };
     cleanup.push(() => { object[key] = original; });
   };
   for (const key of [ 'startCombat', 'startStory', 'buttonClick', 'getLoot', 'takeAll', 'takeEverything', 'dropStuff', 'doHeal', 'useShield', 'useStim', 'useWeapon', 'enemyAttack', 'dotDamage', 'endFight']) wrap(events, key);
   wrap(events, 'startEvent', args => { resetButtons(); if (args[0]) invalidatedEvents.delete(args[0]); });
+  wrap(events, 'endEvent', () => { closedEvent = events.activeEvent() ?? closedEvent; });
   const nativeDie = core.World.die;
   core.World.die = function () {
     const active = events.activeEvent(); if (active) invalidatedEvents.add(active);
@@ -236,6 +259,7 @@ export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Docu
           delete core.State[KEY]; core.World.die(); return;
         }
         if (snapshot && !engine.GAME_OVER) {
+          outcome.restore(snapshot.outcome);
           if (snapshot.module !== 'World' && snapshot.module !== 'Space') {
             const module = (core as unknown as Record<string, NativeRuntime['Room']>)[snapshot.module];
             if (module?.tab && engine.activeModule !== module) engine.travelTo(module);

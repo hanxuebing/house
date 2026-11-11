@@ -12,7 +12,7 @@ const read = (file: string) => readFileSync(new URL('../' + file, import.meta.ur
 async function fixture(state?: NativeState, locale: Locale = 'zh-Hans', onCombatIntroChange?: () => void) {
   const window = new Window({ url: 'http://127.0.0.1:4177/', settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true } });
   const doc = window.document as unknown as Document;
-  doc.body.innerHTML = '<div id="native-event-host"></div><div id="wrapper"><div id="saveNotify"></div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>';
+  doc.body.innerHTML = '<div id="native-event-host"></div><div id="scene-log-slot"></div><div id="wrapper"><div id="saveNotify"></div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>';
   runInContext(read('public/survival/lib/jquery.min.js'), window as unknown as Context);
   runInContext(read('public/survival/lib/jquery.color-2.1.2.min.js'), window as unknown as Context);
   const $ = runInContext('jQuery', window as unknown as Context) as JQueryStatic; $.fx.off = true;
@@ -28,10 +28,13 @@ async function fixture(state?: NativeState, locale: Locale = 'zh-Hans', onCombat
   } };
   event.scenes.blast = { ...event.scenes.fight, explosion: 3 };
   core.Events.Global.push(event);
-  const save = installEventSave(core, $, doc);
+  const casualties: number[] = [];
+  const save = installEventSave(core, $, doc, count => casualties.push(count));
   core.Engine.init({ state: state || { stores: { wood: 100, meat: 0, compass: 1 }, game: {} } });
   save.restore();
-  return { window, doc, core, $, save, event, get loaded() { return loaded; },
+  const log = doc.getElementById('scene-log-slot')!;
+  log.append(doc.getElementById('notifications')!);
+  return { window, doc, core, $, save, event, log, casualties, get loaded() { return loaded; },
     snapshot() { core.Engine.saveGame(); return JSON.parse(window.localStorage.getItem('district17-survival-state-v1')!) as NativeState; },
     async close() { save.dispose(); core.dispose(); await window.happyDOM.close(); },
   };
@@ -60,17 +63,65 @@ test('purchase scene restores without paying twice, repeating onLoad or granting
     first.$('#pay').click();
     assert.equal(first.loaded, 1);
     const state = first.snapshot(), wood = state.stores!.wood, meat = state.stores!.meat, bait = state.stores!.bait;
-    second = await fixture(state);
+    second = await fixture(state, 'en');
     assert.equal(second.core.Events.activeScene, 'learned');
     assert.equal(second.loaded, 0);
     assert.equal(second.core.State.stores!.wood, wood);
     assert.equal(second.core.State.stores!.meat, meat);
     assert.equal(second.core.State.stores!.bait, bait);
     assert.match(second.doc.querySelector('#description')!.textContent!, /已经学会/);
+    assert.doesNotMatch(second.log.textContent!, /outcome/);
     second.$('#leave').click(); await new Promise(resolve => setTimeout(resolve, 5));
     assert.equal(second.core.Events.activeEvent(), null);
     assert.equal(second.snapshot().district17Event, undefined);
+    assert.match(second.log.querySelector('.notification')!.textContent!, /outcome Gained raw food ×2, bait ×3 · Lost scrap wood ×5/);
+    second.core.Events.endEvent();
+    assert.equal(second.log.textContent!.match(/outcome/g)?.length, 1);
   } finally { await first.close(); await second?.close(); }
+});
+
+test('the camp attack recap reports actual casualties and rewards after closing, excluding background changes', async () => {
+  const f = await fixture();
+  try {
+    const attack = f.core.Events.Outside.find(event => event.title === f.core.translate('event.camp.beastAttack.title'))!;
+    f.core.$SM.set('game.population', 1);
+    f.core.Events.startEvent(attack);
+    assert.equal(f.core.State.game?.population, 0);
+    assert.doesNotMatch(f.log.textContent!, /结算/);
+    assert.deepEqual(f.casualties, []);
+
+    f.core.$SM.add('stores.wood', 10);
+    f.core.$SM.add('game.population', 4);
+    f.log.scrollTop = 50;
+    f.$('#end').click();
+
+    assert.equal(f.core.Events.activeEvent(), null);
+    assert.deepEqual(f.casualties, [1]);
+    const recap = f.log.querySelector('.notification')!.textContent!;
+    assert.match(recap, /结算 获得 .* · 牺牲 1 人/);
+    for (const item of ['纤维 ×100', '生食 ×100', '旧零件 ×10']) assert.ok(recap.includes(item));
+    assert.doesNotMatch(recap, /废木材/);
+    assert.equal(f.log.scrollTop, 0);
+  } finally { await f.close(); }
+});
+
+test('taking all available loot and leaving reports only items taken and omits empty outcomes', async () => {
+  const f = await fixture();
+  try {
+    f.core.Events.startEvent(f.event);
+    f.core.Events.endEvent();
+    assert.doesNotMatch(f.log.textContent!, /结算/);
+
+    f.core.Path.outfit = {};
+    f.core.Events.startEvent(f.event);
+    f.core.Events.loadScene('cache');
+    f.core.Button.clearCooldown(f.$('#loot_takeEverything'));
+    f.$.fx.off = false;
+    f.$('#loot_takeEverything').click();
+    assert.equal(Boolean(f.core.Events.activeEvent()), false);
+    assert.equal(f.core.Path.outfit.meat, 4);
+    assert.match(f.log.querySelector('.notification')!.textContent!, /结算 获得 生食 ×4/);
+  } finally { await f.close(); }
 });
 
 test('an already generated loot pile resumes its remainder without rerolling or duplicating items', async () => {

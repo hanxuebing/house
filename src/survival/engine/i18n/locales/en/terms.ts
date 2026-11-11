@@ -30,6 +30,7 @@ export default {
   "item.hypo": "emergency injector",
   "item.stim": "stimulant",
   "item.charm": "access chip",
+  "item.water": "water",
   "item.waterskin": "portable water pouch",
   "item.cask": "water barrel",
   "item.water tank": "portable water tank",

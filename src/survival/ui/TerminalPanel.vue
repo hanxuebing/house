@@ -3,12 +3,20 @@ import ActionButton from './ActionButton.vue';
 import RoomThermometer from './RoomThermometer.vue';
 import FireGauge from './FireGauge.vue';
 import UnlockProgress from './UnlockProgress.vue';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { message, recordButtonResult, type MessageId } from '@district17/survival-engine';
+import { formatQuantityChange, showQuantityChange } from './quantity-change';
 import type { QuickActionId, SurvivalUiController, WorkspaceTask } from './types';
 const props = defineProps<{ bridge: SurvivalUiController }>();
 const t = (id: MessageId) => message(props.bridge.state.locale, id);
 const campActions: QuickActionId[] = ['fire', 'gather', 'traps'];
+const populationChange = computed(() => props.bridge.state.populationChange);
+const populationCount = ref<HTMLElement>();
+watch(populationChange, (delta, _previous, onCleanup) => {
+  if (!delta || !populationCount.value) return;
+  const hide = showQuantityChange(populationCount.value, delta);
+  if (hide) onCleanup(hide);
+}, { flush: 'post' });
 const activate = (id: QuickActionId, event: MouseEvent) => recordButtonResult(event, props.bridge.performAction(id, event));
 const visibleTasks = computed(() => props.bridge.state.workspaceTasks.filter(task => ['room', 'outside', 'path'].includes(task.id) || task.available));
 const taskIcons: Record<WorkspaceTask, string> = {
@@ -32,7 +40,13 @@ const taskUnlocks = computed(() => ({
   <aside id="field-console" class="study-console min-w-0" :aria-label="t('ui.camp.console')">
     <div class="console-title">
       <h2>{{ t('ui.camp.title') }}</h2>
-      <div class="console-subline"><span id="field-mode">{{ bridge.state.mode }}</span><span id="camp-count">{{ bridge.state.population }}</span></div>
+      <div class="console-subline">
+        <span id="field-mode">{{ bridge.state.mode }}</span>
+        <span class="camp-population" role="status">
+          <span id="camp-count" ref="populationCount">{{ bridge.state.population }}</span>
+          <span v-if="populationChange" class="sr-only">{{ formatQuantityChange(populationChange) }}</span>
+        </span>
+      </div>
     </div>
     <div class="camp-instruments" role="group" :aria-label="t('ui.camp.instruments')">
       <RoomThermometer :locale="bridge.state.locale" :reading="bridge.state.temperature" />
@@ -53,6 +67,7 @@ const taskUnlocks = computed(() => ({
 </template>
 
 <style scoped>
+.camp-population { flex-shrink: 0; letter-spacing: 0; }
 .camp-instruments {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

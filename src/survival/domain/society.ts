@@ -29,6 +29,10 @@ export function isResident(value: unknown): value is Resident {
     && (value.phase === undefined || typeof value.phase === 'number' && Number.isFinite(value.phase));
 }
 
+export function campPopulation(value: unknown): number {
+  return Math.max(0, Math.min(80, Math.floor(Number(value) || 0)));
+}
+
 /** Sanitize extension records on import without changing the native save fields. */
 export function reconcileSociety(state: SurvivalState, population: unknown, seed = Date.now()): { roster: Resident[]; added: Resident[]; society: EmberSociety } {
   const raw = isRecord(state.emberSociety) ? state.emberSociety : { seed: Number(seed) >>> 0, nextId: 1, roster: [], interactions: {} };
@@ -41,7 +45,7 @@ export function reconcileSociety(state: SurvivalState, population: unknown, seed
   // Every required field has been validated or assigned above.
   const society = raw as unknown as EmberSociety;
   state.emberSociety = society;
-  const target = Math.max(0, Math.min(80, Math.floor(Number(population) || 0))), added: Resident[] = [];
+  const target = campPopulation(population), added: Resident[] = [];
   if (society.roster.length > target) society.roster.length = target;
   while (society.roster.length < target) {
     const resident = createResident(society.seed, society.nextId++);
