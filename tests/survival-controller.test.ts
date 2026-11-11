@@ -681,6 +681,24 @@ test('manual workspace opening and active expeditions retain all native panels',
   } finally { await f.dispose(); }
 });
 
+test('safe return and death close the expedition workspace and keep camp task launchers usable', async () => {
+  const f = fixture();
+  try {
+    for (const [destination, task] of [[f.core.Path, 'path'], [f.core.Room, 'room']] as const) {
+      f.core.Engine.activeModule = f.core.World; f.tick();
+      assert.equal(f.controller.state.workspaceOpen, true);
+
+      f.core.Engine.activeModule = destination; f.tick();
+      assert.equal(f.controller.state.workspaceModule, task);
+      assert.equal(f.controller.state.workspaceRequired, false);
+      assert.equal(f.controller.state.workspaceOpen, false, `${task} should stay closed on return`);
+
+      f.controller.selectWorkspaceTask(task);
+      assert.equal(f.controller.state.workspaceOpen, true, `${task} can still be opened manually`);
+    }
+  } finally { await f.dispose(); }
+});
+
 test('camp preparation opens on native transitions but stays closed after returning to camp without changing the outfit', async () => {
   const f = fixture();
   try {
