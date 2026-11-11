@@ -75,7 +75,7 @@ test('typed scene retains approved plate colors, responsive fit, native selectio
  const selected=[],hover=[],game=createCamp({snapshot:()=>state,onSelect:r=>selected.push(r.id),onHover:text=>hover.push(text)});
  const scene=new game.config.scene(),environment=rendererStub({gl:true});Object.assign(scene,environment);
  scene.preload();scene.create();const reference=scene.reference;
- assert.equal(environment.atlases.length,18+runtime.load('builder-figure').BUILDER_FIGURES.filter(asset=>asset.ready).length);assert.equal(environment.images.length,13);
+ assert.equal(environment.atlases.length,18+runtime.load('builder-figure').BUILDER_FIGURES.filter(asset=>asset.ready).length);assert.equal(environment.images.length,14);
  assert.equal(game.config.width,1506);assert.equal(game.config.height,640);
  assert.equal(environment.cameras.main.scrollX,-273);assert.equal(environment.cameras.main.scrollY,0);
  assert.equal(reference.ready,true);assert.equal(scene.referenceMode,true);assert.equal(stage.dataset.art,'reference');
@@ -273,7 +273,13 @@ test('typed fire intensity, extinguishing smoke, reduced motion and map/display 
  assert.equal(scene.remoteArtwork.x,480);assert.equal(scene.remoteArtwork.width,game.config.width);
  assert.equal(scene.ascii.enabled,0,'the authored glyphs bypass the camera glyph conversion');
  assert.equal(scene.crt.enabled,1);
+ state={...state,worldCombat:true};scene.update(7000,0);
+ assert.equal(scene.remoteArtwork.texture.key,'urban-encounter-ink');
+ assert.equal(scene.remoteArtwork.width,game.config.width);
+ assert.equal(scene.ascii.enabled,0,'the combat background bypasses glyph conversion even with ASCII enabled');
  state={...state,options:{...state.options,ascii:false,motion:false}};scene.update(7000,0);
+ assert.equal(scene.remoteArtwork.texture.key,'urban-encounter-ink');
+ state={...state,worldCombat:false};scene.update(7000,0);
  assert.equal(scene.remoteArtwork.texture.key,'urban-encounter');
  assert.equal(scene.remoteArtwork.visible,true);assert.equal(scene.remoteScreen.visible,false);
  assert.equal(scene.remoteArtwork.width,game.config.width,'the painted version fills the same frame');
@@ -294,13 +300,16 @@ test('typed fire intensity, extinguishing smoke, reduced motion and map/display 
  assert.equal(scene.reference.root.visible,false);assert.equal(scene.environment.visible,true);assert.equal(scene.ascii.enabled,0);assert.equal(scene.crt.enabled,1);
  env.eventHandlers.get('shutdown')();
 
- const missing=rendererStub({gl:true,missingAtlases:['urban-encounter-ascii','ship-boarding-ascii']});
+ const missing=rendererStub({gl:true,missingAtlases:['urban-encounter-ink','urban-encounter-ascii','ship-boarding-ascii']});
  const fallback=new game.config.scene();Object.assign(fallback,missing);
  state={...state,module:'world',away:true,options:{...state.options,ascii:true}};
  fallback.preload();fallback.create();
  assert.equal(fallback.remoteArtwork.texture.key,'urban-encounter');
  assert.equal(fallback.ascii.enabled,1,'the painted map can pass through the runtime ASCII filter');
- state={...state,launchConfirmation:true};fallback.update(7300,100);
+ state={...state,worldCombat:true};fallback.update(7300,100);
+ assert.equal(fallback.remoteArtwork.texture.key,'urban-encounter');
+ assert.equal(fallback.ascii.enabled,0,'combat falls back to the original painting without glyph conversion');
+ state={...state,module:'ship',worldCombat:false,launchConfirmation:true};fallback.update(7300,100);
  assert.equal(fallback.remoteArtwork.texture.key,'ship-boarding');
  assert.equal(fallback.ascii.enabled,1);
  missing.eventHandlers.get('shutdown')();

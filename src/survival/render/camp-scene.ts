@@ -20,9 +20,10 @@ const HERO='/survival/assets/phosphor-hero-building-v13';
 const BACKGROUND_ART='/survival/assets/backgrounds-v1/';
 const ENCOUNTER_ART='urban-encounter';
 const ENCOUNTER_ASCII_ART='urban-encounter-ascii';
+const ENCOUNTER_INK_ART='urban-encounter-ink';
 const SHIP_BOARDING_ART='ship-boarding';
 const SHIP_BOARDING_ASCII_ART='ship-boarding-ascii';
-const REMOTE_ART=[ENCOUNTER_ASCII_ART,ENCOUNTER_ART,SHIP_BOARDING_ASCII_ART,SHIP_BOARDING_ART];
+const REMOTE_ART=[ENCOUNTER_INK_ART,ENCOUNTER_ASCII_ART,ENCOUNTER_ART,SHIP_BOARDING_ASCII_ART,SHIP_BOARDING_ART];
 
 export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=console.error,onHover,parent='port-scene'}: CampOptions): Phaser.Game{
  class Camp extends P.Scene{
@@ -157,11 +158,15 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    const state=snapshot(),view=campVisualState(state),previous=this.elapsed;
    this.elapsed=advanceSceneClock(this.elapsed,delta,view.motion&&!globalThis.document?.hidden);const seconds=this.elapsed,dt=seconds-previous;
    const campVisible=view.mode==='camp';this.referenceMode=campVisible&&view.ascii&&this.reference.ready;
-   const encounterTexture=view.ascii&&this.textures.exists(ENCOUNTER_ASCII_ART)?ENCOUNTER_ASCII_ART:ENCOUNTER_ART;
+   const worldCombat=view.mode==='map'&&state.worldCombat;
+   let encounterTexture=ENCOUNTER_ART;
+   if(worldCombat){
+    if(this.textures.exists(ENCOUNTER_INK_ART))encounterTexture=ENCOUNTER_INK_ART;
+   }else if(view.ascii&&this.textures.exists(ENCOUNTER_ASCII_ART))encounterTexture=ENCOUNTER_ASCII_ART;
    const boardingTexture=view.ascii&&this.textures.exists(SHIP_BOARDING_ASCII_ART)?SHIP_BOARDING_ASCII_ART:SHIP_BOARDING_ART;
    const remoteTexture=state.launchConfirmation?boardingTexture:view.mode==='map'?encounterTexture:null;
    const artworkVisible=remoteTexture!==null&&this.textures.exists(remoteTexture);
-   const bypassAscii=artworkVisible&&(remoteTexture===ENCOUNTER_ASCII_ART||remoteTexture===SHIP_BOARDING_ASCII_ART);
+   const bypassAscii=worldCombat||(artworkVisible&&(remoteTexture===ENCOUNTER_ASCII_ART||remoteTexture===SHIP_BOARDING_ASCII_ART));
    this.remoteArtwork?.setVisible(artworkVisible);
    this.remoteScreen.setVisible(!artworkVisible);
    if(artworkVisible&&this.remoteArtwork){
