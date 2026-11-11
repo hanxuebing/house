@@ -606,7 +606,8 @@ body.noMask #description {
 #fight .fighter-art {
 	position: absolute;
 	display: grid;
-	justify-content: center;
+	grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+	justify-items: center;
 	align-items: end;
 	box-sizing: border-box;
 	width: 46%;
@@ -637,7 +638,24 @@ body.noMask #description {
 	text-shadow: 0 0 4px color-mix(in srgb, currentColor 24%, transparent);
 }
 
-#fight #wanderer .label { font-size: clamp(3.25px, .92vw, 4.65px); }
+#fight .combat-sprite {
+	max-width: 100%;
+	height: 100%;
+	aspect-ratio: 3 / 2;
+}
+
+#fight .combat-sprite::before {
+	content: '';
+	display: block;
+	width: 100%;
+	height: 100%;
+	background-color: currentColor;
+	mask-image: url('/survival/assets/combat-v1/ascii-atlas.png');
+	mask-mode: alpha;
+	mask-size: 400% calc(100% * var(--combat-sprite-rows));
+	mask-position: 0 var(--combat-sprite-row);
+	mask-repeat: no-repeat;
+}
 
 #fight .fighter-readout {
 	position: absolute;
@@ -720,9 +738,12 @@ body.noMask #description {
 	#fight .fighter-art { animation: fighter-enter 280ms ease-out both; }
 	#fight .fighter-hp-fill { transition: width 180ms ease-out; }
 	#fight .exploding .label { animation: fighter-explosion 200ms linear infinite; }
-	#fight .fighter-art[data-attacking="melee"] .label { animation: fighter-strike 200ms ease-out; }
-	#fight:has(.bullet[data-source="wanderer"]) #wanderer .label,
-	#fight:has(.bullet[data-source="enemy"]) #enemy .label { animation: fighter-recoil 160ms ease-out; }
+	#fight .fighter-art[data-attacking="melee"] .combat-sprite::before,
+	#fight:has(.bullet[data-source="wanderer"]) #wanderer .combat-sprite::before,
+	#fight:has(.bullet[data-source="enemy"]) #enemy .combat-sprite::before {
+		animation: fighter-sprite-attack var(--combat-attack-duration) step-end;
+	}
+	#fight .bullet { animation: fighter-projectile var(--combat-attack-duration) step-end; }
 	#fight .fighter:has(.damageText--hit):not(.exploding) .label { animation: fighter-hit 230ms ease-out; }
 	#fight .fighter-art[data-attacking="melee"]::after,
 	#fight .fighter:has(.damageText--hit, .damageText--heal) .fighter-art::after {
@@ -756,6 +777,8 @@ body.noMask #description {
 		animation: fighter-heal 580ms ease-out both;
 	}
 	#native-event-dialog[data-motion="false"] #fight :is(.fighter-art, .label) { animation: none; }
+	#native-event-dialog[data-motion="false"] #fight .combat-sprite::before,
+	#native-event-dialog[data-motion="false"] #fight .bullet { animation: none; }
 	#native-event-dialog[data-motion="false"] #fight .fighter-art::after { content: none; }
 	#native-event-dialog[data-motion="false"] #fight .fighter-hp-fill { transition: none; }
 }
@@ -768,12 +791,16 @@ body.noMask #description {
 	from { filter: brightness(1.8); translate: var(--fighter-entry) 0; }
 }
 
-@keyframes fighter-strike {
-	35% { rotate: calc(9deg * var(--strike-direction, 1)); scale: 1.06 .96; }
+@keyframes fighter-sprite-attack {
+	0% { mask-position: 0 var(--combat-sprite-row); }
+	17% { mask-position: 33.333333% var(--combat-sprite-row); }
+	44% { mask-position: 66.666667% var(--combat-sprite-row); }
+	73%, 100% { mask-position: 100% var(--combat-sprite-row); }
 }
 
-@keyframes fighter-recoil {
-	25% { translate: var(--fighter-entry) 0; filter: brightness(1.45); }
+@keyframes fighter-projectile {
+	0% { opacity: 0; }
+	44%, 100% { opacity: 1; }
 }
 
 @keyframes fighter-spark {
@@ -804,7 +831,6 @@ body.noMask #description {
 
 @media (max-width: 540px) {
 	#description > #fight { min-height: 138px; margin-bottom: 4px; }
-	#fight #wanderer .label { font-size: clamp(3.05px, .84vw, 3.8px); }
 	#fight .fighter-readout { padding: 5px 7px; }
 	#fight #enemy .fighter-readout { top: 0; }
 	#fight .fighter-name { margin-bottom: 4px; font-size: 11px; line-height: 1.2; }

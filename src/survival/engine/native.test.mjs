@@ -598,7 +598,7 @@ test('new compiled combat opens its real panel, creates attack controls and sett
     assert.ok(window.document.getElementById('attack_fists'));
     assert.equal($('#enemy').data('hp'), 10);
     assert.equal($('#enemy .fighter-name').text(), '测试敌人');
-    assert.ok($('#enemy .label').text().split('\n').length >= 12);
+    assert.equal($('#enemy .combat-sprite').attr('data-sprite'), 'scavenger');
     rt.Events.damage($('#wanderer'), $('#enemy'), 2, 'melee', () => {});
     assert.equal($('#enemy').data('hp'), 8);
     assert.match($('#enemy .hp').text(), /8\/10/);

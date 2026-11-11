@@ -13,7 +13,7 @@ import type { LocaleInput } from './i18n/locale.js';
 import { indoorProductionSpeed, isIndoorProduction, productionCycleSeconds } from './production-temperature.js';
 import {readStatePath,writeStatePath,removeStatePath} from './state-path.js';
 import { recordButtonResult } from './button-result.js';
-import { combatPortraits, enemyAppearance } from './combat-portraits.js';
+import { blastPortrait, combatSpriteRows, enemyAppearance, wandererSprite, type CombatSprite } from './combat-portraits.js';
 export type * from './types.js';
 export { buttonResult, recordButtonResult } from './button-result.js';
 export { term, formatTermReferences, landmarkName } from './terminology.js';
@@ -37,6 +37,16 @@ const combatSlots = {
     wanderer: { home: { left: '25%', top: '43%' }, lunge: { left: '43%', top: '27%' }, shot: { left: '25%', top: '69%' } },
     enemy: { home: { left: '75%', top: '4%' }, lunge: { left: '57%', top: '20%' }, shot: { left: '75%', top: '30%' } },
 };
+const combatWeaponOrder = [
+    'energy blade', 'steel sword', 'iron sword', 'bone spear', 'bayonet',
+    'plasma rifle', 'laser rifle', 'rifle', 'disruptor',
+];
+
+function setCombatSprite(label: JQuery, sprite: CombatSprite) {
+    if (label.attr('data-sprite') === sprite) return;
+    const row = combatSpriteRows.indexOf(sprite);
+    label.attr('data-sprite', sprite)[0]?.style.setProperty('--combat-sprite-row', `${100 * row / (combatSpriteRows.length - 1)}%`);
+}
 
 export function initializeNativeCore(options: InitializeNativeOptions): NativeRuntime {
  const window = (options.window ?? globalThis.window) as AudioWindow;
@@ -2231,8 +2241,11 @@ var Events = {
         Events.removePause(pause, 'set');
         */
         var fightBox = $('<div>').attr('id', 'fight').appendTo(desc);
+        fightBox[0].style.setProperty('--combat-sprite-rows', String(combatSpriteRows.length));
+        fightBox[0].style.setProperty('--combat-attack-duration', `${Events._FIGHT_SPEED * 2}ms`);
         const appearance = enemyAppearance(scene);
-        Events.createFighterDiv('@', World.health, World.getMaxHealth(), _('scene.hover.player'), 'wanderer').attr('id', 'wanderer').appendTo(fightBox);
+        const equipped = combatWeaponOrder.find(weapon => Path.outfit?.[weapon] > 0) ?? 'fists';
+        Events.createFighterDiv('@', World.health, World.getMaxHealth(), _('scene.hover.player'), wandererSprite(equipped)).attr('id', 'wanderer').appendTo(fightBox);
         Events.createFighterDiv(scene.chara, scene.health, scene.health, scene.enemyName ?? _(appearance.nameId), appearance.portrait).attr('id', 'enemy').appendTo(fightBox);
         // Draw the action buttons
         var btns = $('#buttons', Events.eventPanel());
@@ -2652,7 +2665,9 @@ var Events = {
                     AudioEngine.playSound(AudioLibrary['WEAPON_RANGED_' + r]);
                     break;
             }
-            attackFn($('#wanderer'), dmg, function () {
+            const wanderer = $('#wanderer');
+            setCombatSprite(wanderer.find('.combat-sprite'), wandererSprite(weaponName));
+            attackFn(wanderer, dmg, function () {
                 const enemy = $('#enemy');
                 const enemyHp = enemy.data('hp');
                 const scene = Events.activeEvent().scenes[Events.activeScene];
@@ -2684,7 +2699,7 @@ var Events = {
         enemy.addClass('exploding');
         setTimeout(() => {
             enemy.removeClass('exploding');
-            $('.label', enemy).text(combatPortraits.blast.slice(1, -1));
+            $('.label', enemy).removeClass('combat-sprite').text(blastPortrait.slice(1, -1));
             Events.damage(enemy, player, dmg, 'ranged', () => {
                 if (!Events.checkPlayerDeath()) {
                     Events.winFight();
@@ -3150,16 +3165,17 @@ var Events = {
         }
         return taken;
     },
-    createFighterDiv: function (chara: string, hp: number, maxhp: number, name: string, portrait: keyof typeof combatPortraits) {
+    createFighterDiv: function (chara: string, hp: number, maxhp: number, name: string, sprite: CombatSprite) {
+        const isWanderer = sprite.startsWith('wanderer');
         var fighter = $('<div>')
             .addClass('fighter')
-            .attr('data-portrait', portrait)
+            .attr('data-portrait', isWanderer ? 'wanderer' : sprite)
             .data('hp', hp)
             .data('maxHp', maxhp)
             .data('refname', chara);
-        const slot = combatSlots[portrait === 'wanderer' ? 'wanderer' : 'enemy'];
+        const slot = combatSlots[isWanderer ? 'wanderer' : 'enemy'];
         const art = $('<div>').addClass('fighter-art').attr('aria-hidden', 'true').css(slot.home).appendTo(fighter);
-        $('<pre>').addClass('label').text(combatPortraits[portrait].slice(1, -1)).appendTo(art);
+        setCombatSprite($('<div>').addClass('label combat-sprite').appendTo(art), sprite);
         $('<div>').addClass('fighter-effects').appendTo(art);
         const readout = $('<div>').addClass('fighter-readout').appendTo(fighter);
         $('<div>').addClass('fighter-name').text(name).appendTo(readout);
