@@ -140,6 +140,12 @@ export function installActionFeedback(core: NativeRuntime, {
     const bounds = button.getBoundingClientRect();
     show({ button, left: bounds.left + bounds.width / 2, top: bounds.top }, message(locale, 'ui.action.status.shortage'), true);
   };
+  const pickup = (event: Event) => {
+    const button = event.target as HTMLElement | null;
+    if (!button?.matches('.lootTake') || disposed) return;
+    const bounds = button.getBoundingClientRect();
+    show({ button, left: bounds.left + bounds.width / 2, top: bounds.top }, '+1');
+  };
   const bubble = (event: Event) => {
     const attempt = attempts.get(event);
     if (attempt) settle(attempt);
@@ -156,6 +162,7 @@ export function installActionFeedback(core: NativeRuntime, {
   const visibility = () => { if (doc.hidden) clear(); };
   doc.addEventListener('survival:harvest', harvest);
   doc.addEventListener('survival:action-shortage', shortage, true);
+  doc.addEventListener('survival:loot-pickup', pickup, true);
   doc.addEventListener('click', capture, true);
   doc.addEventListener('click', bubble);
   doc.addEventListener('close', close, true);
@@ -167,6 +174,7 @@ export function installActionFeedback(core: NativeRuntime, {
     disposed = true;
     doc.removeEventListener('survival:harvest', harvest);
     doc.removeEventListener('survival:action-shortage', shortage, true);
+    doc.removeEventListener('survival:loot-pickup', pickup, true);
     doc.removeEventListener('click', capture, true);
     doc.removeEventListener('click', bubble);
     doc.removeEventListener('close', close, true);

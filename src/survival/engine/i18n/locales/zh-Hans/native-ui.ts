@@ -13,6 +13,8 @@ export default {
   "ui.native.loot.take": "获得:",
   "ui.native.loot.empty": "一无所获",
   "ui.native.loot.all": "所有",
+  "ui.native.loot.takeStack": "本项全拿",
+  "ui.native.loot.takeCount": "本项拿 {0} 件",
   "ui.native.title.event": "*** 消息 ***",
   "ui.native.location.room": "房间",
   "ui.native.title.darkRoom": "冷暗的值班室",

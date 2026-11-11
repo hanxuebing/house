@@ -2956,10 +2956,11 @@ var Events = {
         });
         var takeall = new Button.Button({
             id: 'all_take_' + id,
-            text: _('take') + ' ',
+            text: '',
             click: Events.takeAll
         }).addClass('lootTakeAll').appendTo(lootRow);
-        $('<span>').insertBefore(takeall.children('.cooldown'));
+        $('<span>').addClass('loot-stack-arrow').attr('aria-hidden', 'true').text('←').insertBefore(takeall.children('.cooldown'));
+        $('<span>').addClass('loot-stack-label').insertBefore(takeall.children('.cooldown'));
         $('<div>').addClass('clear').appendTo(lootRow);
         return lootRow;
     },
@@ -3017,12 +3018,9 @@ var Events = {
             else {
                 takeAll.addClass('disabled');
             }
-            if (num < numLeft) {
-                takeAll.children('span').first().text(num);
-            }
-            else {
-                takeAll.children('span').first().text(_("ui.native.loot.all"));
-            }
+            takeAll.children('.loot-stack-label').text(num < numLeft
+                ? _("ui.native.loot.takeCount", Math.max(0, num))
+                : _("ui.native.loot.takeStack"));
         });
         Button.setDisabled(takeETbutton, !canTakeSomething);
         takeETbutton.data('canTakeEverything', (free >= 0) ? true : false);
@@ -3083,6 +3081,14 @@ var Events = {
                 btn.data('numLeft', num);
                 // #dropMenu gets removed by this.
                 btn.text(_(name) + ' [' + num + ']');
+                var curNum = Path.outfit[name];
+                curNum = typeof curNum == 'number' ? curNum : 0;
+                Path.outfit[name] = curNum + 1;
+                if (!skipButtonSet) {
+                    const pickup = document.createEvent('Event');
+                    pickup.initEvent('survival:loot-pickup', true, false);
+                    btn[0].dispatchEvent(pickup);
+                }
                 if (num === 0) {
                     Button.setDisabled(btn);
                     btn.animate({ 'opacity': 0 }, 300, 'linear', function () {
@@ -3092,10 +3098,6 @@ var Events = {
                         }
                     });
                 }
-                var curNum = Path.outfit[name];
-                curNum = typeof curNum == 'number' ? curNum : 0;
-                curNum++;
-                Path.outfit[name] = curNum;
                 World.updateSupplies();
                 if (!skipButtonSet) {
                     Events.setTakeAll();

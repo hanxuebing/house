@@ -5,6 +5,8 @@ import { runInContext, type Context } from 'node:vm';
 import { Window } from 'happy-dom';
 import { initializeNativeCore, type NativeState, type EventDefinition, type Locale } from '@district17/survival-engine';
 import { installEventSave } from '../src/survival/event-save';
+import { installActionFeedback } from '../src/survival/action-feedback';
+import { createButtonHelpResolver } from '../src/survival/hints/button-help';
 
 const read = (file: string) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 async function fixture(state?: NativeState, locale: Locale = 'zh-Hans') {
@@ -84,6 +86,42 @@ test('an already generated loot pile resumes its remainder without rerolling or 
     second.$('#take_meat').click();
     assert.equal(second.$('#take_meat').data('numLeft'), 2);
   } finally { await first.close(); await second?.close(); }
+});
+
+test('single-item loot confirms each successful pickup, including the last item', async () => {
+  const f = await fixture();
+  const disposeFeedback = installActionFeedback(f.core, { document: f.doc });
+  const gains = () => [...f.doc.querySelectorAll('.action-result-float')].map(node => node.textContent);
+  try {
+    f.core.Path.outfit = { wood: 10 };
+    f.core.Events.startEvent(f.event);
+    f.core.Events.loadScene('cache');
+    f.$('#take_meat').click();
+    assert.deepEqual(gains(), []);
+    assert.equal(f.core.Path.outfit.meat, undefined);
+
+    f.core.Path.outfit = { wood: 7 };
+    f.core.Events.loadScene('cache');
+    assert.equal(f.$('#all_take_meat').text(), '←本项拿 3 件');
+    assert.equal(f.$('#loot_takeEverything').text(), '尽量拾取');
+    const resolve = createButtonHelpResolver(() => ({ native: f.core, jquery: f.$ }));
+    assert.equal(resolve(f.$('#loot_takeEverything')[0])?.description, '按列表顺序拾取行囊装得下的战利品。');
+    f.$('#all_take_meat').click();
+    assert.equal(f.core.Path.outfit.meat, 3);
+    assert.deepEqual(gains(), []);
+
+    f.core.Path.outfit = {};
+    f.core.Events.loadScene('cache');
+    assert.equal(f.$('#all_take_meat').text(), '←本项全拿');
+    assert.equal(resolve(f.$('#all_take_meat')[0])?.title, '本项全拿');
+    assert.equal(resolve(f.$('#loot_takeEverything')[0])?.description, '拾取全部战利品后，执行「离开」。');
+    for (let count = 1; count <= 4; count++) {
+      f.$('#take_meat').click();
+      assert.equal(f.core.Path.outfit.meat, count);
+      assert.deepEqual(gains(), Array(count).fill('+1'));
+    }
+    assert.equal(f.$('#take_meat').length, 0);
+  } finally { disposeFeedback(); await f.close(); }
 });
 
 test('an active fight restores enemy hp and live actions while retaining the saved scene', async () => {

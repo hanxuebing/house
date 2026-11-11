@@ -245,7 +245,14 @@ function nativeHelp(target: HTMLElement, context: ButtonHelpContext, label: stri
   if (['eat', 'meds', 'hypo'].includes(id)) return { title: label || t('hint.combat.heal.title'), description: t('hint.combat.heal.description', term(id === 'eat' ? 'item.cured meat' : id === 'meds' ? 'item.medicine' : 'item.hypo', hintLocale(context))) };
   if (id === 'shld') return { title: t('hint.combat.shield.title'), description: t('hint.combat.shield.description') };
   if (id === 'use-stim') return { title: t('hint.combat.stim.title'), description: t('hint.combat.stim.description') };
-  if (id === 'loot_takeEverything' || target.matches('.take-all-button')) return { title: label || t('hint.loot.takeAll.title'), description: t('hint.loot.takeAll.description') };
+  if (id === 'loot_takeEverything' || target.matches('.take-all-button')) {
+    const next = meta(context, target, 'canLeave') === true
+      ? (meta(context, target, 'leaveBtn') as JQuery<HTMLElement> | undefined)?.[0]
+      : undefined;
+    const followUp = next ? labelOf(next) : '';
+    return { title: label || t('hint.loot.takeAll.title'), description: followUp
+      ? t('hint.loot.takeAll.withAction', followUp) : t('hint.loot.takeAll.description') };
+  }
   if (id.startsWith('all_take_')) return { title: label || t('hint.loot.takeStack.title'), description: t('hint.loot.takeStack.description') };
   if (id.startsWith('take_')) return { title: label || t('hint.loot.take.title'), description: t('hint.loot.take.description') };
   if (id.startsWith('location_') || target.classList.contains('headerButton')) return { title: label || t('hint.location.title'), description: t('hint.location.description', label || t('hint.location.current')) };

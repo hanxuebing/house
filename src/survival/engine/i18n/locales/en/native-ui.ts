@@ -13,6 +13,8 @@ export default {
   "ui.native.loot.take": "Loot:",
   "ui.native.loot.empty": "Nothing to take",
   "ui.native.loot.all": "All",
+  "ui.native.loot.takeStack": "Take this stack",
+  "ui.native.loot.takeCount": "Take {0} from this stack",
   "ui.native.title.event": "*** Event ***",
   "ui.native.location.room": "Room",
   "ui.native.title.darkRoom": "Dark Duty Room",

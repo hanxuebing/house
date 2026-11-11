@@ -668,6 +668,11 @@ body.noMask #description {
 	left: 0px;
 }
 
+.loot-stack-arrow {
+	margin-inline-end: .4em;
+	font-size: .85em;
+}
+
 #dropMenu {
 	background: none repeat scroll 0 0 white;
 	border: 1px solid black;
