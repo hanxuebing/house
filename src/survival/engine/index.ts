@@ -9520,7 +9520,8 @@ Events.Setpieces = {
                     _('event.swamp.talk.acceptChip'),
                     _('event.swamp.talk.transfers'),
                     _('event.swamp.talk.lostContact'),
-                    _('event.swamp.talk.warning')
+                    _('event.swamp.talk.warning'),
+                    _('event.swamp.talk.rationLesson')
                 ],
                 onLoad: function () {
                     $SM.addPerk('gastronome');

@@ -317,7 +317,11 @@ test('the shared chip name reaches old inventory, the event cost and paid dialog
       assert.equal(cost.text(), name);
       rt.Events.eventPanel().find('#talk').trigger('click');
       assert.equal(rt.Events.activeScene, 'talk');
-      assert.ok(rt.Events.eventPanel().find('#description').text().includes(name));
+      const description = rt.Events.eventPanel().find('#description').text();
+      const lesson = rt.translate('event.swamp.talk.rationLesson');
+      assert.ok(description.includes(name));
+      assert.ok(description.includes(lesson));
+      assert.ok(lesson.includes(term('item.cured meat', locale)));
       assert.equal(rt.Path.outfit.charm, 0);
       assert.equal(rt.State.character.perks.gastronome, true);
 

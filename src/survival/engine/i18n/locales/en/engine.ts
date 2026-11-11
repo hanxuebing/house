@@ -9,7 +9,7 @@ export default {
   "the world fades": "The expedition failed. You are back at camp and can depart again in {0} seconds.",
   "not enough {0}": "Not enough {0}.",
   "not enough wood to get the fire going": "Not enough {term:item.wood} to light the fire.",
-  "a crudely made charm": "A crudely made {term:item.charm}",
+  "a crudely made charm": "An {term:item.charm} with an old number scratched into its edge",
   "a torch to keep the dark away": "You made a {term:item.torch} to light the way.",
   "stunned": "Stunned",
   "never go thirsty again": "The {term:item.water tank} holds more water for the trip.",
