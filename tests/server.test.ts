@@ -150,6 +150,49 @@ test('production serves HTML, unicode textures, HEAD and navigation while missin
   }
 });
 
+test('public images revalidate by ETag and only hashed bundles receive immutable caching', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'house-cache-'));
+  const imagePath = path.join(root, 'assets', 'scene.webp');
+  try {
+    await mkdir(path.dirname(imagePath));
+    await writeFile(imagePath, 'image v1');
+    await writeFile(path.join(root, 'assets', 'index-B2Yp7t_h.js'), 'export {}');
+    await writeFile(path.join(root, 'assets', 'preview.js'), 'export {}');
+    await withServer({ staticRoot: root }, async url => {
+      const imageUrl = url + '/assets/scene.webp';
+      const image = await fetch(imageUrl);
+      assert.equal(image.headers.get('Content-Type'), 'image/webp');
+      assert.equal(image.headers.get('Cache-Control'), 'public, max-age=300');
+      const etag = image.headers.get('ETag');
+      assert.ok(etag);
+      assert.equal(await image.text(), 'image v1');
+
+      const cached = await fetch(imageUrl, { headers: { 'If-None-Match': `"other", ${etag.slice(2)}` } });
+      assert.equal(cached.status, 304);
+      assert.equal(cached.headers.get('Cache-Control'), 'public, max-age=300');
+      assert.equal(cached.headers.get('ETag'), etag);
+      assert.equal(await cached.text(), '');
+      assert.equal((await fetch(imageUrl, { method: 'HEAD', headers: { 'If-None-Match': '*' } })).status, 304);
+
+      await writeFile(imagePath, 'updated image');
+      const updated = await fetch(imageUrl, { headers: { 'If-None-Match': etag } });
+      assert.equal(updated.status, 200);
+      assert.notEqual(updated.headers.get('ETag'), etag);
+      assert.equal(await updated.text(), 'updated image');
+
+      const bundle = await fetch(url + '/assets/index-B2Yp7t_h.js', { method: 'HEAD' });
+      assert.equal(bundle.headers.get('Cache-Control'), 'public, max-age=31536000, immutable');
+      const fixedScript = await fetch(url + '/assets/preview.js', { method: 'HEAD' });
+      assert.equal(fixedScript.headers.get('Cache-Control'), 'no-store');
+      const missing = await fetch(url + '/assets/missing.webp', { headers: { 'If-None-Match': '*' } });
+      assert.equal(missing.status, 404);
+      assert.equal(missing.headers.get('Cache-Control'), 'no-store');
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('encoded traversal, Windows paths and malformed URLs are rejected before resolving assets', async () => {
   await withServer({ staticRoot: tmpdir() }, async url => {
     async function rawRequest(requestPath: string): Promise<number> {
