@@ -43,24 +43,34 @@ function node(type='node'){
  for(const method of ['fillStyle','fillRect','fillTriangle','lineStyle','lineBetween','strokeRect','strokeEllipse'])value[method]=function(...args){this.commands.push([method,...args]);return this;};
  return value;
 }
-function rendererStub({gl=false,missingAtlases=[]}={}){
+function rendererStub({gl=false,missingAtlases=[],holdRemoteImages=false}={}){
  const nodes=[],atlases=[],images=[],animations=new Map(),textures=new Map(),events=new Map(),sourceFrames=new Map(),gradients=[];
+ const pendingImages=[];
+ const finishImage=(key,path)=>{
+  if(missingAtlases.includes(key))return;
+  const image=fs.readFileSync(new URL('../public'+path,import.meta.url));textures.set(key,{});
+  if(path.endsWith('.jpg'))assert.equal(image.readUInt16BE(0),0xffd8);
+  else if(path.endsWith('.webp')){
+   assert.equal(image.toString('ascii',8,16),'WEBPVP8L');
+   const dimensions=image.readUInt32LE(21);
+   sourceFrames.set(key,{__BASE:{sourceSize:{w:(dimensions&0x3fff)+1,h:((dimensions>>>14)&0x3fff)+1}}});
+  }else{
+   assert.equal(image.subarray(1,4).toString(),'PNG');
+   sourceFrames.set(key,{__BASE:{sourceSize:{w:image.readUInt32BE(16),h:image.readUInt32BE(20)}}});
+  }
+ };
  const filterNodes=new Map(),filters=[],camera={width:1506,height:640,scrollX:0,scrollY:0,setScroll(x,y){this.scrollX=x;this.scrollY=y;return this;},filters:{internal:{add:controller=>filters.push(controller)}}};
  const add=type=>(...args)=>{const item=node(type);if(type==='image'||type==='sprite'){
   item.x=args[0];item.y=args[1];item.setTexture=(key,name)=>{item.texture={key};item.frameName=name;const frame=sourceFrames.get(key)?.[name??'__BASE'];item.frame={name,realHeight:frame?.sourceSize.h??100,realWidth:frame?.sourceSize.w??100,customPivot:!!frame?.pivot,pivotX:frame?.pivot?.x??.5,pivotY:frame?.pivot?.y??.5};return item;};item.setTexture(args[2],args[3]);
   item.play=key=>{item.animation=key;const first=animations.get(key)?.frames[0];if(first)item.setTexture(first.key,first.frame);return item;};
  }nodes.push(item);return item;};
- return {nodes,atlases,images,filters,gradients,eventHandlers:events,anims:{exists:key=>animations.has(key),create:def=>animations.set(def.key,def)},
+ return {nodes,atlases,images,filters,gradients,eventHandlers:events,finishImages:()=>pendingImages.splice(0).forEach(args=>finishImage(...args)),anims:{exists:key=>animations.has(key),create:def=>animations.set(def.key,def)},
   add:{container:add('container'),graphics:add('graphics'),image:add('image'),sprite:add('sprite'),rectangle:add('rectangle')},
   load:{atlas:(...args)=>{atlases.push(args);if(!missingAtlases.includes(args[0])){textures.set(args[0],{});sourceFrames.set(args[0],JSON.parse(fs.readFileSync(new URL('../public'+args[2],import.meta.url),'utf8')).frames);}},image:(key,path)=>{
-   images.push([key,path]);if(missingAtlases.includes(key))return;
-   const image=fs.readFileSync(new URL('../public'+path,import.meta.url));textures.set(key,{});
-   if(path.endsWith('.jpg'))assert.equal(image.readUInt16BE(0),0xffd8);
-   else{
-    assert.equal(image.subarray(1,4).toString(),'PNG');
-    sourceFrames.set(key,{__BASE:{sourceSize:{w:image.readUInt32BE(16),h:image.readUInt32BE(20)}}});
-   }
-  },on(){}},
+   images.push([key,path]);
+   if(holdRemoteImages&&path.endsWith('.jpg'))pendingImages.push([key,path]);
+   else finishImage(key,path);
+  },start(){},isReady:()=>pendingImages.length===0,on(){}},
   textures:{exists:key=>textures.has(key),createCanvas(key){const texture={key,context:{createRadialGradient(...args){const stops=[];gradients.push({key,args,stops});return{addColorStop(...stop){stops.push(stop);}};},fillRect(){}},refresh(){}};textures.set(key,texture);return texture;}},
   game:{renderer:{gl,renderNodes:{hasNode:key=>filterNodes.has(key),addNodeConstructor:(key,value)=>filterNodes.set(key,value)}}},cameras:{main:camera,add(){throw Error('Characters must not bypass the world camera');}},children:{list:nodes},events:{once:(key,callback)=>events.set(key,callback)}
  };
@@ -75,7 +85,7 @@ test('typed scene retains approved plate colors, responsive fit, native selectio
  const selected=[],hover=[],game=createCamp({snapshot:()=>state,onSelect:r=>selected.push(r.id),onHover:text=>hover.push(text)});
  const scene=new game.config.scene(),environment=rendererStub({gl:true});Object.assign(scene,environment);
  scene.preload();scene.create();const reference=scene.reference;
- assert.equal(environment.atlases.length,18+runtime.load('builder-figure').BUILDER_FIGURES.filter(asset=>asset.ready).length);assert.equal(environment.images.length,16);
+ assert.equal(environment.atlases.length,18+runtime.load('builder-figure').BUILDER_FIGURES.filter(asset=>asset.ready).length);assert.equal(environment.images.length,9);
  assert.equal(game.config.width,1506);assert.equal(game.config.height,640);
  assert.equal(environment.cameras.main.scrollX,-273);assert.equal(environment.cameras.main.scrollY,0);
  assert.equal(reference.ready,true);assert.equal(scene.referenceMode,true);assert.equal(stage.dataset.art,'reference');
@@ -169,7 +179,7 @@ test('wide shelter draws only the two outpainted side strips while preserving th
  const state={fire:0,builder:4,population:0,roster:[],options:{ascii:true,motion:false}};
  const game=createCamp({snapshot:()=>state}),scene=new game.config.scene(),env=rendererStub();Object.assign(scene,env);
  scene.preload();scene.create();const reference=scene.reference;
- assert.ok(env.images.some(([key,file])=>key==='study-live-wide-extension'&&file==='/survival/assets/study-live-v1/wide-extension-v2.png'));
+ assert.ok(env.images.some(([key,file])=>key==='study-live-wide-extension'&&file==='/survival/assets/study-live-v1/wide-extension-v2.webp'));
  assert.equal(reference.extension.length,2);
  for(let i=0;i<2;i++)assert.equal(reference.root.children[i],reference.extension[i],'new scenery stays behind the original plate');
  assert.equal(reference.root.children[2],reference.base);
@@ -316,6 +326,33 @@ test('typed fire intensity, extinguishing smoke, reduced motion and map/display 
  assert.equal(fallback.remoteArtwork.texture.key,'ship-boarding');
  assert.equal(fallback.ascii.enabled,1);
  missing.eventHandlers.get('shutdown')();
+});
+
+test('remote art loads once on demand and follows the current view when requests finish',()=>{
+ const {createCamp}=loadRenderer().load('camp-scene');
+ const state={module:'room',away:false,worldEvent:true,worldQuadrant:'southeast',options:{ascii:true,motion:false}};
+ const game=createCamp({snapshot:()=>state}),scene=new game.config.scene();
+ const env=rendererStub({holdRemoteImages:true,missingAtlases:['city-locked-core']});
+ const requested=()=>env.images.filter(([,url])=>url.includes('/backgrounds-v1/')).map(([key])=>key);
+ Object.assign(scene,env);scene.preload();scene.create();
+ assert.deepEqual(requested(),[]);
+ Object.assign(state,{module:'world',away:true});scene.update(10,10);scene.update(20,10);
+ assert.deepEqual(requested(),['city-locked-core']);
+ assert.equal(scene.remoteArtwork.visible,false);
+ assert.equal(scene.remoteScreen.visible,true);
+
+ state.worldQuadrant='southwest';scene.update(30,10);
+ env.finishImages();scene.update(40,10);
+ assert.deepEqual(requested(),['city-locked-core','urban-encounter-ink']);
+ assert.equal(scene.remoteArtwork.texture.key,'urban-encounter-ink');
+ assert.equal(scene.remoteArtwork.visible,true);
+
+ state.worldQuadrant='southeast';scene.update(50,10);
+ assert.deepEqual(requested(),['city-locked-core','urban-encounter-ink','urban-encounter']);
+ assert.equal(scene.remoteArtwork.visible,false);
+ env.finishImages();scene.update(60,10);
+ assert.equal(scene.remoteArtwork.texture.key,'urban-encounter');
+ assert.equal(scene.remoteArtwork.visible,true);
 });
 
 test('one surface group owns fire exposure while emissive fire stays outside and native heat is unchanged',()=>{
