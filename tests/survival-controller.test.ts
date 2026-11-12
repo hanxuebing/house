@@ -56,7 +56,8 @@ function fixture({ jevAvailable = true, savedJevKey, reload, locale }: { jevAvai
   const outside = { ...location('outside'), _HUT_ROOM: 4, _INCOME: native.Outside._INCOME, gatherWood: unused, checkTraps: unused, increasePopulation: unused,
     getMaxPopulation: unused, updateWorkersView: unused, increaseWorker: unused, decreaseWorker: unused };
   const world = { ...location('world'), RADIUS: 30, TILE: {}, health: 10, water: 10, curPos: [30, 30] as [number, number],
-    state: null, getMaxHealth: unused, getDistance: unused, setHp: unused, setWater: unused, useSupplies: unused,
+    state: null, getMaxHealth: unused, getDistance: (): number => Math.abs(world.curPos[0] - 30) + Math.abs(world.curPos[1] - 30),
+    setHp: unused, setWater: unused, useSupplies: unused,
     goHome: unused, die: unused, move: unused, mapSearch: unused, lightMap: unused };
   const path = { ...location('path'), getCapacity: unused, getFreeSpace: unused, getWeight: unused, embark: unused, openPath: unused };
   const ship = { ...location('ship'), reinforceHull: unused, upgradeEngine: unused };
@@ -666,8 +667,10 @@ test('manual workspace opening and active expeditions retain all native panels',
     assert.equal(f.controller.state.workspaceOpen, true);
     f.controller.setWorkspaceOpen(false);
     assert.equal(f.controller.state.workspaceOpen, false);
+    f.core.World.curPos = [37, 34];
     for (const module of [f.core.World, f.core.Space]) {
       f.core.Engine.activeModule = module; f.tick(120);
+      assert.equal(f.controller.snapshot().expeditionDistance, module === f.core.World ? 11 : undefined);
       assert.equal(f.controller.state.workspaceOpen, true, module.name);
       assert.equal(f.controller.state.workspaceStatus, '当前行动进行中');
       assert.equal(f.controller.state.workspaceRequired, true);

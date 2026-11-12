@@ -140,7 +140,8 @@ export interface SceneSnapshot {
   roster?: Resident[];
   away?: boolean;
   module?: NativeModuleName;
-  worldCombat?: boolean;
+  expeditionDistance?: number;
+  worldEvent?: boolean;
   launchConfirmation?: boolean;
   location?: Point | null;
   elapsed?: number;
