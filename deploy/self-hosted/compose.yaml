@@ -1,0 +1,36 @@
+name: district17-house
+
+services:
+  app:
+    image: ${DISTRICT17_IMAGE:?Set DISTRICT17_IMAGE to an image reference}
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:14177:8080"
+    networks:
+      ingress:
+        aliases:
+          - district17-house-app
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          Promise.all([
+            fetch('http://127.0.0.1:8080/'),
+            fetch('http://127.0.0.1:8080/api/health')
+          ]).then(responses => {
+            if (responses.some(response => !response.ok)) process.exit(1);
+          }).catch(() => process.exit(1));
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: local
+
+networks:
+  ingress:
+    name: district17-ingress
+    external: true
