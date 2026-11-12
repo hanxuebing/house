@@ -183,6 +183,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     if (!core) return { roster, options: state.display };
     const module = moduleName();
     const position = module === 'world' && Array.isArray(core.World.curPos) ? core.World.curPos : null;
+    const origin = core.World.RADIUS;
     const activeEvent = module === 'world' || module === 'ship' ? core.Events.activeEvent() : null;
     const frozen = state.departurePhase === 'cruising' || state.departurePhase === 'finishing';
     const savedElapsed = isRecord(core.State.district17) ? core.State.district17.elapsed : undefined;
@@ -198,7 +199,9 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       deaths: memorialCount(core.State.emberSociety),
       memorialSeed: isRecord(core.State.emberSociety) ? Number(core.State.emberSociety.seed) || 0 : 0,
       roster, away: module === 'world', module,
-      expeditionDistance: position ? core.World.getDistance() : undefined,
+      worldQuadrant: position
+        ? `${position[1] < origin ? 'north' : 'south'}${position[0] < origin ? 'west' : 'east'}`
+        : undefined,
       worldEvent: module === 'world' && !!activeEvent,
       launchConfirmation: module === 'ship' && activeEvent?.title === core.translate('Ready to Leave?'),
       location: position ? { x: position[0], y: position[1] } : null,

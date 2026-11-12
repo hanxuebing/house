@@ -39,15 +39,15 @@
     "eventCount": 54,
     "eventFormat": "JPEG at original dimensions",
     "map": {
-      "0-10": "public/survival/assets/backgrounds-v1/city-outskirts.jpg",
-      "11-20": "public/survival/assets/backgrounds-v1/city-shutdown-district.jpg",
-      "21-27": "public/survival/assets/backgrounds-v1/urban-encounter-ink.jpg",
-      "28+": "public/survival/assets/backgrounds-v1/city-locked-core.jpg",
+      "northwest": "public/survival/assets/backgrounds-v1/city-outskirts.jpg",
+      "northeast": "public/survival/assets/backgrounds-v1/city-shutdown-district.jpg",
+      "southwest": "public/survival/assets/backgrounds-v1/urban-encounter-ink.jpg",
+      "southeast": "public/survival/assets/backgrounds-v1/city-locked-core.jpg",
       "fallback": "public/survival/assets/backgrounds-v1/urban-encounter.jpg"
     },
     "boarding": "public/survival/assets/backgrounds-v1/ship-boarding-ascii.jpg",
     "boardingPainted": "public/survival/assets/backgrounds-v1/ship-boarding.jpg",
-    "method": "ImageGen ink illustrations for events and city scenes. City events and combat share the backdrop for their distance from camp. Boarding includes a separately rasterized ASCII variant."
+    "method": "ImageGen ink illustrations for events and city scenes. City events and combat share the backdrop for their quadrant relative to camp. Boarding includes a separately rasterized ASCII variant."
   },
   "phosphorAtlas": {
     "sha256": "28db940f88a6452731e9e67efb7f7082f1b525ff9c37876d4dfb72ab33ff3911",

@@ -18,16 +18,16 @@ const URBAN='/survival/assets/urban-ruins';
 const PHOSPHOR='/survival/assets/phosphor-objects-v11';
 const HERO='/survival/assets/phosphor-hero-building-v13';
 const BACKGROUND_ART='/survival/assets/backgrounds-v1/';
-const CITY_ART=[
- {minDistance:28,key:'city-locked-core'},
- {minDistance:21,key:'urban-encounter-ink'},
- {minDistance:11,key:'city-shutdown-district'},
- {minDistance:0,key:'city-outskirts'},
-];
+const CITY_ART={
+ northwest:'city-outskirts',
+ northeast:'city-shutdown-district',
+ southwest:'urban-encounter-ink',
+ southeast:'city-locked-core',
+};
 const CITY_FALLBACK_ART='urban-encounter';
 const SHIP_BOARDING_ART='ship-boarding';
 const SHIP_BOARDING_ASCII_ART='ship-boarding-ascii';
-const REMOTE_ART=[...CITY_ART.map(art=>art.key),CITY_FALLBACK_ART,SHIP_BOARDING_ASCII_ART,SHIP_BOARDING_ART];
+const REMOTE_ART=[...Object.values(CITY_ART),CITY_FALLBACK_ART,SHIP_BOARDING_ASCII_ART,SHIP_BOARDING_ART];
 
 export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=console.error,onHover,parent='port-scene'}: CampOptions): Phaser.Game{
  class Camp extends P.Scene{
@@ -163,9 +163,7 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    this.elapsed=advanceSceneClock(this.elapsed,delta,view.motion&&!globalThis.document?.hidden);const seconds=this.elapsed,dt=seconds-previous;
    const campVisible=view.mode==='camp';this.referenceMode=campVisible&&view.ascii&&this.reference.ready;
    const cityVisible=view.mode==='map';
-   // Keep the encounter boundaries and split the outer band where crashed ships spawn.
-   const distance=state.expeditionDistance??0;
-   const cityArt=state.worldEvent?CITY_ART.find(art=>distance>=art.minDistance)?.key:undefined;
+   const cityArt=state.worldEvent&&state.worldQuadrant?CITY_ART[state.worldQuadrant]:undefined;
    const cityTexture=cityArt&&this.textures.exists(cityArt)?cityArt:CITY_FALLBACK_ART;
    const boardingTexture=view.ascii&&this.textures.exists(SHIP_BOARDING_ASCII_ART)?SHIP_BOARDING_ASCII_ART:SHIP_BOARDING_ART;
    const remoteTexture=state.launchConfirmation?boardingTexture:cityVisible?cityTexture:null;
