@@ -604,6 +604,66 @@ test('new compiled combat opens its real panel, creates attack controls and sett
     assert.match($('#enemy .hp').text(), /8\/10/);
     assert.equal($('#enemy .fighter-hp-fill')[0].style.width, '80%');
     assert.equal($('#wanderer').data('hp'), 10);
+
+    const player = $('#wanderer')[0];
+    const enemy = $('#enemy')[0];
+    rt.Events.damage($('#enemy'), $('#wanderer'), 6, 'melee');
+    assert.equal(player.hasAttribute('data-low-health'), false);
+    rt.Events.damage($('#enemy'), $('#wanderer'), 1, 'melee');
+    assert.equal($('#wanderer').data('hp'), 3);
+    assert.equal(player.hasAttribute('data-low-health'), true);
+    rt.Events.damage($('#wanderer'), $('#enemy'), 5, 'melee');
+    assert.equal($('#enemy').data('hp'), 3);
+    assert.equal(enemy.hasAttribute('data-low-health'), false);
+    $('#meds').click();
+    assert.ok($('#wanderer').data('hp') > 3);
+    assert.equal(player.hasAttribute('data-low-health'), false);
+  } finally { await game.close(); }
+});
+
+test('victory shows current expedition status through looting and healing', async () => {
+  const game = host();
+  try {
+    const { runtime: rt, $ } = game;
+    rt.Engine.init();
+    rt.Path.init();
+    rt.Path.outfit = { 'cured meat': 1 };
+    rt.World.setHp(rt.World.getMaxHealth());
+    rt.World.setWater(3);
+    rt.Engine.activeModule = rt.World;
+    $.fx.off = true;
+    rt.Events.startEvent({
+      title: 'Combat fixture',
+      scenes: { start: {
+        combat: true, enemy: 'fixture', chara: 'G', health: 5, attackDelay: 60,
+        deathMessage: 'Defeated', loot: { 'cured meat': { chance: 1, min: 1, max: 2 } },
+      } },
+    });
+    rt.Events.damage($('#enemy'), $('#wanderer'), 2, 'melee');
+    const injuredHealth = rt.World.health;
+    const freeSpace = Math.floor(rt.Path.getFreeSpace());
+    rt.Engine.setTimeout = callback => callback();
+    rt.Events.dotDamage($('#enemy'), 5);
+
+    const status = $('#event-expedition-status');
+    const readout = key => status.find('.expedition-status-' + key).text();
+    const capacity = rt.Path.getCapacity();
+    assert.equal($('#fight').length, 0);
+    assert.equal(readout('health'), rt.translate('event.status.health', injuredHealth, rt.World.getMaxHealth()));
+    assert.equal(readout('rations'), '口粮:1');
+    assert.equal(readout('water'), '水:3');
+    assert.equal(readout('capacity'), rt.translate('ui.map.capacity', freeSpace, capacity));
+
+    $('#take_cured-meat').trigger('click');
+    assert.equal(readout('rations'), '口粮:2');
+    assert.equal(readout('capacity'), rt.translate('ui.map.capacity', freeSpace - 1, capacity));
+    assert.equal($('#lootButtons').length, 0);
+
+    $('#eat').trigger('click');
+    assert.equal(rt.World.health, rt.World.getMaxHealth());
+    assert.equal(readout('health'), rt.translate('event.status.health', rt.World.getMaxHealth(), rt.World.getMaxHealth()));
+    assert.equal(readout('rations'), '口粮:1');
+    assert.equal(readout('capacity'), rt.translate('ui.map.capacity', freeSpace, capacity));
   } finally { await game.close(); }
 });
 

@@ -33,6 +33,7 @@ interface NativeButtonConstructor { new(options?:ButtonOptions):JQuery; (options
 interface AudioWindow extends Window { AudioContext: typeof AudioContext; webkitAudioContext?: typeof AudioContext; ga?: (...args: string[])=>void; Storage?: typeof Storage; }
 interface FabricationRecipe { name:string;type:string;buildMsg:string;cost:()=>ResourceMap;maximum?:number;quantity?:number;button?:JQuery;maxMsg?:string;blueprintRequired?:boolean; }
 
+const LOW_HEALTH_PERCENT = 30;
 const combatSlots = {
     wanderer: { home: { left: '25%', top: '43%' }, lunge: { left: '43%', top: '27%' }, shot: { left: '25%', top: '69%' } },
     enemy: { home: { left: '75%', top: '4%' }, lunge: { left: '57%', top: '20%' }, shot: { left: '75%', top: '30%' } },
@@ -2998,6 +2999,10 @@ var Events = {
     },
     drawLoot: function (lootList?) {
         var desc = $('#description', Events.eventPanel());
+        if (Engine.activeModule === World) {
+            const status = $('<div>').attr({ id: 'event-expedition-status', role: 'status' }).appendTo(desc);
+            Events.updateExpeditionStatus(status);
+        }
         var lootButtons = $('<div>').attr({ 'id': 'lootButtons', 'data-legend': _("ui.native.loot.take") });
         for (var k in lootList) {
             var loot = lootList[k];
@@ -3027,6 +3032,21 @@ var Events = {
             noLoot.appendTo(lootButtons);
         }
         return takeET || false;
+    },
+    updateExpeditionStatus: function (status = $('#event-expedition-status')) {
+        if (!status.length) return;
+
+        const readouts = {
+            health: _('event.status.health', World.health, World.getMaxHealth()),
+            rations: _('ui.native.world.readout', _('cured meat'), Path.outfit?.['cured meat'] ?? 0),
+            water: _('ui.native.outfit.waterAmount', World.water),
+            capacity: _('ui.map.capacity', Math.floor(Path.getFreeSpace()), Path.getCapacity()),
+        };
+        for (const [key, value] of Object.entries(readouts)) {
+            let field = status.children('.expedition-status-' + key);
+            if (!field.length) field = $('<span>').addClass('expedition-status-' + key).appendTo(status);
+            if (field.text() !== value) field.text(value);
+        }
     },
     setTakeAll: function (lootButtons?) {
         if (!lootButtons) {
@@ -3179,9 +3199,9 @@ var Events = {
         $('<div>').addClass('fighter-effects').appendTo(art);
         const readout = $('<div>').addClass('fighter-readout').appendTo(fighter);
         $('<div>').addClass('fighter-name').text(name).appendTo(readout);
+        $('<div>').addClass('hp').appendTo(readout);
         const track = $('<div>').addClass('fighter-hp-track').attr('aria-hidden', 'true').appendTo(readout);
         $('<div>').addClass('fighter-hp-fill').appendTo(track);
-        $('<div>').addClass('hp').appendTo(readout);
         Events.updateFighterDiv(fighter);
         return fighter;
     },
@@ -3191,6 +3211,9 @@ var Events = {
         $('.hp', fighter).text(_('event.status.health', hp, maxHp));
         const percent = maxHp > 0 ? Math.min(100, Math.max(0, 100 * hp / maxHp)) : 0;
         $('.fighter-hp-fill', fighter).css('width', `${percent}%`);
+        if (fighter.attr('data-portrait') === 'wanderer') {
+            fighter[0]?.toggleAttribute('data-low-health', percent > 0 && percent <= LOW_HEALTH_PERCENT);
+        }
         const status = fighter.data('status');
         const hasStatus = status && status !== 'none';
         fighter.attr('class', `fighter${hasStatus ? ` ${status}` : ''}`);
@@ -5774,6 +5797,7 @@ var World = {
         $('#backpackTitle').text(t);
         // Update bagspace
         $('#backpackSpace').text(_("ui.native.outfit.freeCapacity", Math.floor(Path.getCapacity() - total), Path.getCapacity()));
+        Events.updateExpeditionStatus();
     },
     setWater: function (w?) {
         World.water = w;
@@ -5789,6 +5813,7 @@ var World = {
                 World.health = World.getMaxHealth();
             }
             $('#healthCounter').text(_('hp: {0}/{1}', World.health, World.getMaxHealth()));
+            Events.updateExpeditionStatus();
         }
     },
     createItemDiv: function (name?, num?) {

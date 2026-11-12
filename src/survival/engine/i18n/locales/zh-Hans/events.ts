@@ -98,5 +98,5 @@ export default {
   "event.combat.useHypo": "使用急救针",
   "event.combat.shield": "护盾",
   "event.combat.boost": "强化",
-  "event.status.health": "生命: {0}/{1}"
+  "event.status.health": "{term:stat.hp}: {0}/{1}"
 };

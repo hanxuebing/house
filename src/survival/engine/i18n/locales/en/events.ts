@@ -98,5 +98,5 @@ export default {
   "event.combat.useHypo": "Use {term:item.hypo}",
   "event.combat.shield": "Shield",
   "event.combat.boost": "Boost",
-  "event.status.health": "HP: {0}/{1}"
+  "event.status.health": "{term:stat.hp}: {0}/{1}"
 };
