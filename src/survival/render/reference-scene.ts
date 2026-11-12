@@ -12,15 +12,15 @@ export {defaultHover,type HoverCallback} from '../scene-hover';
 
 const DIRECTORY='/survival/assets/study-live-v1/';
 export const REFERENCE_LAYERS=Object.freeze({
- base:{key:'study-live-base',file:'base.png',x:0,y:0,width:967,height:665},
+ base:{key:'study-live-base',file:'base.webp',x:0,y:0,width:967,height:665},
  person:{key:'study-live-person',file:'person.png',x:324,y:400,width:108,height:232},
  stove:{key:'study-live-stove',file:'stove-body.png',x:441,y:427,width:116,height:208},
  flame:{key:'study-live-flame',file:'flame.png',x:441,y:427,width:116,height:208}
 });
 export const REFERENCE_SCALE=640/665;
 export const REFERENCE_OFFSET_X=(960-967*REFERENCE_SCALE)/2;
-export const REFERENCE_EXTENSION=Object.freeze({key:'study-live-wide-extension',file:'wide-extension-v2.png'});
-export const REFERENCE_REPAIR=Object.freeze({key:'study-live-base-repair',file:'base-clean-v1.png',x:418,y:400,width:140,height:238});
+export const REFERENCE_EXTENSION=Object.freeze({key:'study-live-wide-extension',file:'wide-extension-v2.webp'});
+export const REFERENCE_REPAIR=Object.freeze({key:'study-live-base-repair',file:'base-clean-v1.webp',x:418,y:400,width:140,height:238});
 const CITY_HORIZON={key:'study-live-city-horizon',file:'city-fire-horizon-v1.png',x:-6,y:190,width:788,height:267};
 // Topmost visible roof in each 12px column of the composited art, in camera pixels.
 // Infinity marks a column with no city silhouette.

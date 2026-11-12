@@ -84,7 +84,7 @@ export class CampMemorials {
   private hovered: MemorialStone | null = null;
   constructor(private scene: Phaser.Scene, private onHover: HoverCallback = defaultHover, private locale: Locale = 'zh-Hans') { this.root = scene.add.container(); }
   static preload(scene: Phaser.Scene): void {
-    scene.load.atlas(MEMORIAL_ATLAS, MEMORIAL_DIRECTORY + 'graves.png', MEMORIAL_DIRECTORY + 'graves.json');
+    scene.load.atlas(MEMORIAL_ATLAS, MEMORIAL_DIRECTORY + 'graves.webp', MEMORIAL_DIRECTORY + 'graves.json');
   }
   private seed: number | undefined;
   private clearHover(): void {

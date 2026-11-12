@@ -1,0 +1,18 @@
+services:
+  nginx:
+    ports:
+      - "80:18080"
+      - "443:18443"
+    networks:
+      - default
+      - district17_ingress
+    volumes:
+      - /www/district17-house/nginx/asi-http.conf:/etc/nginx/conf.d/district17-http.conf:ro
+      - /www/district17-house/nginx/enabled:/etc/nginx/district17:ro
+      - /www/district17-house/acme-webroot:/var/www/district17-acme:ro
+      - /www/district17-house/letsencrypt:/etc/nginx/district17-certs:ro
+
+networks:
+  district17_ingress:
+    name: district17-ingress
+    external: true

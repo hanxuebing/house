@@ -107,8 +107,25 @@ export function createHouseServer(options: HouseServerOptions = {}): http.Server
         status(res, 403, 'Forbidden');
         return;
       }
+      const contentType = mime[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
+      if (contentType.startsWith('image/')) {
+        const version = `"${info.size.toString(16)}-${info.mtimeMs.toString(16)}"`;
+        res.setHeader('Cache-Control', 'public, max-age=300');
+        res.setHeader('ETag', `W/${version}`);
+        const validators = req.headers['if-none-match']?.split(',');
+        if (validators?.some(value => {
+          const tag = value.trim();
+          return tag === '*' || tag.replace(/^W\//, '') === version;
+        })) {
+          res.writeHead(304).end();
+          return;
+        }
+      } else if (/^\/assets\/[^/]+-[\w-]{8}\.(?:js|css)$/.test(pathname)) {
+        // Vite includes the content hash in the filenames of its generated bundles.
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
       res.writeHead(200, {
-        'Content-Type': mime[path.extname(file).toLowerCase()] ?? 'application/octet-stream',
+        'Content-Type': contentType,
         'Content-Length': info.size,
       });
       if (req.method === 'HEAD') {

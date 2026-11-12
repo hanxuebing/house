@@ -34,7 +34,8 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
   elapsed: number;lastSignature: string;lastAmbient: number;smokeAge: number;lastHeat: number;
   lastRemote?: string;lastDevice?: string;artKey='urban-ruins';referenceMode=false;
   environment!: Phaser.GameObjects.Container;camp!: Phaser.GameObjects.Container;remote!: Phaser.GameObjects.Container;
-  remoteArtwork?: Phaser.GameObjects.Image;
+  remoteArtwork!: Phaser.GameObjects.Image;
+  requestedRemoteArtwork=new Set<string>();
   litWorld!: Phaser.GameObjects.Container;fireField: RadialFireController|null=null;
   canvasFireLight: ReturnType<typeof installCanvasFireLight>=null;
   distantTower!: Phaser.GameObjects.Image;distantFactory!: Phaser.GameObjects.Image;mainRuin!: Phaser.GameObjects.Image;
@@ -51,11 +52,11 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
 
   constructor(){super('District17Shelter');this.elapsed=0;this.lastSignature='';this.lastAmbient=-1;this.smokeAge=Infinity;this.lastHeat=0;}
   preload(): void{
-   this.load.atlas('urban-ruins',URBAN+'.png',URBAN+'.json');
-   this.load.atlas('phosphor-objects-v11',PHOSPHOR+'.png',PHOSPHOR+'.json');
-   this.load.atlas('phosphor-hero-building-v13',HERO+'.png',HERO+'.json');
-   for(const key of REMOTE_ART)this.load.image(key,`${BACKGROUND_ART}${key}.jpg`);
-   this.load.atlas('machines','/assets/sprites/machines.png','/assets/sprites/machines.json');
+   this.requestedRemoteArtwork.clear();
+   this.load.atlas('urban-ruins',URBAN+'.webp',URBAN+'.json');
+   this.load.atlas('phosphor-objects-v11',PHOSPHOR+'.webp',PHOSPHOR+'.json');
+   this.load.atlas('phosphor-hero-building-v13',HERO+'.webp',HERO+'.json');
+   this.load.atlas('machines','/assets/sprites/machines.webp','/assets/sprites/machines.json');
    CampMemorials.preload(this);
    ShadowCrowd.preload(this);
    ReferenceScene.preload(this);
@@ -125,15 +126,26 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    this.fireField=installRadialFireLight(this,this.litWorld);
    if(!this.fireField&&this.reference.ready)this.canvasFireLight=installCanvasFireLight(this,this.litWorld,CAMP_FRAME.scrollX);
    this.remote=this.add.container().setVisible(false);this.remoteScreen=this.add.graphics();this.remote.add(this.remoteScreen);
-   const remoteTexture=REMOTE_ART.find(key=>this.textures.exists(key));
-   if(remoteTexture){
-    this.remoteArtwork=this.add.image(CAMP_FRAME.scrollX+CAMP_FRAME.width/2,CAMP_FRAME.height/2,remoteTexture);
-    this.remote.add(this.remoteArtwork);
-   }
+   this.remoteArtwork=this.add.image(CAMP_FRAME.scrollX+CAMP_FRAME.width/2,CAMP_FRAME.height/2,'__MISSING').setVisible(false);
+   this.remote.add(this.remoteArtwork);
    // One source-to-glyph pass includes people, props and the sparse ground.
    this.ascii=installPhosphorAscii(this)?.ascii;this.crt=installPixelFilters(this)?.neon;
    this.events.once('shutdown',()=>{this.crowd.destroy();this.reference.destroy();});
    this.update(0,0);
+  }
+  requestRemoteArtwork(key: string): void{
+   if(this.requestedRemoteArtwork.has(key))return;
+   this.requestedRemoteArtwork.add(key);
+   this.load.image(key,`${BACKGROUND_ART}${key}.jpg`);
+   this.load.start();
+  }
+  remoteTexture(preferred: string,fallback: string): string|null{
+   if(!this.textures.exists(preferred))this.requestRemoteArtwork(preferred);
+   if(this.textures.exists(preferred))return preferred;
+   if(preferred===fallback)return null;
+   // Once the preferred image finishes unsuccessfully, try the original fallback.
+   if(!this.textures.exists(fallback)&&this.load.isReady())this.requestRemoteArtwork(fallback);
+   return this.textures.exists(fallback)?fallback:null;
   }
   drawRemote(state: SceneSnapshot,view: CampVisualState,seconds: number): void{
    const g=this.remoteScreen;g.clear().fillStyle(0x01040c,1).fillRect(CAMP_FRAME.scrollX,0,CAMP_FRAME.width,CAMP_FRAME.height);
@@ -164,16 +176,15 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    const campVisible=view.mode==='camp';this.referenceMode=campVisible&&view.ascii&&this.reference.ready;
    const cityVisible=view.mode==='map';
    const cityArt=state.worldEvent&&state.worldQuadrant?CITY_ART[state.worldQuadrant]:undefined;
-   const cityTexture=cityArt&&this.textures.exists(cityArt)?cityArt:CITY_FALLBACK_ART;
-   const boardingTexture=view.ascii&&this.textures.exists(SHIP_BOARDING_ASCII_ART)?SHIP_BOARDING_ASCII_ART:SHIP_BOARDING_ART;
-   const remoteTexture=state.launchConfirmation?boardingTexture:cityVisible?cityTexture:null;
-   const artworkVisible=remoteTexture!==null&&this.textures.exists(remoteTexture);
-   const bypassAscii=cityVisible||(artworkVisible&&remoteTexture===SHIP_BOARDING_ASCII_ART);
-   this.remoteArtwork?.setVisible(artworkVisible);
+   const remoteTexture=state.launchConfirmation
+    ?this.remoteTexture(view.ascii?SHIP_BOARDING_ASCII_ART:SHIP_BOARDING_ART,SHIP_BOARDING_ART)
+    :cityVisible?this.remoteTexture(cityArt??CITY_FALLBACK_ART,CITY_FALLBACK_ART):null;
+   const artworkVisible=remoteTexture!==null;
+   const bypassAscii=cityVisible||remoteTexture===SHIP_BOARDING_ASCII_ART;
+   this.remoteArtwork.setVisible(artworkVisible);
    this.remoteScreen.setVisible(!artworkVisible);
-   if(artworkVisible&&this.remoteArtwork){
-    if(this.remoteArtwork.texture.key!==remoteTexture)this.remoteArtwork.setTexture(remoteTexture);
-    this.remoteArtwork.setDisplaySize(CAMP_FRAME.width,CAMP_FRAME.height);
+   if(remoteTexture&&this.remoteArtwork.texture.key!==remoteTexture){
+    this.remoteArtwork.setTexture(remoteTexture).setDisplaySize(CAMP_FRAME.width,CAMP_FRAME.height);
    }
    const reveal=this.ignition.update(state.ignition,campVisible?dt:0,view.heat>0,view.motion),emission=Math.sqrt(reveal);
    const heat=this.fireHeat.update(view.heat,campVisible?dt:0,view.motion,reveal===0);
