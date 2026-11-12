@@ -1,0 +1,239 @@
+import { watch } from 'vue';
+import { GAMEPLAY_MUSIC } from './background-music-track';
+import { DEPARTURE_MUSIC } from './departure-music-track';
+
+type AudioWindow = Window & {
+  AudioContext?: typeof AudioContext;
+  webkitAudioContext?: typeof AudioContext;
+};
+
+interface LoopRegion { start: number; end: number; duration: number }
+export type MusicCue = 'gameplay' | 'departure';
+interface CuePlayback {
+  buffer?: AudioBuffer;
+  region?: LoopRegion;
+  loading?: Promise<AudioBuffer>;
+  offset: number;
+  finished: boolean;
+}
+
+/** Decoders can remove different amounts of MP3 padding. Match the WAV's small
+ * reference fingerprint, then loop exactly 32 musical bars at the decoded rate. */
+function loopRegion(buffer: AudioBuffer): LoopRegion {
+  const rate = buffer.sampleRate;
+  const frames = Math.round(GAMEPLAY_MUSIC.frameCount * rate / GAMEPLAY_MUSIC.sampleRate);
+  const extra = Math.max(0, buffer.length - frames);
+  if (buffer.length < frames - 2) throw new Error('Incomplete background music');
+  let offset = 0;
+  if (extra > 2) {
+    const reference = GAMEPLAY_MUSIC.reference;
+    const values = reference.samples;
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+    const centered = values.map(value => value - mean);
+    const referencePower = centered.reduce((sum, value) => sum + value * value, 0);
+    const left = buffer.getChannelData(0);
+    const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left;
+    const positions = values.map((_, index) =>
+      (reference.offsetFrames + index * reference.strideFrames) * rate / GAMEPLAY_MUSIC.sampleRate);
+    let best = -Infinity;
+    const maximum = Math.min(extra, Math.ceil(rate * .08));
+    if (referencePower > 0 && positions.at(-1)! + maximum + 1 < buffer.length) {
+      for (let candidate = 0; candidate <= maximum; candidate++) {
+        let sum = 0, power = 0, cross = 0;
+        for (let index = 0; index < positions.length; index++) {
+          const position = positions[index] + candidate;
+          const first = Math.floor(position), fraction = position - first;
+          const a = (left[first]! + right[first]!) * .5;
+          const b = (left[first + 1]! + right[first + 1]!) * .5;
+          const value = a + (b - a) * fraction;
+          sum += value; power += value * value; cross += value * centered[index]!;
+        }
+        const variance = Math.max(0, power - sum * sum / positions.length);
+        const score = cross / Math.sqrt(Math.max(1e-20, variance * referencePower));
+        if (score > best) { best = score; offset = candidate; }
+      }
+      // A browser that already trimmed its stream needs no additional offset.
+      if (best < .8) offset = 0;
+    }
+  }
+  const length = Math.min(frames, buffer.length - offset);
+  return { start: offset / rate, end: (offset + length) / rate, duration: length / rate };
+}
+
+/** Consent-controlled gameplay loop and one-shot final-flight music. No game-
+ * state or storage writes: the caller owns cue changes and natural-EOF actions. */
+export function installBackgroundMusic(
+  doc: Document = globalThis.document,
+  enabled: () => boolean = () => true,
+  playing: () => boolean = () => true,
+  cue: () => MusicCue = () => 'gameplay',
+  onEnded: (cue: MusicCue) => void = () => {},
+): () => void {
+  const view = doc.defaultView as AudioWindow | null;
+  if (!view) return () => {};
+  let disposed = false;
+  let gesture = view.navigator.userActivation?.hasBeenActive ?? false;
+  let context: AudioContext | undefined;
+  let gain: GainNode | undefined;
+  let source: AudioBufferSourceNode | undefined;
+  let sourceCue: MusicCue | undefined;
+  let activeCue = cue();
+  let wasPlaying = playing();
+  const playback: Record<MusicCue, CuePlayback> = {
+    gameplay: { offset: 0, finished: false },
+    departure: { offset: 0, finished: false },
+  };
+  const tracks = { gameplay: GAMEPLAY_MUSIC, departure: DEPARTURE_MUSIC };
+  let resuming: Promise<void> | undefined;
+  let starting: Promise<void> | undefined;
+  let startingGeneration = -1;
+  let generation = 0;
+  let startedAt = 0;
+  const cancellation = new AbortController();
+
+  const canPlay = () => !disposed && gesture && enabled() && playing() && !doc.hidden && !playback[activeCue].finished;
+  const pause = (preserveGameplay = false) => {
+    generation++;
+    if (!source || !sourceCue) return;
+    const stoppedCue = sourceCue;
+    const state = playback[stoppedCue];
+    if (context && state.region) {
+      const elapsed = state.offset + Math.max(0, context.currentTime - startedAt);
+      state.offset = stoppedCue === 'gameplay'
+        ? elapsed % state.region.duration
+        : Math.min(elapsed, state.region.duration);
+    }
+    if (stoppedCue === 'gameplay' && !playing() && !preserveGameplay) state.offset = 0;
+    const previous = source;
+    source = undefined;
+    sourceCue = undefined;
+    previous.onended = null;
+    try { previous.stop(); } catch { /* Already stopped by the audio device. */ }
+    try { previous.disconnect(); } catch { /* Audio failure must not affect play. */ }
+    if (import.meta.env?.DEV) console.debug('[bgm] paused', JSON.stringify({ cue: stoppedCue, offset: state.offset }));
+  };
+
+  const load = (audio: AudioContext, selected: MusicCue): Promise<AudioBuffer> => {
+    const state = playback[selected];
+    if (state.buffer) return Promise.resolve(state.buffer);
+    if (state.loading) return state.loading;
+    state.loading = (async () => {
+      const response = await view.fetch(tracks[selected].src, { signal: cancellation.signal });
+      if (!response.ok) throw new Error('Background music unavailable');
+      const data = await response.arrayBuffer();
+      const decoded = await audio.decodeAudioData(data);
+      state.region = selected === 'gameplay' ? loopRegion(decoded)
+        : { start: 0, end: decoded.duration, duration: decoded.duration };
+      if (state.region.duration <= 0) throw new Error('Empty background music');
+      state.buffer = decoded;
+      return decoded;
+    })().catch(error => { state.loading = undefined; throw error; });
+    return state.loading;
+  };
+
+  const synchronize = () => {
+    const nextCue = cue();
+    // Keep the original three-argument API's gameplay-completion reset, even
+    // when muting already stopped its source. Cue transitions retain the saved
+    // gameplay position so returning from a flight can resume that loop.
+    if (nextCue === activeCue && activeCue === 'gameplay' && wasPlaying && !playing()) {
+      playback.gameplay.offset = 0;
+    }
+    wasPlaying = playing();
+    if (nextCue !== activeCue) {
+      pause(true);
+      if (activeCue === 'departure') {
+        playback.departure.offset = 0;
+        playback.departure.finished = false;
+      }
+      activeCue = nextCue;
+    }
+    if (!canPlay()) { pause(); return; }
+    if (source && context?.state === 'running') return;
+    if (starting && startingGeneration === generation) return;
+    const token = generation;
+    const selected = activeCue;
+    startingGeneration = token;
+    const attempt = (async () => {
+      try {
+        if (!context || context.state === 'closed') {
+          const Audio = view.AudioContext ?? view.webkitAudioContext;
+          if (!Audio) return;
+          context = new Audio();
+          gain = context.createGain();
+          gain.gain.value = tracks[selected].volume;
+          gain.connect(context.destination);
+        }
+        const audio = context;
+        if (audio.state !== 'running') {
+          resuming ??= audio.resume().finally(() => { resuming = undefined; });
+          await resuming;
+        }
+        if (!canPlay() || token !== generation || selected !== activeCue || audio.state !== 'running') return;
+        if (source) return;
+        const decoded = await load(audio, selected);
+        const state = playback[selected];
+        const region = state.region;
+        if (!canPlay() || token !== generation || selected !== activeCue || audio.state !== 'running' || source || !region) return;
+        const node = audio.createBufferSource();
+        node.buffer = decoded;
+        node.loop = selected === 'gameplay';
+        node.loopStart = region.start;
+        node.loopEnd = region.end;
+        node.connect(gain!);
+        gain!.gain.value = tracks[selected].volume;
+        node.onended = () => {
+          const current = !disposed && source === node && sourceCue === selected &&
+            token === generation && activeCue === selected;
+          try { node.disconnect(); } catch { /* Device cleanup must not affect play. */ }
+          if (!current) return;
+          source = undefined;
+          sourceCue = undefined;
+          if (selected === 'departure') {
+            state.finished = true;
+            state.offset = region.duration;
+            if (import.meta.env?.DEV) console.debug('[bgm] ended', JSON.stringify({ cue: selected }));
+            try { onEnded(selected); } catch { /* A caller failure must not restart audio. */ }
+          }
+        };
+        const offset = selected === 'gameplay' ? state.offset % region.duration
+          : Math.min(state.offset, Math.max(0, region.duration - 1 / decoded.sampleRate));
+        state.offset = offset;
+        try { node.start(0, region.start + offset); }
+        catch (error) { node.onended = null; node.disconnect(); throw error; }
+        startedAt = audio.currentTime;
+        source = node;
+        sourceCue = selected;
+        if (import.meta.env?.DEV) console.debug('[bgm] playing', JSON.stringify({
+          cue: selected, sampleRate: decoded.sampleRate, loopStart: region.start,
+          loopEnd: region.end, musicalSeconds: region.duration, offset,
+        }));
+      } catch {
+        // Network failures and autoplay/device restrictions never block a game
+        // action. The next gesture can retry using the same enabled preference.
+      }
+    })();
+    starting = attempt;
+    void attempt.finally(() => { if (starting === attempt) starting = undefined; });
+  };
+
+  const onGesture = () => { gesture = true; synchronize(); };
+  const onVisibility = () => synchronize();
+  const stopWatching = watch([enabled, playing, cue], synchronize, { flush: 'sync' });
+  doc.addEventListener('click', onGesture, true);
+  doc.addEventListener('keydown', onGesture, true);
+  doc.addEventListener('visibilitychange', onVisibility);
+  synchronize();
+  return () => {
+    if (disposed) return;
+    disposed = true;
+    stopWatching();
+    doc.removeEventListener('click', onGesture, true);
+    doc.removeEventListener('keydown', onGesture, true);
+    doc.removeEventListener('visibilitychange', onVisibility);
+    cancellation.abort();
+    pause();
+    try { gain?.disconnect(); } catch { /* The device may have already closed. */ }
+    if (context && context.state !== 'closed') void context.close().catch(() => {});
+  };
+}

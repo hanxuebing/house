@@ -1,3 +1,5 @@
+import { landmarkName, message, type Locale } from '@district17/survival-engine';
+
 /** Read-only cartographic relief. Heights are visual estimates, never world rules
  * or persisted state. The native map and its exploration mask remain authoritative. */
 export interface TerrainCell {
@@ -24,13 +26,6 @@ export interface TerrainFrame {
   /** West to east transect at the player's current y. Unknown samples are null. */
   profile: (number | null)[];
 }
-
-const landmarks: Readonly<Record<string, string>> = {
-  A: '避难营地', I: '铁矿', C: '煤矿', S: '硫磺矿', H: '旧屋',
-  V: '潮湿洞穴', O: '废弃小镇', Y: '城市废墟', P: '据点',
-  W: '坠毁飞船', B: '钻探井', F: '旧战场', M: '沼泽',
-  U: '旧村落遗迹', X: '残破舰体',
-};
 
 const clamp = (value: number, low: number, high: number): number => Math.max(low, Math.min(high, value));
 const smooth = (value: number): number => value * value * (3 - 2 * value);
@@ -67,30 +62,39 @@ function relief(x: number, y: number, size: number, tile: string): number {
   return Math.round(clamp(height, 160, 1320) / 10) * 10;
 }
 
-function terrainCell(x: number, y: number, tile: string, elevation: number): TerrainCell {
-  const marker = tile.charAt(0), label = landmarks[marker];
-  if (label) {
+type TerrainLabels = Record<Exclude<TerrainCell['kind'], 'landmark' | 'marsh'>, string>;
+
+function terrainCell(x: number, y: number, tile: string, elevation: number, labels: TerrainLabels, locale: Locale): TerrainCell {
+  const marker = tile.charAt(0), label = landmarkName(marker, locale);
+  if (label !== undefined) {
     return { x, y, tile, glyph: marker, elevation, kind: marker === 'M' ? 'marsh' : 'landmark', landmark: true, label };
   }
-  if (marker === '#') return { x, y, tile, glyph: '#', elevation, kind: 'road', landmark: false, label: '道路' };
+  if (marker === '#') return { x, y, tile, glyph: '#', elevation, kind: 'road', landmark: false, label: labels.road };
   if (elevation >= 780) {
     const glyph = elevation >= 1100 ? '^' : (hash(x, y) > .5 ? '/' : '\\');
-    return { x, y, tile, glyph, elevation, kind: 'mountain', landmark: false, label: '山地' };
+    return { x, y, tile, glyph, elevation, kind: 'mountain', landmark: false, label: labels.mountain };
   }
   if (marker === ';') {
-    return { x, y, tile, glyph: elevation >= 600 ? '%' : ';', elevation, kind: 'forest', landmark: false, label: '林地' };
+    return { x, y, tile, glyph: elevation >= 600 ? '%' : ';', elevation, kind: 'forest', landmark: false, label: labels.forest };
   }
-  if (marker === ',') return { x, y, tile, glyph: ',', elevation, kind: 'plain', landmark: false, label: '草地' };
-  return { x, y, tile, glyph: elevation > 610 ? '+' : '.', elevation, kind: 'barren', landmark: false, label: '荒地' };
+  if (marker === ',') return { x, y, tile, glyph: ',', elevation, kind: 'plain', landmark: false, label: labels.plain };
+  return { x, y, tile, glyph: elevation > 610 ? '+' : '.', elevation, kind: 'barren', landmark: false, label: labels.barren };
 }
 
 /** Build once for an expedition map. Relief is cached independently of changes
  * such as cleared landmarks and new roads; those live symbols are read on sample.
  * No reference to an input mask or returned frame is retained or mutated. */
-export function createTerrainModel(map: readonly (readonly string[])[]): {
+export function createTerrainModel(map: readonly (readonly string[])[], locale: Locale = 'zh-Hans'): {
   sample(mask: readonly (readonly (boolean | undefined)[])[], position: [number, number]): TerrainFrame;
 } {
   const size = map.length;
+  const labels: TerrainLabels = {
+    road: message(locale, 'ui.map.terrain.road'),
+    mountain: message(locale, 'ui.map.terrain.mountain'),
+    forest: message(locale, 'ui.map.terrain.forest'),
+    plain: message(locale, 'ui.map.terrain.plain'),
+    barren: message(locale, 'ui.map.terrain.barren'),
+  };
   const heights = Array.from({ length: size }, (_, x) =>
     Array.from({ length: size }, (_, y) => relief(x, y, size, typeof map[x]?.[y] === 'string' ? map[x][y].charAt(0) : '.')));
 
@@ -109,7 +113,7 @@ export function createTerrainModel(map: readonly (readonly string[])[]): {
         if (typeof tile !== 'string' || !tile.length) continue;
         frame.total++;
         if (mask[x]?.[y] !== true) continue;
-        const cell = terrainCell(x, y, tile, heights[x][y]);
+        const cell = terrainCell(x, y, tile, heights[x][y], labels, locale);
         frame.cells[x][y] = cell;
         if (!frame.visible) frame.min = frame.max = cell.elevation;
         frame.min = Math.min(frame.min, cell.elevation);

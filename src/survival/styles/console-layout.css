@@ -1,0 +1,105 @@
+/* State changes repaint the console without resizing its sibling tracks. */
+.game-stage #field-console {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 48px 100px 112px minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px 18px;
+  box-sizing: border-box;
+  height: 100%;
+  align-self: stretch;
+  align-content: stretch;
+}
+.game-stage #field-console > * { min-width: 0; margin: 0; }
+.game-stage #field-console .console-title { padding: 0 0 5px; }
+.game-stage #field-console .console-title h2 { margin: 0 0 3px; font-size: 20px; line-height: 24px; }
+.game-stage #field-console .console-subline { height: 15px; white-space: nowrap; }
+.game-stage #field-console #field-mode { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.game-stage #field-console #camp-count { flex-shrink: 0; }
+.game-stage #field-console .camp-instruments { box-sizing: border-box; height: 100px; padding-bottom: 8px; }
+.game-stage #field-console :is(.thermometer-reading, .gauge-reading) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  flex-wrap: nowrap;
+  height: 28px;
+  font-size: 20px;
+  line-height: 28px;
+  white-space: nowrap;
+}
+.game-stage #field-console :is(.thermometer-reading, .gauge-reading) > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.game-stage #field-console .field-actions { grid-template-rows: 54px 50px; gap: 8px; }
+.game-stage #field-console .field-action {
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  border-width: 1px;
+  padding: 5px 8px;
+}
+.game-stage #field-console :is(.field-action-label, .field-action-state) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.game-stage #field-console .field-action-label { line-height: 22px; }
+.game-stage #field-console .field-action.primary .field-action-label { line-height: 24px; }
+.game-stage #field-console .field-action-state { height: 16px; line-height: 16px; margin-top: 0; }
+.game-stage #field-console .workspace-tasks {
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  align-content: stretch;
+  gap: 6px;
+  margin: 0;
+  padding-top: 6px;
+}
+.game-stage #field-console .workspace-tasks button {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 5px 10px;
+  grid-column: 1 / -1;
+  gap: 10px;
+  font-size: 13px;
+  background: linear-gradient(100deg, #14271966, #06100922);
+  border-width: 1px;
+  white-space: nowrap;
+}
+.game-stage #field-console .workspace-tasks button span { flex-shrink: 0; }
+.game-stage #field-console .workspace-tasks .task-name { display: block; flex: 1; min-width: 0; font-size: inherit; text-align: left; }
+.game-stage #field-console .workspace-tasks .task-icon { flex: 0 0 18px; width: 18px; height: 18px; opacity: .75; }
+.game-stage #field-console .workspace-tasks[data-advanced="true"] { grid-template-rows: repeat(4, minmax(0, 1fr)); }
+.game-stage #field-console .workspace-tasks :is(#workspace-task-fabricator, #workspace-task-ship) { grid-column: auto; font-size: 12px; }
+.game-stage #field-console .workspace-tasks :is(#workspace-task-fabricator, #workspace-task-ship):last-child:nth-child(4) { grid-column: 1 / -1; }
+
+/* Opening guidance stays inside existing controls, preserving the playfield. */
+.game-stage #field-console {
+  --guide-accent: #f7d293;
+  --unlock-accent: #b4cf8b;
+}
+.game-stage #field-console .field-action.first-ignition {
+  border: 2px solid var(--guide-accent);
+  box-shadow: 0 0 0 3px #efbd7233, 0 0 22px #efbd7255;
+}
+.game-stage #field-console .first-ignition[data-motion="true"] { animation: ignition-beacon 1.8s ease-in-out infinite; }
+.game-stage #field-console .first-ignition .field-action-state { font-weight: 700; opacity: 1; }
+.ignition-arrow { display: inline-block; font-weight: 700; }
+.game-stage #field-console .workspace-tasks button { position: relative; overflow: hidden; }
+.game-stage #field-console .workspace-tasks .task-copy { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; text-align: left; }
+.game-stage #field-console .workspace-tasks .task-name { flex: none; }
+.game-stage #field-console .task-unlock { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--unlock-accent); font-size: 11px; font-weight: 400; line-height: 15px; font-variant-numeric: tabular-nums; }
+.game-stage #field-console .workspace-tasks button:disabled:has(.task-unlock) { opacity: 1; color: #91ad89; }
+.game-stage #field-console .field-action-state { font-variant-numeric: tabular-nums; }
+.game-stage #field-console .unlock-meter { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #29402c; pointer-events: none; }
+.unlock-meter i { display: block; height: 100%; background: var(--unlock-accent); }
+@keyframes ignition-beacon {
+  0%, 100% { box-shadow: 0 0 0 3px #efbd7233, 0 0 12px #efbd7233; }
+  50% { box-shadow: 0 0 0 4px #efbd7266, 0 0 25px #efbd7280; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-stage #field-console .first-ignition[data-motion="true"] { animation: none; }
+}

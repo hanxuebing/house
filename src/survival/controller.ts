@@ -1,18 +1,42 @@
 import { nextTick, reactive } from 'vue';
-import type { NativeRuntime, NativeLocation, NativeState } from '@district17/survival-engine';
-import { createInitialUiState, type SurvivalUiController, type SurvivalActionId, type TerminalDialog } from './ui/types';
-import { reconcileSociety } from './domain/society';
-import { districtState, advanceDistrict, activeDay, prepareInteraction, localReaction, settlePrepared,
-  decisionPayload, memorySummary, reportText } from './domain/interactions';
-import { requestReaction } from './domain/decision-client';
-import type { Resident, InteractionAction, NativeModuleName, SceneSnapshot } from './domain/types';
-import { actionView, controlNode, dispatchNative, hasLocation, nativeAway, nativeRequired } from './native-controls';
-import { storyChapter } from './domain/story';
+import { indoorProductionSpeed, isIndoorProduction, LANGUAGE_STORAGE_KEY, message, readLocale, renderItemHelpDescriptions, term, type NativeRuntime, type NativeLocation, type NativeState } from '@district17/survival-engine';
+import { createInitialUiState, isSettingsDialog, type DeparturePhase, type SurvivalUiController, type SurvivalActionId, type TerminalDialog, type WorkspaceTask } from './ui/types';
+import { productionReadout } from './production';
+import { campPopulation, memorialCount, reconcileSociety, residentAppearance } from './domain/society';
+import { DAY_SECONDS, districtState, advanceDistrict, prepareInteraction, localReaction, settlePrepared,
+  decisionPayload, memorySummary, reportDetails, reportText } from './domain/interactions';
+import { checkJevConnection, requestReaction } from './domain/decision-client';
+import { isRecord } from './domain/types';
+import type { Resident, InteractionAction, NativeModuleName, RoutePayment, SceneSnapshot } from './domain/types';
+import { actionView, controlNode, dispatchNative, fireControlId, hasLocation, nativeAway, nativeRequired } from './native-controls';
+import { storyArchive, storyChapter } from './domain/story';
+import { eventIllustration } from './ui/event-illustration';
+import { openingGuidance } from './opening-guidance';
+import { broadcastBulletin } from './ui/broadcast-bulletin';
 
 const TEMPERATURE_LABELS = ['freezing', 'cold', 'mild', 'warm', 'hot'] as const;
+const FIRE_LABELS = ['dead', 'smoldering', 'flickering', 'burning', 'roaring'] as const;
+const SOUND_PREFERENCE_KEY = 'district17-sound-enabled-v1';
+const JEV_KEY_STORAGE = 'district17-jev-key-v1';
+
+function readJevKey(storage?: Storage): { key: string; connected: boolean } {
+  const saved = storage?.getItem(JEV_KEY_STORAGE) ?? '';
+  if (saved.startsWith('{')) {
+    try {
+      const record: unknown = JSON.parse(saved);
+      if (isRecord(record) && typeof record.key === 'string' && typeof record.connected === 'boolean') {
+        return { key: record.key, connected: record.connected };
+      }
+    } catch { /* Older versions stored the Key directly. */ }
+  }
+  return { key: saved, connected: false };
+}
 
 export interface SurvivalController extends SurvivalUiController {
   connect(core: NativeRuntime, jquery: JQueryStatic): void;
+  requestSoundChoice(): void;
+  setDeparturePhase(phase: DeparturePhase): void;
+  reportCasualties(count: number): void;
   synchronize(): void;
   snapshot(): SceneSnapshot;
   selectResident(resident: Resident): void;
@@ -21,16 +45,38 @@ export interface SurvivalController extends SurvivalUiController {
 }
 
 /** Vue owns UI values. Only the native simulation settles actions and stores. */
-export function createSurvivalController({ document: doc = globalThis.document, clock = () => performance.now(), autoTick = true } = {}): SurvivalController {
-  const state = reactive(createInitialUiState());
+export function createSurvivalController({ document: doc = globalThis.document, clock = () => performance.now(), autoTick = true, jevAvailable = false, reload = () => doc.defaultView?.location.reload() } = {}): SurvivalController {
+  const view = doc.defaultView;
+  const locale = readLocale(view);
+  const state = reactive(createInitialUiState(jevAvailable, locale));
+  const itemHelpDescriptions = renderItemHelpDescriptions(locale);
+  try {
+    const preference = doc.defaultView?.localStorage.getItem(SOUND_PREFERENCE_KEY);
+    if (preference === 'true' || preference === 'false') {
+      state.sound.enabled = preference === 'true'; state.sound.promptPending = false;
+    }
+  } catch { /* Keep the choice available when browser storage is unavailable. */ }
   let core: NativeRuntime | undefined, jquery: JQueryStatic | undefined;
   let disposed = false, key = '', selected: Resident | null = null, roster: Resident[] = [];
+  let keyStorageFailed = false;
+  let verifiedDraft = '';
   let pending: AbortController | null = null, requestVersion = 0, priorKeyLock = false;
+  let keyCheck: AbortController | null = null;
   let lastState: NativeState | undefined, lastModule: NativeLocation | undefined;
+  let lastPopulation: number | undefined, populationChangeTimer: number | undefined;
   let lastClock = clock(), lastDistrictSample = -Infinity;
   let timer: ReturnType<typeof setInterval> | undefined;
   let ignition = 0, firstFireArmed = false;
+  let soundPromptRequested = false;
   const cleanups: Array<() => void> = [];
+
+  if (jevAvailable) {
+    try { ({ key, connected: state.key.connected } = readJevKey(doc.defaultView?.localStorage)); }
+    catch { /* Keep Jev available for this page when browser storage is unavailable. */ }
+    state.key.configured = !!key;
+    state.key.connected = !!key && state.key.connected;
+    resetKeyCheck();
+  }
 
   function moduleName(): NativeModuleName {
     if (!core) return 'room';
@@ -45,31 +91,121 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     requestVersion++; pending?.abort(); pending = null; state.resident.busy = false;
   }
 
-  function closeDialog(kind: TerminalDialog): void {
-    if (state.dialog !== kind) return;
+  function clearPopulationChange(): void {
+    view?.clearTimeout(populationChangeTimer);
+    populationChangeTimer = undefined;
+    state.populationChange = 0;
+  }
+
+  function showPopulationChange(delta: number): void {
+    clearPopulationChange();
+    state.populationChange = delta;
+    populationChangeTimer = view?.setTimeout(clearPopulationChange, 2400);
+  }
+
+  function resetKeyCheck(): void {
+    keyCheck?.abort(); keyCheck = null; state.key.checking = false;
+    updateKeyStatus();
+  }
+
+  function updateKeyStatus(): void {
+    const draft = state.key.draft.trim();
+    state.key.canApply = !!draft && draft !== key;
+    if (state.key.canApply) {
+      state.key.status = message(locale, draft === verifiedDraft ? 'ui.dialog.key.status.verifiedDraft' : 'ui.dialog.key.status.draftPending');
+      return;
+    }
+    if (!key) {
+      state.key.status = message(locale, keyStorageFailed ? 'ui.dialog.key.status.storageRemovalFailed' : 'ui.dialog.key.status.local');
+      return;
+    }
+    const status = message(locale, state.key.connected ? 'ui.dialog.key.status.connected' : 'ui.dialog.key.status.awaitingCheck');
+    state.key.status = keyStorageFailed ? message(locale, 'ui.dialog.key.status.storageWriteFailed', status) : status;
+  }
+
+  function setActiveKey(value: string, connected: boolean): void {
+    if (key !== value || (state.key.connected && !connected)) cancelPending();
+    key = value;
+    state.key.configured = !!key;
+    state.key.connected = !!key && connected;
+  }
+
+  function persistKey(onlyIfStillSaved = false): void {
+    try {
+      const storage = doc.defaultView?.localStorage;
+      if (onlyIfStillSaved && storage && readJevKey(storage).key !== key) return;
+      if (key) storage?.setItem(JEV_KEY_STORAGE, JSON.stringify({ key, connected: state.key.connected }));
+      else storage?.removeItem(JEV_KEY_STORAGE);
+      keyStorageFailed = !storage;
+    } catch { keyStorageFailed = true; }
+  }
+
+  function saveKey(value: string, connected = false): void {
+    setActiveKey(value, connected);
+    persistKey();
+    state.key.draft = state.dialog === 'key' ? value : '';
+    verifiedDraft = '';
+    resetKeyCheck();
+  }
+
+  function closeDialog(kind: TerminalDialog): void | false {
+    if (state.dialog !== kind) return false;
+    if (kind === 'sound' && state.sound.promptPending) commitSoundPreference(false);
     state.dialog = null;
     if (core) core.Engine.keyLock = priorKeyLock || !!core.Events.activeEvent();
     priorKeyLock = false;
     if (kind === 'resident') { cancelPending(); selected = null; state.resident.proposal = ''; }
-    if (kind === 'key') state.key.draft = '';
+    if (kind === 'key') {
+      state.key.draft = '';
+      verifiedDraft = '';
+      resetKeyCheck();
+    }
   }
 
-  function openDialog(kind: TerminalDialog): void {
-    if (!core || disposed || state.dialog || core.Events.activeEvent()) return;
+  function commitSoundPreference(enabled: boolean): void {
+    state.sound.enabled = enabled; state.sound.promptPending = false;
+    try { doc.defaultView?.localStorage.setItem(SOUND_PREFERENCE_KEY, String(enabled)); }
+    catch { /* The current session can still use the selected sound setting. */ }
+  }
+
+  function openDialog(kind: TerminalDialog): void | false {
+    if (!core || disposed || state.dialog || core.Events.activeEvent()) return false;
+    if (kind === 'key' && !jevAvailable) return false;
     priorKeyLock = !!core.Engine.keyLock;
     core.Engine.keyLock = true; core.Engine.keyPressed = false; state.dialog = kind;
+    if (kind === 'key') {
+      state.key.draft = key;
+      updateKeyStatus();
+    }
   }
 
   function snapshot(): SceneSnapshot {
     if (!core) return { roster, options: state.display };
-    const module = moduleName(), data = districtState(core.State);
+    const module = moduleName();
+    const position = module === 'world' && Array.isArray(core.World.curPos) ? core.World.curPos : null;
+    const origin = core.World.RADIUS;
+    const activeEvent = module === 'world' || module === 'ship' ? core.Events.activeEvent() : null;
+    const frozen = state.departurePhase === 'cruising' || state.departurePhase === 'finishing';
+    const savedElapsed = isRecord(core.State.district17) ? core.State.district17.elapsed : undefined;
+    // The renderer keeps requesting snapshots during departure. Read its clock
+    // without normalizing the run or recreating fields cleared by the ending.
+    const elapsed = frozen
+      ? typeof savedElapsed === 'number' && Number.isFinite(savedElapsed) ? Math.max(0, savedElapsed) : 0
+      : districtState(core.State).elapsed;
     return {
       population: core.State.game?.population || 0, fire: core.State.game?.fire?.value || 0,
       ignition,
       builder: core.State.game?.builder?.level ?? -1, buildings: core.State.game?.buildings || {},
+      deaths: memorialCount(core.State.emberSociety),
+      memorialSeed: isRecord(core.State.emberSociety) ? Number(core.State.emberSociety.seed) || 0 : 0,
       roster, away: module === 'world', module,
-      location: module === 'world' && Array.isArray(core.World.curPos) ? { x: core.World.curPos[0], y: core.World.curPos[1] } : null,
-      elapsed: data.elapsed, day: activeDay(core.State), options: state.display,
+      worldQuadrant: position
+        ? `${position[1] < origin ? 'north' : 'south'}${position[0] < origin ? 'west' : 'east'}`
+        : undefined,
+      worldEvent: module === 'world' && !!activeEvent,
+      launchConfirmation: module === 'ship' && activeEvent?.title === core.translate('Ready to Leave?'),
+      location: position ? { x: position[0], y: position[1] } : null,
+      elapsed, day: Math.floor(elapsed / DAY_SECONDS) + 1, options: state.display,
     };
   }
 
@@ -79,41 +215,81 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   function travel(module: NativeLocation): void {
     if (core && hasLocation(module) && core.Engine.activeModule !== module) core.Engine.travelTo(module);
   }
-  function openWorkspace(module?: NativeLocation): void {
-    if (core?.Engine.GAME_OVER || (module && !hasLocation(module))) return;
+  function taskLocation(task: WorkspaceTask): NativeLocation | undefined {
+    if (!core) return;
+    return { room: core.Room, outside: core.Outside, path: core.Path, ship: core.Ship, fabricator: core.Fabricator }[task];
+  }
+  function openWorkspace(module?: NativeLocation): void | false {
+    if (core?.Engine.GAME_OVER || (module && !hasLocation(module))) return false;
     state.workspaceOpen = true;
     // The body remains measured offscreen; Vue only reveals its existing nodes.
-    if (module) travel(module);
+    if (module) {
+      // Opening construction is the replacement for visiting the native room
+      // tab, including its pending builder introduction when already at camp.
+      if (module === core?.Room && core.Engine.activeModule === module) module.onArrival?.();
+      else travel(module);
+    }
+    syncActions();
     focusWorkspace();
   }
 
   function syncActions(): void {
     if (!core || !jquery) return;
     const required = nativeRequired(core), module = core.Engine.activeModule;
-    state.eventActive = !!core.Events.activeEvent();
+    state.musicCue = state.departurePhase === 'finishing' ? 'silent'
+      : module === core.Space ? 'departure' : core.Engine.GAME_OVER ? 'silent' : 'gameplay';
+    const activeEvent = core.Events.activeEvent();
+    state.eventActive = !!activeEvent;
+    state.combatIntro = !!activeEvent && core.Events.combatIntro;
+    state.eventIllustration = eventIllustration(activeEvent || null, activeEvent?.scenes?.[core.Events.activeScene || ''], core.translate);
+    state.saveAvailable = !core.Engine.GAME_OVER && !(core.Engine.activeModule === core.Space && core.Space.done);
     state.workspaceRequired = required;
-    if (core.Engine.GAME_OVER) state.workspaceOpen = false;
-    else if (required && (!state.workspaceOpen || module !== lastModule)) { state.workspaceOpen = true; focusWorkspace(); }
+    // Safe return lands in Path and death returns to Room. Both end the expedition workspace.
+    const returnedFromExpedition = lastModule === core.World && (module === core.Path || module === core.Room);
+    if (core.Engine.GAME_OVER || returnedFromExpedition) state.workspaceOpen = false;
+    else if ((required && (!state.workspaceOpen || module !== lastModule)) || (module !== lastModule && [core.Path, core.Ship, core.Fabricator].some(task => task === module))) { state.workspaceOpen = true; focusWorkspace(); }
     lastModule = module;
     const blocked = state.eventActive || nativeAway(core);
-    state.actions.fire = actionView(controlNode(doc, 'fire', core), core, jquery, Number(core.State.game?.fire?.value) > 0 ? '添柴' : '点火', blocked);
-    state.actions.gather = actionView(controlNode(doc, 'gather', core), core, jquery, '搜集', blocked);
-    state.actions.traps = actionView(controlNode(doc, 'traps', core), core, jquery, '感应陷阱', blocked);
+    state.workspaceModule = moduleName();
+    state.workspaceTasks = (['room', 'outside', 'path', 'fabricator', 'ship'] as const).map(id => ({
+      id, label: id === 'ship' ? term('vehicle.shuttle', locale) : message(locale, id === 'path' ? 'ui.workspace.pathLauncher' : `ui.workspace.title.${id}`),
+      available: hasLocation(taskLocation(id)!),
+    }));
+    state.production = productionReadout(core.State, key => core!.translate(key), locale);
+    state.indoorProductionSlowdown = Object.keys(core.State.game?.workers ?? {}).some(isIndoorProduction)
+      ? 100 - indoorProductionSpeed(core.State.game?.temperature?.value) : 0;
+    const fireMode = fireControlId(core) === 'stokeButton' ? 'stoke' : 'light';
+    state.actions.fire = {
+      ...actionView(controlNode(doc, 'fire', core), core, jquery, message(locale, `ui.action.fire.${fireMode}`), blocked, locale),
+      fireMode,
+    };
+    state.actions.gather = actionView(controlNode(doc, 'gather', core), core, jquery, message(locale, 'ui.action.gather'), blocked, locale);
+    state.actions.traps = actionView(controlNode(doc, 'traps', core), core, jquery, message(locale, 'ui.action.traps'), blocked, locale);
+    state.opening = openingGuidance(core, doc.defaultView?.performance.now() ?? performance.now(), locale);
+    state.actions.gather.unlock = state.opening.gather;
+    state.actions.traps.unlock = state.opening.traps;
     const canPack = hasLocation(core.Path);
-    state.actions.pack = { label: '背包 / 出发', state: canPack ? '整备 / 装备' : '未解锁', disabled: blocked || !canPack, progress: 0, cooling: false, title: '' };
+    state.actions.pack = {
+      label: message(locale, 'ui.action.pack'), state: message(locale, canPack ? 'ui.action.status.packReady' : 'ui.action.status.locked'),
+      statusId: !canPack ? 'locked' : blocked ? 'busy' : 'ready', disabled: blocked || !canPack, progress: 0, cooling: false, title: '',
+    };
+    const bulletin = broadcastBulletin(core, state);
+    state.status = bulletin.text;
+    state.statusAttention = bulletin.attention;
     state.buildDisabled = blocked || !doc.querySelector('#buildBtns .button, #craftBtns .button, #buyBtns .button');
     state.workersDisabled = blocked || !hasLocation(core.Outside);
-    state.workspaceStatus = state.workspaceOpen ? required ? '当前行动进行中' : '点击收起' : '点击展开';
-    const workspaceTitles: Record<NativeModuleName, string> = { room: '建设与制作', outside: '居民与分工', path: '行囊整备',
-      world: '城市探索', ship: '运输艇整备', space: '飞行控制', fabricator: '自动制造' };
-    state.workspaceTitle = workspaceTitles[moduleName()];
-    const modes: Record<NativeModuleName, string> = { world: 'CITY / 外出探索', space: 'FLIGHT / 最终飞行', path: 'PACK / 出发准备',
-      fabricator: 'FABRICATOR / 制造', ship: 'TRANSPORT / 运输艇', room: 'SIGNAL / SHELTER', outside: 'SIGNAL / SHELTER' };
-    state.mode = modes[moduleName()];
-    state.story = storyChapter(core.State, moduleName());
-    const stores = core.State.stores || {}, number = (key: string) => Number.isFinite(Number(stores[key])) ? Math.max(0, Math.floor(Number(stores[key]))).toLocaleString('zh-CN') : '—';
+    state.workspaceStatus = message(locale, !state.workspaceOpen ? 'ui.workspace.expand' : required ? 'ui.workspace.active' : 'ui.workspace.collapse');
+    state.workspaceTitle = message(locale, `ui.workspace.title.${state.workspaceModule}`);
+    const mode = state.workspaceModule;
+    state.mode = message(locale, mode === 'room' || mode === 'outside' ? 'ui.camp.mode.shelter' : `ui.camp.mode.${mode}`);
+    state.story = storyChapter(core.State, moduleName(), locale);
+    const stores = core.State.stores || {}, number = (key: string) => Number.isFinite(Number(stores[key])) ? Math.max(0, Math.floor(Number(stores[key]))).toLocaleString(locale) : '—';
+    state.buildings = Object.entries(core.State.game?.buildings || {})
+      .filter(([, count]) => typeof count === 'number' && Number.isFinite(count) && count > 0)
+      .map(([key, count]) => ({ key, label: core!.translate(key), quantity: Math.floor(Number(count)).toLocaleString(locale),
+        description: itemHelpDescriptions[key] || message(locale, 'ui.inventory.buildingDescription') }));
     state.supplies = [...new Set(['wood', 'cured meat', ...Object.keys(stores)])].map(key => ({
-      key, label: core!.translate(key), quantity: Object.hasOwn(stores, key) ? number(key) : '—',
+      key, label: core!.translate(key), quantity: Object.hasOwn(stores, key) ? number(key) : key === 'wood' ? '0' : '—',
     }));
   }
 
@@ -123,94 +299,165 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     const data = districtState(run);
     if (!data.introduced) {
       data.introduced = true;
-      for (const text of ['失控的SI秘密掌握了核武器。人类没能及时关闭它，同时升起的闪光把世界推入混乱。',
-        '后来，人口锐减，活着的人四散奔逃。我独自留在这座废弃都市，靠捡回来的东西过一天算一天。',
-        '今天，我找到一间还能挡风的旧值班室。先让炉子亮起来。']) core.Notifications.notify(null, text);
+      for (const text of storyArchive(locale).openingLog) core.Notifications.notify(null, text);
       core.Engine.saveGame();
     }
-    for (const report of advanceDistrict(run, elapsed)) core.Notifications.notify(null, '你平安带回了见闻，核实了' + reportText(report) + '。提供路线的人会记得你回来过。');
+    for (const report of advanceDistrict(run, elapsed)) {
+      core.Notifications.notify(null, message(locale, 'fieldLog.routeVerified', reportText(report, locale)));
+    }
     const existed = !!run.emberSociety, previousPopulation = roster.length;
     const result = reconcileSociety(run, run.game?.population || 0); roster = result.roster;
     if (existed && result.added.length) {
-      for (const resident of result.added.slice(0, 3)) core.Notifications.notify(null, resident.appearance + '拍掉肩上的灰，在火边站了一会儿，才把行李放下。');
-      if (result.added.length > 3) core.Notifications.notify(null, '还有' + (result.added.length - 3) + '个身影跟进来。空院子里终于有了低低的说话声。');
+      for (const resident of result.added.slice(0, 3)) {
+        core.Notifications.notify(null, message(locale, 'fieldLog.resident.arrival', residentAppearance(resident, locale)));
+      }
+      const remaining = result.added.length - 3;
+      if (remaining > 0) core.Notifications.notify(null, message(locale, remaining === 1 ? 'fieldLog.resident.moreArrivals.one' : 'fieldLog.resident.moreArrivals.many', remaining));
     }
     if (!existed || previousPopulation !== roster.length) core.Engine.saveGame();
-    state.population = '幸存者 ' + roster.length + ' / 80';
-    const view = snapshot(); state.caption = '灾后第' + view.day + '日 · ' + (view.away ? '带着补给走进废城' : '14号线高+园站 · 炉火与避难处');
-    state.status = view.module === 'world' ? '方向键 / WASD探索城市。每一步消耗补给，平安回来才保存新发现。'
-      : view.module === 'path' ? '准备口粮、饮水、背包和装备。再想想，这一趟最想带回什么。'
-      : view.module === 'space' ? '地面缩成一片灰色。最后一段路，靠你自己飞过去。'
-      : roster.length ? '安排生产，修好能用的东西。你可以与灯下的人交涉，交换真实路线，再带着见闻回来。'
-      : '先让火活下去，再捡一点废木材。陌生人会沿着灯光找来。';
+    const view = snapshot();
+    state.caption = message(locale, view.away ? 'ui.camp.caption.away' : 'ui.camp.caption.home', view.day ?? 1);
     if (selected && !roster.some(resident => resident.id === selected?.id)) closeDialog('resident');
-    if (selected) state.resident.memory = memorySummary(run, selected.id);
+    if (selected) state.resident.memory = memorySummary(run, selected.id, locale);
     state.intel.visible = !!run.game?.world?.map || data.reports.length > 0;
-    state.intel.reports = data.reports.map(report => ({ id: report.id, text: reportText(report) }));
-    state.intel.status = data.reports.length ? `${data.reports.length}条路线，${data.reports.filter(report => report.verified).length}条已返营核验。情报不改变迷雾；实地发现仍按原探索规则保存。`
-      : '还没有记录。城市图解锁后，可以向熟悉街道的人交换路线。';
+    state.intel.reports = data.reports.map(report => ({ id: report.id, ...reportDetails(report, locale), verified: report.verified }));
+    state.intel.status = data.reports.length
+      ? message(locale, 'ui.dialog.intel.status.progress', data.reports.length, data.reports.filter(report => report.verified).length)
+      : message(locale, 'ui.dialog.intel.status.empty');
   }
 
   function synchronize(): void {
     if (disposed || !core) return;
     if (lastState !== core.State) {
-      if (state.dialog) closeDialog(state.dialog);
+      state.storyRun++;
+      if (lastState && core.Engine.activeModule !== core.Space) state.departurePhase = 'idle';
+      if (state.dialog && !isSettingsDialog(state.dialog)) closeDialog(state.dialog);
       cancelPending(); roster = []; selected = null; lastState = core.State; lastDistrictSample = -Infinity;
+      clearPopulationChange(); lastPopulation = undefined;
       firstFireArmed = Number(core.State.game?.fire?.value || 0) <= 0 && Number(core.State.game?.builder?.level ?? -1) < 0;
     }
     if (firstFireArmed && Number(core.State.game?.fire?.value) > 0) { firstFireArmed = false; ignition++; }
-    if (core.Events.activeEvent() && state.dialog) closeDialog(state.dialog);
+    if (isSettingsDialog(state.dialog)) core.Engine.keyLock = true;
+    else if (core.Events.activeEvent() && state.dialog) closeDialog(state.dialog);
     syncActions();
-    if (doc.hidden) return;
     const now = clock();
-    if (now - lastDistrictSample >= 750) { syncDistrict(now); lastDistrictSample = now; }
+    const districtFrozen = state.departurePhase === 'cruising' || state.departurePhase === 'finishing';
+    // Waiting for the departure track must not advance gifts or rebuild a cleared
+    // ending save. Keep the sampling clocks current so this time is never caught up.
+    if (districtFrozen) { lastClock = now; lastDistrictSample = now; }
+    if (doc.hidden) return;
+    if (!districtFrozen) {
+      const population = campPopulation(core.State.game?.population);
+      if (population !== lastPopulation) {
+        state.population = message(locale, 'ui.camp.population', population, 80);
+        if (lastPopulation !== undefined) {
+          if (population > lastPopulation) showPopulationChange(population - lastPopulation);
+          else clearPopulationChange();
+        }
+        lastPopulation = population;
+      }
+      if (now - lastDistrictSample >= 750) { syncDistrict(now); lastDistrictSample = now; }
+    }
     const value = core.State.game?.temperature?.value;
     const level = value !== undefined && TEMPERATURE_LABELS[value] ? value : null;
     if (state.temperature.level !== level) {
-      state.temperature = { level, label: level === null ? '等待读数' : core.translate(TEMPERATURE_LABELS[level]) };
+      state.temperature = { level, label: message(locale, level === null ? 'ui.camp.instrument.waiting' : `ui.camp.temperature.${TEMPERATURE_LABELS[level]}`) };
     }
+    const fire = core.State.game?.fire?.value;
+    const fireLevel = fire !== undefined && FIRE_LABELS[fire] ? fire : null;
+    if (state.fire.level !== fireLevel) {
+      state.fire = { level: fireLevel, label: message(locale, fireLevel === null ? 'ui.camp.instrument.waiting' : `ui.camp.fire.${FIRE_LABELS[fireLevel]}`) };
+    }
+    if (soundPromptRequested && state.sound.promptPending && !state.dialog && !core.Engine.GAME_OVER) openDialog('sound');
   }
 
   function selectResident(resident: Resident): void {
     if (!core || disposed || core.Events.activeEvent() || nativeAway(core) || state.dialog || resident.id <= 0) return;
     selected = resident;
-    state.resident = { title: '火边的一个幸存者', description: resident.appearance + '。衣服上沾着废城的灰，随身的包裹始终放在脚边。',
-      memory: memorySummary(core.State, resident.id), proposal: '', busy: false,
-      result: '分食与交换都有实际成本。城市图解锁后，路线可用一份食物交换，也可以提出用10份废木材换取。' };
+    state.resident = {
+      title: message(locale, 'ui.resident.title'),
+      description: message(locale, 'ui.resident.description', residentAppearance(resident, locale)),
+      memory: memorySummary(core.State, resident.id, locale), proposal: '', busy: false,
+      result: message(locale, 'ui.resident.introduction'),
+    };
     openDialog('resident');
   }
 
-  async function interact(action: InteractionAction): Promise<void> {
-    if (!core || disposed || !selected || pending || nativeAway(core) || core.Events.activeEvent()) return;
+  async function interact(action: InteractionAction, payment?: RoutePayment): Promise<void | false> {
+    if (!core || disposed || !selected || pending || nativeAway(core) || core.Events.activeEvent()) return false;
     const engine = core, resident = selected, run = engine.State, proposal = state.resident.proposal;
-    const requestId = crypto.randomUUID(), attempt = prepareInteraction(run, resident.id, action, proposal, requestId);
-    if (!attempt.ok) { state.resident.result = attempt.reason; return; }
+    const requestId = crypto.randomUUID(), attempt = prepareInteraction(run, resident.id, action, proposal, requestId, payment, locale);
+    if (!attempt.ok) { state.resident.result = attempt.reason; return false; }
     const controller = new AbortController(), version = ++requestVersion; pending = controller; state.resident.busy = true;
     const society = reconcileSociety(run, run.game?.population || 0).society;
-    let reaction = localReaction(resident, action, proposal, society.seed, run), mode = '本地判断';
+    const reaction = localReaction(resident, action, proposal, society.seed, run);
     const isCurrent = () => !disposed && engine.State === run && selected === resident && state.dialog === 'resident'
       && pending === controller && requestVersion === version && !engine.Events.activeEvent() && !nativeAway(engine);
     try {
-      if (key) state.resident.result = '对方听着你的打算……';
-      const choice = await requestReaction({ key, requestId, payload: decisionPayload(run, resident, action, proposal, requestId, attempt),
+      const verifiedKey = jevAvailable && state.key.connected ? key : '';
+      if (verifiedKey) state.resident.result = message(locale, 'ui.resident.listening');
+      const choice = await requestReaction({ key: verifiedKey, requestId, payload: decisionPayload(run, resident, action, proposal, requestId, attempt),
         localReaction: reaction, signal: controller.signal, isCurrent });
-      if (choice.cancelled || !isCurrent()) return;
-      reaction = choice.reaction; mode = choice.source === 'jev' ? 'Jev判断' : choice.source === 'fallback' ? '连接未完成，使用本地判断' : '本地判断';
-      const result = settlePrepared(run, attempt, reaction);
-      if (!result.ok) { state.resident.result = result.reason; return; }
+      if (choice.cancelled || !isCurrent()) return false;
+      const result = settlePrepared(run, attempt, choice.reaction, locale);
+      if (!result.ok) { state.resident.result = result.reason; return false; }
       engine.$SM.fireUpdate('stores'); engine.Engine.saveGame();
-      const gain = Object.entries(result.rewards).map(([item, amount]) => engine.translate(item) + ' +' + amount).join('，');
-      state.resident.result = result.message + (gain ? ' ' + gain : '') + '（' + mode + '）';
-      state.resident.memory = memorySummary(run, resident.id);
-      engine.Notifications.notify(null, resident.appearance + '与你交换了几句话。' + result.message + (gain ? ' ' + gain : '') + '（' + mode + '）');
+      const gain = Object.entries(result.rewards).map(([item, amount]) => engine.translate(item) + ' +' + amount).join(message(locale, 'fieldLog.resident.rewardSeparator'));
+      const mode = message(locale, `fieldLog.resident.source.${choice.source}`);
+      state.resident.result = message(locale, 'fieldLog.resident.result', result.message, gain ? ' ' + gain : '', mode);
+      state.resident.memory = memorySummary(run, resident.id, locale);
+      engine.Notifications.notify(null, message(locale, 'fieldLog.resident.conversation', residentAppearance(resident, locale), state.resident.result));
       lastDistrictSample = -Infinity; synchronize();
     } finally { if (pending === controller) { pending = null; state.resident.busy = false; } }
   }
 
+  function saveProgress(): boolean {
+    if (!core || disposed || core.Engine.GAME_OVER || (core.Engine.activeModule === core.Space && core.Space.done)) return false;
+    try {
+      core.Engine.saveGame();
+      const saved = view?.localStorage.getItem('district17-survival-state-v1');
+      if (!saved || saved !== JSON.stringify(core.State)) throw new Error('Save was not written');
+      state.saveMessage = message(locale, 'ui.menu.saved'); state.saveFailed = false;
+      return true;
+    } catch {
+      state.saveMessage = message(locale, 'ui.menu.saveFailed'); state.saveFailed = true;
+      return false;
+    }
+  }
+
   return {
     state, snapshot, synchronize, selectResident, openDialog, closeDialog, interact,
+    reportCasualties(count) { if (!disposed) showPopulationChange(-count); },
+    requestSoundChoice() { soundPromptRequested = true; synchronize(); },
+    setDeparturePhase(phase) {
+      if (disposed) return;
+      state.departurePhase = phase;
+      synchronize();
+    },
+    setSoundEnabled(enabled) {
+      if (disposed) return;
+      commitSoundPreference(enabled);
+      if (state.dialog === 'sound') closeDialog('sound');
+    },
+    saveProgress,
+    setLocale(next) {
+      if (next === locale) return true;
+      if (!view || !saveProgress()) {
+        state.languageMessage = message(locale, 'ui.language.saveFailed');
+        return false;
+      }
+      try {
+        view.localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
+        state.languageMessage = '';
+        reload();
+        return true;
+      } catch {
+        state.languageMessage = message(locale, 'ui.language.changeFailed');
+        return false;
+      }
+    },
     confirmRestart() {
-      if (!core || disposed || state.dialog !== 'restart') return;
+      if (!core || disposed || state.dialog !== 'restart') return false;
       closeDialog('restart');
       core.Engine.deleteSave();
     },
@@ -227,6 +474,24 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       const keyUp = (event: KeyboardEvent) => { if (state.dialog) event.stopPropagation(); };
       doc.addEventListener('keydown', keyDown, true); doc.addEventListener('keyup', keyUp, true);
       cleanups.push(() => { doc.removeEventListener('keydown', keyDown, true); doc.removeEventListener('keyup', keyUp, true); });
+      const view = doc.defaultView;
+      const syncKey = (event: StorageEvent) => {
+        if (!jevAvailable || (event.key !== JEV_KEY_STORAGE && event.key !== null)) return;
+        try {
+          const storage = view?.localStorage;
+          if (!storage || event.storageArea !== storage) return;
+          const saved = readJevKey(storage);
+          const changed = saved.key !== key;
+          if (!changed && saved.connected === state.key.connected && !keyStorageFailed) return;
+          if (changed && state.dialog === 'key' && !state.key.canApply) state.key.draft = saved.key;
+          keyStorageFailed = false;
+          setActiveKey(saved.key, saved.connected);
+          if (changed) resetKeyCheck();
+          else if (!keyCheck) updateKeyStatus();
+        } catch { /* Retain the current Key if storage becomes unavailable. */ }
+      };
+      view?.addEventListener('storage', syncKey);
+      cleanups.push(() => view?.removeEventListener('storage', syncKey));
       synchronize(); if (autoTick) timer = setInterval(synchronize, 120);
     },
     setDisplay(patch) {
@@ -234,30 +499,70 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       if (typeof patch.motion === 'boolean') state.display.motion = patch.motion;
       if (typeof patch.background === 'number' && Number.isFinite(patch.background)) state.display.background = Math.max(0, Math.min(.18, patch.background));
     },
-    setKeyDraft(value) { state.key.draft = value; },
-    applyKey() { cancelPending(); key = state.key.draft.trim(); state.key.draft = ''; state.key.status = key ? '本页已保存Key；只有主动交涉时才调用。' : '当前使用本地判断，全部玩法照常开放。'; },
-    clearKey() { cancelPending(); key = ''; state.key.draft = ''; state.key.status = 'Key已清除，当前使用本地判断。'; },
+    setKeyDraft(value) { if (jevAvailable) { state.key.draft = value; resetKeyCheck(); } },
+    applyKey() {
+      const draft = state.key.draft.trim();
+      if (!jevAvailable || disposed || !state.key.canApply) return false;
+      saveKey(draft, draft === verifiedDraft);
+      return !keyStorageFailed;
+    },
+    async checkKey() {
+      const candidate = state.key.draft.trim() || key;
+      if (!jevAvailable || !candidate || keyCheck || disposed || state.dialog !== 'key') return false;
+      const request = new AbortController();
+      keyCheck = request; state.key.checking = true; state.key.status = message(locale, 'ui.dialog.key.status.checking');
+      const result = await checkJevConnection(candidate, request.signal, locale);
+      if (keyCheck !== request) return false;
+      keyCheck = null; state.key.checking = false;
+      if (candidate === key) {
+        if (state.key.connected !== result.connected) {
+          setActiveKey(key, result.connected);
+          persistKey(true);
+        }
+      } else {
+        verifiedDraft = result.connected ? candidate : '';
+      }
+      if (result.connected && candidate === key) updateKeyStatus();
+      else state.key.status = result.message;
+      return result.connected;
+    },
+    clearKey() {
+      if (!jevAvailable || disposed) return false;
+      saveKey('');
+      if (!keyStorageFailed) state.key.status = message(locale, 'ui.dialog.key.status.cleared');
+      return !keyStorageFailed;
+    },
     setProposal(value) { state.resident.proposal = value.slice(0, 240); },
-    setWorkspaceOpen(open) { state.workspaceOpen = !!core && nativeRequired(core) ? true : open; syncActions(); },
-    performAction(id: SurvivalActionId) {
-      if (!core || !jquery || disposed) return;
-      if (id === 'workspace') { openWorkspace(); return; }
-      if (core.Events.activeEvent() || nativeAway(core)) return;
-      if (id === 'build') { openWorkspace(core.Room); return; }
-      if (id === 'workers') { openWorkspace(core.Outside); return; }
-      if (id === 'pack') { openWorkspace(core.Path); return; }
-      dispatchNative(controlNode(doc, id, core), core, jquery, () => travel(id === 'fire' ? core!.Room : core!.Outside));
+    setWorkspaceOpen(open) {
+      state.workspaceOpen = !!core && nativeRequired(core) ? true : open;
+      syncActions();
+      return state.workspaceOpen === open;
+    },
+    selectWorkspaceTask(task) {
+      if (!core || disposed || core.Events.activeEvent() || nativeAway(core)) return false;
+      const module = taskLocation(task);
+      return module ? openWorkspace(module) : false;
+    },
+    performAction(id: SurvivalActionId, activation?: Event) {
+      if (!core || !jquery || disposed) return false;
+      if (id === 'workspace') return openWorkspace();
+      if (core.Events.activeEvent() || nativeAway(core)) return false;
+      if (id === 'build') return openWorkspace(core.Room);
+      if (id === 'workers') return openWorkspace(core.Outside);
+      if (id === 'pack') return openWorkspace(core.Path);
+      const dispatched = dispatchNative(controlNode(doc, id, core), core, jquery, () => travel(id === 'fire' ? core!.Room : core!.Outside), activation);
       synchronize();
+      return dispatched;
     },
     reportError(error) {
       if (disposed) return;
       console.error('Survival integration:', error instanceof Error ? error.message : 'unknown');
-      state.error = '附加画面暂未载入，文字玩法仍可继续。';
+      state.error = message(locale, 'ui.runtime.renderFailed');
     },
     dispose() {
       if (disposed) return;
       if (state.dialog) closeDialog(state.dialog);
-      disposed = true; clearInterval(timer); cancelPending(); key = ''; state.key.draft = ''; selected = null;
+      disposed = true; state.musicCue = 'silent'; state.departurePhase = 'idle'; state.saveAvailable = false; clearInterval(timer); clearPopulationChange(); cancelPending(); key = ''; verifiedDraft = ''; state.key.draft = ''; state.key.configured = false; state.key.connected = false; resetKeyCheck(); selected = null;
       for (const cleanup of cleanups.reverse()) cleanup();
     },
   };

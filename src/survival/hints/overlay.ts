@@ -6,12 +6,13 @@ export interface HintPlacement {
   top: number;
   maxWidth: number;
   maxHeight: number;
-  placement: 'below' | 'above';
+  placement: 'below' | 'above' | 'right';
 }
 export interface ButtonHintView extends HintPlacement {
   id: string;
   help: ButtonHelp;
   portal: HTMLElement;
+  mode: 'floating' | 'combat';
 }
 interface Rect { left: number; right: number; top: number; bottom: number }
 interface Size { width: number; height: number }
@@ -60,7 +61,9 @@ export function installButtonHints({
   const id = 'game-button-hint-' + (++sequence);
   let candidate: ManagedTarget | null = null, view: ButtonHintView | null = null, popup: HTMLElement | null = null;
   let hovered: HTMLElement | null = null, focused: HTMLElement | null = null;
+  let awaitingInteraction = false;
   let pending: ReturnType<typeof setTimeout> | undefined, polling: ReturnType<typeof setInterval> | undefined;
+  let sceneObserver: MutationObserver | undefined;
   let observer: MutationObserver | undefined, resize: ResizeObserver | undefined, disposed = false;
   const removers: Array<() => void> = [];
   const listen = (target: EventTarget, type: string, callback: EventListener, capture = false) => {
@@ -72,6 +75,7 @@ export function installButtonHints({
     try { return resolve(managed.element, managed.title ?? undefined); } catch { return null; }
   };
   const eligible = (target: HTMLElement): boolean => {
+    if (doc.hidden) return false;
     if (!target.isConnected || target.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
     const dialog = target.closest('dialog');
     if (dialog && !dialog.open) return false;
@@ -82,6 +86,7 @@ export function installButtonHints({
   };
   const locate = (source: EventTarget | null): HTMLElement | null => {
     if (!source || !('closest' in source) || typeof source.closest !== 'function') return null;
+    if (source.closest('#terminal-system, #terminal-system-toggle, .menuBtn, .chapter-record, .resident-proposal-options > summary')) return null;
     const input = source.closest('input, textarea');
     if (input && !input.matches('input[type="checkbox"], input[type="range"]')) return null;
     const element = source.closest(HELP_TARGET_SELECTOR);
@@ -112,8 +117,36 @@ export function installButtonHints({
       else target.setAttribute('data-game-hint-managed', managed.marker);
     }
   };
+  const combatDock = (target: HTMLElement): HTMLElement | null => {
+    const dialog = target.closest('#native-event-dialog[open]');
+    return dialog?.querySelector('.eventPanel :is(#fight, #healButtons)')
+      ? dialog.querySelector<HTMLElement>('#native-event-hint') : null;
+  };
+  const createView = (target: HTMLElement, help: ButtonHelp, size: Size): ButtonHintView => {
+    const dock = combatDock(target);
+    const dialog = target.closest<HTMLElement>('dialog[open]');
+    if (!dock && dialog && target.closest('#workers .workerRow')) {
+      const bounds = dialog.getBoundingClientRect(), anchor = target.getBoundingClientRect();
+      if (bounds.width > 20 && bounds.height > 20) {
+        const maxWidth = Math.min(310, bounds.width - 20, win.innerWidth - 20);
+        const height = Math.min(size.height || 96, bounds.height - 20);
+        const width = Math.min(size.width || 310, maxWidth);
+        if (bounds.right - anchor.right - 18 >= width) {
+          return { id, help, portal: dialog, mode: 'floating', placement: 'right',
+            left: anchor.right + 8, top: Math.max(bounds.top + 10, Math.min(anchor.top, bounds.bottom - height - 10)),
+            maxWidth, maxHeight: bounds.height - 20 };
+        }
+        const placed = placeButtonHint({ left: anchor.left - bounds.left, right: anchor.right - bounds.left, top: anchor.top - bounds.top, bottom: anchor.bottom - bounds.top }, size, { width: bounds.width, height: bounds.height });
+        return { id, help, portal: dialog, mode: 'floating', ...placed, left: placed.left + bounds.left, top: placed.top + bounds.top };
+      }
+    }
+    return dock ? { id, help, portal: dock, mode: 'combat', left: 0, top: 0, maxWidth: 0, maxHeight: 0, placement: 'below' }
+      : { id, help, portal: target.closest<HTMLElement>('dialog[open]') ?? doc.body, mode: 'floating', ...placeButtonHint(target.getBoundingClientRect(), size, viewport()) };
+  };
+  const insideDock = (source: EventTarget | null): boolean =>
+    !!source && source instanceof win.Node && view?.mode === 'combat' && view.portal.contains(source);
   const publish = (next: ButtonHintView): void => {
-    if (JSON.stringify(view?.help) === JSON.stringify(next.help) && view?.portal === next.portal &&
+    if (JSON.stringify(view?.help) === JSON.stringify(next.help) && view?.portal === next.portal && view?.mode === next.mode &&
       view?.left === next.left && view?.top === next.top && view?.placement === next.placement &&
       view?.maxWidth === next.maxWidth && view?.maxHeight === next.maxHeight) return;
     view = next; onChange(next);
@@ -127,6 +160,7 @@ export function installButtonHints({
   function dismiss(): void {
     conceal();
     observer?.disconnect(); observer = undefined;
+    sceneObserver?.disconnect(); sceneObserver = undefined;
     const prior = candidate; candidate = null;
     if (prior) restore(prior);
   }
@@ -140,11 +174,10 @@ export function installButtonHints({
     if (!view) return;
     const help = readHelp(managed);
     if (!help) { dismiss(); return; }
-    const portal = managed.element.closest<HTMLElement>('dialog[open]') ?? doc.body;
     const bounds = popup?.getBoundingClientRect();
     const width = bounds?.width || Math.min(320, win.innerWidth - 20);
     const height = bounds?.height || 96;
-    publish({ id, help, portal, ...placeButtonHint(managed.element.getBoundingClientRect(), { width, height }, viewport()) });
+    publish(createView(managed.element, help, { width, height }));
   }
   function show(): void {
     pending = undefined;
@@ -153,14 +186,15 @@ export function installButtonHints({
     if (latestTitle !== null) { candidate.title = latestTitle; candidate.element.removeAttribute('title'); }
     const help = readHelp(candidate);
     if (!help) { dismiss(); return; }
-    const target = candidate.element, portal = target.closest<HTMLElement>('dialog[open]') ?? doc.body;
+    const target = candidate.element;
     const oldReferences = (candidate.describedBy ?? '').trim();
     candidate.describedWithHint = oldReferences ? oldReferences + ' ' + id : id;
     target.setAttribute('aria-describedby', candidate.describedWithHint);
-    publish({ id, help, portal, ...placeButtonHint(target.getBoundingClientRect(), { width: 320, height: 96 }, viewport()) });
+    publish(createView(target, help, { width: 320, height: 96 }));
     polling = setInterval(refresh, 200);
   }
   const begin = (target: HTMLElement | null, immediate: boolean): void => {
+    if (awaitingInteraction) return;
     // Pointer moves within one control must not force layout on every event.
     if (target && candidate?.element === target) {
       if (immediate && !view) { clearTimeout(pending); show(); }
@@ -179,16 +213,24 @@ export function installButtonHints({
     // delay and the time after clicking. Only visible hints need refresh polling.
     observer = new win.MutationObserver(() => refresh());
     observer.observe(target, { attributes: true, attributeFilter: ['disabled', 'aria-disabled', 'title', 'hidden'], childList: true, characterData: true, subtree: true });
+    if (combatDock(target)) {
+      sceneObserver = new win.MutationObserver(() => { if (!target.isConnected) dismiss(); });
+      const host = target.closest('#native-event-host');
+      if (host) sceneObserver.observe(host, { childList: true, subtree: true });
+    }
     if (immediate) show(); else pending = setTimeout(show, delay);
   };
   const pointer = (event: Event) => {
+    if (doc.hidden || (awaitingInteraction && event.type !== 'pointermove')) return;
+    awaitingInteraction = false;
+    if (insideDock(event.target)) return;
     const mouse = event as PointerEvent;
     let target = locate(event.target);
     if (!target && typeof doc.elementFromPoint === 'function') {
       target = locate(doc.elementFromPoint(mouse.clientX, mouse.clientY));
     }
     hovered = target;
-    begin(target, false);
+    begin(target, !!target && !!combatDock(target));
   };
   const releaseIfOutside = () => {
     if (candidate && (candidate.element === hovered || candidate.element === focused)) return;
@@ -197,8 +239,9 @@ export function installButtonHints({
   listen(doc, 'pointerover', pointer, true);
   listen(doc, 'pointermove', pointer, true);
   listen(doc, 'pointerout', event => {
+    if (insideDock((event as PointerEvent).relatedTarget)) return;
     hovered = locate((event as PointerEvent).relatedTarget);
-    releaseIfOutside();
+    if (candidate && candidate.element !== hovered) dismiss();
   }, true);
   listen(doc, 'focusin', event => { focused = locate(event.target); begin(focused, true); }, true);
   listen(doc, 'focusout', event => {
@@ -206,12 +249,25 @@ export function installButtonHints({
     // A click can disable/blur a cooling button while the pointer stays on it.
     releaseIfOutside();
   }, true);
-  listen(doc, 'click', () => conceal(), true);
-  listen(doc, 'keydown', event => { if ((event as KeyboardEvent).key === 'Escape') dismiss(); }, true);
-  listen(doc, 'scroll', () => dismiss(), true);
+  // Clicking keeps the hovered hint visible; mutations refresh its costs/state.
+  // Moving away, closing a dialog or removing the target still dismisses it.
+  listen(doc, 'pointerdown', () => { if (!doc.hidden) awaitingInteraction = false; }, true);
+  listen(doc, 'keydown', event => {
+    if (doc.hidden) return;
+    awaitingInteraction = false;
+    if ((event as KeyboardEvent).key === 'Escape') dismiss();
+  }, true);
+  listen(doc, 'scroll', event => { if (!insideDock(event.target)) dismiss(); }, true);
   listen(win, 'resize', () => refresh());
-  listen(win, 'blur', () => dismiss());
-  listen(doc, 'visibilitychange', () => { if (doc.hidden) dismiss(); });
+  // Browsers restore focus (and may emit pointerover) when returning to a tab.
+  // Resume help only after fresh pointer or keyboard input, keeping focus intact.
+  const suspend = () => {
+    awaitingInteraction = true;
+    hovered = null; focused = null;
+    dismiss();
+  };
+  listen(win, 'blur', suspend);
+  listen(doc, 'visibilitychange', () => { if (doc.hidden) suspend(); });
   // Closing a top-layer dialog hides its tooltip even if no pointer event follows.
   listen(doc, 'close', () => { if (view && candidate?.element.closest('dialog')?.open === false) dismiss(); }, true);
   return {

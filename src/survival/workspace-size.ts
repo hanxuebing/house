@@ -28,7 +28,6 @@ export function installWorkspaceSize(core: NativeRuntime): () => void {
   if (!dialog || !scroll || !card || !view) return () => {};
 
   let pending = 0;
-  let lastHeight = '';
   let lastCardHeight = '';
   const measure = () => {
     pending = 0;
@@ -41,20 +40,18 @@ export function installWorkspaceSize(core: NativeRuntime): () => void {
 
     dialog.setAttribute('data-workspace-compact', '');
     const get = (selector: string) => scroll.querySelector<HTMLElement>(selector);
-    let bottom = Math.max(layoutBottom(get('#header'), dialog), layoutBottom(get('.workspace-empty'), dialog));
+    if (active === core.Outside && view.innerWidth > 700) {
+      const workers = get('#workers');
+      const top = workers && layoutTop(workers, card);
+      if (top !== null && top !== undefined && card.clientHeight > top) {
+        const height = `${Math.floor(card.clientHeight - top - 2)}px`;
+        if (dialog.style.getPropertyValue('--workers-list-height') !== height) dialog.style.setProperty('--workers-list-height', height);
+      }
+    }
+    let bottom = layoutBottom(get('.workspace-empty'), dialog);
     for (const child of Array.from(panel.children)) {
       if (!(child instanceof HTMLElement) || child.id === 'storesContainer' || quickActions.has(child.id)) continue;
       bottom = Math.max(bottom, layoutBottom(child, dialog));
-    }
-    // The native inventory lives under Room and slides into the active tab.
-    bottom = Math.max(bottom, layoutBottom(get('#stores'), dialog));
-    if (active === core.Room || active === core.Path || active === core.Fabricator) {
-      bottom = Math.max(bottom, layoutBottom(get('#weapons'), dialog));
-    }
-    const height = `${Math.max(144, bottom + 18)}px`;
-    if (lastHeight !== height) {
-      dialog.style.setProperty('--workspace-fit-height', height);
-      lastHeight = height;
     }
     const cardTop = layoutTop(card, dialog);
     const cardHeight = cardTop === null ? '706px' : `${Math.max(1, bottom - cardTop + 8)}px`;
@@ -69,7 +66,7 @@ export function installWorkspaceSize(core: NativeRuntime): () => void {
   };
   const observer = new MutationObserver(records => {
     if (records.some(record => {
-      if (record.target === dialog) return record.attributeName === 'open' || record.attributeName === 'data-required';
+      if (record.target === dialog) return ['data-open', 'data-required', 'data-task'].includes(record.attributeName || '');
       if (!scroll.contains(record.target)) return false;
       if (record.type === 'childList' || record.attributeName === 'hidden') return true;
       if (!(record.target instanceof HTMLElement)) return false;
@@ -77,7 +74,7 @@ export function installWorkspaceSize(core: NativeRuntime): () => void {
       return record.target.id === 'outerSlider' || record.target.id === 'storesContainer' || record.target.classList.contains('headerButton');
     })) schedule();
   });
-  observer.observe(dialog, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'data-required', 'style', 'class', 'hidden'] });
+  observer.observe(dialog, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-open', 'data-required', 'data-task', 'style', 'class', 'hidden'] });
   view.addEventListener('resize', schedule);
   measure();
 
@@ -86,7 +83,7 @@ export function installWorkspaceSize(core: NativeRuntime): () => void {
     view.removeEventListener('resize', schedule);
     if (pending) view.cancelAnimationFrame(pending);
     dialog.removeAttribute('data-workspace-compact');
-    dialog.style.removeProperty('--workspace-fit-height');
     dialog.style.removeProperty('--workspace-fit-card');
+    dialog.style.removeProperty('--workers-list-height');
   };
 }

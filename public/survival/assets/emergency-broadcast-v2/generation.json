@@ -1,0 +1,63 @@
+{
+  "generator": "built-in image_gen",
+  "reference": "../emergency-broadcast-v1/anchor-source.png",
+  "atlas": "anchor-broadcast-atlas.png",
+  "preview": "anchor-preview.png",
+  "layout": {
+    "columns": 8,
+    "rows": 5,
+    "frameWidth": 64,
+    "frameHeight": 64,
+    "frameCount": 40
+  },
+  "playback": {
+    "mode": "continuous phrase sequencing with one-shot gestures",
+    "speakingFrameDurationMs": [75, 145],
+    "phrasePauseMs": [180, 360],
+    "blinkIntervalMs": [3200, 6200],
+    "gestureGapMs": [5500, 10500],
+    "loopIndividualStates": false,
+    "fixedGlobalCycle": false
+  },
+  "processing": "Each new state is generated as one 4×2 edit of the original sprite sheet. Frames are normalized to 64×64 with a shared scale per strip and bottom-center anchor. Frame 1 of each new strip is locked to the shipped neutral frame. Original eight frames are preserved pixel-for-pixel in atlas row 0.",
+  "states": [
+    {
+      "id": "original",
+      "row": 0,
+      "file": "../emergency-broadcast-v1/anchor-talking.png",
+      "frameCount": 8
+    },
+    {
+      "id": "emphasis",
+      "row": 1,
+      "file": "anchor-emphasis.png",
+      "source": "anchor-emphasis-source.png",
+      "frameCount": 8,
+      "prompt": "Use case: precise-object-edit. Edit target: the attached existing 4-column by 2-row eight-frame sprite sheet of our fictional adult female newsreader. Produce ONE new complete animation sheet at once, EXACTLY eight equal square cells arranged FOUR COLUMNS by TWO ROWS, read left-to-right top-to-bottom. Preserve the same woman, face identity, neat dark chin-length bob haircut, blouse collar, jacket, shoulder silhouette, frontal facing direction, sage-green monochrome phosphor pixel-art palette, stipple hatching, resolution style, framing and transparent background of the reference. Do not redesign her or add people. Keep face position and overall scale constant across all slots. Make a coherent subtle animation with distinct lip shapes and eyelid expression, suitable for a 64-pixel portrait. Start from the reference's neutral front-facing pose in frame 1, make the action peak in the middle frames, and return exactly to the neutral pose in frame 8 so it loops cleanly. Genuinely transparent empty background around every portrait; no studio, scenery, props, text, labels, numbers, borders or gridlines. No poster layout. All eight cells must be filled, evenly spaced, with the same shoulders anchored to the bottom.\nAnimation: urgent but controlled breaking-news emphasis. Frames 1-2 neutral opening statement; 3-4 eyebrows draw together slightly as her lips open wider on an important warning; 5-6 sustained serious emphasis with E and O speaking mouth shapes; 7-8 relax back to front-facing neutral. No anger, shouting or caricature. The mouth changes clearly; eyebrows and jaw move only a little. No head turn or body displacement."
+    },
+    {
+      "id": "explanation",
+      "row": 2,
+      "file": "anchor-explanation.png",
+      "source": "anchor-explanation-source.png",
+      "frameCount": 8,
+      "prompt": "Use case: precise-object-edit. Edit target: the attached existing 4-column by 2-row eight-frame sprite sheet of our fictional adult female newsreader. Produce ONE new complete animation sheet at once, EXACTLY eight equal square cells arranged FOUR COLUMNS by TWO ROWS, read left-to-right top-to-bottom. Preserve the same woman, face identity, neat dark chin-length bob haircut, blouse collar, jacket, shoulder silhouette, frontal facing direction, sage-green monochrome phosphor pixel-art palette, stipple hatching, resolution style, framing and transparent background of the reference. Do not redesign her or add people. Keep face position and overall scale constant across all slots. Make a coherent subtle animation with distinct lip shapes and eyelid expression, suitable for a 64-pixel portrait. Start from the reference's neutral front-facing pose in frame 1, make the action peak in the middle frames, and return exactly to the neutral pose in frame 8 so it loops cleanly. Genuinely transparent empty background around every portrait; no studio, scenery, props, text, labels, numbers, borders or gridlines. No poster layout. All eight cells must be filled, evenly spaced, with the same shoulders anchored to the bottom.\nAnimation: calm detailed explanation to camera. Frames 1-2 begin neutral then slightly parted lips; 3-4 alternate narrow E and round O mouth while eyes soften and brows lift subtly; 5 a natural quick blink; 6-7 open A then close softly; 8 returns to original neutral. Reassuring and focused, almost imperceptible two-degree head tilt at the middle, not a smile or laugh. Keep hair and shoulders fixed."
+    },
+    {
+      "id": "glance",
+      "row": 3,
+      "file": "anchor-glance.png",
+      "source": "anchor-glance-source.png",
+      "frameCount": 8,
+      "prompt": "Use case: precise-object-edit. Edit target: the attached existing 4-column by 2-row eight-frame sprite sheet of our fictional adult female newsreader. Produce ONE new complete animation sheet at once, EXACTLY eight equal square cells arranged FOUR COLUMNS by TWO ROWS, read left-to-right top-to-bottom. Preserve the same woman, face identity, neat dark chin-length bob haircut, blouse collar, jacket, shoulder silhouette, frontal facing direction, sage-green monochrome phosphor pixel-art palette, stipple hatching, resolution style, framing and transparent background of the reference. Do not redesign her or add people. Keep face position and overall scale constant across all slots. Make a coherent subtle animation with distinct lip shapes and eyelid expression, suitable for a 64-pixel portrait. Start from the reference's neutral front-facing pose in frame 1, make the action peak in the middle frames, and return exactly to the neutral pose in frame 8 so it loops cleanly. Genuinely transparent empty background around every portrait; no studio, scenery, props, text, labels, numbers, borders or gridlines. No poster layout. All eight cells must be filled, evenly spaced, with the same shoulders anchored to the bottom.\nAnimation: the anchor briefly consults notes below the camera and returns to continue speaking. Frame 1 neutral front-facing; 2 eyes look down; 3-4 chin lowers very slightly, about five degrees, eyelids lowered, lips softly parted; 5 lifts her gaze; 6-7 looks straight at the camera and continues speaking with open E/A mouth; 8 original neutral. Very small head motion only, do not show hands or papers and do not change haircut or outfit. Preserve face scale and shoulder baseline."
+    },
+    {
+      "id": "nod",
+      "row": 4,
+      "file": "anchor-nod.png",
+      "source": "anchor-nod-source.png",
+      "frameCount": 8,
+      "prompt": "Use case: precise-object-edit. Edit target: the attached existing 4-column by 2-row eight-frame sprite sheet of our fictional adult female newsreader. Produce ONE new complete animation sheet at once, EXACTLY eight equal square cells arranged FOUR COLUMNS by TWO ROWS, read left-to-right top-to-bottom. Preserve the same woman, face identity, neat dark chin-length bob haircut, blouse collar, jacket, shoulder silhouette, frontal facing direction, sage-green monochrome phosphor pixel-art palette, stipple hatching, resolution style, framing and transparent background of the reference. Do not redesign her or add people. Keep face position and overall scale constant across all slots. Make a coherent subtle animation with distinct lip shapes and eyelid expression, suitable for a 64-pixel portrait. Start from the reference's neutral front-facing pose in frame 1, make the action peak in the middle frames, and return exactly to the neutral pose in frame 8 so it loops cleanly. Genuinely transparent empty background around every portrait; no studio, scenery, props, text, labels, numbers, borders or gridlines. No poster layout. All eight cells must be filled, evenly spaced, with the same shoulders anchored to the bottom.\nAnimation: a subtle professional acknowledging nod while delivering the broadcast. Frame 1 original frontal neutral; 2 begins speaking with slightly open lips; 3-4 chin dips gently at most four degrees with a brief natural blink; 5 chin rises to camera as mouth forms O; 6 speaking E; 7 lips settle; 8 exact original frontal neutral. No smile, no large gesture, no hands, no scene. Tiny bob of the head only, preserve identity, hair silhouette, face size and shoulder baseline."
+    }
+  ]
+}

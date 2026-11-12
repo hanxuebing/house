@@ -1,24 +1,66 @@
 .game-stage #flight-viewport, .game-stage #flight-mode-slot { display: none; }
-.game-stage #flight-mode-slot:has(button:not([hidden])) { display: block; margin-left: auto; }
-.game-stage #flight-mode-slot button { color: #edba7c; border-color: #886345; }
+.game-stage #flight-mode-slot:has(button:not([hidden])) { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+:is(.game-stage #flight-mode-slot, body#survival-terminal .centerCont, body#survival-terminal .outroContainer) { --flight-ember: #edba7c; --flight-muted: #a39375; --flight-lit: #ffe0a0; }
+:is(.game-stage #flight-mode-slot, body#survival-terminal .centerCont, body#survival-terminal .outroContainer) .flight-return {
+  position: relative; isolation: isolate; overflow: hidden; border-radius: 2px;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 7px;
+  color: var(--flight-ember); background: transparent; border: 1px solid transparent;
+  text-align: left; text-decoration: none; box-shadow: none; cursor: pointer; transition: color 160ms, border-color 160ms;
+}
+:is(.game-stage #flight-mode-slot, body#survival-terminal .centerCont, body#survival-terminal .outroContainer) .flight-return[hidden] { display: none; }
+:is(.game-stage #flight-mode-slot, body#survival-terminal .centerCont, body#survival-terminal .outroContainer) .flight-return:hover { color: var(--flight-lit); border-bottom-color: #edba7c66; background: transparent; }
+:is(.game-stage #flight-mode-slot, body#survival-terminal .centerCont, body#survival-terminal .outroContainer) .flight-return:focus-visible { outline: 1px solid var(--flight-ember); outline-offset: 3px; }
+.flight-return-ember { width: 21px; height: 25px; fill: #edba7c16; stroke: currentColor; stroke-width: 1; stroke-linejoin: round; }
+.flight-return-copy { display: grid; gap: 1px; }
+.flight-return-title { font-size: 13px; line-height: 1.4; letter-spacing: 2px; }
+.flight-return-caption { color: var(--flight-muted); font-size: 9px; line-height: 1.3; letter-spacing: .5px; }
+.flight-return-arrow { padding-left: 4px; font-size: 18px; opacity: .65; }
+@property --flight-ember-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+:is(.game-stage #flight-mode-slot, body#survival-terminal .centerCont, body#survival-terminal .outroContainer) .flight-return[data-complete="true"] {
+  color: var(--flight-lit); border-color: #c69e5e66; background: #e7bb6609;
+  box-shadow: 0 0 12px #edba7c22, inset 0 0 10px #edba7c0a;
+}
+.flight-return[data-animated="true"]::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 20%, #ffe4ab00 35%, #ffe4ab44 50%, transparent 65%);
+  transform: translateX(-135%); animation: flight-ember-sheen 3.6s ease-in-out infinite;
+}
+.flight-return[data-animated="true"]::after {
+  content: ''; position: absolute; inset: 0; padding: 1px; border-radius: inherit; pointer-events: none;
+  background: conic-gradient(from var(--flight-ember-angle), transparent 0deg 205deg, #d09d55 265deg, #fff0bc 315deg, transparent 355deg);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude;
+  animation: flight-ember-trace 4s linear infinite;
+}
+@keyframes flight-ember-trace { to { --flight-ember-angle: 360deg; } }
+@keyframes flight-ember-sheen { 0%, 25% { transform: translateX(-135%); } 75%, 100% { transform: translateX(135%); } }
+body#survival-terminal :is(.centerCont, .outroContainer) .flight-return { min-height: 56px; margin-top: 16px; padding: 10px 22px; }
+body#survival-terminal :is(.centerCont, .outroContainer) .flight-return-title { font-size: 19px; }
+body#survival-terminal :is(.centerCont, .outroContainer) .flight-return-caption { font-size: 11px; }
+body#survival-terminal :is(.centerCont, .outroContainer) .flight-return-ember { width: 27px; height: 32px; }
+/* The native ending still uses this node's animation completion to settle the
+   run. Keep its lifecycle, but remove the old page-wide star overlay. */
+body#survival-terminal #starsContainer { display: none !important; pointer-events: none; }
 .game-stage #native-workspace-body[data-flight="active"] { background: #0b0907; border-color: #886345; }
 .game-stage #native-workspace-body[data-flight="active"] > .workspace-scroll { visibility: hidden; pointer-events: none; }
+.game-stage #native-workspace-body[data-flight="active"] > .workspace-heading {
+  position: absolute; inset: auto 14px 14px auto; z-index: 2; height: auto; padding: 0;
+  background: transparent; border: 0; pointer-events: none;
+}
+.game-stage #native-workspace-body[data-flight="active"] .workspace-note {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
+.game-stage #native-workspace-body[data-flight="active"] .workspace-actions { display: none; }
+.game-stage #native-workspace-body[data-flight="active"] #flight-mode-slot { pointer-events: auto; }
 .game-stage #native-workspace-body[data-flight="active"] #flight-viewport {
-  position: absolute; inset: 64px 0 0; display: grid; grid-template-rows: minmax(0, 1fr) auto;
+  position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr);
   background: #0b0907; overflow: hidden;
 }
-.flight-frame { display: flex; align-items: center; justify-content: center; min-height: 0; overflow: hidden; }
-.flight-canvas { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
-.flight-footer {
-  display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap;
-  padding: 9px 16px; border-top: 1px solid #513923; color: #9cba96;
-  font: 11px/1.4 Consolas, 'Microsoft YaHei', monospace;
+.flight-frame { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.flight-canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; }
+.flight-announcement {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-.flight-status { color: #efbb80; }
-@media (max-width: 600px) {
-  .flight-canvas { width: 184%; max-width: none; height: auto; max-height: none; flex: none; transform: translateX(5.4%); }
-  .flight-footer { font-size: 10px; padding-inline: 10px; }
-}
-@media (max-height: 440px) and (max-width: 600px) {
-  .flight-canvas { width: auto; max-width: 100%; max-height: 100%; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.game-stage #flight-mode-slot, body#survival-terminal .centerCont, body#survival-terminal .outroContainer) .flight-return { transition: none; }
+  .flight-return::before, .flight-return::after { content: none; animation: none; }
 }

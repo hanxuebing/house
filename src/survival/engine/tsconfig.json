@@ -19,6 +19,6 @@
     "rootDir": "./",
     "tsBuildInfoFile": "./dist/engine.tsbuildinfo"
   },
-  "include": ["./*.ts"],
+  "include": ["./*.ts", "./i18n/**/*.ts"],
   "exclude": ["./dist"]
 }

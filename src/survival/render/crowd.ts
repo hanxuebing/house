@@ -1,10 +1,21 @@
 import Phaser from 'phaser';
-import {CATEGORIES,STATES,residentPose,activityText,unit} from '../domain/society';
+import {message,type Locale} from '@district17/survival-engine';
+import {CATEGORIES,STATES,activityText,residentAppearance,unit} from '../domain/society';
 import type {Resident,ResidentActivity,ResidentPose} from '../domain/types';
 import {defaultHover,type HoverCallback} from './reference-scene';
 import {cleanCrowdMatte} from '../domain/crowd-matte';
-interface CrowdRecord { resident: Resident;group: Phaser.GameObjects.Container;sprite: Phaser.GameObjects.Sprite;underlay: Phaser.GameObjects.Sprite | null;referenceUnderlay: Phaser.GameObjects.Sprite | null;state: ResidentActivity | null;height: number;stageSlot?: number }
-export interface CrowdOptions { reduced?: boolean;onSelect?: (resident: Resident)=>void;onHover?: HoverCallback }
+import {BACKGROUND_RESIDENT_LIMIT,backgroundResidentPose,backgroundPartner,isStrongWorker} from '../domain/background-residents';
+import {BuilderFigure,BUILDER_FIGURE_HEIGHT} from './builder-figure';
+import {backgroundResidentHeight} from '../domain/resident-depth';
+interface CrowdRecord { resident: Resident;group: Phaser.GameObjects.Container;sprite: Phaser.GameObjects.Sprite;underlay: Phaser.GameObjects.Sprite | null;referenceUnderlay: Phaser.GameObjects.Sprite | null;ground: Phaser.GameObjects.Rectangle;state: ResidentActivity | null;height: number;animationPrefix: string;builderFigure?: BuilderFigure;stageSlot?: number;activity?: string }
+export interface CrowdOptions { reduced?: boolean;locale?: Locale;onSelect?: (resident: Resident)=>void;onHover?: HoverCallback }
+const STRONG_WORKER = 'adult-male-strong';
+export const STRONG_WORKER_ATLAS = 'crowd-' + STRONG_WORKER;
+const STRONG_WORKER_FILE = '/survival/assets/crowd/strong-worker/' + STRONG_WORKER;
+const EXTRA_WORKER_LANES = [
+ {x:555,y:539,width:74,depth:78},
+ {x:805,y:493,width:105,depth:80},
+] as const;
 
 /** One cleaned atlas replaces each raw GPU texture before any animation uses it. */
 export function prepareCrowdTexture(scene:Phaser.Scene,sourceKey:string):string{
@@ -50,70 +61,127 @@ export class ShadowCrowd{
  private readonly textureKeys=new Map<string,string>();
  private readonly cleanedKeys=new Set<string>();
  private readonly ownedAnimations=new Set<string>();
- constructor(scene: Phaser.Scene,{reduced=false,onSelect=()=>{},onHover=defaultHover}: CrowdOptions={}){this.onHover=onHover;this.scene=scene;this.reduced=reduced;this.onSelect=onSelect;this.root=scene.add.container();this.records=new Map();this.seconds=0;}
- static preload(scene: Phaser.Scene): void{for(const category of CATEGORIES)for(const sheet of ['motion','activity'])scene.load.atlas('crowd-'+category+'-'+sheet,'/survival/assets/crowd/'+category+'-'+sheet+'.png','/survival/assets/crowd/'+category+'-'+sheet+'.json');}
+ private readonly locale: Locale;
+ private workerTexture?: string;
+ constructor(scene: Phaser.Scene,{reduced=false,locale='zh-Hans',onSelect=()=>{},onHover=defaultHover}: CrowdOptions={}){this.onHover=onHover;this.scene=scene;this.reduced=reduced;this.locale=locale;this.onSelect=onSelect;this.root=scene.add.container();this.records=new Map();this.seconds=0;}
+ static preload(scene: Phaser.Scene): void{
+  BuilderFigure.preload(scene);
+  for(const category of CATEGORIES)for(const sheet of ['motion','activity'])scene.load.atlas('crowd-'+category+'-'+sheet,'/survival/assets/crowd/'+category+'-'+sheet+'.png','/survival/assets/crowd/'+category+'-'+sheet+'.json');
+  scene.load.atlas(STRONG_WORKER_ATLAS,STRONG_WORKER_FILE+'.png',STRONG_WORKER_FILE+'.json');
+ }
  private texture(category:string,sheet:string):string{const key='crowd-'+category+'-'+sheet;return this.textureKeys.get(key)??key;}
+ private installAnimation(prefix:string,state:ResidentActivity,texture:string,order:readonly number[]):void{
+  const key='shadow-'+prefix+'-'+state;
+  if(this.scene.anims.exists(key))return;
+  this.scene.anims.create({key,frames:order.map(i=>({key:texture,frame:prefix+'-'+state+'-'+i})),frameRate:state==='walk'?6:state==='work'?4:3,repeat:-1});
+  this.ownedAnimations.add(key);
+ }
  installAnimations(): void{
   for(const category of CATEGORIES)for(const sheet of ['motion','activity']){
    const raw='crowd-'+category+'-'+sheet,key=prepareCrowdTexture(this.scene,raw);
    this.textureKeys.set(raw,key);if(key!==raw)this.cleanedKeys.add(key);
   }
-  for(const category of CATEGORIES)for(const variant of ['a','b'])for(const state of STATES){const sheet=state==='idle'||state==='walk'?'motion':'activity',key='shadow-'+category+'-'+variant+'-'+state;if(this.scene.anims.exists(key))continue;const order=state==='idle'?[0,0,1,1,2,3,3,3]:[0,1,2,3];this.scene.anims.create({key,frames:order.map(i=>({key:this.texture(category,sheet),frame:category+'-'+variant+'-'+state+'-'+i})),frameRate:state==='walk'?6:state==='work'?4:3,repeat:-1});this.ownedAnimations.add(key);}
+  for(const category of CATEGORIES)for(const variant of ['a','b'])for(const state of STATES){
+   const sheet=state==='idle'||state==='walk'?'motion':'activity';
+   this.installAnimation(category+'-'+variant,state,this.texture(category,sheet),state==='idle'?[0,0,1,1,2,3,3,3]:[0,1,2,3]);
+  }
+  if(this.scene.textures.exists(STRONG_WORKER_ATLAS)){
+   this.workerTexture=prepareCrowdTexture(this.scene,STRONG_WORKER_ATLAS);
+   if(this.workerTexture!==STRONG_WORKER_ATLAS)this.cleanedKeys.add(this.workerTexture);
+   for(const state of STATES)this.installAnimation(STRONG_WORKER,state,this.workerTexture,state==='walk'?[0,1,2,3]:[0,1,2,3,2,1]);
+  }
  }
  sync(residents: Resident[]): void{
   const live=new Set(residents.map(r=>r.id));
   for(const[id,record]of this.records)if(!live.has(id)){record.group.destroy(true);this.records.delete(id);}
   for(const resident of residents){
    if(this.records.has(resident.id))continue;
-   const category=resident.category,variant=resident.variant,frame=category+'-'+variant+'-idle-0';
+   const {category,variant}=resident;
+   const workerTexture=isStrongWorker(resident)?this.workerTexture:undefined;
+   const animationPrefix=workerTexture?STRONG_WORKER:category+'-'+variant,frame=animationPrefix+'-idle-0';
+   const texture=workerTexture??this.texture(category,'motion');
    const group=this.scene.add.container();this.root.add(group);
-   const child=category==='boy'||category==='girl';
    // Actual idle ink is only 79–89 of the player's 257 source pixels wide.
    // At 210px it retains at least eight 8px columns, rather than a thin toy.
-   const height=resident.id===-1?210:resident.id===0?126:(child?42:category.startsWith('elder')?56:60)*(0.94+unit(resident.id*41)*.12);
+   const height=resident.id===-1?210:resident.id===0?126:backgroundResidentHeight(category,493,resident.id);
    // A short signal return grounds the figure. Source anatomy and animation
    // remain intact; the same camera turns every resident into colored glyphs.
-   group.add(this.scene.add.rectangle(0,-1,height*.42,1,0x91ddea,.22));
+   const ground=this.scene.add.rectangle(0,-1,height*.42,1,0x91ddea,.22);group.add(ground);
    // These source people are near-black silhouettes. Multiplying their tint
    // cannot create a readable signal, so only the two focal figures get an
    // alpha-matched cyan body underneath the original additive detail.
    const underlay=resident.id===-1||resident.id===0?this.scene.add.sprite(0,0,this.texture(category,'motion'),frame).setOrigin(.5,1).setTint(0xa8eaff).setTintMode(Phaser.TintModes.FILL).setAlpha(.4):null;
    if(underlay){underlay.setScale(height/underlay.frame.realHeight);group.add(underlay);}
-   const referenceUnderlay=resident.id>0?this.scene.add.sprite(0,0,this.texture(category,'motion'),frame).setOrigin(.5,1).setTint(0xa8eaff).setTintMode(Phaser.TintModes.FILL).setAlpha(.23).setVisible(false):null;
+   const referenceUnderlay=resident.id>0?this.scene.add.sprite(0,0,texture,frame).setOrigin(.5,1).setTint(0xa8eaff).setTintMode(Phaser.TintModes.FILL).setAlpha(.23).setVisible(false):null;
    if(referenceUnderlay){referenceUnderlay.setScale(height/referenceUnderlay.frame.realHeight);group.add(referenceUnderlay);}
-   const tint=resident.id===-1?0xd3f8ff:resident.id===0?0xaee3f2:0x98ccdc,alpha=resident.id===-1?1:resident.id===0?.76:.78;
-   const sprite=this.scene.add.sprite(0,0,this.texture(category,'motion'),frame).setOrigin(.5,1).setTint(tint).setAlpha(alpha);sprite.setScale(height/sprite.frame.realHeight);group.add(sprite);
+   const tint=resident.id===-1?0xd3f8ff:resident.id===0?0xaee3f2:0x98ccdc;
+   // Match the pale underlay of the other residents and keep the brighter
+   // workwear and tool detail subordinate to that shared silhouette.
+   const alpha=workerTexture ? .32 : resident.id===-1 ? 1 : resident.id===0 ? .76 : .78;
+   const sprite=this.scene.add.sprite(0,0,texture,frame).setOrigin(.5,1).setTint(tint).setAlpha(alpha);sprite.setScale(height/sprite.frame.realHeight);group.add(sprite);
    if(underlay)sprite.setBlendMode('ADD');
-   const record: CrowdRecord={resident,group,sprite,underlay,referenceUnderlay,state:null,height};this.records.set(resident.id,record);
+   const record: CrowdRecord={resident,group,sprite,underlay,referenceUnderlay,ground,state:null,height,animationPrefix};this.records.set(resident.id,record);
    const hover=this.onHover;
-   sprite.setInteractive({useHandCursor:resident.id>0}).on('pointerover',()=>hover(resident.id===-1?'我':resident.appearance+' · '+activityText(resident,record.state||'idle'))).on('pointerout',()=>hover('炉边的影子慢慢多了起来。')).on('pointerdown',()=>{if(resident.id>0)this.onSelect(resident);});
+   if(resident.id===0){
+    const figure=BuilderFigure.create(this.scene,group,hover,this.locale);
+    if(figure){record.builderFigure=figure;record.height=BUILDER_FIGURE_HEIGHT;sprite.setVisible(false);if(sprite.input)sprite.input.enabled=false;underlay?.setVisible(false);}
+   }
+   sprite.setInteractive({useHandCursor:resident.id>0,...(workerTexture?{pixelPerfect:true,alphaTolerance:32}:{})}).on('pointerover',()=>{
+    if(resident.id===-1){hover(message(this.locale,'scene.hover.player'));return;}
+    const appearance=resident.id===0?resident.appearance:residentAppearance(resident,this.locale);
+    const activity=record.activity??activityText(resident,record.state||'idle',this.locale);
+    hover(message(this.locale,'scene.hover.resident',appearance,activity));
+   }).on('pointerout',()=>hover('')).on('pointerdown',()=>{if(resident.id>0)this.onSelect(resident);});
+   if(record.builderFigure&&sprite.input)sprite.input.enabled=false;
   }
   // The roster remains complete. A restrained sample stands for the larger
-  // shelter; hidden residents keep their records, identity and simulation pose.
-  const slots=new Map(residents.filter(r=>r.id>0).slice(0,8).map((r,i)=>[r.id,i]));
+  // shelter; hidden residents retain identity and resample their visual pose when shown.
+  const background=residents.filter(r=>r.id>0);
+  const visible=background.slice(0,BACKGROUND_RESIDENT_LIMIT);
+  visible.push(...background.slice(BACKGROUND_RESIDENT_LIMIT).filter(isStrongWorker).slice(0,EXTRA_WORKER_LANES.length));
+  const slots=new Map(visible.map((r,i)=>[r.id,i]));
   for(const record of this.records.values()){
    const focal=record.resident.id<=0;record.stageSlot=slots.get(record.resident.id);
    record.group.setVisible(focal||record.stageSlot!==undefined).setAlpha(focal?1:(record.stageSlot??0)%3===2?.42:.34);
   }
  }
  update(delta: number,motion=true,{builderLevel=4,referenceMode=false}: {builderLevel?: number;referenceMode?: boolean}={}): void{
-  const moving=motion&&!this.reduced;if(moving)this.seconds+=Math.min(100,Math.max(0,Number(delta)||0))/1000;
+  const moving=motion&&!this.reduced&&this.root.visible;if(moving)this.seconds+=Math.min(100,Math.max(0,Number(delta)||0))/1000;
+  const slots=new Set([...this.records.values()].filter(record=>record.resident.id>0&&record.stageSlot!==undefined).map(record=>record.stageSlot!));
   for(const record of this.records.values()){
    const{resident,sprite,group,underlay,referenceUnderlay}=record;
    group.setVisible(resident.id===-1?!referenceMode:resident.id===0||record.stageSlot!==undefined);
    if(resident.id>0){group.setAlpha(referenceMode?((record.stageSlot??0)%3===2?.82:.72):((record.stageSlot??0)%3===2?.42:.34));sprite.setBlendMode(referenceMode?'ADD':'NORMAL');referenceUnderlay?.setVisible(referenceMode);}
    if(resident.id===-1&&sprite.input)sprite.input.enabled=!referenceMode;
+   if(resident.id>0&&record.stageSlot===undefined){sprite.anims.pause();underlay?.anims.pause();referenceUnderlay?.anims.pause();continue;}
+   if(record.builderFigure){
+    sprite.setVisible(false);sprite.anims.pause();underlay?.setVisible(false);underlay?.anims.pause();
+    record.builderFigure.update(this.seconds,moving,builderLevel,referenceMode);
+    const anchor=record.builderFigure.anchor;group.setPosition(anchor.x,anchor.y);
+    record.height=record.builderFigure.height;record.state=record.builderFigure.state;record.activity=record.builderFigure.activity;continue;
+   }
    let pose: ResidentPose;
    if(resident.id===-1)pose={x:334,y:596,state:'idle',flipX:false};
-   else if(resident.id===0)pose={x:219,y:567,state:builderLevel>=4?'work':'rest',flipX:true};
+   else if(resident.id===0){pose={x:219,y:567,state:'rest',flipX:true};record.activity=message(this.locale,'scene.activity.builderSeated');}
    else{
-    const original=residentPose(resident,this.seconds,true),u=Math.max(0,Math.min(1,(original.x-55)/845)),v=Math.max(0,Math.min(1,(original.y-525)/97));
-    const right=(record.stageSlot??resident.id)%3===2;
-    pose={...original,x:right?638+u*267:37+u*207,y:right?539+v*78:493+v*125};
+    const slot=record.stageSlot??0;
+    const original=backgroundResidentPose(resident,this.seconds,slot,slots.has(backgroundPartner(slot)),this.locale);record.activity=original.activity;
+    const u=Math.max(0,Math.min(1,(original.x-55)/845)),v=Math.max(0,Math.min(1,(original.y-525)/97));
+    const lane=EXTRA_WORKER_LANES[slot-BACKGROUND_RESIDENT_LIMIT];
+    const right=slot%3===2;
+    pose=lane?{...original,x:lane.x+u*lane.width,y:lane.y+v*lane.depth}
+     :{...original,x:right?638+u*267:37+u*207,y:right?539+v*78:493+v*125};
    }
    group.setPosition(pose.x,pose.y);sprite.setFlipX(pose.flipX);
-   const next=pose.state,key='shadow-'+resident.category+'-'+resident.variant+'-'+next;
+   const next=pose.state,key='shadow-'+record.animationPrefix+'-'+next;
    if(record.state!==next){sprite.play(key);record.state=next;}
+   if(resident.id>0){
+    // Only ground depth determines size: work/rest changes never reset stature.
+    record.height=backgroundResidentHeight(resident.category,pose.y,resident.id)*(record.animationPrefix===STRONG_WORKER?1.10:1);
+    sprite.setScale(record.height/sprite.frame.realHeight);
+    record.ground.setDisplaySize(record.height*.42,1);
+   }
+   if(resident.id>0)sprite.anims.timeScale=(resident.category.startsWith('elder')?.8:resident.category==='boy'||resident.category==='girl'?1.05:.92)+unit(resident.id*23)*.18;
    if(moving)sprite.anims.resume();else sprite.anims.pause();
    for(const body of [underlay,referenceUnderlay])if(body){
     // Copy the actual displayed frame instead of running a second animation

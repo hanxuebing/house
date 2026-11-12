@@ -1,0 +1,32 @@
+{
+  "title": "地面通关 · 待起飞",
+  "map": "61 × 61",
+  "revealedTiles": 3721,
+  "completedLandmarks": 66,
+  "convertedDungeons": 46,
+  "visitedLandmarks": 20,
+  "buildings": 13,
+  "stockedItems": 47,
+  "perks": 11,
+  "blueprints": 6,
+  "population": 80,
+  "assignedWorkers": 51,
+  "gatherers": 29,
+  "hull": 20,
+  "thrusters": 10,
+  "fleetBeacon": 1,
+  "base64Characters": 48660,
+  "validation": [
+    "native Base64 export/import round trip",
+    "fresh engine reload",
+    "all tiles revealed",
+    "one transport preserved",
+    "all buildings/equipment/perks/blueprints present",
+    "all camp location tabs available",
+    "launch button enabled",
+    "first-launch confirmation opens and can be dismissed",
+    "no launch performed",
+    "no expedition/event/flight checkpoints",
+    "no player browser storage accessed"
+  ]
+}

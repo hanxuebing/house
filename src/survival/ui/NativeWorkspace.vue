@@ -1,51 +1,87 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { message, recordButtonResult, type MessageId } from '@district17/survival-engine';
+import EncounterIntro from './EncounterIntro.vue';
 import type { SurvivalUiController } from './types';
 const props = defineProps<{ bridge: SurvivalUiController }>();
-const panel = ref<HTMLDialogElement>();
-let returnFocus: HTMLElement | null = null, disposing = false;
-const requestClose = () => props.bridge.setWorkspaceOpen(false);
-watch([panel, () => props.bridge.state.workspaceOpen], ([dialog, open]) => {
-  if (!dialog) return;
-  if (open && !dialog.open) {
-    returnFocus = dialog.ownerDocument.activeElement as HTMLElement | null;
-    dialog.showModal();
-  } else if (!open && dialog.open) {
-    dialog.close();
-    const target = returnFocus?.isConnected && returnFocus !== dialog.ownerDocument.body ? returnFocus : dialog.ownerDocument.getElementById('field-open-workspace');
+const panel = ref<HTMLElement>();
+const scroll = ref<HTMLElement>();
+const t = (id: MessageId, ...values: Array<string | number>) => message(props.bridge.state.locale, id, ...values);
+const eventCoversMap = computed(() => props.bridge.state.eventActive && !props.bridge.state.combatIntro);
+const taskCopy = computed(() => {
+  const module = props.bridge.state.workspaceModule;
+  return { label: t(`ui.workspace.taskLabel.${module}`), description: t(`ui.workspace.taskDescription.${module}`) };
+});
+watch(() => props.bridge.state.workspaceModule, () => {
+  if (scroll.value) { scroll.value.scrollTop = 0; scroll.value.scrollLeft = 0; }
+}, { flush: 'post' });
+let returnFocus: HTMLElement | null = null;
+const requestClose = (event?: MouseEvent) => recordButtonResult(event, props.bridge.setWorkspaceOpen(false));
+watch(() => props.bridge.state.workspaceOpen, (open, wasOpen) => {
+  const view = panel.value;
+  if (!view) return;
+  if (open && !wasOpen) {
+    returnFocus = view.ownerDocument.activeElement as HTMLElement | null;
+  } else if (!open && wasOpen) {
+    const task = props.bridge.state.workspaceModule;
+    const fallback = task === 'outside' ? 'field-workers' : task === 'path' ? 'field-pack' : task === 'fabricator' || task === 'ship' ? `workspace-task-${task}` : 'field-build';
+    const focused = view.ownerDocument.activeElement;
+    // Do not move focus away from a navigation button the player just selected.
+    if (focused && !view.contains(focused) && focused !== view.ownerDocument.body) return;
+    const target = returnFocus?.isConnected && returnFocus !== view.ownerDocument.body && !view.contains(returnFocus)
+      ? returnFocus : view.ownerDocument.getElementById(fallback);
     target?.focus({ preventScroll: true });
   }
 }, { flush: 'post' });
-const onClose = () => {
-  if (disposing || panel.value?.open || !props.bridge.state.workspaceOpen) return;
+const onEscape = (event: KeyboardEvent) => {
+  const state = props.bridge.state;
+  if (event.key !== 'Escape' || !state.workspaceOpen || state.workspaceRequired || state.dialog || state.eventActive) return;
+  event.preventDefault();
   requestClose();
-  // An in-progress expedition/event must remain reachable if close() is called externally.
-  if (props.bridge.state.workspaceOpen && panel.value && !panel.value.open) panel.value.showModal();
 };
-const onBackdrop = (event: MouseEvent) => {
-  const dialog = panel.value;
-  if (event.target !== dialog || !dialog) return;
-  const bounds = dialog.getBoundingClientRect();
-  if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) requestClose();
-};
-onBeforeUnmount(() => { disposing = true; if (panel.value?.open) panel.value.close(); });
+onMounted(() => panel.value?.ownerDocument.addEventListener('keydown', onEscape));
+onBeforeUnmount(() => panel.value?.ownerDocument.removeEventListener('keydown', onEscape));
 </script>
 
 <template>
   <div id="native-workspace" class="native-workspace">
-  <dialog id="native-workspace-body" ref="panel" class="native-workspace-body" :data-required="bridge.state.workspaceRequired" :data-event-active="bridge.state.eventActive" tabindex="-1" aria-labelledby="workspace-title" :aria-hidden="!bridge.state.workspaceOpen || bridge.state.eventActive" :inert="!bridge.state.workspaceOpen || bridge.state.eventActive" @cancel.prevent="requestClose" @close="onClose" @click="onBackdrop">
-    <div class="workspace-heading"><div class="workspace-note"><h2 id="workspace-title">{{ bridge.state.workspaceTitle }}</h2><span id="workspace-state" class="workspace-state">{{ bridge.state.workspaceRequired ? '当前行动进行中，完成或返营后可关闭' : '建设 / 分工 / 背包 / 地图' }}</span></div><div id="terrain-mode-slot" v-once></div><div id="flight-mode-slot" v-once></div><button id="workspace-close" :disabled="bridge.state.workspaceRequired" aria-label="关闭操作台" @click="requestClose">关闭 ×</button></div>
+  <section id="native-workspace-body" ref="panel" class="native-workspace-body" :data-open="bridge.state.workspaceOpen" :data-task="bridge.state.workspaceModule" :data-required="bridge.state.workspaceRequired" :data-event-active="eventCoversMap" tabindex="-1" aria-labelledby="workspace-title" :aria-hidden="!bridge.state.workspaceOpen || eventCoversMap" :inert="!bridge.state.workspaceOpen || eventCoversMap">
+    <div class="workspace-heading" :inert="bridge.state.combatIntro">
+      <div class="workspace-note"><h2 id="workspace-title">{{ bridge.state.workspaceTitle }}</h2><span id="workspace-state" class="workspace-state">{{ bridge.state.workspaceRequired ? t('ui.workspace.active') : taskCopy.label }}</span></div>
+      <div id="flight-mode-slot" v-once></div>
+      <div class="workspace-actions">
+        <button id="workspace-close" :disabled="bridge.state.workspaceRequired" :aria-label="bridge.state.workspaceRequired ? t('ui.workspace.activeLabel') : t('ui.workspace.close')" @click="requestClose">{{ bridge.state.workspaceRequired ? t('ui.workspace.activeShort') : t('ui.common.close') }} ×</button>
+      </div>
+    </div>
     <!-- Runtime owns this measured canvas/controls island, like the native slider below. -->
     <div id="terrain-viewport" v-once></div>
+    <EncounterIntro v-if="bridge.state.combatIntro" :locale="bridge.state.locale" :motion="bridge.state.display.motion && !bridge.state.display.reduced" />
     <div id="flight-viewport" v-once></div>
-    <div class="workspace-scroll overflow-x-auto">
-      <p v-if="!bridge.state.workspaceRequired && bridge.state.buildDisabled && bridge.state.workspaceTitle === '建设与制作'" class="workspace-empty">还没有可建设的项目。先用右侧行动栏点火、搜集；解锁后，设施与制作会出现在这里。</p>
-      <section class="legacy-card" aria-label="生存行动与城市地图">
-        <div class="control-index" aria-hidden="true"><span>02 / SURVIVAL CONTROL</span><span>LOCAL TERMINAL</span></div>
+    <div ref="scroll" class="workspace-scroll overflow-x-auto" :inert="bridge.state.combatIntro">
+      <div v-if="taskCopy.description" class="workspace-context">
+        {{ taskCopy.description }}
+        <p v-if="bridge.state.workspaceModule === 'outside' && bridge.state.indoorProductionSlowdown" class="production-cold-notice" role="status">
+          <strong>{{ t('ui.workspace.productionColdNotice', bridge.state.indoorProductionSlowdown) }}</strong>
+          <span>{{ t('ui.workspace.productionColdRecovery', t(bridge.state.actions.fire.fireMode === 'stoke' ? 'ui.action.fire.stoke' : 'ui.action.fire.light'), t('ui.camp.temperature.mild')) }}</span>
+        </p>
+      </div>
+      <p v-if="!bridge.state.workspaceRequired && bridge.state.buildDisabled && bridge.state.workspaceModule === 'room'" class="workspace-empty">{{ t('ui.workspace.empty') }}</p>
+      <section class="legacy-card" :aria-label="bridge.state.workspaceModule === 'outside' ? t('ui.workspace.assign') : t('ui.workspace.control')">
+        <h3 v-if="bridge.state.workspaceModule === 'outside'" class="workers-heading">{{ t('ui.workspace.assign') }}</h3>
+        <div class="control-index" aria-hidden="true"><span>{{ t('ui.workspace.index') }}</span><span>{{ t('ui.workspace.terminal') }}</span></div>
         <!-- The native 700px slider, generated panels and map remain one DOM island. -->
-        <div id="wrapper" v-once><div id="saveNotify" role="status">已保存</div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>
+        <div id="wrapper" v-once><div id="saveNotify" role="status">{{ t('ui.menu.saved') }}</div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>
+      </section>
+      <section v-if="bridge.state.workspaceModule === 'outside'" class="workspace-production" aria-labelledby="production-title">
+        <div class="production-heading"><h3 id="production-title">{{ t('ui.workspace.production') }}</h3><span>{{ t('ui.workspace.productionUnit') }}</span></div>
+        <p v-if="!bridge.state.production.length" class="production-empty">{{ t('ui.workspace.productionEmpty') }}</p>
+        <details v-for="resource in bridge.state.production" :key="resource.key" class="production-resource">
+          <summary @mousedown.stop @keydown.stop="onEscape" @keyup.stop><span>{{ resource.label }}</span><strong :data-consuming="resource.net.startsWith('-')">{{ resource.net }}</strong><span class="production-expand">{{ t('ui.workspace.productionSources') }}</span></summary>
+          <dl><div v-for="(source, index) in resource.sources" :key="index"><dt>{{ source.label }}</dt><dd>{{ source.rate }}</dd></div></dl>
+        </details>
+        <p class="production-footnote">{{ t('ui.workspace.productionNote') }}</p>
       </section>
     </div>
-  </dialog>
+  </section>
   </div>
 </template>

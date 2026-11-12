@@ -42,3 +42,66 @@ test('the actual restart menu uses independent confirmation and never opens a wo
     assert.equal(resets, 1, 'a repeated confirmation cannot reset twice');
   } finally { controller.dispose(); restore(); core.dispose(); await window.happyDOM.close(); }
 });
+
+for (const locale of ['zh-Hans', 'en'] as const) test(`the actual beacon epilogue in ${locale} shows the rescue before offering restart and scores`, async () => {
+  const window = new Window({ url: 'http://127.0.0.1:5173/' });
+  const doc = window.document as unknown as Document;
+  doc.body.innerHTML = '<div id="wrapper"><div id="saveNotify"></div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>';
+  for (const name of ['jquery.min.js', 'jquery.color-2.1.2.min.js']) window.eval(readFileSync(new URL('../public/survival/lib/' + name, import.meta.url), 'utf8'));
+  const jquery = (window as unknown as { jQuery: JQueryStatic }).jQuery;
+  jquery.fx.off = true;
+  const core = initializeNativeCore({ jquery, window: window as unknown as globalThis.Window, document: doc, locale });
+  const controller = createSurvivalController({ document: doc, autoTick: false, clock: () => 0 });
+  const restore = installNativePolicy(core, doc, () => controller.openDialog('restart'), locale);
+  const tasks: Array<{ delay: number; run(): void }> = [];
+  window.setTimeout = ((run: () => void, delay: number) => { tasks.push({ delay, run }); return tasks.length; }) as typeof window.setTimeout;
+  let resets = 0;
+  try {
+    core.Engine.init({ state: { stores: { 'fleet beacon': 1 } } });
+    controller.connect(core, jquery);
+    core.Engine.GAME_OVER = true;
+    core.Engine.deleteSave = () => { resets++; };
+    const saved = JSON.stringify(core.State);
+    const ending = core.Space.showExpansionEnding();
+    const runAt = async (delay: number) => {
+      const task = tasks.find(task => task.delay === delay);
+      assert.ok(task); task.run();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    };
+    await runAt(2000);
+    await runAt(7000);
+    await runAt(14000);
+    assert.match(doc.querySelector('.outroContainer')!.textContent!, locale === 'zh-Hans' ? /舱内的空气一点点耗尽/ : /The air in the cabin is running out/);
+    assert.equal(doc.getElementById('outro-restart'), null, 'the restart waits for the final description');
+    await runAt(17000);
+    const button = doc.getElementById('outro-restart')!;
+    assert.ok(button);
+    const finalProse = button.previousElementSibling!.textContent!;
+    assert.match(finalProse, locale === 'zh-Hans'
+      ? /小时候.*林岑.*晚归的人.*这只救生舱很冷。.*舷窗边缘慢慢暗下去.*我睁开眼.*太空国土防卫军.*轨道避难信标/
+      : /When I was a child.*Lin Cen.*came home late.*This capsule is cold\..*The edges of the window go dark.*I open my eyes.*Space Homeland Defense Force.*orbital refuge beacon/i);
+    assert.match(finalProse, locale === 'zh-Hans'
+      ? /ASI接管了中央军.*朝彼此开火.*检修.*断开了连接.*把人从ASI手里救出来.*有人还在等我回信。”$/
+      : /the ASI took over the Central Military.*firing on each other.*maintenance.*disconnected.*get people out from under the ASI.*Someone’s waiting to hear from me\.”$/);
+    assert.doesNotMatch(doc.querySelector('.outroContainer')!.textContent!, /虫洞|另一个地球|星光弯成|wormhole|another Earth|starlight bends/i);
+    assert.equal(button.textContent, locale === 'zh-Hans' ? '重燃炉火' : 'Rekindle the fire');
+    assert.equal(doc.querySelectorAll('.outroContainer .outro').length, 4, 'expanded prose keeps the four timed native scenes');
+    assert.doesNotMatch(doc.querySelector('.outroContainer')!.textContent!, /the beacon pulses gently|the capsule is cold./);
+    assert.equal(doc.querySelectorAll('#outro-restart').length, 1);
+    button.click();
+    assert.equal(controller.state.dialog, 'restart');
+    assert.equal(resets, 0);
+    controller.closeDialog('restart');
+    assert.equal(JSON.stringify(core.State), saved, 'cancelling keeps the epilogue and progress');
+    button.click(); controller.confirmRestart();
+    assert.equal(resets, 1);
+    await runAt(19500);
+    assert.ok(doc.getElementById('wait-btn'), 'the original route to the score screen is retained');
+    jquery('#wait-btn').trigger('click');
+    await runAt(3000);
+    await ending;
+    assert.equal(doc.querySelector('.outroContainer'), null);
+    button.click();
+    assert.equal(controller.state.dialog, null, 'detached epilogue actions no longer respond');
+  } finally { controller.dispose(); restore(); core.dispose(); await window.happyDOM.close(); }
+});

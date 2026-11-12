@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import {fireField,RADIAL_FIRE_FRAME} from '../domain/radial-fire';
+import {fireField,radialFireFalloff,RADIAL_FIRE_FRAME} from '../domain/radial-fire';
 
 const NODE_NAME='District17RadialFire';
 export const RADIAL_FIRE_FRAGMENT=`
@@ -20,12 +20,14 @@ void main(){
  // Full camera logical pixels preserve a circle under every viewport scale.
  vec2 point=vec2(outTexCoord.x,1.0-outTexCoord.y)*frameSize;
  float near=clamp(1.0-length(point-lightCenter)/max(radius,1.0),0.0,1.0);
- float falloff=near*near*(3.0-2.0*near);
+ float core=near*near*(3.0-2.0*near);
+ float shoulder=1.0-core;
+ float falloff=core+.6*core*shoulder*shoulder*shoulder;
  float illumination=ambient+intensity*falloff;
  // Warm only existing source ink. Black/transparent pixels cannot turn into
  // an additive rectangular veil, and character geometry is never resampled.
  float luma=dot(source.rgb,vec3(.2126,.7152,.0722));
- vec3 warmInk=vec3(luma*1.24,luma*.94,luma*.62);
+ vec3 warmInk=vec3(luma*1.24,luma*.86,luma*.52);
  vec3 color=mix(source.rgb,warmInk,warmth*falloff)*illumination;
  gl_FragColor=vec4(max(color,vec3(0.0)),source.a);
 }`;
@@ -67,4 +69,36 @@ export function installRadialFireLight(scene:Phaser.Scene,surfaces:Phaser.GameOb
  const light=new RadialFireController(camera,NODE_NAME);
  filters.internal.add(light);
  return light;
+}
+
+/** Canvas cannot run the shader. Multiply the same radial exposure over the surfaces. */
+export function installCanvasFireLight(scene:Phaser.Scene,surfaces:Phaser.GameObjects.Container,scrollX:number){
+ const {width,height}=RADIAL_FIRE_FRAME,scale=.5;
+ const key='study-live-fire-exposure';
+ const texture=scene.textures.exists(key)
+  ? scene.textures.get(key) as Phaser.Textures.CanvasTexture
+  : scene.textures.createCanvas(key,width*scale,height*scale);
+ if(!texture)return null;
+ const image=scene.add.image(scrollX,0,texture.key).setOrigin(0,0).setDisplaySize(width,height).setBlendMode('MULTIPLY');
+ surfaces.add(image);
+ const ctx=texture.context;
+ let previousRadius=-1,previousIntensity=-1,previousWarmth=-1;
+ return (active:boolean,heat:number,time:number,reveal:number):void=>{
+  image.setVisible(active);
+  if(!active)return;
+  const field=fireField(heat,time,reveal);
+  const radius=Math.round(field.radius),intensity=Math.round(field.intensity*100)/100;
+  if(radius===previousRadius&&intensity===previousIntensity&&field.warmth===previousWarmth)return;
+  previousRadius=radius;previousIntensity=intensity;previousWarmth=field.warmth;
+  const x=field.centerX*scale,y=field.centerY*scale;
+  const gradient=ctx.createRadialGradient(x,y,0,x,y,radius*scale);
+  for(let step=0;step<=16;step++){
+   const near=1-step/16,falloff=radialFireFalloff(near);
+   const exposure=255*Math.min(1,field.ambient+intensity*falloff),warm=field.warmth*falloff;
+   gradient.addColorStop(step/16,`rgb(${Math.round(exposure)}, ${Math.round(exposure*(1-.2*warm))}, ${Math.round(exposure*(1-.45*warm))})`);
+  }
+  ctx.fillStyle=gradient;
+  ctx.fillRect(0,0,width*scale,height*scale);
+  texture.refresh();
+ };
 }

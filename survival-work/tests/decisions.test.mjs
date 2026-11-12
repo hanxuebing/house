@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reconcileSociety} from '../../public/survival/adaptation/society.js';
-import {districtState,advanceDistrict,activeDay,clueCandidates,interactionStatus,prepareInteraction,localReaction,settlePrepared,reportText,verifyReports,memorySummary,decisionPayload} from '../../public/survival/adaptation/decisions.js';
-import {requestReaction} from '../../public/survival/adaptation/decision-client.js';
+import {reconcileSociety} from '../../src/survival/domain/society.ts';
+import {districtState,advanceDistrict,activeDay,clueCandidates,interactionStatus,prepareInteraction,localReaction,settlePrepared,reportText,verifyReports,memorySummary,decisionPayload} from '../../src/survival/domain/decisions.ts';
+import {requestReaction} from '../../src/survival/domain/decision-client.ts';
 
 function state(population=4){
  const value={game:{population,world:{map:Array.from({length:61},()=>Array(61).fill('.')),mask:Array.from({length:61},()=>Array(61).fill(false))}},stores:{meat:12,'cured meat':12,wood:120}};

@@ -1,0 +1,16 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>场景悬停提示 · 布局预览</title><body id="survival-terminal"><div id="app"></div><script type="module">
+import {createApp,h,nextTick} from 'vue';
+import GameShell from '/src/components/GameShell.vue';
+import {createSurvivalController} from '/src/survival/controller.ts';
+import {createCamp} from '/src/survival/render/camp-scene.ts';
+import '/src/styles/tailwind.css';
+import '/src/survival/styles/index.css';
+// UI-only fixture: no native simulation, save load, timer or persistence.
+const bridge=createSurvivalController(),s=bridge.state;
+s.mode='庇护所';s.population='幸存者 0 / 80';s.status='安排生产，修好能用的东西。';s.temperature={level:4,label:'温暖'};s.fire={level:4,label:'熊熊燃烧'};
+s.workspaceTasks.forEach(task=>task.available=true);
+s.actions.fire.label='添火';s.actions.fire.state='炉火正旺';s.actions.gather.state='附近还有可用的木材';s.actions.traps.state='等待检查';
+s.supplies=[{key:'wood',label:'废木材',quantity:'120'},{key:'cured meat',label:'口粮',quantity:'18'},{key:'fur',label:'皮毛',quantity:'32'},{key:'water',label:'饮用水',quantity:'10'}];
+createApp({render:()=>h(GameShell,{bridge})}).mount('#app');await nextTick();
+createCamp({snapshot:()=>({fire:4,builder:4,population:0,deaths:12,memorialSeed:42,roster:[],module:'room',options:{ascii:true,motion:true,background:.05}}),onError:console.error});
+</script></body></html>

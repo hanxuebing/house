@@ -5,12 +5,14 @@ import SceneViewport from '../survival/ui/SceneViewport.vue';
 import TerminalPanel from '../survival/ui/TerminalPanel.vue';
 import FieldReadout from '../survival/ui/FieldReadout.vue';
 import NativeWorkspace from '../survival/ui/NativeWorkspace.vue';
+import CampTaskPanels from '../survival/ui/CampTaskPanels.vue';
 import NativeEventDialog from '../survival/ui/NativeEventDialog.vue';
 import KeyDialog from '../survival/ui/KeyDialog.vue';
 import ResidentDialog from '../survival/ui/ResidentDialog.vue';
 import IntelDialog from '../survival/ui/IntelDialog.vue';
 import RestartDialog from '../survival/ui/RestartDialog.vue';
-import type { SurvivalUiController } from '../survival/ui/types';
+import SoundPrompt from '../survival/ui/SoundPrompt.vue';
+import { isSettingsDialog, type SurvivalUiController } from '../survival/ui/types';
 
 defineProps<{ bridge: SurvivalUiController }>();
 // Keep native 700px slider measurements and scale the entire design uniformly.
@@ -33,12 +35,17 @@ onBeforeUnmount(() => window.removeEventListener('resize', fitViewport));
       <TerminalPanel :bridge="bridge" />
     </div>
     <FieldReadout :bridge="bridge" />
-    <NativeWorkspace :bridge="bridge" />
+    <CampTaskPanels :bridge="bridge" />
+    <!-- Move the existing native nodes between camp management and expedition views. -->
+    <Teleport defer :to="bridge.state.workspaceModule === 'world' || bridge.state.workspaceModule === 'space' ? '#field-expedition-slot' : `#camp-task-${bridge.state.workspaceModule}`">
+      <NativeWorkspace :bridge="bridge" />
+    </Teleport>
     <p v-show="bridge.state.error" id="port-error" role="status">{{ bridge.state.error }}</p>
   </main>
-  <NativeEventDialog :active="bridge.state.eventActive" />
-  <KeyDialog :bridge="bridge" />
+  <NativeEventDialog :active="bridge.state.eventActive && !bridge.state.combatIntro && !isSettingsDialog(bridge.state.dialog)" :illustration="bridge.state.eventIllustration" :motion="bridge.state.display.motion && !bridge.state.display.reduced" :locale="bridge.state.locale" />
+  <KeyDialog v-if="bridge.state.key.available" :bridge="bridge" />
   <ResidentDialog :bridge="bridge" />
   <IntelDialog :bridge="bridge" />
   <RestartDialog :bridge="bridge" />
+  <SoundPrompt :bridge="bridge" />
 </template>

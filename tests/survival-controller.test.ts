@@ -8,7 +8,8 @@ import { createSurvivalController } from '../src/survival/controller';
 import { districtState } from '../src/survival/domain/interactions';
 import { reconcileSociety } from '../src/survival/domain/society';
 import { dispatchNative } from '../src/survival/native-controls';
-import type { NativeRuntime, NativeLocation, NativeState, EventDefinition, ButtonSystem } from '@district17/survival-engine';
+import { initializeNativeCore, LANGUAGE_STORAGE_KEY, type Locale } from '@district17/survival-engine';
+import type { NativeRuntime, NativeLocation, NativeState, EventDefinition } from '@district17/survival-engine';
 
 const root = new URL('../', import.meta.url);
 const read = (file: string) => readFileSync(new URL(file, root), 'utf8');
@@ -27,7 +28,7 @@ function initialState(): NativeState {
   return state;
 }
 
-function fixture() {
+function fixture({ jevAvailable = true, savedJevKey, reload, locale }: { jevAvailable?: boolean; savedJevKey?: string; reload?: () => void; locale?: Locale } = {}) {
   const window = new Window({
     url: 'http://localhost:5173/',
     settings: {
@@ -40,8 +41,10 @@ function fixture() {
   const context = window as unknown as Context;
   runInContext(read('public/survival/lib/jquery.min.js'), context, { timeout: 5_000 });
   const jquery = runInContext('jQuery', context) as JQueryStatic;
-  const Button = runInContext(read('public/survival/script/Button.js') + '\nButton;', context) as ButtonSystem;
   let current = initialState();
+  const native = initializeNativeCore({ jquery, window: window as unknown as globalThis.Window, document: doc });
+  const { Button } = native;
+  native.replaceState(current);
   let activeEvent: EventDefinition | false = false;
   let now = 0;
   const saves: string[] = [], notifications: string[] = [], updates: string[] = [];
@@ -50,7 +53,7 @@ function fixture() {
   const location = (name: string): NativeLocation => ({ name, tab: jquery('<div>'), panel: jquery('<div>'), init: unused });
   const room = { ...location('room'), _STOKE_COOLDOWN: 10, lightFire: unused, stokeFire: unused, coolFire: unused,
     adjustTemp: unused, updateBuilderState: unused, buy: unused, build: unused };
-  const outside = { ...location('outside'), _HUT_ROOM: 4, gatherWood: unused, checkTraps: unused, increasePopulation: unused,
+  const outside = { ...location('outside'), _HUT_ROOM: 4, _INCOME: native.Outside._INCOME, gatherWood: unused, checkTraps: unused, increasePopulation: unused,
     getMaxPopulation: unused, updateWorkersView: unused, increaseWorker: unused, decreaseWorker: unused };
   const world = { ...location('world'), RADIUS: 30, TILE: {}, health: 10, water: 10, curPos: [30, 30] as [number, number],
     state: null, getMaxHealth: unused, getDistance: unused, setHp: unused, setWater: unused, useSupplies: unused,
@@ -98,11 +101,10 @@ function fixture() {
     },
     AudioEngine: { init() {}, isAudioContextRunning: () => true, tryResumingAudioContext() {}, setMasterVolume() {}, loadAudioFile() {} },
     get State() { return current; },
-    replaceState(state) { current = state; },
+    replaceState(state) { current = state; native.replaceState(state); },
     translate(text) { return ({ wood: '废木材', bait: '诱饵' } as Record<string, string>)[text] || text; },
     dispose() {},
   };
-  Object.assign(window, { Engine: core.Engine, $SM: core.$SM, _: core.translate });
   // Only CSS interpolation is adapted for the layout-free DOM. Native Button cooldown,
   // metadata, intervals and handlers are the actual retained implementation.
   jquery.fn.animate = function(properties: object, duration: unknown, easing: unknown, complete: unknown) {
@@ -124,7 +126,9 @@ function fixture() {
   new Button.Button({ id: 'lightButton', text: '点火', cost: { wood: 5 }, cooldown: 10, click() { calls.light++; current.stores!.wood -= 5; } }).hide().appendTo(controls);
   new Button.Button({ id: 'gatherButton', text: '搜集', cooldown: 10, click() { calls.gather++; } }).appendTo(controls);
   new Button.Button({ id: 'trapsButton', text: '陷阱', cooldown: 10, cost: { bait: 1 }, click() { calls.traps++; } }).appendTo(controls);
-  const controller = createSurvivalController({ document: doc, clock: () => now, autoTick: false });
+  if (savedJevKey) window.localStorage.setItem('district17-jev-key-v1', savedJevKey);
+  if (locale) window.localStorage.setItem(LANGUAGE_STORAGE_KEY, locale);
+  const controller = createSurvivalController({ document: doc, clock: () => now, autoTick: false, jevAvailable, reload });
   controller.connect(core, jquery);
   const resident = () => {
     const found = controller.snapshot().roster?.[0];
@@ -135,9 +139,308 @@ function fixture() {
     window, doc, jquery, core, controller, calls, saves, updates, notifications, resident,
     tick(milliseconds = 1000) { now += milliseconds; controller.synchronize(); },
     setTravelHook(callback?: () => void) { onTravel = callback; },
-    async dispose() { controller.dispose(); await window.happyDOM.abort(); window.close(); },
+    async dispose() { controller.dispose(); native.dispose(); await window.happyDOM.abort(); window.close(); },
   };
 }
+
+test('story reminders receive a new UI run identity only when the native save object is replaced', async () => {
+  const f = fixture();
+  try {
+    const run = f.controller.state.storyRun;
+    assert.ok(run > 0);
+    f.tick(0); f.tick(0);
+    assert.equal(f.controller.state.storyRun, run);
+    assert.equal(Object.hasOwn(f.core.State, 'storyRun'), false);
+    f.core.replaceState(structuredClone(f.core.State)); f.tick(0);
+    assert.equal(f.controller.state.storyRun, run + 1);
+    assert.equal(Object.hasOwn(f.core.State, 'storyRun'), false, 'story UI identity cannot alter the save schema');
+  } finally { await f.dispose(); }
+});
+
+test('departure music follows actual Space entry, not ship preparation or the launch confirmation', async () => {
+  const f = fixture();
+  try {
+    f.core.Engine.activeModule = f.core.Ship;
+    f.tick(0);
+    assert.equal(f.controller.state.musicCue, 'gameplay');
+    assert.equal(f.controller.state.departurePhase, 'idle');
+    f.core.Events.startEvent({ title: '准备离开？', scenes: {} });
+    f.tick(0);
+    assert.equal(f.controller.state.musicCue, 'gameplay', 'the warning dialog is not takeoff');
+    f.core.Events.endEvent();
+    f.controller.setDeparturePhase('flying');
+    assert.equal(f.controller.state.departurePhase, 'flying');
+    assert.equal(f.controller.state.musicCue, 'gameplay', 'onArrival can run while Ship is still active');
+    f.core.Engine.activeModule = f.core.Space;
+    f.core.Space.done = false;
+    f.tick(0);
+    assert.equal(f.controller.state.musicCue, 'departure');
+    f.core.Space.done = true;
+    f.core.Engine.activeModule = f.core.Ship;
+    f.controller.setDeparturePhase('idle');
+    assert.equal(f.controller.state.musicCue, 'gameplay', 'a crash returns to the ordinary game music');
+    assert.equal(f.controller.state.departurePhase, 'idle');
+  } finally { await f.dispose(); }
+});
+
+test('cruise and native victory keep departure music until the adapter requests finishing', async () => {
+  const f = fixture();
+  try {
+    const progress = JSON.stringify(f.core.State), saves = f.saves.length;
+    f.core.Engine.activeModule = f.core.Space;
+    f.controller.setDeparturePhase('flying');
+    f.core.Space.done = true;
+    f.controller.setDeparturePhase('cruising');
+    assert.equal(f.controller.state.saveAvailable, false);
+    assert.equal(f.controller.state.musicCue, 'departure', 'cruise is independent of save availability');
+    f.core.Engine.GAME_OVER = true;
+    f.tick(0);
+    assert.equal(f.controller.state.musicCue, 'departure', 'native ending text must not cut off the departure track');
+    f.controller.setDeparturePhase('finishing');
+    assert.equal(f.controller.state.musicCue, 'silent');
+    f.tick(0);
+    assert.equal(f.controller.state.musicCue, 'silent', 'periodic synchronization cannot restart a finishing track');
+    assert.equal(JSON.stringify(f.core.State), progress);
+    assert.equal(f.saves.length, saves, 'playback phase changes never save game progress');
+    assert.equal(Object.hasOwn(f.core.State, 'musicCue'), false);
+    assert.equal(Object.hasOwn(f.core.State, 'departurePhase'), false);
+    f.core.replaceState(initialState());
+    f.tick(0);
+    assert.equal(f.controller.state.departurePhase, 'finishing', 'native end-game save cleanup keeps the terminal playback phase');
+    assert.equal(f.controller.state.musicCue, 'silent');
+  } finally { await f.dispose(); }
+});
+
+test('a restored Space module gets the departure cue and preserves an adapter phase supplied before connection', async () => {
+  const f = fixture();
+  f.controller.dispose();
+  const controller = createSurvivalController({ document: f.doc, clock: () => 0, autoTick: false });
+  try {
+    assert.equal(controller.state.musicCue, 'silent');
+    assert.equal(controller.state.departurePhase, 'idle');
+    controller.requestSoundChoice();
+    controller.setDeparturePhase('cruising');
+    assert.equal(controller.state.musicCue, 'silent', 'an unconnected controller cannot start a track');
+    const restored = initialState();
+    restored.district17 = { elapsed: 901.25 };
+    f.core.replaceState(restored);
+    const progress = JSON.stringify(restored);
+    f.core.Engine.activeModule = f.core.Space;
+    f.core.Space.done = true;
+    controller.connect(f.core, f.jquery);
+    assert.equal(controller.state.musicCue, 'departure');
+    assert.equal(controller.state.departurePhase, 'cruising');
+    assert.equal(controller.state.dialog, 'sound', 'restoring cruise still offers an unanswered sound choice');
+    for (let index = 0; index < 5; index++) {
+      const view = controller.snapshot();
+      assert.equal(view.elapsed, 901.25);
+      assert.equal(view.day, 4);
+    }
+    assert.equal(JSON.stringify(f.core.State), progress, 'restored cruise snapshots never normalize missing district fields');
+    controller.dispose();
+    assert.equal(controller.state.musicCue, 'silent');
+    assert.equal(controller.state.departurePhase, 'idle');
+    controller.setDeparturePhase('flying');
+    controller.synchronize();
+    assert.equal(controller.state.musicCue, 'silent', 'late adapter callbacks cannot restart a disposed player');
+    assert.equal(controller.state.departurePhase, 'idle');
+  } finally { controller.dispose(); await f.dispose(); }
+});
+
+test('cruise freezes district progress and saves while instruments update, without catching up afterward', async () => {
+  const f = fixture();
+  try {
+    f.core.Engine.saveGame();
+    const progress = JSON.stringify(f.core.State);
+    const saved = f.window.localStorage.getItem('district17-survival-state-v1');
+    const elapsed = districtState(f.core.State).elapsed, saves = f.saves.length;
+    f.core.Engine.activeModule = f.core.Space;
+    f.core.Space.done = true;
+    f.controller.setDeparturePhase('cruising');
+    for (let index = 0; index < 8; index++) {
+      f.tick(2_000);
+      assert.equal(f.controller.snapshot().elapsed, elapsed);
+    }
+    assert.equal(JSON.stringify(f.core.State), progress, 'waiting for music never settles district time or resident changes');
+    assert.equal(f.window.localStorage.getItem('district17-survival-state-v1'), saved);
+    assert.equal(f.saves.length, saves);
+    f.core.State.game!.temperature = { value: 2 };
+    f.core.State.game!.fire!.value = 4;
+    f.tick(1_000);
+    assert.deepEqual(f.controller.state.temperature, { level: 2, label: '很宜人' });
+    assert.deepEqual(f.controller.state.fire, { level: 4, label: '熊熊燃烧' });
+    assert.equal(districtState(f.core.State).elapsed, elapsed);
+    f.core.Engine.activeModule = f.core.Ship;
+    f.controller.setDeparturePhase('idle');
+    f.tick(750);
+    assert.equal(districtState(f.core.State).elapsed, elapsed + .75, 'only time after cruise contributes to district progress');
+  } finally { await f.dispose(); }
+});
+
+test('finishing in Space never recreates district fields or a save after native state cleanup', async () => {
+  const f = fixture();
+  try {
+    f.core.Engine.activeModule = f.core.Space;
+    f.core.Space.done = true;
+    f.core.Engine.GAME_OVER = true;
+    f.controller.setDeparturePhase('finishing');
+    f.core.replaceState({});
+    f.window.localStorage.removeItem('district17-survival-state-v1');
+    const saves = f.saves.length;
+    for (let index = 0; index < 5; index++) {
+      f.tick(1_000);
+      const view = f.controller.snapshot();
+      assert.equal(view.elapsed, 0);
+      assert.equal(view.day, 1);
+    }
+    assert.deepEqual(f.core.State, {});
+    assert.equal(f.window.localStorage.getItem('district17-survival-state-v1'), null);
+    assert.equal(f.saves.length, saves);
+    assert.equal(f.controller.state.departurePhase, 'finishing');
+    assert.equal(f.controller.state.musicCue, 'silent');
+    assert.deepEqual(f.controller.state.temperature, { level: null, label: '等待读数' });
+    assert.deepEqual(f.controller.state.fire, { level: null, label: '等待读数' });
+  } finally { await f.dispose(); }
+});
+
+test('replacing a run outside Space clears its departure phase and ordinary game over stays silent', async () => {
+  const f = fixture();
+  try {
+    f.core.Engine.activeModule = f.core.Space;
+    f.controller.setDeparturePhase('finishing');
+    f.core.Engine.activeModule = f.core.Ship;
+    f.core.replaceState(initialState());
+    f.tick(0);
+    assert.equal(f.controller.state.departurePhase, 'idle');
+    assert.equal(f.controller.state.musicCue, 'gameplay');
+    f.core.Engine.GAME_OVER = true;
+    f.tick(0);
+    assert.equal(f.controller.state.musicCue, 'silent');
+    f.controller.setDeparturePhase('flying');
+    assert.equal(f.controller.state.musicCue, 'silent', 'phase alone cannot start departure music outside Space');
+  } finally { await f.dispose(); }
+});
+
+test('startup sound choice waits for connection, preserves progress and restores the previous keyboard lock', async () => {
+  for (const keyLock of [false, true]) {
+    const f = fixture();
+    f.controller.dispose();
+    const controller = createSurvivalController({ document: f.doc, clock: () => 0, autoTick: false });
+    try {
+      assert.equal(controller.state.sound.enabled, false);
+      assert.equal(controller.state.sound.promptPending, true);
+      controller.requestSoundChoice();
+      assert.equal(controller.state.dialog, null, 'the request can precede native initialization');
+      f.core.Engine.keyLock = keyLock;
+      controller.connect(f.core, f.jquery);
+      assert.equal(controller.state.dialog, 'sound');
+      assert.equal(f.core.Engine.keyLock, true);
+      const progress = structuredClone(f.core.State), stores = f.core.State.stores;
+      const saves = f.saves.length, savedGame = f.window.localStorage.getItem('district17-survival-state-v1');
+      controller.setSoundEnabled(true);
+      assert.equal(controller.state.sound.enabled, true);
+      assert.equal(controller.state.sound.promptPending, false);
+      assert.equal(controller.state.dialog, null);
+      assert.equal(f.core.Engine.keyLock, keyLock);
+      assert.equal(f.window.localStorage.getItem('district17-sound-enabled-v1'), 'true');
+      assert.deepEqual(f.core.State, progress, 'sound choices never change native game progress');
+      assert.equal(f.core.State.stores, stores);
+      assert.equal(f.saves.length, saves, 'sound choices do not trigger a game save');
+      assert.equal(f.window.localStorage.getItem('district17-survival-state-v1'), savedGame);
+      controller.requestSoundChoice();
+      assert.equal(controller.state.dialog, null, 'the answered prompt does not reappear');
+    } finally { controller.dispose(); await f.dispose(); }
+  }
+});
+
+test('closing the initial sound choice defaults to remembered silence and settings can enable it later', async () => {
+  const f = fixture();
+  try {
+    assert.equal(f.controller.state.dialog, null, 'constructing a controller alone does not request onboarding');
+    const progress = structuredClone(f.core.State), savedGame = f.window.localStorage.getItem('district17-survival-state-v1');
+    f.controller.requestSoundChoice();
+    assert.equal(f.controller.state.dialog, 'sound');
+    f.controller.closeDialog('sound');
+    assert.equal(f.controller.state.sound.enabled, false);
+    assert.equal(f.controller.state.sound.promptPending, false);
+    assert.equal(f.core.Engine.keyLock, false);
+    assert.equal(f.window.localStorage.getItem('district17-sound-enabled-v1'), 'false');
+    f.controller.requestSoundChoice(); f.tick(120);
+    assert.equal(f.controller.state.dialog, null);
+    for (const enabled of [false, true]) {
+      f.controller.setSoundEnabled(enabled);
+      const restored = createSurvivalController({ document: f.doc, clock: () => 0, autoTick: false });
+      try {
+        assert.equal(restored.state.sound.enabled, enabled);
+        assert.equal(restored.state.sound.promptPending, false);
+        restored.requestSoundChoice(); restored.connect(f.core, f.jquery);
+        assert.equal(restored.state.dialog, null, 'both saved choices skip the initial prompt');
+        assert.equal(f.core.Engine.keyLock, false);
+      } finally { restored.dispose(); }
+    }
+    assert.deepEqual(f.core.State, progress);
+    assert.equal(f.window.localStorage.getItem('district17-survival-state-v1'), savedGame);
+  } finally { await f.dispose(); }
+});
+
+test('the initial sound choice waits until a native event or another dialog has finished', async () => {
+  for (const interruption of ['event', 'dialog']) {
+    const f = fixture();
+    try {
+      if (interruption === 'event') {
+        f.core.Events.startEvent({ title: 'ongoing encounter', scenes: {} });
+        f.core.Engine.keyLock = true;
+      } else f.controller.openDialog('key');
+      f.controller.requestSoundChoice(); f.tick(120);
+      assert.equal(f.controller.state.dialog, interruption === 'event' ? null : 'key');
+      assert.equal(f.controller.state.sound.promptPending, true);
+      assert.equal(f.window.localStorage.getItem('district17-sound-enabled-v1'), null);
+      if (interruption === 'event') {
+        f.core.Events.endEvent(); f.core.Engine.keyLock = false;
+      } else f.controller.closeDialog('key');
+      f.tick(120);
+      assert.equal(f.controller.state.dialog, 'sound');
+      assert.equal(f.core.Engine.keyLock, true);
+      f.controller.setSoundEnabled(false);
+      assert.equal(f.controller.state.dialog, null);
+      assert.equal(f.core.Engine.keyLock, false);
+    } finally { await f.dispose(); }
+  }
+});
+
+test('sound preference storage failures still allow a choice for the current session', async () => {
+  const f = fixture();
+  f.controller.dispose();
+  const storage = f.window.localStorage;
+  const getItem = storage.getItem.bind(storage), setItem = storage.setItem.bind(storage);
+  Object.defineProperty(storage, 'getItem', { configurable: true, value(key: string) {
+    if (key === 'district17-sound-enabled-v1') throw Error('Storage read denied');
+    return getItem(key);
+  } });
+  Object.defineProperty(storage, 'setItem', { configurable: true, value(key: string, value: string) {
+    if (key === 'district17-sound-enabled-v1') throw Error('Storage write denied');
+    setItem(key, value);
+  } });
+  const controller = createSurvivalController({ document: f.doc, clock: () => 0, autoTick: false });
+  try {
+    assert.equal(controller.state.sound.enabled, false);
+    assert.equal(controller.state.sound.promptPending, true);
+    controller.requestSoundChoice(); controller.connect(f.core, f.jquery);
+    assert.equal(controller.state.dialog, 'sound');
+    const progress = structuredClone(f.core.State), savedGame = getItem('district17-survival-state-v1');
+    assert.doesNotThrow(() => controller.setSoundEnabled(true));
+    assert.equal(controller.state.sound.enabled, true);
+    assert.equal(controller.state.sound.promptPending, false);
+    assert.equal(controller.state.dialog, null);
+    controller.requestSoundChoice(); controller.synchronize();
+    assert.equal(controller.state.dialog, null, 'a storage failure does not repeat onboarding within the session');
+    assert.doesNotThrow(() => controller.setSoundEnabled(false));
+    assert.equal(controller.state.sound.enabled, false);
+    assert.deepEqual(f.core.State, progress);
+    assert.equal(getItem('district17-survival-state-v1'), savedGame);
+    assert.equal(getItem('district17-sound-enabled-v1'), null);
+  } finally { controller.dispose(); await f.dispose(); }
+});
 
 test('controller dispatches the real native Button once, with native payment/cooldown and reactive readout', async () => {
   const f = fixture();
@@ -156,6 +459,12 @@ test('controller dispatches the real native Button once, with native payment/coo
     assert.equal(f.controller.state.actions.fire.progress, 0.6);
     assert.equal(f.controller.state.supplies.find(supply => supply.key === 'wood')?.quantity, '19');
     assert.equal(f.controller.snapshot().fire, 3, 'the controller must not own the fire simulation');
+    assert.deepEqual(f.controller.state.fire, { level: 3, label: '燃烧着' });
+    f.core.$SM.set('game.fire.value', 4);
+    f.core.$SM.set('game.temperature.value', 0);
+    f.tick(120);
+    assert.deepEqual(f.controller.state.fire, { level: 4, label: '熊熊燃烧' });
+    assert.equal(f.controller.state.temperature.level, 0);
   } finally { await f.dispose(); }
 });
 
@@ -209,6 +518,97 @@ test('supplies follow all saved resources, depleted stocks and save replacement'
   } finally { await f.dispose(); }
 });
 
+test('building readout follows built counts and save replacement without changing progress', async () => {
+  const f = fixture();
+  try {
+    f.core.State.game.buildings = { hut: 3, workshop: 1, trap: 0 };
+    f.tick();
+    assert.deepEqual(f.controller.state.buildings.map(({ key, quantity }) => ({ key, quantity })), [
+      { key: 'hut', quantity: '3' }, { key: 'workshop', quantity: '1' },
+    ]);
+    assert.match(f.controller.state.buildings[0].description, /4名幸存者/);
+    assert.equal(f.core.State.game.buildings.hut, 3);
+    f.core.replaceState(initialState());
+    f.tick();
+    assert.deepEqual(f.controller.state.buildings.map(building => building.key), ['hut']);
+    assert.equal(f.controller.state.buildings[0].quantity, '1');
+  } finally { await f.dispose(); }
+});
+
+test('startup readout distinguishes starter fuel from a depleted wood inventory', async () => {
+  const f = fixture();
+  try {
+    const outsideTab = f.core.Outside.tab;
+    f.core.Outside.tab = f.core.Path.tab = f.core.Ship.tab = undefined;
+    const stores = f.core.State.stores!;
+    delete stores.wood;
+    f.tick();
+    const ui = f.controller.state;
+    assert.equal(ui.supplies.find(supply => supply.key === 'wood')?.quantity, '0');
+    assert.equal(ui.actions.fire.state, '炉旁备用柴');
+    assert.equal(ui.actions.fire.disabled, false);
+    assert.match(ui.status, /点火和添柴使用炉旁备用柴/);
+    assert.equal(Object.hasOwn(stores, 'wood'), false);
+
+    stores.wood = 0;
+    f.core.Outside.tab = outsideTab;
+    f.tick();
+    assert.equal(ui.actions.fire.disabled, true);
+    assert.equal(ui.actions.fire.state, '物资不足');
+    assert.doesNotMatch(ui.status, /炉旁备用柴/);
+
+    stores.wood = 4;
+    f.tick();
+    assert.equal(ui.supplies.find(supply => supply.key === 'wood')?.quantity, '4');
+    assert.equal(ui.actions.fire.state, '废木材 1');
+  } finally { await f.dispose(); }
+});
+
+test('broadcast follows trade, expedition and launch milestones without waiting for a district sample', async () => {
+  const f = fixture({ locale: 'en' });
+  try {
+    const { core, controller } = f;
+    const { Path, World, Ship, Space, Engine } = core;
+    const { game, stores } = core.State;
+    const pathTab = Path.tab, shipTab = Ship.tab;
+    const status = () => { f.tick(0); return controller.state.status; };
+
+    Path.tab = Ship.tab = undefined;
+    game!.buildings!['trading post'] = 1;
+    assert.match(status(), /Travel advisory.*for a handheld navigator/);
+    Path.tab = pathTab;
+    assert.match(status(), /Pack at least one portion of rations/);
+    Path.outfit = { 'cured meat': 2 };
+    assert.match(status(), /Your pack contains rations/);
+
+    Engine.activeModule = World;
+    World.state = {};
+    assert.match(status(), /follow the handheld navigator toward the crashed shuttle/);
+    World.water = 1;
+    assert.match(status(), /Field supply alert.*safe route back/);
+    World.state.ship = true;
+    assert.match(status(), /Breaking update.*Return to camp safely/);
+
+    Ship.tab = shipTab;
+    Engine.activeModule = Path; // Safe return closes the workspace in Path.
+    assert.match(status(), /Launch on hold.*high-density alloy.*abandoned shaft/);
+    controller.setWorkspaceOpen(true);
+    assert.match(status(), /Departure advisory/);
+    controller.setWorkspaceOpen(false);
+    stores!['alien alloy'] = 1;
+    assert.match(status(), /Launch advisory.*Reinforce/i);
+    game!.spaceShip = { hull: 1 };
+    assert.match(status(), /cleared for takeoff/);
+
+    Engine.activeModule = Space;
+    const before = JSON.stringify(core.State);
+    assert.match(status(), /Flight alert.*Dodge debris/);
+    controller.setDeparturePhase('cruising');
+    assert.match(status(), /cleared the debris.*Course locked/);
+    assert.equal(JSON.stringify(core.State), before);
+  } finally { await f.dispose(); }
+});
+
 test('dispatch rechecks cost and event/away guards after native travel', async () => {
   const f = fixture();
   try {
@@ -246,14 +646,19 @@ test('modal lock restores prior lock, blocks background keyboard input and follo
     f.core.Engine.keyLock = false;
     f.controller.openDialog('display');
     f.core.Events.startEvent({ title: 'native event', scenes: {} }); f.tick();
+    assert.equal(f.controller.state.dialog, 'display');
+    assert.equal(f.controller.state.eventActive, true);
+    assert.equal(f.core.Engine.keyLock, true);
+    f.controller.closeDialog('display');
     assert.equal(f.controller.state.dialog, null);
+    assert.equal(f.controller.state.eventActive, true, 'closing settings leaves the event pending');
     assert.equal(f.core.Engine.keyLock, true);
     f.controller.selectResident(f.resident());
     assert.equal(f.controller.state.dialog, null);
   } finally { await f.dispose(); }
 });
 
-test('manual workspace opening and required modules retain all native panels', async () => {
+test('manual workspace opening and active expeditions retain all native panels', async () => {
   const f = fixture();
   try {
     assert.equal(f.controller.state.workspaceOpen, false);
@@ -261,8 +666,20 @@ test('manual workspace opening and required modules retain all native panels', a
     assert.equal(f.controller.state.workspaceOpen, true);
     f.controller.setWorkspaceOpen(false);
     assert.equal(f.controller.state.workspaceOpen, false);
-    for (const module of [f.core.Path, f.core.World, f.core.Ship, f.core.Space, f.core.Fabricator]) {
+    for (const module of [f.core.World, f.core.Space]) {
       f.core.Engine.activeModule = module; f.tick(120);
+      if (module === f.core.World) {
+        const cases = [
+          [29, 29, 'northwest'], [31, 29, 'northeast'], [29, 31, 'southwest'], [31, 31, 'southeast'],
+          [30, 29, 'northeast'], [29, 30, 'southwest'], [30, 30, 'southeast'],
+        ] as const;
+        for (const [x, y, quadrant] of cases) {
+          f.core.World.curPos = [x, y];
+          assert.equal(f.controller.snapshot().worldQuadrant, quadrant);
+        }
+      } else {
+        assert.equal(f.controller.snapshot().worldQuadrant, undefined);
+      }
       assert.equal(f.controller.state.workspaceOpen, true, module.name);
       assert.equal(f.controller.state.workspaceStatus, '当前行动进行中');
       assert.equal(f.controller.state.workspaceRequired, true);
@@ -273,6 +690,101 @@ test('manual workspace opening and required modules retain all native panels', a
     assert.equal(f.controller.state.workspaceRequired, false);
     assert.equal(f.controller.state.workspaceTitle, '建设与制作');
     f.controller.setWorkspaceOpen(false); assert.equal(f.controller.state.workspaceOpen, false);
+  } finally { await f.dispose(); }
+});
+
+test('safe return and death close the expedition workspace and keep camp task launchers usable', async () => {
+  const f = fixture();
+  try {
+    for (const [destination, task] of [[f.core.Path, 'path'], [f.core.Room, 'room']] as const) {
+      f.core.Engine.activeModule = f.core.World; f.tick();
+      assert.equal(f.controller.state.workspaceOpen, true);
+
+      f.core.Engine.activeModule = destination; f.tick();
+      assert.equal(f.controller.state.workspaceModule, task);
+      assert.equal(f.controller.state.workspaceRequired, false);
+      assert.equal(f.controller.state.workspaceOpen, false, `${task} should stay closed on return`);
+
+      f.controller.selectWorkspaceTask(task);
+      assert.equal(f.controller.state.workspaceOpen, true, `${task} can still be opened manually`);
+    }
+  } finally { await f.dispose(); }
+});
+
+test('camp preparation opens on native transitions but stays closed after returning to camp without changing the outfit', async () => {
+  const f = fixture();
+  try {
+    const outfit = { 'cured meat': 3, wood: 2 };
+    f.core.State.outfit = outfit;
+    f.core.Path.outfit = outfit;
+    const stores = structuredClone(f.core.State.stores);
+    for (const module of [f.core.Path, f.core.Ship, f.core.Fabricator]) {
+      f.core.Engine.activeModule = module; f.tick(120);
+      assert.equal(f.controller.state.workspaceOpen, true, module.name + ' opens on arrival');
+      assert.equal(f.controller.state.workspaceRequired, false, module.name + ' is preparation, not an expedition');
+      f.controller.setWorkspaceOpen(false);
+      f.tick(120); f.tick(120);
+      assert.equal(f.controller.state.workspaceOpen, false, module.name + ' does not force itself open again');
+      assert.deepEqual(f.core.State.outfit, { 'cured meat': 3, wood: 2 });
+      assert.equal(f.core.Path.outfit, outfit, 'closing preserves the engine-owned outfit');
+      assert.deepEqual(f.core.State.stores, stores, 'closing preparation neither pays nor refunds supplies');
+    }
+  } finally { await f.dispose(); }
+});
+
+test('task navigation immediately selects distinct modules, retains advanced entries and rejects locked or blocked travel', async () => {
+  const f = fixture();
+  try {
+    const tasks = [['outside', f.core.Outside, '居民与分工', '信号 / 避难营地'], ['path', f.core.Path, '行囊整备', '出发准备'],
+      ['fabricator', f.core.Fabricator, '自动制造', '制造'], ['ship', f.core.Ship, '运输艇整备', '运输艇整备'],
+      ['room', f.core.Room, '建设与制作', '信号 / 避难营地']] as const;
+    for (const [task, module, title, mode] of tasks) {
+      f.controller.selectWorkspaceTask(task);
+      assert.equal(f.core.Engine.activeModule, module);
+      assert.equal(f.controller.state.workspaceModule, task, 'UI selection updates before the next polling tick');
+      assert.equal(f.controller.state.workspaceTitle, title);
+      assert.equal(f.controller.state.mode, mode);
+      assert.equal(f.controller.state.workspaceOpen, true);
+      assert.equal(f.controller.state.workspaceTasks.find(candidate => candidate.id === task)?.available, true);
+    }
+    const shipTab = f.core.Ship.tab;
+    f.core.Ship.tab = undefined; f.tick(120);
+    assert.equal(f.controller.state.workspaceTasks.find(task => task.id === 'ship')?.available, false);
+    const travels = f.calls.travel.length;
+    f.controller.selectWorkspaceTask('ship');
+    assert.equal(f.calls.travel.length, travels);
+    assert.equal(f.core.Engine.activeModule, f.core.Room);
+    f.core.Ship.tab = shipTab;
+    f.core.Events.startEvent({ title: 'interruption', scenes: {} });
+    f.controller.selectWorkspaceTask('outside');
+    assert.equal(f.calls.travel.length, travels, 'events block task changes even before UI synchronization');
+    f.core.Events.endEvent();
+    for (const module of [f.core.World, f.core.Space]) {
+      f.core.Engine.activeModule = module; f.tick(120);
+      f.controller.selectWorkspaceTask('room');
+      assert.equal(f.core.Engine.activeModule, module, 'an expedition cannot be bypassed with task navigation');
+      assert.equal(f.calls.travel.length, travels);
+    }
+  } finally { await f.dispose(); }
+});
+
+test('division of labour exposes production sources while the shared readout retains all saved supplies', async () => {
+  const f = fixture();
+  try {
+    f.core.State.income = {
+      gatherer: { delay: 10, stores: { wood: 5 } },
+      furnace: { delay: 5, stores: { wood: -1 } },
+    };
+    f.controller.selectWorkspaceTask('room');
+    const supplies = structuredClone(Array.from(f.controller.state.supplies, supply => ({ ...supply })));
+    f.controller.selectWorkspaceTask('outside');
+    assert.deepEqual(f.controller.state.production, [{ key: 'wood', label: '废木材', net: '+3 / 10秒', sources: [
+      { label: 'gatherer', rate: '+5 / 10秒' }, { label: 'furnace', rate: '-1 / 5秒' },
+    ] }]);
+    for (const task of ['path', 'ship', 'fabricator', 'room'] as const) {
+      f.controller.selectWorkspaceTask(task);
+      assert.deepEqual(f.controller.state.supplies, supplies, task + ' preserves shared inventory quantities');
+    }
   } finally { await f.dispose(); }
 });
 
@@ -294,14 +806,106 @@ test('no-Key interactions settle locally, charge one real cost and verify discov
     assert.equal(data.reports[0].verified, false);
     assert.equal(f.core.State.game!.world!.mask![32][30], false, 'asking for a route must not reveal native fog');
     assert.equal(f.controller.state.intel.reports.length, 1);
+    assert.deepEqual(f.controller.state.intel.reports[0], {
+      id: data.reports[0].id, landmark: '旧公寓', route: data.reports[0].detail === 'precise' ? '东2格' : '东，约1至5步', verified: false,
+    });
     assert.match(f.controller.state.intel.status, /0条已返营核验/);
     f.core.State.game!.world!.mask![32][30] = true;
     f.tick();
     assert.equal(districtState(f.core.State).reports[0].verified, true);
+    assert.equal(f.controller.state.intel.reports[0]!.verified, true, 'the displayed verification state follows the saved report');
     assert.match(f.controller.state.intel.status, /1条已返营核验/);
     assert.match(f.controller.state.resident.memory, /1条已核验/);
     assert.equal(requests, 0);
   } finally { globalThis.fetch = oldFetch; await f.dispose(); }
+});
+
+test('the survivor count shows arrivals and reports event casualties when the panel closes', async () => {
+  const f = fixture();
+  try {
+    const { state, reportCasualties } = f.controller;
+    assert.equal(state.populationChange, 0);
+    f.core.State.game!.population = 5;
+    f.tick(1);
+    assert.equal(state.population, '幸存者 5 / 80');
+    assert.equal(state.populationChange, 4);
+
+    f.core.Events.startEvent({ title: '袭击', scenes: { start: {} } });
+    f.core.State.game!.population = 3;
+    f.tick(1);
+    assert.equal(state.population, '幸存者 3 / 80');
+    assert.equal(state.populationChange, 0, 'the casualty delta waits for event settlement');
+    f.core.State.game!.population = 4;
+    f.core.Events.endEvent();
+    f.tick(1);
+    reportCasualties(2);
+    assert.equal(state.population, '幸存者 4 / 80');
+    assert.equal(state.populationChange, -2, 'an arrival does not offset the casualty count');
+
+    f.core.replaceState(structuredClone(f.core.State));
+    f.tick(0);
+    assert.equal(state.populationChange, 0);
+  } finally { await f.dispose(); }
+});
+
+test('English Field Log localizes resident arrivals, conversations and verified routes', async () => {
+  const f = fixture({ locale: 'en' });
+  try {
+    const resident = f.resident();
+    const appearance = resident.appearance;
+    f.core.State.game!.population = 5;
+    f.tick();
+    assert.equal(f.notifications.length, 4);
+    for (const arrival of f.notifications.slice(0, 3)) assert.match(arrival, /brushed the dust off their shoulders/);
+    assert.match(f.notifications.at(-1)!, /1 more person.*courtyard/i);
+
+    f.controller.selectResident(resident);
+    await f.controller.interact('explain');
+    assert.match(f.notifications.at(-1)!, /spoke with you.*local response/i);
+    const data = districtState(f.core.State);
+    data.elapsed += 8;
+    await f.controller.interact('scout');
+    assert.equal(data.reports.length, 1);
+    assert.match(f.notifications.at(-1)!, /Old Apartment.*unverified/i);
+    assert.match(f.controller.state.resident.memory, /1 total, 0 verified/);
+    f.core.State.game!.world!.mask![32][30] = true;
+    f.tick();
+    assert.match(f.notifications.at(-1)!, /returned safely.*Old Apartment.*verified/i);
+    assert.match(f.controller.state.resident.memory, /1 total, 1 verified/);
+    for (const line of f.notifications) assert.doesNotMatch(line, /\p{Script=Han}|\{\d+\}/u);
+    assert.equal(resident.appearance, appearance, 'changing the display locale leaves the stored appearance intact');
+  } finally { await f.dispose(); }
+});
+
+test('the English resident dialog localizes introductions, memory and blocked trades', async () => {
+  const f = fixture({ locale: 'en' });
+  try {
+    f.controller.selectResident(f.resident());
+    const dialog = f.controller.state.resident;
+    assert.equal(dialog.title, 'A survivor by the fire');
+    assert.match(dialog.description, /^A.*Dust from the ruined city/);
+    assert.doesNotMatch(dialog.description, /\p{Script=Han}/u);
+    assert.equal(dialog.memory, 'Relationship: Still sizing you up.');
+    assert.match(dialog.result, /trade food or scrap wood for routes/);
+
+    f.core.State.stores!['cured meat'] = 0;
+    f.core.State.stores!.meat = 0;
+    f.core.State.stores!.wood = 9;
+    const stores = structuredClone(f.core.State.stores);
+    await f.controller.interact('offer');
+    assert.match(dialog.result, /rations or raw food/);
+    await f.controller.interact('scout', 'wood');
+    assert.match(dialog.result, /Explain why you are here or share some food/);
+    await f.controller.interact('explain');
+    assert.equal(dialog.memory, 'Relationship: Willing to talk.');
+    await f.controller.interact('scout', 'wood');
+    assert.match(dialog.result, /Try again in 8 sec/);
+    districtState(f.core.State).elapsed += 8;
+    await f.controller.interact('scout', 'wood');
+    assert.match(dialog.result, /10 units of scrap wood/);
+    assert.equal(districtState(f.core.State).reports.length, 0);
+    assert.deepEqual(f.core.State.stores, stores);
+  } finally { await f.dispose(); }
 });
 
 test('native events and being outside block resident interaction and common actions', async () => {
@@ -327,18 +931,102 @@ test('native events and being outside block resident interaction and common acti
   } finally { await f.dispose(); }
 });
 
+test('paused Jev leaves saved credentials intact and keeps resident trades local', async () => {
+  const savedJevKey = JSON.stringify({ key: 'synthetic-verified-key', connected: true });
+  const f = fixture({ jevAvailable: false, savedJevKey });
+  const originalFetch = globalThis.fetch;
+  let modelCalls = 0;
+  globalThis.fetch = async () => { modelCalls++; throw Error('Jev is paused'); };
+  try {
+    f.controller.openDialog('key');
+    assert.equal(f.controller.state.dialog, null);
+    assert.equal(f.controller.state.key.connected, false);
+    f.controller.selectResident(f.resident());
+    await f.controller.interact('offer');
+    assert.match(f.controller.state.resident.result, /本地判断/);
+    assert.equal(f.core.State.stores!['cured meat'], 3);
+    assert.equal(modelCalls, 0);
+    assert.equal(f.window.localStorage.getItem('district17-jev-key-v1'), savedJevKey);
+  } finally { globalThis.fetch = originalFetch; await f.dispose(); }
+});
+
+test('Jev connection check uses the draft or enabled key without performing a game action', async () => {
+  const f = fixture();
+  const originalFetch = globalThis.fetch;
+  const credentials: Array<string | null> = [];
+  globalThis.fetch = async (input, init) => {
+    assert.equal(input, '/api/decision');
+    credentials.push(new Headers(init?.headers).get('X-Smartbrain-Key'));
+    const payload = JSON.parse(String(init?.body));
+    assert.deepEqual(payload.state, { purpose: 'connection check' });
+    return credentials.length === 1
+      ? Response.json({ requestId: payload.requestId, reaction: 'assist' })
+      : new Response(null, { status: 401 });
+  };
+  try {
+    f.controller.openDialog('key');
+    const stateBefore = JSON.stringify(f.core.State);
+    f.controller.setKeyDraft('synthetic-key');
+    const checking = f.controller.checkKey();
+    f.core.Events.startEvent({ title: 'native event', scenes: {} }); f.tick(0);
+    assert.equal(f.controller.state.dialog, 'key');
+    assert.equal(f.controller.state.key.draft, 'synthetic-key');
+    await checking;
+    assert.match(f.controller.state.key.status, /连接成功/);
+    f.core.Events.endEvent(); f.tick(0);
+    assert.equal(f.controller.state.key.configured, false);
+    assert.equal(f.controller.state.key.connected, false, 'checking a draft does not enable it');
+    f.controller.applyKey();
+    assert.equal(f.controller.state.key.configured, true);
+    assert.equal(f.controller.state.key.connected, true);
+    assert.equal(f.controller.state.key.draft, 'synthetic-key');
+    assert.equal(f.controller.state.key.canApply, false);
+    assert.match(f.controller.state.key.status, /当前已连接/);
+    f.controller.closeDialog('key');
+    assert.equal(f.controller.state.key.draft, '');
+    f.controller.openDialog('key');
+    assert.equal(f.controller.state.key.draft, 'synthetic-key');
+    assert.match(f.controller.state.key.status, /当前已连接/);
+    await f.controller.checkKey();
+    assert.match(f.controller.state.key.status, /检查 Key/);
+    assert.equal(f.controller.state.key.connected, false);
+    assert.deepEqual(credentials, ['synthetic-key', 'synthetic-key']);
+    f.controller.setKeyDraft('unapplied-key');
+    const restored = createSurvivalController({ document: f.doc, autoTick: false, jevAvailable: true });
+    try {
+      assert.equal(restored.state.key.configured, true);
+      assert.equal(restored.state.key.connected, false);
+      assert.equal(restored.state.key.draft, '');
+      assert.deepEqual(JSON.parse(f.window.localStorage.getItem('district17-jev-key-v1')!), { key: 'synthetic-key', connected: false });
+      restored.clearKey();
+      assert.equal(f.window.localStorage.getItem('district17-jev-key-v1'), null);
+    } finally { restored.dispose(); }
+    assert.equal(JSON.stringify(f.core.State), stateBefore);
+  } finally { globalThis.fetch = originalFetch; await f.dispose(); }
+});
+
 test('Key stays out of State/save and replacing the save aborts pending Jev settlement', async () => {
   const f = fixture();
   const oldFetch = globalThis.fetch;
   const requests: Array<{ headers: Headers; signal: AbortSignal; requestId: string; resolve: (response: Response) => void }> = [];
-  globalThis.fetch = async (_input, init) => new Promise<Response>(resolve => {
-    const payload = JSON.parse(String(init!.body)) as { requestId: string };
-    requests.push({ headers: new Headers(init!.headers), signal: init!.signal as AbortSignal, requestId: payload.requestId, resolve });
-  });
+  globalThis.fetch = async (_input, init) => {
+    const payload = JSON.parse(String(init!.body)) as { requestId: string; state: { purpose?: string } };
+    if (payload.state.purpose === 'connection check') return Response.json({ requestId: payload.requestId, reaction: 'assist' });
+    return new Promise<Response>(resolve => {
+      requests.push({ headers: new Headers(init!.headers), signal: init!.signal as AbortSignal, requestId: payload.requestId, resolve });
+    });
+  };
   try {
     const marker = 'integration-key-never-store';
     f.controller.openDialog('key'); f.controller.setKeyDraft(marker); f.controller.applyKey(); f.controller.closeDialog('key');
     assert.equal(f.controller.state.key.draft, '');
+    f.controller.selectResident(f.resident());
+    const unverified = f.controller.interact('offer');
+    assert.equal(requests.length, 0, 'an enabled but unverified key must not send gameplay requests');
+    await unverified;
+    assert.match(f.controller.state.resident.result, /本地判断/);
+    f.core.replaceState(initialState()); f.tick();
+    f.controller.openDialog('key'); await f.controller.checkKey(); f.controller.closeDialog('key');
     f.controller.selectResident(f.resident());
     const oldState = f.core.State;
     const promise = f.controller.interact('offer');
@@ -372,15 +1060,67 @@ test('thermometer follows room temperature independently of the fire and clears 
     assert.deepEqual(f.controller.state.temperature, { level: null, label: '等待读数' });
     f.core.State.game!.temperature = { value: 0 };
     f.tick(120);
-    assert.deepEqual(f.controller.state.temperature, { level: 0, label: 'freezing' });
+    assert.deepEqual(f.controller.state.temperature, { level: 0, label: '寒冷刺骨' });
     f.core.State.game!.fire!.value = 4;
     f.tick(120);
     assert.equal(f.controller.state.temperature.level, 0);
     f.core.State.game!.temperature.value = 3;
     f.tick(120);
-    assert.deepEqual(f.controller.state.temperature, { level: 3, label: 'warm' });
+    assert.deepEqual(f.controller.state.temperature, { level: 3, label: '暖和' });
     f.core.replaceState(initialState());
     f.tick(120);
     assert.deepEqual(f.controller.state.temperature, { level: null, label: '等待读数' });
+  } finally { await f.dispose(); }
+});
+
+test('manual save persists current State, verifies storage and never mutates progress or includes page-only credentials', async () => {
+  const f = fixture();
+  try {
+    f.core.State.stores!.wood = 137;
+    f.controller.setKeyDraft('manual-save-secret'); f.controller.applyKey();
+    const before = JSON.stringify(f.core.State), count = f.saves.length;
+    assert.equal(f.controller.state.saveAvailable, true);
+    assert.equal(f.controller.saveProgress(), true);
+    assert.equal(f.saves.length, count + 1);
+    assert.equal(f.window.localStorage.getItem('district17-survival-state-v1'), before);
+    assert.equal(JSON.stringify(f.core.State), before);
+    assert.equal(before.includes('manual-save-secret'), false);
+    assert.equal(f.controller.state.saveMessage, '已保存');
+    const native = f.core.Engine.saveGame;
+    f.core.Engine.saveGame = () => { throw Error('quota'); };
+    assert.equal(f.controller.saveProgress(), false);
+    assert.equal(f.controller.state.saveFailed, true);
+    assert.match(f.controller.state.saveMessage, /保存失败/);
+    f.core.Engine.saveGame = native;
+    f.core.Engine.GAME_OVER = true;
+    assert.equal(f.controller.saveProgress(), false);
+    assert.equal(f.saves.length, count + 1);
+    f.core.Engine.GAME_OVER = false;
+    f.controller.dispose();
+    assert.equal(f.controller.saveProgress(), false);
+    assert.equal(f.controller.state.saveAvailable, false);
+  } finally { await f.dispose(); }
+});
+
+test('language switching verifies the game save before writing the language preference and reloading', async () => {
+  let reloads = 0;
+  const f = fixture({ reload: () => { reloads++; } });
+  try {
+    const originalSave = f.core.Engine.saveGame;
+    f.core.Engine.saveGame = () => { throw Error('quota'); };
+    assert.equal(f.controller.setLocale('en'), false);
+    assert.match(f.controller.state.languageMessage, /保存失败/);
+    assert.equal(f.window.localStorage.getItem('district17-survival-language'), null);
+    assert.equal(reloads, 0);
+
+    f.core.Engine.saveGame = originalSave;
+    const progress = JSON.stringify(f.core.State);
+    assert.equal(f.controller.setLocale('en'), true);
+    assert.equal(f.window.localStorage.getItem('district17-survival-language'), 'en');
+    assert.equal(f.window.localStorage.getItem('district17-survival-state-v1'), progress);
+    assert.equal(reloads, 1);
+    const next = createSurvivalController({ document: f.doc, autoTick: false });
+    try { assert.equal(next.state.locale, 'en'); }
+    finally { next.dispose(); }
   } finally { await f.dispose(); }
 });

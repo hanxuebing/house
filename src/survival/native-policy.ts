@@ -1,7 +1,8 @@
-import type { NativeRuntime } from '@district17/survival-engine';
+import { CAMP_ARRIVAL_NOTICE, message, type Locale, type NativeRuntime } from '@district17/survival-engine';
+import { storyArchive } from './domain/story';
 
 /** Preserve the established silent/local policy and the adapted optional ending. */
-export function installNativePolicy(core: NativeRuntime, doc: Document, requestRestart: () => void): () => void {
+export function installNativePolicy(core: NativeRuntime, doc: Document, requestRestart: () => void, locale: Locale = 'zh-Hans'): () => void {
   const menuEngine = core.Engine as typeof core.Engine & { confirmDelete(): void };
   const nativeConfirmDelete = menuEngine.confirmDelete;
   // Restart is a system confirmation, not a gameplay event hosted by the workspace.
@@ -11,19 +12,16 @@ export function installNativePolicy(core: NativeRuntime, doc: Document, requestR
   core.AudioEngine.isAudioContextRunning = () => true;
   core.Events.Marketing = []; core.Engine.event = () => undefined; core.Engine.isMobile = () => false;
   const nativeNotify = core.Notifications.notify;
-  core.Notifications.notify = function (module, text, noQueue) {
-    if (String(text).includes('__EMBER_ARRIVAL__')) return;
-    nativeNotify.call(this, module, text, noQueue);
+  core.Notifications.notify = function (module, text, noQueue, warning) {
+    if (String(text).includes(CAMP_ARRIVAL_NOTICE)) return;
+    nativeNotify.call(this, module, text, noQueue, warning);
   };
   core.Notifications.clearHidden = () => {
     doc.querySelectorAll('#notifications .notification').forEach((node, index) => { if (index >= 24) node.remove(); });
   };
-  const copy = new Map<string, string[]>([
-    ['the beacon pulses gently as the ship glides through space.<br>coordinates are locked. nothing to do but wait.', ['信标轻轻闪烁，运输艇离开了笼罩地面的灰。', '旧避难坐标已经锁定，现在只剩等待。']],
-    ['the beacon glows a solid blue, and then goes dim. the ship slows.<br>gradually, the vast wanderer homefleet comes into view.<br>massive worldships drift unnaturally through clouds of debris, scarred and dead.', ['信标变为蓝色，又慢慢黯淡。运输艇开始减速。', '核战前留下的轨道避难船队，逐渐出现在舷窗之外。', '庞大的船体静默地漂在残骸之间。它们也没有等到地面的关停指令。']],
-    ['the air is running out.', ['舱内的空气一点点耗尽。']], ['the capsule is cold.', ['这只救生舱很冷。']],
-  ]);
+  const copy = new Map(storyArchive(locale).epilogue.map(scene => [scene.source, scene]));
   const observers = new Set<MutationObserver>();
+  const endingButtons = new Map<HTMLButtonElement, () => void>();
   const nativeEnding = core.Space.showExpansionEnding;
   core.Space.showExpansionEnding = function () {
     const before = new Set(doc.querySelectorAll('.outroContainer'));
@@ -31,16 +29,38 @@ export function installNativePolicy(core: NativeRuntime, doc: Document, requestR
     for (const container of doc.querySelectorAll('.outroContainer')) if (!before.has(container)) {
       const translate = () => {
         for (const node of container.querySelectorAll('.outro')) {
-          const paragraphs = copy.get(node.innerHTML); if (!paragraphs) continue;
+          const original = node.innerHTML;
+          const scene = copy.get(original); if (!scene) continue;
           const children: Node[] = [];
-          paragraphs.forEach((text, index) => { if (index) children.push(doc.createElement('br')); children.push(doc.createTextNode(text)); });
+          scene.paragraphs.forEach((text, index) => { if (index) children.push(doc.createElement('br')); children.push(doc.createTextNode(text)); });
           node.replaceChildren(...children);
+          if (scene.restart && !container.querySelector('#outro-restart')) {
+            const button = doc.createElement('button');
+            button.id = 'outro-restart'; button.type = 'button'; button.className = 'button';
+            button.textContent = message(locale, 'ui.flight.restart.title');
+            button.setAttribute('aria-label', message(locale, 'ui.flight.restart.aria'));
+            button.setAttribute('aria-haspopup', 'dialog'); button.setAttribute('aria-controls', 'restart-dialog');
+            const restart = () => { if (button.isConnected) requestRestart(); };
+            button.addEventListener('click', restart);
+            endingButtons.set(button, restart);
+            node.after(button);
+          }
         }
       };
-      const observer = new MutationObserver(translate); observer.observe(container, { childList: true, subtree: true });
+      const observer = new (doc.defaultView!.MutationObserver)(translate); observer.observe(container, { childList: true, subtree: true });
       observers.add(observer); active.push(observer); translate();
     }
-    return Promise.resolve(result).finally(() => { for (const observer of active) { observer.disconnect(); observers.delete(observer); } });
+    return Promise.resolve(result).finally(() => {
+      for (const observer of active) { observer.disconnect(); observers.delete(observer); }
+      for (const [button, restart] of endingButtons) if (!button.isConnected) {
+        button.removeEventListener('click', restart); endingButtons.delete(button);
+      }
+    });
   };
-  return () => { menuEngine.confirmDelete = nativeConfirmDelete; for (const observer of observers) observer.disconnect(); observers.clear(); };
+  return () => {
+    menuEngine.confirmDelete = nativeConfirmDelete; core.Space.showExpansionEnding = nativeEnding;
+    for (const observer of observers) observer.disconnect(); observers.clear();
+    for (const [button, restart] of endingButtons) { button.removeEventListener('click', restart); button.remove(); }
+    endingButtons.clear();
+  };
 }

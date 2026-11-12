@@ -32,6 +32,7 @@ export interface EmberSociety {
 export interface ResidentPose { x: number; y: number; state: ResidentActivity; flipX: boolean }
 export interface Point { x: number; y: number }
 export type InteractionAction = 'offer' | 'explain' | 'scout' | 'followup';
+export type RoutePayment = 'food' | 'wood';
 export type Reaction = 'assist' | 'exchange' | 'obstruct';
 export type ResourceAmounts = Record<string, number>;
 export type Landmark = 'H' | 'V' | 'I' | 'C' | 'S' | 'O' | 'Y' | 'P' | 'B' | 'F';
@@ -78,6 +79,7 @@ export interface PreparedInteraction extends InteractionAvailability {
   residentId: number;
   action: InteractionAction;
   proposal: string;
+  payment?: RoutePayment;
   candidate: ClueCandidate | null;
   revision: number;
 }
@@ -106,7 +108,7 @@ export interface DecisionPayload {
 export type ReactionResult =
   | { cancelled: true }
   | { cancelled?: false; reaction: Reaction; source: 'local' | 'fallback' | 'jev' };
-export type DecisionTransport = (input: RequestInfo | URL, init?: RequestInit) => Promise<Pick<Response, 'ok' | 'json'>>;
+export type DecisionTransport = (input: RequestInfo | URL, init?: RequestInit) => Promise<Pick<Response, 'ok' | 'json'> & Partial<Pick<Response, 'status'>>>;
 export interface ReactionRequest {
   key?: string;
   requestId: string;
@@ -126,6 +128,9 @@ export interface DisplaySettings {
 }
 export type NativeModuleName = 'room' | 'outside' | 'path' | 'world' | 'ship' | 'space' | 'fabricator';
 export interface SceneSnapshot {
+  /** Cumulative residents lost, derived from persisted society IDs. */
+  deaths?: number;
+  memorialSeed?: number;
   population?: unknown;
   fire?: unknown;
   /** Page-local first-ignition signal; not serialized into game saves. */
@@ -135,6 +140,9 @@ export interface SceneSnapshot {
   roster?: Resident[];
   away?: boolean;
   module?: NativeModuleName;
+  worldQuadrant?: 'northwest' | 'northeast' | 'southwest' | 'southeast';
+  worldEvent?: boolean;
+  launchConfirmation?: boolean;
   location?: Point | null;
   elapsed?: number;
   day?: number;

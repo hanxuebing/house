@@ -1,4 +1,6 @@
 /// <reference types="jquery" preserve="true" />
+import type { EnemyPortrait } from './combat-portraits.js';
+
 /** Public engine boundary. Original JSON save names and primitive values are retained. */
 export type ResourceMap = Record<string, number>;
 export interface WorldSave {
@@ -60,7 +62,7 @@ export interface EngineSystem {
   saveGame(): void;
   loadGame(): void;
   deleteSave(noReload?: boolean): void;
-  import64(code: string): void;
+  import64(code: string): boolean;
   export64(): string;
   generateExport64(): string;
   travelTo(module: NativeLocation): void;
@@ -76,6 +78,11 @@ export interface EngineSystem {
 }
 export interface RoomSystem extends NativeLocation {
   _STOKE_COOLDOWN: number;
+  /** Live opening timers; presentation metadata only, never serialized in State. */
+  openingTimers?: Partial<Record<'warmth' | 'builder' | 'gather', { dueAt: number; duration: number }>>;
+  _ROOM_WARM_DELAY?: number;
+  _BUILDER_STATE_DELAY?: number;
+  _NEED_WOOD_DELAY?: number;
   lightFire(button?: JQuery): void;
   stokeFire(button?: JQuery): void;
   coolFire(): void;
@@ -86,6 +93,7 @@ export interface RoomSystem extends NativeLocation {
 }
 export interface OutsideSystem extends NativeLocation {
   _HUT_ROOM: number;
+  readonly _INCOME: Readonly<Record<string, { readonly delay: number; readonly stores: Readonly<ResourceMap> }>>;
   gatherWood(): void;
   checkTraps(): void;
   increasePopulation(): void;
@@ -123,24 +131,41 @@ export interface WorldSystem extends NativeLocation {
 }
 export interface ShipSystem extends NativeLocation { reinforceHull(): void; upgradeEngine(): void; }
 export interface SpaceSystem extends NativeLocation {
-  readonly altitude?: number;
-  readonly hull?: number;
-  readonly done?: boolean;
-  showExpansionEnding(): Promise<void>;
+  altitude?: number;
+  hull?: number;
+  done?: boolean;
+  ship?: JQuery;
+  shipX?: number; shipY?: number; lastMove?: number | null;
+  up?: boolean; down?: boolean; left?: boolean; right?: boolean;
+  ascentEndsAt?: number; nextAltitudeAt?: number; nextAsteroidAt?: number;
+  FTB_SPEED: number;
   _shipTimer?: number;
   _volumeTimer?: number;
   _timer?: number;
+  _panelTimeout?: number; _altitudeTimeout?: number; _asteroidTimeout?: number;
+  startAscent(remaining?: number, skipInitialAsteroid?: boolean, altitudeDelay?: number): void;
+  scheduleAsteroid(delay: number): void;
+  animateAsteroid(asteroid: JQuery, duration: number): void;
+  createAsteroid(noNext?: boolean): void;
+  moveShip(): void;
+  lowerVolume(): void;
+  updateHull(): void;
+  setTitle(): void;
+  crash(): void;
+  endGame(): void;
+  showExpansionEnding(): Promise<void>;
 }
 export interface FabricatorSystem extends NativeLocation { fabricate(button: JQuery): void; }
 export interface ButtonOptions {
   id?: string;
   text?: string;
   cooldown?: number;
-  click?: (button: JQuery) => void;
+  click?: (button: JQuery) => void | boolean;
   cost?: ResourceMap;
   width?: string;
   ttPos?: string;
   boosted?: () => boolean;
+  purchase?: boolean;
 }
 export interface ButtonSystem {
   Button: new (options: ButtonOptions) => JQuery;
@@ -157,7 +182,7 @@ export interface EventButton {
   cooldown?: number;
   nextScene?: 'end' | Record<number, string>;
   nextEvent?: string;
-  onChoose?: (input?: string | null) => void;
+  onChoose?: (input?: string | null) => void | false;
   onClick?: () => void;
   available?: () => boolean;
   notification?: string;
@@ -169,6 +194,8 @@ export interface EventScene {
   notification?: string;
   enemy?: string;
   enemyName?: string;
+  enemyPortrait?: EnemyPortrait;
+  plural?: boolean;
   chara?: string;
   damage?: number;
   health?: number;
@@ -196,6 +223,7 @@ export interface EventsSystem {
   Setpieces: Record<string, EventDefinition>;
   Executioner: Record<string, EventDefinition>;
   activeScene?: string;
+  combatIntro: boolean;
   _dotTimer?: number;
   BLINK_INTERVAL: number | false;
   init(options?: Record<string, unknown>): void;
@@ -219,7 +247,7 @@ export interface StateManagerSystem {
   updateOldState(): void;
 }
 export interface NotificationsSystem {
-  notify(module: NativeLocation | null, text: string, noQueue?: boolean): void;
+  notify(module: NativeLocation | null, text: string, noQueue?: boolean, warning?: true | string): void;
   clearHidden(): void;
 }
 export interface AudioSystem {

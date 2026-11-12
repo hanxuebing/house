@@ -1,0 +1,32 @@
+{
+  "frames": {
+    "standing": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 672,
+        "h": 1152
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 672,
+        "h": 1152
+      },
+      "sourceSize": {
+        "w": 672,
+        "h": 1152
+      }
+    }
+  },
+  "meta": {
+    "image": "woman-character-cells-v18.png",
+    "size": {
+      "w": 672,
+      "h": 1152
+    },
+    "scale": "1"
+  }
+}

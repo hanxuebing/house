@@ -1,60 +1,175 @@
-import type { NativeState } from '@district17/survival-engine';
+import { message, type Locale, type MessageId, type NativeState } from '@district17/survival-engine';
 import type { NativeModuleName } from './types';
 
 export interface StoryChapter {
   id: string;
+  /** Distinguishes new prose revealed inside an existing directory entry. */
+  beat?: string;
   number: string;
   title: string;
   summary: string;
   paragraphs: readonly string[];
 }
 
-/** Story copy lives here; selecting a chapter only reads existing game progress. */
-export const STORY_CHAPTERS = {
-  shelter: {
-    id: 'shelter', number: '01', title: '先让炉火亮起来',
-    summary: '废弃的值班室里，还有一座炉子。天黑之前，我需要留住一点温度。',
-    paragraphs: ['我独自留在这座都市，翻找还能用的东西。先让今天过去，再想明天。',
-      '值班室的窗挡不住风，但炉子还在。也许只要有一点光，今晚就不必在黑暗里度过。'],
-  },
-  company: {
-    id: 'company', number: '02', title: '门外传来脚步声',
-    summary: '光从窗缝里漏出去。有人循着炉火，走到了这间值班室。',
-    paragraphs: ['我原以为这片街区只剩下自己。直到门外传来脚步声，一个疲惫的身影停在了光里。',
-      '炉边多了一个人。那些一个人修不好的东西，也许可以一起试试。'],
-  },
-  settlement: {
-    id: 'settlement', number: '03', title: '灯下渐渐有了人',
-    summary: '临时住所沿着街角搭起。这里开始有了人声，也有了需要一起承担的明天。',
-    paragraphs: ['人们带着不多的行李留下。有人修补屋顶，有人搜集食物，炉边渐渐坐不下所有人。',
-      '我们需要的不再只是熬过一夜。让每个人吃上东西，让这片街区能继续亮着灯。'],
-  },
-  roads: {
-    id: 'roads', number: '04', title: '走向城市的另一端',
-    summary: '离线地图上，街区之外仍是一片空白。带上补给，也记得回来的路。',
-    paragraphs: ['熟悉的几条街已经翻找了太多遍。更远的楼群里，也许还有物资，还有没有传回来的消息。',
-      '我把口粮收进行囊。每走远一步，炉火就更小一点；只有平安回来，见闻才算真正带回家。'],
-  },
-  departure: {
-    id: 'departure', number: '05', title: '一艘还能修好的运输艇',
-    summary: '废墟中留下了一条通向天空的路。离开之前，还有许多东西需要修好。',
-    paragraphs: ['那艘运输艇还没有彻底报废。损伤的外壳和沉默的引擎，像是在等人重新唤醒。',
-      '我不知道云层上面还有什么。但如果能让它再次起飞，也许就能找到街区之外的答案。'],
-  },
-  flight: {
-    id: 'flight', number: '06', title: '灰色天幕之外',
-    summary: '地面正缩成一片灰。熟悉的街道留在身后，前方还没有人替我探过路。',
-    paragraphs: ['运输艇穿过低垂的云。炉火、屋顶、街角的人影，渐渐隐进看不清的地面。',
-      '我握紧操纵杆。最后这一段路，要靠自己飞过去。'],
-  },
-} satisfies Record<string, StoryChapter>;
+const chapterDefinitions = {
+  prologue: { number: '00', paragraphs: [
+    'story.chapter.prologue.paragraph.launch',
+    'story.chapter.prologue.paragraph.shutdown',
+    'story.chapter.prologue.paragraph.aftermath',
+    'story.chapter.prologue.paragraph.scavenging',
+    'story.chapter.prologue.paragraph.station',
+  ] },
+  shelter: { number: '01', paragraphs: [
+    'story.chapter.shelter.paragraph.clock',
+    'story.chapter.shelter.paragraph.stove',
+    'story.chapter.shelter.paragraph.warmth',
+    'story.chapter.shelter.paragraph.window',
+    'story.chapter.shelter.paragraph.ignition',
+  ] },
+  company: { number: '02', paragraphs: [
+    'story.chapter.company.paragraph.collapse',
+    'story.chapter.company.paragraph.disconnect',
+    'story.chapter.company.paragraph.wrench',
+    'story.chapter.company.paragraph.trade',
+    'story.chapter.company.paragraph.axle',
+    'story.chapter.company.paragraph.tools',
+  ] },
+  settlement: { number: '03', paragraphs: [
+    'story.chapter.settlement.paragraph.shelter',
+    'story.chapter.settlement.paragraph.name',
+    'story.chapter.settlement.paragraph.shifts',
+    'story.chapter.settlement.paragraph.lights',
+    'story.chapter.settlement.paragraph.faces',
+    'story.chapter.settlement.paragraph.community',
+  ] },
+  roads: { number: '04', paragraphs: [
+    'story.chapter.roads.paragraph.gaps',
+    'story.chapter.roads.paragraph.passages',
+    'story.chapter.roads.paragraph.relay',
+    'story.chapter.roads.paragraph.memory',
+    'story.chapter.roads.paragraph.pencil',
+    'story.chapter.roads.paragraph.return',
+  ] },
+  departure: { number: '05', paragraphs: [
+    'story.chapter.departure.paragraph.hull',
+    'story.chapter.departure.paragraph.manual',
+    'story.chapter.departure.paragraph.orbit',
+    'story.chapter.departure.paragraph.coordinates',
+    'story.chapter.departure.paragraph.choice',
+    'story.chapter.departure.paragraph.checklist',
+  ] },
+  flight: { number: '06', paragraphs: [
+    'story.chapter.flight.paragraph.lastJoint',
+    'story.chapter.flight.paragraph.liftoff',
+    'story.chapter.flight.paragraph.impacts',
+    'story.chapter.flight.paragraph.stars',
+    'story.chapter.flight.paragraph.reply',
+  ] },
+} satisfies Record<string, { number: string; paragraphs: readonly MessageId[] }>;
 
-export function storyChapter(state: NativeState, module: NativeModuleName): StoryChapter {
+type ChapterId = keyof typeof chapterDefinitions;
+
+/** Keep the opening notifications separate from the longer archive prose. */
+const openingLog: readonly MessageId[] = [
+  'story.opening.launch',
+  'story.opening.silence',
+  'story.opening.stove',
+];
+
+/** The native outro emits these four source strings on their original timers. */
+const epilogueScenes = [
+  {
+    source: 'the beacon pulses gently as the ship glides through space.<br>coordinates are locked. nothing to do but wait.',
+    paragraphs: [
+      'story.epilogue.approach.paragraph.beacon',
+      'story.epilogue.approach.paragraph.checklist',
+    ],
+    restart: false,
+  },
+  {
+    source: 'the beacon glows a solid blue, and then goes dim. the ship slows.<br>gradually, the vast wanderer homefleet comes into view.<br>massive worldships drift unnaturally through clouds of debris, scarred and dead.',
+    paragraphs: [
+      'story.epilogue.fleet.paragraph.arrival',
+      'story.epilogue.fleet.paragraph.silence',
+      'story.epilogue.fleet.paragraph.evacuation',
+    ],
+    restart: false,
+  },
+  {
+    source: 'the air is running out.',
+    paragraphs: [
+      'story.epilogue.air.paragraph.oxygen',
+      'story.epilogue.air.paragraph.warning',
+    ],
+    restart: false,
+  },
+  {
+    source: 'the capsule is cold.',
+    paragraphs: [
+      'story.epilogue.return.paragraph.fingers',
+      'story.epilogue.return.paragraph.light',
+      'story.epilogue.return.paragraph.cold',
+      'story.epilogue.return.paragraph.voice',
+      'story.epilogue.return.paragraph.waking',
+      'story.epilogue.return.paragraph.rescue',
+      'story.epilogue.return.paragraph.war',
+      'story.epilogue.return.paragraph.isolation',
+      'story.epilogue.return.paragraph.briefing',
+      'story.epilogue.return.paragraph.resolve',
+    ],
+    restart: true,
+  },
+] satisfies ReadonlyArray<{ source: string; paragraphs: readonly MessageId[]; restart: boolean }>;
+
+function buildStoryArchive(locale: Locale) {
+  const localizeParagraphs = (ids: readonly MessageId[]) => ids.map(id => message(locale, id));
+  const chapter = (id: ChapterId): StoryChapter => {
+    const { number, paragraphs } = chapterDefinitions[id];
+    return {
+      id, number,
+      title: message(locale, `story.chapter.${id}.title`),
+      summary: message(locale, `story.chapter.${id}.summary`),
+      paragraphs: localizeParagraphs(paragraphs),
+    };
+  };
+  const chapters = {
+    shelter: chapter('shelter'), company: chapter('company'), settlement: chapter('settlement'),
+    roads: chapter('roads'), departure: chapter('departure'), flight: chapter('flight'),
+  };
+  const arrival: StoryChapter = {
+    ...chapters.company, beat: 'company-arrival',
+    summary: message(locale, 'story.chapter.company.arrival.summary'),
+    // The native chapter unlocks at collapse, before warmth lets her recover.
+    paragraphs: [...chapters.company.paragraphs.slice(0, 2), message(locale, 'story.chapter.company.arrival.paragraph.paperboard')],
+  };
+  return {
+    prologue: chapter('prologue'), chapters, arrival,
+    openingLog: localizeParagraphs(openingLog),
+    epilogue: epilogueScenes.map(scene => ({ ...scene, paragraphs: localizeParagraphs(scene.paragraphs) })),
+  };
+}
+
+const archives = new Map<Locale, ReturnType<typeof buildStoryArchive>>();
+
+export function storyArchive(locale: Locale = 'zh-Hans') {
+  let archive = archives.get(locale);
+  if (!archive) {
+    archive = buildStoryArchive(locale);
+    archives.set(locale, archive);
+  }
+  return archive;
+}
+
+export const STORY_CHAPTERS = storyArchive().chapters;
+
+export function storyChapter(state: NativeState, module: NativeModuleName, locale: Locale = 'zh-Hans'): StoryChapter {
+  const { chapters, arrival } = storyArchive(locale);
   const location = state.features?.location as Record<string, unknown> | undefined;
-  if (module === 'space') return STORY_CHAPTERS.flight;
-  if (location?.spaceShip) return STORY_CHAPTERS.departure;
-  if (location?.world || state.game?.world?.map || Number(state.stores?.compass) > 0) return STORY_CHAPTERS.roads;
-  if (Number(state.game?.buildings?.hut) > 0 || Number(state.game?.population) > 0) return STORY_CHAPTERS.settlement;
-  if (Number(state.game?.builder?.level ?? -1) >= 1) return STORY_CHAPTERS.company;
-  return STORY_CHAPTERS.shelter;
+  if (module === 'space') return chapters.flight;
+  if (location?.spaceShip) return chapters.departure;
+  if (location?.world || state.game?.world?.map || Number(state.stores?.compass) > 0) return chapters.roads;
+  if (Number(state.game?.buildings?.hut) > 0 || Number(state.game?.population) > 0) return chapters.settlement;
+  const builderLevel = Number(state.game?.builder?.level ?? -1);
+  if (builderLevel >= 1) return builderLevel < 4 ? arrival : chapters.company;
+  return chapters.shelter;
 }

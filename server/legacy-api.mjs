@@ -1,12 +1,7 @@
 import http from 'node:http';
-import fs from 'node:fs';
-import path from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 
-const root=path.join(path.dirname(fileURLToPath(import.meta.url)),'public');
 const ACTIONS=['assist','exchange','obstruct'];
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.json':'application/json'};
 const clamp=v=>Math.max(0,Math.min(1,Number(v)||0));
 export function createServer({fetchImpl=globalThis.fetch,timeoutMs=6000,maxInFlight=32,rateLimit=30}={}){
   let active=0;const buckets=new Map();
@@ -42,15 +37,6 @@ export function createServer({fetchImpl=globalThis.fetch,timeoutMs=6000,maxInFli
       }catch(error){return json(res,error.name==='TimeoutError'||error.name==='AbortError'?504:502,{error:'本次连接未完成，先使用演示回应。'});}
       finally{active--;key='';}
     }
-    if(req.method!=='GET'&&req.method!=='HEAD')return json(res,405,{error:'不支持的请求方式。'});
-    const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
-    if(!file.startsWith(root+path.sep))return json(res,403,{error:'不能访问该文件。'});
-    fs.stat(file,(error,stat)=>{if(error||!stat.isFile()){res.writeHead(404).end('Not found');return;}res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});if(req.method==='HEAD')res.end();else fs.createReadStream(file).pipe(res);});
+    res.writeHead(404).end('Not found');
   });
-}
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  const server=createServer(),port=Number(process.env.PORT||4176);
-  server.on('error',e=>{console.error(e.code==='EADDRINUSE'?'端口已被使用，请用PORT指定其他端口。':'本地服务未能启动。');process.exitCode=1;});
-  server.listen(port,'127.0.0.1',()=>console.log('第17街区：http://127.0.0.1:'+port));
-  process.on('SIGINT',()=>server.close(()=>process.exit(0)));
 }

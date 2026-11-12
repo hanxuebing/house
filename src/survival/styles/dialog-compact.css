@@ -1,5 +1,5 @@
 /* These dialogs sit outside the scaled game stage. Size them in viewport space. */
-:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog, #restart-dialog) {
+:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog, #restart-dialog, #sound-dialog) {
   box-sizing: border-box;
   width: min(var(--dialog-width, 420px), calc(100vw - 24px));
   height: fit-content;
@@ -11,33 +11,35 @@
 }
 
 #key-dialog { --dialog-width: 420px; }
-#resident-dialog { --dialog-width: 460px; }
-#intel-dialog { --dialog-width: 400px; }
+#resident-dialog { --dialog-width: 460px; scrollbar-gutter: stable; overflow-anchor: none; }
+#intel-dialog { --dialog-width: 620px; --intel-accent: #dfc394; --intel-muted: #91a087; --intel-pending: #f28f85; --intel-confirmed: #a9d49a; }
 #display-dialog { --dialog-width: 410px; }
 
-:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog) .dialog-heading {
+:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog, #sound-dialog) .dialog-heading {
   gap: 10px;
   margin: 0 0 8px;
   padding-bottom: 4px;
   border-bottom: 1px solid #31532e;
 }
 
-:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog) .dialog-heading h2 {
+:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog, #sound-dialog) .dialog-heading h2 {
   font-size: 17px;
   line-height: 1.4;
 }
 
-:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog) .dialog-heading button {
+:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog, #sound-dialog) .dialog-heading button {
   flex: 0 0 30px;
   min-height: 30px;
 }
 
-:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog) p {
+:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog, #sound-dialog) p {
   margin: 0 0 8px;
   line-height: 1.65;
 }
 
-:is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog) :last-child:is(p, .actions) {
+/* Floating hints are teleported into dialogs; never key layout to the last node. */
+#key-dialog > .actions,
+#resident-dialog > #resident-leave + .small {
   margin-bottom: 0;
 }
 
@@ -59,7 +61,8 @@
 #key-dialog .actions form { margin: 0; }
 
 #resident-dialog #resident-proposal {
-  field-sizing: content;
+  field-sizing: fixed;
+  height: 76px;
   min-height: 62px;
   max-height: min(140px, 35dvh);
   overflow: auto;
@@ -76,24 +79,66 @@
   padding: 5px 8px;
 }
 
-#resident-dialog #resident-result { min-height: 0; }
-#resident-dialog #resident-result:empty { display: none; }
+#resident-dialog :is(.resident-route-options, .resident-action-wide) { grid-column: 1 / -1; }
+#resident-dialog .resident-route-options { min-inline-size: 0; margin: 2px 0 0; padding: 0; border: 0; }
+#resident-dialog .resident-route-options legend { padding: 0; color: #aec2a2; font-size: 12px; }
+#resident-dialog .resident-route-options .resident-actions { margin: 5px 0 0; }
+
+/* Busy/result/remembered text changes inside reserved regions, never above the controls. */
+#resident-dialog #resident-memory {
+  display: block; box-sizing: border-box; height: 52px; min-height: 52px;
+  overflow-y: auto; scrollbar-gutter: stable; overflow-anchor: none;
+}
+#resident-dialog #resident-result {
+  display: block; box-sizing: border-box; height: 90px; min-height: 90px;
+  overflow-y: auto; scrollbar-gutter: stable; overflow-anchor: none;
+}
+#resident-dialog :is(#resident-memory, #resident-result):empty { display: block; }
+#resident-dialog #resident-proposal-help { margin: 5px 0 0; font-size: 11px; }
+#resident-dialog .resident-proposal-options { margin: 4px 0 8px; border-block: 1px solid #2c4731; }
+#resident-dialog .resident-proposal-options > summary { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; color: #aec2a2; cursor: pointer; font-size: 12px; list-style: none; }
+#resident-dialog .resident-proposal-options > summary::before { content: '›'; margin-right: 7px; color: #8eaa80; }
+#resident-dialog .resident-proposal-options[open] > summary::before { content: '⌄'; }
+#resident-dialog .resident-proposal-options > summary span { margin-left: auto; color: #c4b582; font-size: 10px; }
+#resident-dialog .resident-proposal-options > summary::-webkit-details-marker { display: none; }
+#resident-dialog #resident-proposal-fields { padding-bottom: 8px; }
+#resident-dialog #resident-proposal-mode { margin-bottom: 4px; }
+#resident-dialog #resident-leave { min-width: 124px; white-space: nowrap; }
 #resident-dialog #resident-leave + .small { margin-top: 7px; }
 
-#intel-dialog #intel-list {
-  margin: 8px 0;
-  padding-left: 20px;
-  line-height: 1.65;
+#intel-dialog #intel-status { color: #b4c5a8; font-size: 12px; }
+#intel-dialog .intel-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 18px; margin: 12px 0; padding: 9px 12px 10px; border: 1px solid #354b33; }
+#intel-dialog .intel-filters legend { padding: 0 5px; color: var(--intel-muted); font-size: 11px; }
+#intel-dialog .intel-filters label { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: #bdcdb2; font-size: 12px; line-height: 22px; cursor: pointer; }
+#intel-dialog .intel-filters label > span { color: var(--intel-muted); font: 11px/1.5 Consolas, monospace; }
+#intel-dialog .intel-filters .intel-unverified-filter { color: var(--intel-pending); }
+#intel-dialog .intel-filters input { width: 14px; height: 14px; margin: 0; accent-color: #c5b57f; cursor: pointer; }
+#intel-dialog .intel-filters input:focus-visible { outline: 2px solid var(--intel-accent); outline-offset: 3px; }
+#intel-dialog .intel-table-scroll { max-height: min(360px, 48dvh); overflow: auto; overscroll-behavior: contain; border-block: 1px solid #40573a; scrollbar-gutter: stable; }
+#intel-dialog .intel-table-scroll:focus-visible { outline: 1px solid var(--intel-accent); outline-offset: 2px; }
+#intel-dialog .intel-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; line-height: 1.7; }
+#intel-dialog .intel-landmark-column { width: 27%; }
+#intel-dialog .intel-state-column { width: 84px; }
+#intel-dialog .intel-table th { position: sticky; top: 0; z-index: 1; padding: 8px 9px; border-bottom: 1px solid #40573a; background: #132016; color: var(--intel-muted); font-size: 11px; font-weight: 400; text-align: left; }
+#intel-dialog .intel-table td { padding: 12px 9px; border-bottom: 1px solid #2b3c2b; vertical-align: top; overflow-wrap: anywhere; }
+#intel-dialog #intel-list tr:last-child td { border-bottom: 0; }
+#intel-dialog .intel-landmark { color: var(--intel-accent); }
+#intel-dialog .intel-route { color: #b8cbb0; font-size: 12px; }
+#intel-dialog .intel-verification { color: var(--intel-pending); font-size: 12px; white-space: nowrap; }
+#intel-dialog .intel-verification[data-verified="true"] { color: var(--intel-confirmed); }
+#intel-dialog #intel-empty { margin: 0; padding: 24px 10px; color: var(--intel-muted); font-size: 12px; text-align: center; }
+#intel-dialog .intel-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+#intel-dialog .intel-footer output { color: var(--intel-muted); font-size: 11px; }
+#intel-dialog .intel-footer form { margin: 0; }
+#intel-dialog .intel-footer button { margin: 0; min-height: 32px; padding: 5px 12px; font-size: 12px; }
+@media (max-width: 440px) {
+  #intel-dialog .intel-filters { gap: 6px 12px; padding-inline: 8px; }
+  #intel-dialog .intel-filters label { gap: 4px; }
+  #intel-dialog .intel-state-column { width: 66px; }
+  #intel-dialog .intel-table th, #intel-dialog .intel-table td { padding-inline: 5px; }
+  #intel-dialog .intel-table td { font-size: 12px; }
+  #intel-dialog .intel-table .intel-route { font-size: 11px; }
 }
-
-#intel-dialog #intel-list:empty { display: none; }
-
-#intel-dialog #intel-list li {
-  margin-bottom: 4px;
-  padding: 0 0 4px 2px;
-}
-
-#intel-dialog #intel-list li:last-child { margin-bottom: 0; }
 
 #display-dialog .port-setting {
   margin: 0;
@@ -102,6 +147,12 @@
 }
 
 #display-dialog .port-setting + .small { margin-top: 8px; }
+
+.sound-dialog { --dialog-width: 390px; --sound-accent: var(--amber, #e0bc7b); }
+.sound-dialog button:focus-visible { outline: 2px solid var(--sound-accent); outline-offset: 3px; }
+.sound-dialog .sound-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.sound-dialog .sound-actions button { flex: 1 1 120px; min-height: 42px; margin: 0; padding: 8px 12px; font-size: 13px; }
+#sound-dialog #sound-enable { color: var(--sound-accent); border-color: var(--sound-accent); }
 
 #restart-dialog {
   width: fit-content;
@@ -121,4 +172,35 @@
 
 @media (max-width: 340px) {
   #resident-dialog .resident-actions { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Keep each event choice intact; floats wrap whole buttons onto the next row. */
+#native-event-dialog .eventPanel :is(button, .button, [role="button"]) {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+  min-width: max-content;
+}
+#native-event-dialog .eventPanel .tooltip {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Event buttons live outside .legacy-card; keep their native cooldown visible. */
+#native-event-dialog .eventPanel div.button > div.cooldown {
+  position: absolute;
+  left: 0;
+  top: auto;
+  bottom: 0;
+  height: 4px;
+  background: #a5fff0 !important;
+  opacity: 1;
+  z-index: 2;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  #native-event-dialog .eventPanel div.button > div.cooldown {
+    background: Highlight !important;
+  }
 }

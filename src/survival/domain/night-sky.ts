@@ -7,6 +7,23 @@ export interface NightDrone {
   scanX: number; scanY: number; scanWidth: number; scanAlpha: number;
 }
 export interface NightSkyFrame { stars: NightStar[]; drones: NightDrone[] }
+export interface CityBlastSite { x: number; y: number }
+
+const CITY_BLAST_PERIOD = 25;
+const CITY_BLAST_JITTER = 14;
+const CITY_MAX_BURN = 76;
+const CITY_FOG_TAIL = 12;
+export const CITY_BLAST_SLOTS = Math.floor((CITY_MAX_BURN + CITY_FOG_TAIL + CITY_BLAST_JITTER) / CITY_BLAST_PERIOD) + 1;
+export const CITY_SMOKE_PUFFS = 8;
+export const CITY_FOG_BANKS = 3;
+
+interface CityHaze extends CityBlastSite {
+  width: number; alpha: number;
+}
+export interface CityBlastFrame extends CityBlastSite {
+  id: number; age: number; strength: number; flash: number; fire: number; dust: number;
+  smoke: CityHaze[]; fog: CityHaze[];
+}
 
 const WIDTH = 1506;
 const TAU = Math.PI * 2;
@@ -19,6 +36,85 @@ function sample(seed: number, index: number, lane: number): number {
   return ((value ^ value >>> 16) >>> 0) / 0x100000000;
 }
 const smooth = (value: number) => { const v = clamp(value, 0, 1); return v * v * (3 - 2 * v); };
+
+/** Local background light and smoke, sampled from the active scene clock. */
+export function cityBlastFrames(seconds: number, seed: number, sites: readonly CityBlastSite[]): CityBlastFrame[] {
+  if (!sites.length || !Number.isFinite(seconds) || seconds < 5) return [];
+  const time = Math.min(seconds, 1e9);
+  const key = seed ^ 0x2c1b3c6d;
+  const first = 5 + 8 * sample(key, 0, 0);
+  const slot = Math.floor((time - first) / CITY_BLAST_PERIOD);
+  const frames: CityBlastFrame[] = [];
+  for (let id = Math.max(0, slot - CITY_BLAST_SLOTS + 1); id <= slot + 1; id++) {
+    const start = first + id * CITY_BLAST_PERIOD + (id ? (sample(key, id, 0) - .5) * CITY_BLAST_JITTER : 0);
+    const age = time - start;
+    const burn = 45 + sample(key, id, 1) * (CITY_MAX_BURN - 45);
+    const duration = burn + CITY_FOG_TAIL;
+    if (age < 0 || age >= duration) continue;
+
+    const site = sites[Math.floor(sample(key, id, 2) * sites.length)]!;
+    const strength = .68 + sample(key, id, 3) * .32;
+    const wind = (sample(key, id, 4) - .5) * 9;
+    const phase = sample(key, id, 5) * TAU;
+    const flash = strength * smooth((age + .015) / .08) * (1 - smooth((age - .08) / .31));
+    const flare = .55 + .45 * (1 - smooth((age - .18) / 1.8));
+    const flicker = .81 + .13 * Math.sin(8 * age + phase) + .06 * Math.sin(15 * age - phase);
+    const fire = strength * flare * flicker * smooth(age / .12) * (1 - smooth((age - burn + 9) / 9));
+    const dust = strength * smooth(age / .35) * (1 - smooth((age - .65) / 2.7));
+    const smoke = Array.from({ length: CITY_SMOKE_PUFFS }, (_, index) => {
+      const delay = index * .46 + sample(key, id, 10 + index) * .22;
+      const life = 5.4 + sample(key, id, 20 + index) * 3.6;
+      const rise = Math.max(0, age - delay) % life;
+      const birth = age - rise;
+      const sway = (sample(key, id, 20 + index) - .5) * (9 + rise * 1.8);
+      const fade = 1 - smooth((birth - burn + 10) / 10);
+      return {
+        x: site.x + sway + wind * rise * .65 + 3 * Math.sin(rise + phase + index),
+        y: site.y - (18 + strength * 6) * Math.log1p(rise * 1.5),
+        width: 16 + rise * 5 + sample(key, id, 30 + index) * 12,
+        alpha: strength * .38 * fade * smooth(rise / .58) * (1 - smooth((rise / life - .42) / .58)),
+      };
+    });
+    const spread = sample(key, id, 6);
+    const fogAge = Math.max(0, age - (3 + sample(key, id, 7) * 11));
+    const expansion = smooth(fogAge / (18 + sample(key, id, 8) * 18));
+    const density = smooth(fogAge / 8) * (1 - smooth((age - burn + 5) / (CITY_FOG_TAIL + 5)));
+    const fog = Array.from({ length: CITY_FOG_BANKS }, (_, index) => {
+      const offset = (index - 1) * (15 + expansion * (16 + spread * 64));
+      return {
+        x: clamp(site.x + offset + wind * Math.min(fogAge, 55) * (.26 + spread * .36), 12, 685),
+        y: Math.min(415, site.y + 13 + 8 * index + expansion * 27) + 4 * Math.sin(fogAge * .18 + index + phase),
+        width: 38 + expansion * (65 + spread * 184) * (.69 + sample(key, id, 40 + index) * .31),
+        alpha: density * strength * (.14 + spread * .23) * (1 - Math.abs(index - 1) * .20),
+      };
+    });
+    frames.push({ ...site, id, age, strength, flash, fire, dust, smoke, fog });
+  }
+  return frames;
+}
+
+/** Soft firelight changes continuously, while nearby skyline shake decays after each flash. */
+export function cityHorizonFrame(seconds: number, seed: number, blasts: readonly CityBlastFrame[], motion: boolean) {
+  if (!motion) return { alpha: .86, lift: 0, shakeX: 0, shakeY: 0 };
+  const time = Number.isFinite(seconds) ? Math.max(0, Math.min(seconds, 1e9)) : 0;
+  const noise = (speed: number, lane: number) => {
+    const position = time * speed;
+    const index = Math.floor(position);
+    const before = sample(seed, index, lane), after = sample(seed, index + 1, lane);
+    return (before + (after - before) * smooth(position - index)) * 2 - 1;
+  };
+  let flash = 0, shake = 0;
+  for (const blast of blasts) {
+    flash = Math.max(flash, blast.flash);
+    shake = Math.max(shake, blast.strength * (1 - smooth(blast.age / .72)));
+  }
+  return {
+    alpha: clamp(.86 + .11 * noise(.63, 51) + .05 * noise(2.1, 52) + .13 * flash, .62, 1),
+    lift: noise(.51, 53) * 3 + noise(1.48, 54),
+    shakeX: shake * noise(21, 55) * 3,
+    shakeY: shake * noise(17, 56) * 1.6,
+  };
+}
 function bezier(a: number, b: number, c: number, d: number, t: number): number {
   const u = 1 - t;
   return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;

@@ -3,14 +3,16 @@
   z-index: 2147483000;
   box-sizing: border-box;
   width: max-content;
+  margin: 0;
+  inset: auto;
   max-width: min(310px, calc(100vw - 20px));
   padding: 11px 13px;
-  color: #bfe0cd;
-  background: #030d12;
-  border: 1px solid #639c83;
-  border-left: 3px solid #eabb72;
+  color: #bfceb6;
+  background: #041008;
+  border: 1px solid #69885b;
+  border-left: 2px solid #e8c68e;
   box-shadow: 0 6px 22px #0009, 0 0 12px #6fb3a01a;
-  font-family: "Courier New", monospace;
+  font-family: Consolas, 'Microsoft YaHei', monospace;
   font-size: 12px;
   font-weight: normal;
   line-height: 1.65;
@@ -21,10 +23,11 @@
   overflow: hidden;
   pointer-events: none;
 }
+.game-button-hint::backdrop { background: transparent; backdrop-filter: none; pointer-events: none; }
 .game-button-hint__title {
   display: block;
   margin: 0 0 5px;
-  color: #ffd08b;
+  color: #e8c68e;
   font-size: 13px;
   font-weight: bold;
   line-height: 1.45;
@@ -33,20 +36,60 @@
 .game-button-hint__details {
   margin: 7px 0 0;
   padding: 6px 0 0;
-  border-top: 1px solid #315146;
-  color: #9fc6ba;
+  border-top: 1px solid #315438;
+  color: #9cb88f;
   list-style: none;
 }
 .game-button-hint__details > li { margin: 2px 0 0; padding: 0; }
+.game-button-hint__details > li[data-kind="consumption"] { color: #f09a9a; }
+.game-button-hint__details > li[data-kind="production"] { color: #a4dc9a; }
+.game-button-hint__costs { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+.game-button-hint__costs th, .game-button-hint__costs td { padding: 4px 0 4px 10px; text-align: right; font-weight: 400; }
+.game-button-hint__costs th:first-child { padding-left: 0; text-align: left; }
+.game-button-hint__costs thead { color: #91aa82; border-top: 1px solid #315438; border-bottom: 1px solid #203c28; }
+.game-button-hint__details > li[data-kind="warning"],
+.game-button-hint__costs tr[data-missing="true"],
+.game-button-hint__shortage { color: var(--attention-color); }
+.game-button-hint__shortage { margin: 8px 0 0; padding-top: 6px; border-top: 1px solid #58452e; font-size: 11px; }
 /* Suppress native popups until the pointer/focus leaves, including after a click.
-   Worker/outfit arrows share their row's tooltip. Ordinary inventory hover keeps
+   Outfit arrows share their row's tooltip. Ordinary inventory hover keeps
    that tooltip when no managed action in the row owns the interaction. */
 [data-game-hint-managed] > .tooltip,
-:is(.workerRow, .outfitRow):has([data-game-hint-managed]) > .tooltip { display: none !important; }
+.outfitRow:has([data-game-hint-managed]) > .tooltip { display: none !important; }
 @media (max-width: 640px) {
   .game-button-hint { max-width: calc(100vw - 20px); padding: 9px 11px; }
 }
 @media (forced-colors: active) {
   .game-button-hint { border: 1px solid CanvasText; color: CanvasText; background: Canvas; box-shadow: none; }
-  .game-button-hint__title, .game-button-hint__details { color: CanvasText; }
+  .game-button-hint__title, .game-button-hint__details, .game-button-hint__details > li[data-kind="warning"], .game-button-hint__shortage, .game-button-hint__costs tr[data-missing="true"] { color: CanvasText; }
 }
+
+/* Combat help belongs below the whole action panel, never above another button.
+   Reserve the rail before hover so short/long help cannot move the fight controls. */
+#native-event-hint { display: none; }
+#native-event-dialog[open]:has(.eventPanel :is(#fight, #healButtons)) { display: flex; flex-direction: column; }
+#native-event-dialog:has(.eventPanel :is(#fight, #healButtons)) #native-event-host { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+#native-event-dialog:has(.eventPanel :is(#fight, #healButtons)) #native-event-hint {
+  display: block; box-sizing: border-box; flex: 0 0 72px; height: 72px; min-height: 72px;
+  padding: 7px 12px; border: 1px solid #45653f; border-top-color: #617b4d;
+  background: #061009; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
+}
+/* On short screens the full-width illustration can take most of the height.
+   Scroll the whole dialog so the combat controls keep their natural height. */
+@media (max-height: 560px) {
+  #native-event-dialog[open]:has(.eventPanel :is(#fight, #healButtons)) { display: block; }
+  #native-event-dialog:has(.eventPanel :is(#fight, #healButtons)) #native-event-host { overflow-y: visible; }
+}
+.combat-action-help { margin: 0; color: #b5c9a9; font: 12px/19px Consolas, 'Microsoft YaHei', monospace; overflow-wrap: anywhere; }
+.combat-action-help strong { color: #e8c68e; font-weight: 600; }
+.combat-action-help__costs { color: #c7d6b5; font-variant-numeric: tabular-nums; }
+.combat-action-help__state { color: #d6bc8d; }
+/* Native weapon labels can own their own damage/cost tooltip even while cooling. */
+#native-event-dialog:has(.eventPanel :is(#fight, #healButtons)) .button .tooltip { display: none !important; }
+
+.game-button-hint__title:last-child { margin-bottom: 0; }
+
+/* Disabled event actions use the same red reason in a floating hint or fight rail. */
+.event-disabled-reasons { color: var(--attention-color); font-weight: 500; }
+.game-button-hint__unavailable { margin: 0 0 6px; }
+@media (forced-colors: active) { .event-disabled-reasons { color: CanvasText; } }

@@ -1,0 +1,28 @@
+/* Keep scrollbar geometry constant: hover changes its ink, never content width. */
+body#survival-terminal * {
+  scrollbar-width: thin !important;
+  scrollbar-color: transparent transparent !important;
+}
+body#survival-terminal *:hover {
+  scrollbar-color: #627b53 transparent !important;
+}
+body#survival-terminal *::-webkit-scrollbar {
+  display: block !important;
+  width: 6px;
+  height: 6px;
+}
+body#survival-terminal *::-webkit-scrollbar-track,
+body#survival-terminal *::-webkit-scrollbar-corner { background: transparent; }
+body#survival-terminal *::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 6px;
+  transition: background-color 120ms ease;
+}
+body#survival-terminal *:hover::-webkit-scrollbar-thumb { background: #627b53; }
+body#survival-terminal *:hover::-webkit-scrollbar-thumb:hover { background: #91ab79; }
+body#survival-terminal :where(#scene-log-slot, .workspace-scroll, #workers, .workspace-production, .terrain-inspector, .header-system-panel, .chapter-reading) {
+  scrollbar-gutter: stable;
+}
+@media (prefers-reduced-motion: reduce) {
+  body#survival-terminal *::-webkit-scrollbar-thumb { transition: none; }
+}

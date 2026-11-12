@@ -1,25 +1,26 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { TemperatureView } from './types';
+import { message, type Locale } from '@district17/survival-engine';
+import type { LevelReading } from './types';
 
-const props = defineProps<{ reading: TemperatureView }>();
-const ticks = [43, 96, 149, 202, 255];
+const props = defineProps<{ reading: LevelReading; locale: Locale }>();
+const ticks = [37, 74, 111, 148, 185];
 const marker = computed(() => props.reading.level === null ? null : ticks[props.reading.level]);
 </script>
 
 <template>
-  <section id="room-thermometer" class="room-thermometer" aria-label="值班室温度计" :data-level="reading.level">
+  <section id="room-thermometer" class="room-thermometer" :aria-label="message(locale, 'ui.camp.instrument.temperatureAria')" :data-level="reading.level">
     <header class="thermometer-header">
-      <span>室温 <span class="thermometer-caption">/ ROOM TEMP</span></span>
+      <span>{{ message(locale, 'ui.camp.instrument.temperature') }} <span class="thermometer-caption">{{ message(locale, 'ui.camp.instrument.temperatureCaption') }}</span></span>
       <span class="thermometer-caption" aria-hidden="true">TH–01</span>
     </header>
     <output class="thermometer-reading" aria-live="polite">
       <span>{{ reading.label }}</span>
-      <span class="thermometer-level"><b>{{ reading.level === null ? '—' : '0' + reading.level }}</b> / 04 档</span>
+      <span class="thermometer-level"><b>{{ reading.level === null ? '—' : '0' + reading.level }}</b> {{ message(locale, 'ui.camp.instrument.maxLevel') }}</span>
     </output>
-    <svg viewBox="0 0 282 50" aria-hidden="true">
-      <path class="thermometer-housing" d="M24 10H268L277 19L268 28H24A13 13 0 1 1 24 10Z" />
-      <path class="thermometer-channel" d="M23 15H266L270 19L266 23H23Z" />
+    <svg viewBox="0 0 206 50" aria-hidden="true">
+      <path class="thermometer-housing" d="M24 10H192L201 19L192 28H24A13 13 0 1 1 24 10Z" />
+      <path class="thermometer-channel" d="M23 15H190L194 19L190 23H23Z" />
       <g v-if="marker !== null" class="thermometer-fill">
         <rect x="20" y="15" :width="marker - 20" height="8" />
         <circle cx="15" cy="19" r="7" />

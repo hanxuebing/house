@@ -1,0 +1,33 @@
+/* A quiet note near the scene object, outside the fixed design surface. */
+#resident-hover.scene-hover-tooltip {
+  position: fixed;
+  z-index: 180;
+  box-sizing: border-box;
+  inset: auto;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 24px));
+  min-height: 0;
+  margin: 0;
+  padding: 10px 14px;
+  color: #cbd4cc;
+  background: #071015ef;
+  border: 1px solid #819b9a48;
+  border-left: 2px solid #a1b5a9;
+  border-radius: 2px;
+  box-shadow: 0 5px 18px #0004;
+  font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.85;
+  letter-spacing: .045em;
+  text-align: left;
+  text-shadow: none;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  user-select: none;
+}
+#resident-hover.scene-hover-tooltip[hidden] { display: none !important; }
+@media (forced-colors: active) {
+  #resident-hover.scene-hover-tooltip { color: CanvasText; background: Canvas; border-color: CanvasText; }
+}

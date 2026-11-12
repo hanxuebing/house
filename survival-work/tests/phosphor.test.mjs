@@ -1,7 +1,6 @@
 import test from'node:test';
 import assert from'node:assert/strict';
-import{GLYPHS,GLYPH_RAMP,packGlyph,glyphCoverage,glyphGLSL,glyphDensityIndex,phosphorSamplingLayout,phosphorDisplayLayout,phosphorSignal,LUMA_FLOOR,MAX_INK_BOOST,DENSITY_EXPONENT}from'../../public/survival/adaptation/phosphor-glyphs.js';
-import{installPhosphorAscii,phosphorDisplaySize,PHOSPHOR_DEFAULTS,PHOSPHOR_FRAGMENT}from'../../public/survival/adaptation/phosphor-ascii.js';
+import{GLYPHS,GLYPH_RAMP,packGlyph,glyphCoverage,glyphGLSL,glyphDensityIndex,phosphorSamplingLayout,phosphorDisplayLayout,phosphorSignal,LUMA_FLOOR,MAX_INK_BOOST,DENSITY_EXPONENT}from'../../src/survival/domain/phosphor-glyphs.ts';
 
 const bitAt=(chunks,x,y)=>{const index=y*5+x;return Math.floor(chunks[Math.floor(index/12)]/2**(index%12))%2;};
 
@@ -60,19 +59,13 @@ test('display-aware cells retain approximately one CSS pixel per bitmap stroke',
  assert.equal(DENSITY_EXPONENT,.35,'this fix changes physical legibility, not tone mapping');
 });
 
-test('display metrics prefer the live canvas and fall back safely to Phaser scale',()=>{
- assert.deepEqual(phosphorDisplaySize({getBoundingClientRect:()=>({width:414,height:276})},{displaySize:{width:960,height:640}}),{width:414,height:276});
- assert.deepEqual(phosphorDisplaySize(undefined,{displaySize:{width:760,height:760*2/3}}),{width:760,height:760*2/3});
- assert.deepEqual(phosphorDisplaySize({getBoundingClientRect:()=>({width:0,height:0})},{displaySize:{width:960,height:640}}),{width:960,height:640});
- assert.deepEqual(phosphorDisplaySize(undefined,undefined),{width:undefined,height:undefined});
-});
 
 test('thin cyan and amber strokes survive while deep sky and blue halos stay weak',()=>{
  const luma=color=>color[0]*.2126+color[1]*.7152+color[2]*.0722;
  const profile=samples=>{
   const average=[0,1,2].map(channel=>samples[0][channel]*.4+samples.slice(1).reduce((sum,color)=>sum+color[channel]*.15,0));
   const signal=phosphorSignal(luma(average),Math.max(...samples.map(luma)));
-  return {average,...signal,index:glyphDensityIndex(signal.luminance),color:average.map(value=>Math.min(1,value*signal.inkBoost*PHOSPHOR_DEFAULTS.signalGain))};
+  return {average,...signal,index:glyphDensityIndex(signal.luminance),color:average.map(value=>Math.min(1,value*signal.inkBoost*1.18))};
  };
  const sky=profile(Array.from({length:5},()=>[.0155,.0155,.0155]));assert.equal(sky.index,0);assert.equal(sky.inkBoost,1);
  const dark=[.003,.01,.025],halo=profile([[.006,.02,.07],dark,dark,dark,dark]);
@@ -87,47 +80,4 @@ test('thin cyan and amber strokes survive while deep sky and blue halos stay wea
  for(const args of [[NaN,Infinity],[-1,-1],[0,1],[.01,1],[1,1]]){
   const signal=phosphorSignal(...args);assert.ok(Number.isFinite(signal.luminance)&&Number.isFinite(signal.inkBoost));assert.ok(signal.inkBoost>=1&&signal.inkBoost<=3);
  }
-});
-
-test('the real installer attaches one pass and uploads bounded source-color defaults',()=>{
- const previous=globalThis.Phaser,uploaded=new Map(),constructors=new Map(),attached=[],registered=[];
- class BaseFilterShader{constructor(name,manager,unused,fragment){this.fragment=fragment;this.programManager={setUniform:(key,value)=>uploaded.set(key,value)};}}
- globalThis.Phaser={Renderer:{WebGL:{RenderNodes:{BaseFilterShader}}},Filters:{Controller:class{constructor(camera,name){this.camera=camera;this.name=name;}}}};
- try{
-  const camera={width:960,height:640,filters:{internal:{add:value=>attached.push(value)}}};
-  const renderer={gl:{},renderNodes:{hasNode:name=>constructors.has(name),addNodeConstructor:(name,constructor)=>{constructors.set(name,constructor);registered.push(name);}}};
-  let displayRect;const canvas={getBoundingClientRect:()=>displayRect},scale={};
-  const scene={game:{renderer,canvas},scale,cameras:{main:camera}};
-  const{ascii}=installPhosphorAscii(scene);assert.deepEqual(attached,[ascii]);
-  for(const[key,value]of Object.entries(PHOSPHOR_DEFAULTS))assert.equal(ascii[key],value,key);
-  assert.equal(ascii.enabled,1);assert.equal(ascii.colorMode,1);assert.ok(ascii.backgroundDarkness>=.03&&ascii.backgroundDarkness<=.1);
-  const Node=constructors.get(ascii.name),node=new Node({});assert.equal(node.fragment,PHOSPHOR_FRAGMENT);
-  const upload=()=>{uploaded.clear();node.setupUniforms(ascii,{width:1920,height:1280});return Object.fromEntries(uploaded);};
-  assert.deepEqual(upload(),{resolution:[960,640],cellSize:[6,8],sampleOffset:[1.5/960,2/640],enabled:1,colorMode:1,backgroundDarkness:.045,signalGain:1.18});
-  displayRect={width:414,height:276};assert.deepEqual(upload().cellSize,[14,19]);
-  displayRect={width:760,height:760*2/3};assert.deepEqual(upload().cellSize,[8,11]);
-  displayRect={width:960,height:640};assert.deepEqual(upload().cellSize,[6,8]);
-  displayRect=undefined;scale.displaySize={width:414,height:276};assert.deepEqual(upload().cellSize,[14,19]);delete scale.displaySize;
-  Object.assign(ascii,{cellWidth:10,cellHeight:14,colorMode:0,backgroundDarkness:.08,signalGain:1.5});
-  assert.deepEqual(upload().cellSize,[10,14]);assert.equal(upload().colorMode,0);assert.equal(upload().signalGain,1.5);
-  Object.assign(ascii,{enabled:0,cellWidth:99,cellHeight:0,colorMode:10,backgroundDarkness:1,signalGain:999});
-  assert.deepEqual(upload().cellSize,[18,8]);assert.equal(upload().enabled,0);assert.equal(upload().colorMode,1);assert.equal(upload().backgroundDarkness,.18);assert.equal(upload().signalGain,2.2);
-  Object.assign(ascii,{cellWidth:NaN,cellHeight:Infinity,colorMode:NaN,backgroundDarkness:Infinity,signalGain:NaN});
-  assert.deepEqual(upload().cellSize,[6,8]);assert.equal(upload().backgroundDarkness,.045);assert.equal(upload().signalGain,1.18);
-  installPhosphorAscii(scene);assert.equal(registered.length,1,'the global render node is registered once');
-  assert.equal(installPhosphorAscii({game:{renderer:{gl:null}}}),null);
- }finally{if(previous===undefined)delete globalThis.Phaser;else globalThis.Phaser=previous;}
-});
-
-test('shader bypass returns the original texture and enabled gaps never receive full-image detail',()=>{
- assert.match(PHOSPHOR_FRAGMENT,/if\(enabled<\.5\)\{gl_FragColor=texture2D\(uMainSampler,outTexCoord\);return;\}/);
- assert.match(PHOSPHOR_FRAGMENT,/vec3 foreground=average;/);
- assert.match(PHOSPHOR_FRAGMENT,/if\(colorMode<\.5\)foreground=sourceColor\(outTexCoord\);/);
- assert.match(PHOSPHOR_FRAGMENT,/vec3 background=vec3\(\.0015,\.0035,\.008\)\+average\*backgroundDarkness;/);
- assert.match(PHOSPHOR_FRAGMENT,/mix\(background,foreground,mark\)/);
- for(const forbidden of ['foregroundClarity','nearField','previousFrame','historySampler'])assert.ok(!PHOSPHOR_FRAGMENT.includes(forbidden),forbidden);
- assert.equal([...PHOSPHOR_FRAGMENT.matchAll(/vec3 sample[0-4]=sourceColor/g)].length,5,'five source taps are reused for both mean and peak');
- assert.match(PHOSPHOR_FRAGMENT,/sqrt\(averageLuminance\*max\(averageLuminance,peakLuminance\)\)/);
- assert.match(PHOSPHOR_FRAGMENT,/foreground\*\(signalGain\*inkBoost\)/);
- assert.equal([...PHOSPHOR_FRAGMENT.matchAll(/uniform sampler2D/g)].length,1,'no history or extra image sampler');
 });

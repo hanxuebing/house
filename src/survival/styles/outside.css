@@ -51,8 +51,10 @@ div#workers {
 	cursor: default;
 }
 
-.workerRow .tooltip {
-	width: 150px;
+.worker-cold-badge {
+	color: var(--attention-color);
+	font-size: 10px;
+	flex-shrink: 0;
 }
 
 div.storeRow div.tooltip {
