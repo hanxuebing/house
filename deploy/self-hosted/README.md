@@ -2,7 +2,23 @@
 
 生产入口为 [https://asi.antnest.top](https://asi.antnest.top)。Vue 页面和 API 由同一个应用镜像提供。服务器上现有的 `study-yii2` Nginx 根据域名把公网请求转到 `district17-ingress` 网络中的 `district17-house-app:8080`。从宿主机可用 `127.0.0.1:14177` 检查应用，`study-yii2` 的本机入口是 `127.0.0.1:18882`。
 
-## 从开发到发布
+## 一条命令发布
+
+在 Windows 或 macOS 上，提交并推送 `dev` 后，在仓库根目录运行以下命令。需要项目要求的 Node.js、pnpm，以及可访问 Git 远端和部署服务器的 Git、SSH 和 SCP。
+
+```sh
+node deploy/self-hosted/deploy.mjs
+```
+
+也可以先检查远程分支、线上版本和公网连通性。
+
+```sh
+node deploy/self-hosted/deploy.mjs --dry-run
+```
+
+脚本在独立工作树里把已推送的 `origin/dev` 合入 `master`，测试和构建通过后推送到 `origin/master`。服务器用已部署的 Dockerfile 构建镜像并更新游戏容器。服务端验证失败时，脚本会恢复上一个应用镜像。遇到合并冲突或 `master` 的部署配置有变动时，脚本会保留工作树供检查。
+
+## 手动发布
 
 1. 在 `dev` 开发，运行 `pnpm test` 和 `pnpm run build`，提交并推送。要发版时先同步远端，将最新 `dev` 合入 `master`，保留 `master` 上的部署配置。合并后再验证并推送到 `origin/master`。
 2. 在本地 PowerShell 中从远程 `master` 打包本次提交。下面的命令只打包 Git 跟踪的文件，服务器端的构建配置由部署目录提供。
