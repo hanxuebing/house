@@ -47,20 +47,21 @@ function assetKey(path, version) {
   return previousBundle.test(path) ? path : path + '?' + version;
 }
 
-async function persist(path, version, response) {
+async function cacheResponse(path, version, response) {
   const body = await response.blob();
   const digest = await crypto.subtle.digest('SHA-256', await body.arrayBuffer());
   const actual = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-  if (actual !== version) return;
+  if (actual !== version) throw new Error('Asset hash mismatch: ' + path);
   const headers = [...response.headers].filter(([name]) => name !== 'content-encoding' && name !== 'content-length');
   await transact('readwrite', store => store.put({ path, version, body, headers, storedAt: Date.now() }, assetKey(path, version)));
+  return new Response(body, { headers });
 }
 
 async function loadAsset(request, url, version) {
   const path = url.pathname;
   const cached = await transact('readonly', store => store.get(assetKey(path, version)));
   if (cached && (cached.version === version || !version && previousBundle.test(path))) {
-    return { response: new Response(cached.body, { headers: cached.headers }) };
+    return new Response(cached.body, { headers: cached.headers });
   }
   if (version && !previousBundle.test(path)) {
     // Public URLs keep their names across releases. Also version their HTTP request.
@@ -68,20 +69,24 @@ async function loadAsset(request, url, version) {
     request = new Request(url, request);
   }
   const response = await fetch(request);
-  const write = version && response.status === 200 && !response.redirected
-    ? persist(path, version, response.clone()).catch(() => {})
-    : undefined;
-  return { response, write };
+  if (version && response.status === 200 && !response.redirected) {
+    // Finish validation and persistence before reporting a file as loaded.
+    return cacheResponse(path, version, response);
+  }
+  return response;
 }
 
 self.addEventListener('fetch', event => {
   const { request } = event;
   if (request.method !== 'GET' || request.mode === 'navigate' || request.headers.has('range') || request.cache === 'no-store') return;
   const url = new URL(request.url);
+  if (url.origin !== self.location.origin || url.search) return;
   const version = assetVersions[url.pathname];
-  if (url.origin !== self.location.origin || url.search || (!version && !previousBundle.test(url.pathname))) return;
+  const preload = request.headers.get('X-District17-Preload');
+  if (preload && (!version || new URL(self.location.href).searchParams.get('v') !== preload)) {
+    event.respondWith(Response.error());
+    return;
+  }
 
-  const result = loadAsset(request, url, version);
-  event.respondWith(result.then(({ response }) => response));
-  event.waitUntil(result.then(({ write }) => write).catch(() => {}));
+  if (version || previousBundle.test(url.pathname)) event.respondWith(loadAsset(request, url, version));
 });

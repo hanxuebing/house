@@ -25,7 +25,6 @@ export default {
   'ui.map.legend.woods': '林地 / 密林',
   'ui.map.legend.open': '荒地 / 平原',
   'ui.map.legend.wetlands': '低地 / 湿地',
-  'ui.map.returnNote': '平安返营后保存探索发现。',
   'ui.map.terrain.road': '道路',
   'ui.map.terrain.mountain': '山地',
   'ui.map.terrain.forest': '林地',

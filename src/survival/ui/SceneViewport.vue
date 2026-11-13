@@ -2,13 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { message, term } from '@district17/survival-engine';
 import { installSceneHover } from '../scene-hover';
+import EncounterIntro from './EncounterIntro.vue';
 import LinCenDialog from './LinCenDialog.vue';
 import type { SurvivalUiController } from './types';
 const props = defineProps<{ bridge: SurvivalUiController; scale: number }>();
 const surveillance = computed(() => !['path', 'world', 'space'].includes(props.bridge.state.workspaceModule));
 const workspaceCoversScene = computed(() => {
   const state = props.bridge.state;
-  return state.workspaceOpen && state.workspaceRequired && (!state.eventActive || state.combatIntro);
+  return state.workspaceOpen && state.workspaceRequired && !state.eventActive;
 });
 const sceneHost = ref<HTMLElement>();
 const hoverLabel = ref<HTMLElement>();
@@ -26,7 +27,7 @@ onBeforeUnmount(() => sceneHover?.destroy());
 </script>
 
 <template>
-  <section class="scene-card study-viewport relative min-w-0" :data-workspace-open="workspaceCoversScene" :aria-label="message(bridge.state.locale, 'ui.scene.region')">
+  <section class="scene-card study-viewport relative min-w-0" :data-workspace-open="workspaceCoversScene" :data-world-backdrop-pending="bridge.state.worldBackdropPending" :aria-label="message(bridge.state.locale, 'ui.scene.region')">
     <div class="scene-surface" :inert="workspaceCoversScene" :aria-hidden="workspaceCoversScene">
     <!-- Phaser owns only this canvas container. -->
     <div id="port-scene" ref="sceneHost" v-once></div>
@@ -39,6 +40,7 @@ onBeforeUnmount(() => sceneHover?.destroy());
       <span v-for="dot in 3" :key="dot" aria-hidden="true"></span>
     </button>
     </div>
+    <EncounterIntro v-if="bridge.state.combatIntro" :locale="bridge.state.locale" :motion="bridge.state.display.motion && !bridge.state.display.reduced" />
     <div v-if="surveillance" class="cctv-overlay" aria-hidden="true" :data-motion="bridge.state.display.motion && !bridge.state.display.reduced">
       <div class="cctv-osd cctv-osd-top"><span>{{ message(bridge.state.locale, 'ui.scene.cctv.camera') }} <span class="cctv-channel">{{ message(bridge.state.locale, 'ui.scene.cctv.sector') }}</span></span><span class="cctv-record"><i></i> {{ message(bridge.state.locale, 'ui.scene.cctv.recording') }}</span></div>
       <div class="cctv-reticle"></div>

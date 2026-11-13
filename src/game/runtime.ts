@@ -1,5 +1,4 @@
 import type Phaser from 'phaser';
-import { nextTick } from 'vue';
 import { initializeNativeCore, message, type NativeRuntime } from '@district17/survival-engine';
 import { createLifecycle } from './lifecycle';
 import { loadNativeVendors } from '../survival/vendors';
@@ -19,7 +18,7 @@ import type { SurvivalController } from '../survival/controller';
 
 export interface SurvivalRuntime {
   ready: Promise<void>;
-  artworkReady: Promise<void>;
+  start(): void;
   getGame(): Phaser.Game | undefined;
   getNative(): NativeRuntime | undefined;
   dispose(): void;
@@ -30,10 +29,11 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
   if (installed) throw new Error('Reload the document before mounting another simulation.');
   installed = true;
   const lifecycle = createLifecycle();
-  lifecycle.registerCleanup(installButtonAudio(document, () => controller.state.sound.enabled));
   const cancellation = new AbortController();
   let game: Phaser.Game | undefined;
   let native: NativeRuntime | undefined;
+  let running = false;
+  let jquery: JQueryStatic | undefined;
   lifecycle.registerCleanup(() => { cancellation.abort(); game = undefined; native = undefined; });
   lifecycle.registerCleanup(controller.dispose);
   let resolveCamp!: () => void;
@@ -44,8 +44,12 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
     game = createCamp({
       snapshot: controller.snapshot, locale: controller.state.locale,
       onSelect: controller.selectResident, onError: controller.reportError,
-      onProgress: onArtworkProgress, onFirstFrame: resolveCamp,
+      onProgress: onArtworkProgress, isPlaying: () => running, onFirstFrame: () => {
+        game?.pause();
+        resolveCamp();
+      },
       onBuilderAnchor: controller.setLinCenAnchor,
+      onWorldBackdrop: controller.setRenderedWorldBackdrop,
     });
     const scene = game;
     lifecycle.registerCleanup(() => scene.destroy(true));
@@ -54,13 +58,15 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
     resolveCamp();
   });
 
-  const broadcast = new Image();
-  broadcast.src = '/survival/assets/emergency-broadcast-v2/anchor-broadcast-atlas.png';
-  const broadcastReady = broadcast.decode().catch(() => {});
+  const ready = Promise.all([campReady, loadNativeVendors(cancellation.signal)]).then(([, vendor]) => {
+    jquery = vendor;
+    onArtworkProgress?.(1);
+  });
 
-  const ready = (async () => {
-    const jquery = await loadNativeVendors(cancellation.signal);
-    if (lifecycle.isDisposed()) return;
+  const start = () => {
+    if (lifecycle.isDisposed() || running) return;
+    if (!jquery) throw new Error('Game assets are still loading.');
+    lifecycle.registerCleanup(installButtonAudio(document, () => controller.state.sound.enabled));
     const eventHost = document.getElementById('native-event-host') ?? undefined;
     const locale = controller.state.locale;
     document.documentElement.lang = locale;
@@ -122,19 +128,9 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
     }));
     lifecycle.registerCleanup(installWorkspaceSize(core));
     lifecycle.registerCleanup(installActionFeedback(core, { locale, motion: () => controller.state.display.motion && !controller.state.display.reduced }));
-  })().catch(error => { lifecycle.dispose(); throw error; });
+    running = true;
+    game?.resume();
+  };
 
-  const artworkReady = (async () => {
-    await ready;
-    if (!native || lifecycle.isDisposed()) return;
-    const event = native.Events.activeEvent();
-    const scene = native.Events.activeScene;
-    const inFlight = native.Engine.activeModule === native.Space && !native.Space.done;
-    // Restored combat and flight already have live timers. Give the player control immediately.
-    if (inFlight || (event && scene && event.scenes[scene]?.combat)) return;
-    await nextTick();
-    const eventImage = document.querySelector<HTMLImageElement>('#native-event-dialog .scene-image');
-    await Promise.all([campReady, broadcastReady, eventImage?.decode().catch(() => {})]);
-  })().catch(() => { /* A failed core is already reported through ready. */ });
-  return { ready, artworkReady, getGame: () => game, getNative: () => native, dispose: lifecycle.dispose };
+  return { ready, start, getGame: () => game, getNative: () => native, dispose: lifecycle.dispose };
 }

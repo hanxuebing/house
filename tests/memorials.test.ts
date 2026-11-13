@@ -42,7 +42,12 @@ test('grave rendering is sparse, stable and resets when switching saves', () => 
   assert.equal(GRAVE_ART.length, 12);
   assert.equal(new Set(stones.map(s => JSON.stringify(s.art))).size, 12);
   assert.equal(GRAVE_SITES.filter(([x]) => x < 0).length, 6);
-  assert.ok(GRAVE_SITES.every(([x, y]) => (x < -100 || x > 1060) && y <= 640));
+  assert.ok(GRAVE_SITES.every(([x, y], i) => {
+    const onOuterBank = i % 2 === 0 ? x < 0 : x > 960;
+    const insideFrame = x >= CAMP_FRAME.scrollX + 40 && x <= CAMP_FRAME.scrollX + CAMP_FRAME.width - 40;
+    const onGround = i < 6 ? y >= 550 && y < 600 : y >= 600 && y <= CAMP_FRAME.height - 10;
+    return onOuterBank && insideFrame && onGround;
+  }));
   graves.update(2); assert.equal(stones.filter(s => s.visible).length, 2);
   graves.update(undefined); assert.equal(stones.filter(s => s.visible).length, 0);
   graves.update(12); assert.equal(stones.length, 12);
@@ -59,11 +64,12 @@ test('style shuffle is unique, repeatable and varies by save seed', () => {
   assert.notDeepEqual(graveStyleOrder(42), graveStyleOrder(99));
 });
 
-test('grave art uses transparent single-pixel glyph ink and varied stone shading', () => {
+test('fallback wooden markers use sparse glyph ink and meet the site baseline', () => {
   for (let style = 0; style < 12; style++) {
     const pixels = gravePixels(style);
     assert.ok(pixels.length > 80);
     assert.ok(pixels.every(p => Number.isInteger(p.x) && Number.isInteger(p.y) && p.y < 0));
+    assert.equal(Math.max(...pixels.map(p => p.y)), -1);
     assert.ok(pixels.some(p => p.alpha === .15));
     assert.ok(pixels.some(p => p.alpha > .48));
     assert.ok(pixels.length < 9 * 6 * 7 * 8 / 2);

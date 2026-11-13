@@ -72,7 +72,7 @@ export interface SurvivalUiState {
   /** Page-memory run identity for story reminders; never written into the save. */
   storyRun: number;
   supplies: Array<{ key: string; label: string; quantity: string }>;
-  buildings: Array<{ key: string; label: string; quantity: string; description: string }>;
+  buildings: Array<{ key: string; label: string; quantity: string; maximum?: string; description: string }>;
   actions: Record<QuickActionId, ActionView>;
   opening: OpeningGuidance;
   buildDisabled: boolean;
@@ -83,6 +83,7 @@ export interface SurvivalUiState {
   workspaceOpen: boolean;
   eventActive: boolean;
   combatIntro: boolean;
+  worldBackdropPending: boolean;
   eventIllustration: EventIllustrationKind | null;
   workspaceRequired: boolean;
   workspaceTitle: string;
@@ -133,7 +134,7 @@ export interface SurvivalUiController {
   clearKey(): void | boolean;
   setProposal(value: string): void;
   openLinCen(): void | false;
-  answerLinCen(choice: LinCenChoice): void | false;
+  answerLinCen(choice: LinCenChoice): void | false | 'affinity-gained';
   continueLinCen(): void | false;
   interact(action: ResidentAction, payment?: RoutePayment): void | Promise<void | false>;
   performAction(id: SurvivalActionId, activation?: Event): void | boolean;
@@ -165,7 +166,7 @@ export function createInitialUiState(jevAvailable = false, locale: Locale = 'zh-
     },
     buildDisabled: true, workersDisabled: true,
     saveAvailable: false, saveMessage: '', saveFailed: false,
-    workspaceOpen: false, eventActive: false, combatIntro: false, eventIllustration: null, workspaceRequired: false, workspaceTitle: message(locale, 'ui.workspace.title.room'), workspaceStatus: message(locale, 'ui.workspace.expand'),
+    workspaceOpen: false, eventActive: false, combatIntro: false, worldBackdropPending: false, eventIllustration: null, workspaceRequired: false, workspaceTitle: message(locale, 'ui.workspace.title.room'), workspaceStatus: message(locale, 'ui.workspace.expand'),
     workspaceModule: 'room', workspaceTasks: [
       { id: 'room', label: message(locale, 'ui.workspace.title.room'), available: false },
       { id: 'outside', label: message(locale, 'ui.workspace.title.outside'), available: false },

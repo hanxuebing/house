@@ -209,7 +209,7 @@ test('compact map inspector keeps gameplay information and omits cosmetic analys
       assert.equal(f.doc.querySelector(selector), null, selector + ' is display-only and removed');
     }
     assert.equal(f.doc.querySelectorAll('.terrain-legend > span').length, 12);
-    assert.match(f.doc.querySelector('.terrain-caveat')!.textContent!, /平安返营/);
+    assert.equal(f.doc.querySelector('.terrain-caveat'), null);
     const inspectorContent = f.doc.querySelector('.terrain-inspector')!.innerHTML;
     f.setHit([0, 0]); f.canvas.dispatchEvent(new f.window.MouseEvent('pointermove', { bubbles: true })); f.tick();
     assert.equal(f.doc.querySelector('.terrain-readout'), null);

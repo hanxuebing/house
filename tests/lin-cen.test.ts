@@ -9,12 +9,14 @@ test('conversations follow native milestones and old saves can catch up without 
   assert.equal(nextLinCenConversation(save), undefined);
   save.game!.builder!.level = 1;
   assert.equal(nextLinCenConversation(save)?.id, 'cup');
-  assert.equal(answerLinCen(save, 'cup', 1)?.gift, undefined);
+  const reply = answerLinCen(save, 'cup', 1);
+  assert.equal(reply?.gift, undefined);
+  assert.equal(reply?.affinityGained, false);
   assert.deepEqual(save.linCen, { affinity: 0, answers: { cup: 1 }, scoreByAnswers: true });
   assert.equal(nextLinCenConversation(save), undefined);
   save.game!.builder!.level = 3;
   assert.equal(nextLinCenConversation(save)?.id, 'hinge');
-  answerLinCen(save, 'hinge', 0);
+  assert.equal(answerLinCen(save, 'hinge', 0)?.affinityGained, true);
   assert.equal(nextLinCenConversation(save), undefined);
   save.game!.builder!.level = 4;
   assert.equal(nextLinCenConversation(save)?.id, 'window');
@@ -34,12 +36,13 @@ test('all 23 conversations have distinct bilingual replies and one settlement pe
   assert.equal(LIN_CEN_CONVERSATIONS.length, 23);
   assert.equal(new Set(LIN_CEN_CONVERSATIONS.map(beat => beat.id)).size, LIN_CEN_CONVERSATIONS.length);
   let gifts = 0;
-  for (const beat of LIN_CEN_CONVERSATIONS) {
+  for (const [index, beat] of LIN_CEN_CONVERSATIONS.entries()) {
     const portrait = readFileSync(new URL(`../public/survival/assets/lin-cen/${beat.portrait}.webp`, import.meta.url));
     assert.equal(portrait.toString('ascii', 8, 12), 'WEBP');
     assert.equal(nextLinCenConversation(save)?.id, beat.id);
     const result = answerLinCen(save, beat.id, beat.preferred);
     assert.ok(result);
+    assert.equal(result.affinityGained, index < 10, 'a favorable answer at the cap gives no additional affinity');
     if (result.gift) gifts += result.gift.amount;
     assert.equal(answerLinCen(save, beat.id, beat.preferred), undefined);
     for (const locale of ['zh-Hans', 'en'] as const) {

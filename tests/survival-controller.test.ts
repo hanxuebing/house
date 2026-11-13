@@ -51,7 +51,7 @@ function fixture({ jevAvailable = true, savedJevKey, reload, locale }: { jevAvai
   const calls = { fire: 0, light: 0, gather: 0, traps: 0, travel: [] as NativeLocation[] };
   let onTravel: (() => void) | undefined;
   const location = (name: string): NativeLocation => ({ name, tab: jquery('<div>'), panel: jquery('<div>'), init: unused });
-  const room = { ...location('room'), _STOKE_COOLDOWN: 10, lightFire: unused, stokeFire: unused, coolFire: unused,
+  const room = { ...location('room'), _STOKE_COOLDOWN: 10, Craftables: native.Room.Craftables, lightFire: unused, stokeFire: unused, coolFire: unused,
     adjustTemp: unused, updateBuilderState: unused, buy: unused, build: unused };
   const outside = { ...location('outside'), _HUT_ROOM: 4, _INCOME: native.Outside._INCOME, gatherWood: unused, checkTraps: unused, increasePopulation: unused,
     getMaxPopulation: unused, updateWorkersView: unused, increaseWorker: unused, decreaseWorker: unused };
@@ -518,13 +518,14 @@ test('supplies follow all saved resources, depleted stocks and save replacement'
   } finally { await f.dispose(); }
 });
 
-test('building readout follows built counts and save replacement without changing progress', async () => {
+test('building readout shows native construction limits and follows save replacement without changing progress', async () => {
   const f = fixture();
   try {
-    f.core.State.game.buildings = { hut: 3, workshop: 1, trap: 0 };
+    f.core.State.game.buildings = { hut: 3, workshop: 1, trap: 0, 'iron mine': 1 };
     f.tick();
-    assert.deepEqual(f.controller.state.buildings.map(({ key, quantity }) => ({ key, quantity })), [
-      { key: 'hut', quantity: '3' }, { key: 'workshop', quantity: '1' },
+    assert.deepEqual(f.controller.state.buildings.map(({ key, quantity, maximum }) => ({ key, quantity, maximum })), [
+      { key: 'hut', quantity: '3', maximum: '20' }, { key: 'workshop', quantity: '1', maximum: '1' },
+      { key: 'iron mine', quantity: '1', maximum: undefined },
     ]);
     assert.match(f.controller.state.buildings[0].description, /4名幸存者/);
     assert.equal(f.core.State.game.buildings.hut, 3);
@@ -532,6 +533,7 @@ test('building readout follows built counts and save replacement without changin
     f.tick();
     assert.deepEqual(f.controller.state.buildings.map(building => building.key), ['hut']);
     assert.equal(f.controller.state.buildings[0].quantity, '1');
+    assert.equal(f.controller.state.buildings[0].maximum, '20');
   } finally { await f.dispose(); }
 });
 
@@ -690,6 +692,33 @@ test('manual workspace opening and active expeditions retain all native panels',
     assert.equal(f.controller.state.workspaceRequired, false);
     assert.equal(f.controller.state.workspaceTitle, '建设与制作');
     f.controller.setWorkspaceOpen(false); assert.equal(f.controller.state.workspaceOpen, false);
+  } finally { await f.dispose(); }
+});
+
+test('city events reveal the scene only after the current quadrant has rendered', async () => {
+  const f = fixture();
+  try {
+    const state = f.controller.state;
+    const event = { title: 'test', scenes: { start: { text: [] } } };
+    f.core.Engine.activeModule = f.core.World;
+    f.core.World.curPos = [29, 31];
+    f.core.Events.startEvent(event); f.tick();
+    assert.equal(state.worldBackdropPending, true);
+    f.controller.setRenderedWorldBackdrop('southwest');
+    assert.equal(state.worldBackdropPending, false);
+
+    f.core.Events.endEvent(); f.tick();
+    assert.equal(state.worldBackdropPending, true, 'the last frame is hidden as soon as the event ends');
+    f.core.World.curPos = [31, 31];
+    f.core.Events.startEvent(event); f.tick();
+    f.controller.setRenderedWorldBackdrop('southwest');
+    assert.equal(state.worldBackdropPending, true, 'an old frame cannot unmask a new quadrant');
+    f.controller.setRenderedWorldBackdrop('southeast');
+    assert.equal(state.worldBackdropPending, false);
+
+    f.core.Events.endEvent(); f.tick();
+    f.controller.setRenderedWorldBackdrop(null);
+    assert.equal(state.worldBackdropPending, false);
   } finally { await f.dispose(); }
 });
 

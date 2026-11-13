@@ -256,7 +256,7 @@ test('native camp events take precedence and Lin Cen resumes the exact question 
     jquery('#event #leave').trigger('click');
     assert.equal(controller.state.eventActive, false);
     assert.equal(core.Engine.keyLock, false);
-    controller.answerLinCen(1);
+    assert.equal(controller.answerLinCen(1), 'affinity-gained');
     assert.equal(controller.answerLinCen(1), false);
     assert.equal(core.State.stores?.['cured meat'], 1);
     const saved = JSON.parse(window.localStorage.getItem('district17-survival-state-v1')!);

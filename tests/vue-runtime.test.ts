@@ -88,11 +88,15 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     url: 'http://localhost:5173/',
     settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true, disableIframePageLoading: true },
   });
+  const visualViewport = Object.assign(new window.EventTarget(), {
+    offsetLeft: 0, offsetTop: 0, width: window.innerWidth, height: window.innerHeight,
+  });
+  Object.defineProperty(window, 'visualViewport', { value: visualViewport });
   const previous = new Map<string, PropertyDescriptor | undefined>();
   const globals = {
     window, document: window.document, Element: window.Element, HTMLElement: window.HTMLElement,
     SVGElement: window.SVGElement, Node: window.Node, MutationObserver: window.MutationObserver,
-    navigator: window.navigator,
+    navigator: window.navigator, cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   };
   for (const [name, value] of Object.entries(globals)) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
@@ -213,19 +217,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       const question = conversation.querySelector('.lin-cen-content p');
       assert.ok(question);
       assert.equal(conversation.open, true);
-      const sound = conversation.querySelector<HTMLButtonElement>('[role="switch"]');
-      assert.ok(sound);
-      const originalSound = { ...state.sound };
-      try {
-        for (const enabled of [!originalSound.enabled, originalSound.enabled]) {
-          sound.click(); await settle();
-          assert.equal(state.sound.enabled, enabled);
-          assert.equal(sound.getAttribute('aria-checked'), String(enabled));
-          assert.equal(get('port-sound').getAttribute('aria-checked'), String(enabled));
-          assert.equal(conversation.open, true);
-          assert.equal(conversation.querySelector('.lin-cen-content p'), question);
-        }
-      } finally { Object.assign(state.sound, originalSound); await settle(); }
+      assert.equal(conversation.querySelector('[role="switch"]'), null);
       state.eventActive = true;
       await settle();
       assert.equal(event.open, true);
@@ -236,9 +228,53 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(event.open, false);
       assert.equal(conversation.open, true);
       assert.equal(conversation.querySelector('.lin-cen-content p'), question);
-      state.dialog = null;
+      const close = conversation.querySelector<HTMLButtonElement>('.lin-cen-close');
+      assert.ok(close);
+      const closed = calls.closed.length;
+      close.click(); await settle();
+      assert.equal(state.dialog, null);
+      assert.equal(conversation.open, false);
+      assert.deepEqual(calls.closed.slice(closed), ['linCen']);
       state.linCen.view = null;
       await settle();
+    });
+
+    await t.test('Lin Cen repositions when the visible viewport changes without a window resize', async () => {
+      const stage = window.document.querySelector<HTMLElement>('.game-stage')!;
+      const conversation = get<HTMLDialogElement>('lin-cen-dialog');
+      state.linCen.anchor = { x: 0.2, y: 0.5 };
+      state.linCen.view = { id: 'cup', portrait: 'cup', speaker: 'person.firesideWoman' };
+      state.dialog = 'linCen';
+      await settle();
+      const marker = window.document.querySelector<HTMLButtonElement>('.lin-cen-marker')!;
+      const stageBounds = stage.getBoundingClientRect;
+      const fullViewport = { ...visualViewport };
+      stage.getBoundingClientRect = () => window.DOMRect.fromRect({ x: 0, y: 96, width: 1024, height: 576 });
+      marker.getBoundingClientRect = () => window.DOMRect.fromRect({ x: 150, y: 350, width: 40, height: 30 });
+      const resizeViewport = async () => {
+        visualViewport.dispatchEvent(new window.Event('resize'));
+        await new Promise(resolve => window.requestAnimationFrame(resolve));
+        await Vue.nextTick();
+      };
+      try {
+        await resizeViewport();
+        assert.equal(conversation.style.transform, 'translateY(-100%)');
+        const line = conversation.querySelector('.lin-cen-content p');
+        Object.assign(visualViewport, { offsetLeft: 100, offsetTop: 350, width: 400, height: 200 });
+        await resizeViewport();
+        assert.equal(conversation.style.transform, 'none');
+        assert.ok(parseFloat(conversation.style.top) > 380);
+        assert.ok(parseFloat(conversation.style.left) >= 100);
+        assert.equal(conversation.open, true);
+        assert.equal(conversation.querySelector('.lin-cen-content p'), line);
+      } finally {
+        Object.assign(visualViewport, fullViewport);
+        stage.getBoundingClientRect = stageBounds;
+        state.dialog = null;
+        state.linCen.anchor = null;
+        state.linCen.view = null;
+        await settle();
+      }
     });
 
     await t.test('gameplay entry points survive the requested removal of display settings and the generic workspace launcher', async () => {
@@ -812,15 +848,17 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     });
 
     await t.test('native modal close events synchronize typed state exactly once', async () => {
+      const closed = calls.closed.length;
       bridge.openDialog('intel'); await settle();
       const dialog = get<HTMLDialogElement>('intel-dialog');
       assert.equal(dialog.open, true);
       dialog.close(); await settle();
       assert.equal(state.dialog, null);
-      assert.deepEqual(calls.closed, ['intel']);
+      assert.deepEqual(calls.closed.slice(closed), ['intel']);
     });
 
     await t.test('Key draft and apply/clear/cancel flow use Vue state without storing credentials', async () => {
+      const closed = calls.closed.length;
       state.key.available = false; await settle();
       assert.equal(window.document.getElementById('port-key'), null);
       assert.equal(window.document.getElementById('key-dialog'), null);
@@ -862,7 +900,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(input.value, '');
       assert.equal(window.localStorage.length, 0);
       assert.equal(window.sessionStorage.length, 0);
-      assert.deepEqual(calls.closed, ['intel', 'key']);
+      assert.deepEqual(calls.closed.slice(closed), ['key']);
     });
 
     await t.test('resident proposal/actions/busy state and reports render as text with working dialogs', async () => {
@@ -1438,11 +1476,18 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         }
         nativeButton.click();
         assert.equal(nativeClicks, 1, 'native handlers survive repeated cross-host moves exactly once');
-        state.workspaceModule = 'world'; state.workspaceRequired = true; state.eventActive = true;
+        state.workspaceModule = 'world'; state.workspaceRequired = true; state.eventActive = true; state.combatIntro = true;
         await settle();
         assert.equal(get<HTMLElement>('field-expedition-slot').contains(panel), true);
         assert.equal(panel.hasAttribute('inert'), true, 'native events temporarily gate the expedition controls');
-        assert.equal(sceneSurface.hasAttribute('inert'), false, 'events can reveal the camp background');
+        assert.equal(sceneSurface.parentElement!.dataset.workspaceOpen, 'false', 'the encounter starts over the scene background');
+        assert.ok(sceneSurface.parentElement!.querySelector(':scope > .encounter-intro'));
+        const eventDialog = get<HTMLDialogElement>('native-event-dialog');
+        assert.equal(eventDialog.open, false);
+        state.combatIntro = false; await settle();
+        assert.equal(eventDialog.open, true);
+        assert.equal(sceneSurface.parentElement!.querySelector('.encounter-intro'), null);
+        assert.equal(sceneSurface.parentElement!.dataset.workspaceOpen, 'false', 'combat keeps the same background');
         state.eventActive = false; state.workspaceModule = 'room'; state.workspaceRequired = false;
         await settle();
         assert.equal(get<HTMLElement>('camp-task-room').contains(panel), true);
@@ -1451,7 +1496,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         assert.equal(nativeClicks, 2);
       } finally {
         nativeButton.removeEventListener('click', countClick);
-        state.eventActive = false; state.workspaceRequired = false; state.workspaceModule = 'room'; state.workspaceOpen = false;
+        state.eventActive = false; state.combatIntro = false; state.workspaceRequired = false; state.workspaceModule = 'room'; state.workspaceOpen = false;
         await settle();
       }
     });
@@ -1489,6 +1534,26 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       state.workspaceRequired = false; state.workspaceOpen = false;
       state.workspaceModule = 'room'; state.production = [];
       await settle();
+    });
+
+    await t.test('camp inventory displays built counts against configured limits', async () => {
+      state.buildings = [
+        { key: 'trap', label: '感应陷阱', quantity: '3', maximum: '10', description: '' },
+        { key: 'iron mine', label: '金属仓库', quantity: '1', description: '' },
+      ];
+      try {
+        await settle();
+        const trap = window.document.querySelector('[data-building="trap"] output')!;
+        assert.equal(trap.textContent, '3/10');
+        assert.equal(trap.getAttribute('aria-label'), '感应陷阱已建 3，上限 10');
+        assert.equal(window.document.querySelector('[data-building="iron mine"] output')?.textContent, '×1');
+        state.buildings[0].quantity = '10';
+        await settle();
+        assert.equal(trap.textContent, '10/10');
+      } finally {
+        state.buildings = [];
+        await settle();
+      }
     });
 
     await t.test('restart keeps the original terminal confirmation style and stays independent of the workspace', async () => {
@@ -1586,11 +1651,12 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       } finally { original[0]!.quantity = quantity; state.supplies = original; await settle(); }
     });
 
-    await t.test('startup waits for artwork while allowing tuning and holds the save lock through pagehide cleanup', async () => {
+    await t.test('startup waits for files and the scene before starting gameplay and holds the save lock through cleanup', async () => {
       app?.unmount();
       const access = Promise.withResolvers<void>();
       const released = Promise.withResolvers<void>();
       const artwork = Promise.withResolvers<void>();
+      const files = Promise.withResolvers<void>();
       let lockHeld = false;
       const phases: string[] = [];
       const storageKey = 'district17-survival-state-v1';
@@ -1610,21 +1676,28 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
           assert.equal(lockHeld, true);
           assert.equal(window.localStorage.getItem(storageKey), 'latest');
           assert.ok(window.document.getElementById('native-event-host'));
-          phases.push('start');
-          window.addEventListener('pagehide', () => {
-            assert.equal(lockHeld, true);
-            phases.push('save');
-          }, { capture: true, once: true });
-          return { ready: Promise.resolve(), artworkReady: artwork.promise, getNative: () => undefined, dispose() {
-            assert.equal(lockHeld, true);
-            phases.push('dispose');
-          } };
+          phases.push('prepare');
+          return { ready: artwork.promise, getNative: () => undefined,
+            start() {
+              phases.push('start');
+              window.addEventListener('pagehide', () => {
+                assert.equal(lockHeld, true);
+                phases.push('save');
+              }, { capture: true, once: true });
+            },
+            dispose() {
+              assert.equal(lockHeld, true);
+              phases.push('dispose');
+            },
+          };
         },
       };
       const App = componentLoader(Vue, new Map([[path.join(root, 'src/game/session.ts'), {
         ...runtime, GameShell, ButtonHintLayer: Vue.defineComponent({ render: () => null }),
         createSurvivalController: () => ({ state, requestSoundChoice() {} }),
         createButtonHelpResolver: () => () => undefined,
+      }], [path.join(root, 'src/game/asset-cache.ts'), {
+        prepareAssetLoading: async () => ({}), preloadGameAssets: () => files.promise,
       }]]))('src/App.vue');
       const waitingApp = Vue.createApp(App);
       app = waitingApp;
@@ -1638,11 +1711,11 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       window.localStorage.setItem(storageKey, 'latest');
       access.resolve();
       await settle();
-      assert.deepEqual(phases, ['start']);
+      assert.deepEqual(phases, ['prepare']);
       assert.ok(window.document.getElementById('field-fire'));
       const loader = window.document.querySelector('.startup-screen')!;
       assert.ok(loader);
-      assert.equal(loader.querySelector('#startup-title')?.textContent, '数据接入中');
+      assert.equal(loader.querySelector('#startup-title')?.textContent, '文件下载中。。。');
       assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), true);
       const [first, second, third, tune] = loader.querySelectorAll('button');
       assert.equal(loader.querySelectorAll('button').length, 4);
@@ -1672,12 +1745,17 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(window.document.querySelector('.startup-screen'), loader);
       artwork.resolve();
       await settle();
+      assert.deepEqual(phases, ['prepare']);
+      assert.equal(window.document.querySelector('.startup-screen'), loader);
+      files.resolve();
+      await settle();
+      assert.deepEqual(phases, ['prepare', 'start']);
       assert.equal(window.document.querySelector('.startup-screen'), null);
       assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), false);
       assert.equal(lockHeld, true);
       window.dispatchEvent(new window.Event('pagehide'));
       await released.promise;
-      assert.deepEqual(phases, ['start', 'save', 'dispose']);
+      assert.deepEqual(phases, ['prepare', 'start', 'save', 'dispose']);
     });
 
     assert.deepEqual(networkAttempts, []);

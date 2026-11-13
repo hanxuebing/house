@@ -54,8 +54,12 @@ test('hover title excludes nested native costs/cooldowns while preserving origin
     assert.deepEqual(help?.costs, [{ key: 'wood', label: '废木材', required: 100, available: 3, missing: 97 }]);
     assert.match(words(help), /原来的建造提示/);
     assert.match(words(help), /居住空间/);
+    assert.match(words(help), /已建 0，上限 20/);
     assert.equal(game.document.body.innerHTML, before);
     assert.equal(target.getAttribute('title'), '原来的建造提示');
+    game.native.State.game!.buildings!.hut = 20;
+    target.setAttribute('disabled', '');
+    assert.match(words(game.resolve(target)), /已达到当前数量上限（20\/20）/);
   } finally { await game.close(); }
 });
 
@@ -67,6 +71,7 @@ test('English construction hints reuse translated recipes and keep semantic cost
     assert.match(words(help), /shelter/i);
     assert.match(words(help), /Cost: scrap wood 100/);
     assert.match(words(help), /short 97/);
+    assert.match(words(help), /Built 0 of 20 allowed/);
     assert.doesNotMatch(words(help), /\p{Script=Han}/u);
     assert.deepEqual(help?.costs, [{ key: 'wood', label: 'scrap wood', required: 100, available: 3, missing: 97 }]);
     assert.deepEqual(Object.values(help?.detailKinds ?? {}), ['cost', 'cost']);
@@ -440,6 +445,8 @@ test('inventory uses shared hints with quantity and building effects without act
   try {
     const target = game.element('<div data-inventory-hint="hut" data-inventory-label="避难棚" data-building="hut" data-inventory-quantity="3" data-inventory-description="每座容纳4名幸存者"></div>', '[data-inventory-hint]');
     assert.deepEqual(game.resolve(target), { title: '避难棚', description: '每座容纳4名幸存者', details: ['已建数量：3'] });
+    target.dataset.inventoryMaximum = '20';
+    assert.deepEqual(game.resolve(target)?.details, ['已建 3，上限 20']);
     target.removeAttribute('data-building');
     target.dataset.inventoryHint = 'bait';
     target.dataset.inventoryLabel = '诱饵';

@@ -271,8 +271,7 @@ function nativeHelp(target: HTMLElement, context: ButtonHelpContext, label: stri
   return eventHelp(target, context, label);
 }
 
-function recipeLimit(target: HTMLElement, context: ButtonHelpContext): string | undefined {
-  const t = hintText(context);
+function recipeLimit(target: HTMLElement, context: ButtonHelpContext) {
   const native = context.native;
   if (!native) return undefined;
   const item = target.getAttribute('buildThing') || target.getAttribute('fabricateThing');
@@ -281,8 +280,10 @@ function recipeLimit(target: HTMLElement, context: ButtonHelpContext): string | 
   const catalog = record(record(owner)?.[target.closest('#buyBtns') ? 'TradeGoods' : 'Craftables']);
   const recipe = record(catalog?.[item]);
   const maximum = numeric(recipe?.maximum);
-  const current = numeric(recipe?.type === 'building' ? native.State.game?.buildings?.[item] : native.State.stores?.[item]) ?? 0;
-  return maximum !== undefined && current >= maximum ? t('hint.recipe.limit', current, maximum) : undefined;
+  if (maximum === undefined) return undefined;
+  const building = recipe?.type === 'building';
+  const current = numeric(building ? native.State.game?.buildings?.[item] : native.State.stores?.[item]) ?? 0;
+  return { building, current, maximum };
 }
 
 /** Only explicit UI navigation and read-only display controls are known to be free. */
@@ -298,7 +299,7 @@ function hasNoMaterialCost(target: HTMLElement): boolean {
 /** The resolver only observes DOM/state. It never normalizes saves or prepares an interaction. */
 export function createButtonHelpResolver(readContext: () => ButtonHelpContext): ButtonHelpResolver {
   return (target, originalTitle): ButtonHelp | null => {
-    if (target.closest('#terminal-system, #terminal-system-toggle, .menuBtn, .chapter-record, .resident-proposal-options > summary, #sound-dialog')) return null;
+    if (target.closest('#terminal-system, #terminal-system-toggle, .menuBtn, .chapter-record, .resident-proposal-options > summary, #sound-dialog, #lin-cen-dialog .lin-cen-choices button')) return null;
     const context = readContext(), t = hintText(context);
     const workerRow = target.closest<HTMLElement>('.workerRow');
     if (workerRow) return target === workerRow ? workerHelp(workerRow, context) : null;
@@ -312,9 +313,14 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
       const key = target.dataset.inventoryHint || '';
       const locale = context.ui?.locale ?? 'zh-Hans';
       const descriptions = itemDescriptions(context);
+      const quantity = target.dataset.inventoryQuantity || '0';
+      const maximum = target.dataset.inventoryMaximum;
+      const quantityDetail = target.hasAttribute('data-building')
+        ? maximum ? t('ui.inventory.hintBuiltWithLimit', quantity, maximum) : t('ui.inventory.hintBuilt', quantity)
+        : t('ui.inventory.hintStock', quantity);
       return { title: target.dataset.inventoryLabel || key,
         description: target.dataset.inventoryDescription || descriptions[key] || message(locale, 'ui.inventory.hintDescription'),
-        details: [message(locale, target.hasAttribute('data-building') ? 'ui.inventory.hintBuilt' : 'ui.inventory.hintStock', target.dataset.inventoryQuantity || '0')] };
+        details: [quantityDetail] };
     }
     if ((target.id === 'buyCompass' || real.getAttribute('buildThing') === 'compass') && Number(context.native?.State.stores?.compass) >= 1) {
       return { title: eventReasons?.length ? term('item.compass', hintLocale(context)) : t('hint.compass.owned.title'), description: eventReasons?.length ? t('hint.compass.owned.description') : t('hint.compass.owned.limit'), details: [t('hint.compass.owned.pack', t('ui.workspace.pathLauncher'))], ...(eventReasons ? { unavailableReasons: eventReasons } : {}) };
@@ -357,6 +363,9 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
     const cooling = (remaining ?? 0) > 0 || meta(context, real, 'onCooldown') === true || target.dataset.cooling === 'true';
     if (cooling) addDetail(remaining !== undefined && remaining > 0 ? t('hint.detail.cooldown', (Math.ceil(remaining * 10) / 10).toFixed(1)) : t('hint.detail.cooldownBar'), 'reason');
     const disabled = target.hasAttribute('disabled') || target.getAttribute('aria-disabled') === 'true' || real.classList.contains('disabled') || meta(context, real, 'disabled') === true;
+    const limit = recipeLimit(real, context);
+    const reachedLimit = limit && limit.current >= limit.maximum;
+    if (limit?.building && !reachedLimit) details.push(t('ui.inventory.hintBuiltWithLimit', limit.current, limit.maximum));
     const reasonsBefore = details.length;
     const quick = target.id.startsWith('field-') ? target.id.slice(6) : '';
     if (['fire', 'gather', 'traps', 'pack'].includes(quick)) {
@@ -364,8 +373,7 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
       if (action?.disabled && action.state && action.statusId !== 'cooling' && action.statusId !== 'shortage' && action.statusId !== 'busy') warn('hint.detail.current', action.state);
     }
     if (disabled) {
-      const limit = recipeLimit(real, context);
-      if (limit) addDetail(limit, 'warning');
+      if (reachedLimit) warn('hint.recipe.limit', limit.current, limit.maximum);
       if (target.id === 'embarkButton' && (numeric(context.native?.Path.outfit?.['cured meat']) ?? 0) <= 0) warn('hint.blocked.rations');
       if (target.id === 'liftoffButton' && context.native && (numeric(context.native.State.game?.spaceShip?.hull) ?? 0) <= 0) warn('hint.blocked.hull');
       if (target.hasAttribute('data-resident-action') && context.ui?.resident.busy) warn('hint.blocked.resident');

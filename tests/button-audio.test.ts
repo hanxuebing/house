@@ -316,6 +316,50 @@ test('native material and temperature failures play only the rejection sound, in
   } finally { core.dispose(); await game.close(); }
 });
 
+test('affinity gains play a single rising chord when game sound is enabled', async () => {
+  const enabled = ref(true);
+  const game = host({ enabled: () => enabled.value });
+  try {
+    game.document.body.innerHTML = '<button id="choice"></button><button id="other"></button>';
+    game.document.getElementById('choice')!.addEventListener('click', event => {
+      recordButtonResult(event, 'affinity-gained');
+    });
+    game.click('#other'); await flush();
+    game.click('#choice'); await flush();
+    const context = game.contexts[0];
+    assert.equal(context.sources.length, 2, 'the chime takes the place of the click sound');
+    assert.notEqual(context.sources[0].buffer, context.sources[1].buffer);
+    const samples = context.buffers[1].getChannelData(0);
+    const amplitude = (frequency: number, start: number, end: number) => {
+      const first = Math.round(start * context.sampleRate), last = Math.round(end * context.sampleRate);
+      let sine = 0, cosine = 0;
+      for (let i = first; i < last; i++) {
+        const phase = 2 * Math.PI * frequency * i / context.sampleRate;
+        sine += samples[i] * Math.sin(phase);
+        cosine += samples[i] * Math.cos(phase);
+      }
+      return 2 * Math.hypot(sine, cosine) / (last - first);
+    };
+    assert.ok(amplitude(369.99, .02, .09) > .08, 'F-sharp4 opens the cue');
+    assert.ok(amplitude(466.16, .06, .12) < .02, 'A-sharp waits for the second beat');
+    assert.ok(amplitude(466.16, .15, .22) > .07, 'A-sharp4 enters second');
+    assert.ok(amplitude(554.37, .17, .23) < .02, 'C-sharp waits for the third beat');
+    assert.ok(amplitude(554.37, .26, .33) > .08, 'C-sharp5 enters third');
+    assert.ok(amplitude(739.99, .35, .42) < .02, 'the third beat has extra space');
+    assert.ok(amplitude(739.99, .45, .52) > .08, 'F-sharp5 closes the ascent');
+    for (const frequency of [369.99, 466.16, 554.37, 739.99]) {
+      assert.ok(amplitude(frequency, .50, .57) > .007, 'all four notes ring together');
+    }
+    assert.ok(amplitude(739.99, .83, .91) > .012, 'the last note continues into the tail');
+    assert.ok(amplitude(739.99, 1.21, 1.29) < .004, 'the tail fades toward silence');
+    assert.ok(Math.abs(samples.at(-1)!) < 1e-8);
+
+    enabled.value = false;
+    game.click('#choice'); await flush();
+    assert.equal(context.sources.length, 2);
+  } finally { await game.close(); }
+});
+
 test('asynchronous actions wait for their own result and muting cancels pending feedback', async () => {
   const enabled = ref(true);
   const game = host({ enabled: () => enabled.value });

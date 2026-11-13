@@ -7,7 +7,7 @@ import { DAY_SECONDS, districtState, advanceDistrict, prepareInteraction, localR
   decisionPayload, memorySummary, reportDetails, reportText } from './domain/interactions';
 import { checkJevConnection, requestReaction } from './domain/decision-client';
 import { isRecord } from './domain/types';
-import type { Resident, InteractionAction, NativeModuleName, RoutePayment, SceneSnapshot } from './domain/types';
+import type { Resident, InteractionAction, NativeModuleName, RoutePayment, SceneSnapshot, WorldBackdrop, WorldQuadrant } from './domain/types';
 import { actionView, controlNode, dispatchNative, fireControlId, hasLocation, nativeAway, nativeRequired } from './native-controls';
 import { researchAppendix, storyArchive, storyChapter } from './domain/story';
 import { eventIllustration } from './ui/event-illustration';
@@ -42,6 +42,7 @@ export interface SurvivalController extends SurvivalUiController {
   snapshot(): SceneSnapshot;
   selectResident(resident: Resident): void;
   setLinCenAnchor(anchor: SurvivalUiController['state']['linCen']['anchor']): void;
+  setRenderedWorldBackdrop(backdrop: WorldBackdrop | null): void;
   reportError(error: unknown): void;
   dispose(): void;
 }
@@ -70,6 +71,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   let timer: ReturnType<typeof setInterval> | undefined;
   let ignition = 0, firstFireArmed = false;
   let soundPromptRequested = false;
+  let renderedWorldBackdrop: WorldBackdrop | null = null;
   const cleanups: Array<() => void> = [];
 
   if (jevAvailable) {
@@ -212,7 +214,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     return openDialog('linCen');
   }
 
-  function replyToLinCen(choice: LinCenChoice): void | false {
+  function replyToLinCen(choice: LinCenChoice): ReturnType<SurvivalUiController['answerLinCen']> {
     const current = state.linCen.view;
     if (!core || !canTalkToLinCen() || state.dialog !== 'linCen' || !current || current.response !== undefined) return false;
     const result = answerLinCen(core.State, current.id, choice);
@@ -229,6 +231,17 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     core.Engine.saveGame();
     if (received) core.$SM.fireUpdate('stores');
     synchronize();
+    if (result.affinityGained) return 'affinity-gained';
+  }
+
+  function worldQuadrant(position: number[] | undefined | null, origin: number): WorldQuadrant | undefined {
+    if (Array.isArray(position)) return `${position[1] < origin ? 'north' : 'south'}${position[0] < origin ? 'west' : 'east'}`;
+  }
+
+  function syncWorldBackdrop(): void {
+    const expected = core && core.Engine.activeModule === core.World && core.Events.activeEvent()
+      ? worldQuadrant(core.World.curPos, core.World.RADIUS) ?? 'default' : null;
+    state.worldBackdropPending = expected !== renderedWorldBackdrop;
   }
 
   function snapshot(): SceneSnapshot {
@@ -251,9 +264,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       deaths: memorialCount(core.State.emberSociety),
       memorialSeed: isRecord(core.State.emberSociety) ? Number(core.State.emberSociety.seed) || 0 : 0,
       roster, away: module === 'world', module,
-      worldQuadrant: position
-        ? `${position[1] < origin ? 'north' : 'south'}${position[0] < origin ? 'west' : 'east'}`
-        : undefined,
+      worldQuadrant: worldQuadrant(position, origin),
       worldEvent: module === 'world' && !!activeEvent,
       launchConfirmation: module === 'ship' && activeEvent?.title === core.translate('Ready to Leave?'),
       location: position ? { x: position[0], y: position[1] } : null,
@@ -293,6 +304,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     const activeEvent = core.Events.activeEvent();
     state.eventActive = !!activeEvent;
     state.combatIntro = !!activeEvent && core.Events.combatIntro;
+    syncWorldBackdrop();
     state.eventIllustration = eventIllustration(activeEvent || null, activeEvent?.scenes?.[core.Events.activeScene || ''], core.translate);
     state.saveAvailable = !core.Engine.GAME_OVER && !(core.Engine.activeModule === core.Space && core.Space.done);
     state.workspaceRequired = required;
@@ -341,10 +353,16 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     state.story = storyChapter(core.State, moduleName(), locale);
     state.researchAppendix = researchAppendix(core.State, locale);
     const stores = core.State.stores || {}, number = (key: string) => Number.isFinite(Number(stores[key])) ? Math.max(0, Math.floor(Number(stores[key]))).toLocaleString(locale) : '—';
+    const { Craftables } = core.Room;
     state.buildings = Object.entries(core.State.game?.buildings || {})
       .filter(([, count]) => typeof count === 'number' && Number.isFinite(count) && count > 0)
-      .map(([key, count]) => ({ key, label: core!.translate(key), quantity: Math.floor(Number(count)).toLocaleString(locale),
-        description: itemHelpDescriptions[key] || message(locale, 'ui.inventory.buildingDescription') }));
+      .map(([key, count]) => {
+        const recipe = Craftables[key];
+        const maximum = recipe?.type === 'building' ? recipe.maximum : undefined;
+        return { key, label: core!.translate(key), quantity: Math.floor(count).toLocaleString(locale),
+          maximum: maximum !== undefined && Number.isFinite(maximum) ? maximum.toLocaleString(locale) : undefined,
+          description: itemHelpDescriptions[key] || message(locale, 'ui.inventory.buildingDescription') };
+      });
     state.supplies = [...new Set(['wood', 'cured meat', ...Object.keys(stores)])].map(key => ({
       key, label: core!.translate(key), quantity: Object.hasOwn(stores, key) ? number(key) : key === 'wood' ? '0' : '—',
     }));
@@ -620,6 +638,10 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       const dispatched = dispatchNative(controlNode(doc, id, core), core, jquery, () => travel(id === 'fire' ? core!.Room : core!.Outside), activation);
       synchronize();
       return dispatched;
+    },
+    setRenderedWorldBackdrop(backdrop) {
+      renderedWorldBackdrop = backdrop;
+      syncWorldBackdrop();
     },
     reportError(error) {
       if (disposed) return;

@@ -88,6 +88,7 @@ export interface EngineSystem {
 }
 export interface RoomSystem extends NativeLocation {
   _STOKE_COOLDOWN: number;
+  readonly Craftables: Readonly<Partial<Record<string, { readonly type: string; readonly maximum?: number }>>>;
   /** Live opening timers; presentation metadata only, never serialized in State. */
   openingTimers?: Partial<Record<'warmth' | 'builder' | 'gather', { dueAt: number; duration: number }>>;
   _ROOM_WARM_DELAY?: number;
