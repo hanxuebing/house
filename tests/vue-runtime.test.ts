@@ -1646,14 +1646,14 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), true);
       const [first, second, third, tune] = loader.querySelectorAll('button');
       assert.equal(loader.querySelectorAll('button').length, 5);
-      const spectrum = loader.querySelector('.receiver-signal')!.textContent;
-      assert.equal(spectrum?.split('\n').length, 32);
+      const spectrum = loader.querySelector('.receiver-signal')!.getAttribute('points');
+      assert.ok(spectrum);
       assert.equal(loader.querySelector('.receiver-lock'), null);
       assert.equal(first!.getAttribute('aria-pressed'), 'true');
       third!.click();
       await settle();
       assert.equal(loader.querySelector('output')!.textContent, '103.7 MHz');
-      assert.notEqual(loader.querySelector('.receiver-signal')!.textContent, spectrum);
+      assert.notEqual(loader.querySelector('.receiver-signal')!.getAttribute('points'), spectrum);
       assert.equal(third!.getAttribute('aria-pressed'), 'true');
       assert.equal(first!.getAttribute('aria-pressed'), 'false');
       const firstSweep = loader.querySelector('.receiver-lock');

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { startupMessage } from '@district17/survival-engine/startup';
 
 const props = defineProps<{
@@ -17,32 +17,25 @@ const channels = [
 const selected = ref(0);
 const tuningRun = ref(0);
 const channel = computed(() => channels[selected.value]!);
+const fillId = useId();
+const channelNumber = (index: number) => String(index + 1).padStart(2, '0');
 const tune = (index: number) => {
   selected.value = index;
   tuningRun.value += 1;
 };
-const antenna = [
-  ' \\  ( o )  / ',
-  "  `---+---'  ",
-  '     /|\\     ',
-  '    /_|_\\    ',
-  '  .===+===.  ',
-].join('\n');
-const spectrum = computed(() => Array.from({ length: 4 }, (_, frame) => {
-  const heights = [...channel.value.signal].map((value, column) => {
-    const variation = (column * 3 + Math.floor(column / 3) + frame * 2) % 7;
-    const drift = variation < 2 ? -1 : variation > 4 ? 1 : 0;
-    return Math.max(1, Math.min(8, Number(value) + drift));
-  });
-  return Array.from({ length: 8 }, (_, row) => {
-    const level = 8 - row;
-    return heights.map((height, column) => {
-      if (height === level) return '^';
-      if (height > level) return level <= 2 ? '#' : '|';
-      return column % 5 === 0 ? '.' : ' ';
-    }).join('');
-  }).join('\n');
-}).join('\n'));
+
+const spectrum = computed(() => {
+  const samples = [...channel.value.signal];
+  return samples.flatMap((sample, index) => {
+    const x = index * 560 / (samples.length - 1);
+    const y = 104 - Number(sample) * 10;
+    if (index === samples.length - 1) return [`${x},${y}`];
+    const nextY = 104 - Number(samples[index + 1]) * 10;
+    const drift = index * 5 % 7 + 2;
+    return [`${x},${y}`, `${x + 5},${Math.min(y, nextY) - drift}`, `${x + 9},${(y + nextY) / 2 + drift}`];
+  }).join(' ');
+});
+
 const progressLabel = computed(() => props.progress === undefined ? '' :
   new Intl.NumberFormat(props.locale, { style: 'percent' }).format(props.progress));
 const t = (id: Parameters<typeof startupMessage>[1]) => startupMessage(props.locale, id);
@@ -53,19 +46,36 @@ const titles = {
 </script>
 
 <template>
-  <main class="startup-screen" @keydown.stop @keyup.stop>
+  <main class="startup-screen" :data-phase="phase" @keydown.stop @keyup.stop>
     <section class="receiver" aria-labelledby="startup-title">
       <div class="receiver-scope">
         <div class="receiver-readout">
+          <span class="receiver-label">{{ t('ui.startup.frequency') }}</span>
           <output :aria-label="t('ui.startup.frequency')">{{ channel.frequency }} <small>MHz</small></output>
-          <pre class="receiver-antenna" aria-hidden="true">{{ antenna }}</pre>
+          <span class="receiver-index" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M5 4a9.9 9.9 0 0 0 0 14m14 0a9.9 9.9 0 0 0 0-14M8 7a5.7 5.7 0 0 0 0 8m8 0a5.7 5.7 0 0 0 0-8m-4 4v10" />
+              <circle cx="12" cy="11" r="1.6" />
+            </svg>
+            {{ channelNumber(selected) }} <span>/</span> {{ channelNumber(channels.length - 1) }}
+          </span>
         </div>
         <div class="receiver-spectrum" aria-hidden="true">
-          <div class="receiver-trace">
-            <pre class="receiver-signal">{{ spectrum }}</pre>
+          <div class="receiver-plot">
+            <svg viewBox="0 0 560 108" preserveAspectRatio="none">
+              <defs>
+                <linearGradient :id="fillId" x2="0%" y2="100%">
+                  <stop stop-color="currentColor" stop-opacity=".26" />
+                  <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+              <polygon :fill="`url(#${fillId})`" :points="`0,108 ${spectrum} 560,108`" />
+              <polyline class="receiver-signal" :points="spectrum" vector-effect="non-scaling-stroke" />
+            </svg>
+            <span class="receiver-scan"></span>
+            <span v-if="tuningRun" :key="tuningRun" class="receiver-lock"></span>
           </div>
-          <pre class="receiver-grid">+----+----+----+----+----+----+----+----+</pre>
-          <span v-if="tuningRun" :key="tuningRun" class="receiver-lock"></span>
+          <div class="receiver-ticks"></div>
         </div>
       </div>
       <div class="receiver-controls">
@@ -78,12 +88,15 @@ const titles = {
             :aria-pressed="selected === index"
             @click="tune(index)"
           >
-            <span class="receiver-marker" aria-hidden="true">^</span>
+            <span class="receiver-preset-index" aria-hidden="true">{{ channelNumber(index) }}</span>
             {{ preset.frequency }}
           </button>
         </div>
         <button class="receiver-tune" type="button" @click="tune((selected + 1) % channels.length)">
-          <span aria-hidden="true">&gt;&gt;</span> {{ t('ui.startup.tune') }}
+          {{ t('ui.startup.tune') }}
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 8h10m-4-4 4 4-4 4" />
+          </svg>
         </button>
       </div>
       <div class="receiver-footer">
@@ -105,12 +118,10 @@ const titles = {
 
 <style scoped>
 .startup-screen {
-  --chassis: #202724;
-  --edge: #4d5b52;
-  --glass: #071310;
-  --muted: #a3b6ab;
-  --phosphor: #a9f6c7;
-  --amber: #f2cd8e;
+  --ink: #e4ebe0;
+  --muted: #a7b6aa;
+  --signal: #98e0af;
+  --accent: #f1cb89;
   position: fixed;
   inset: 0;
   z-index: 1000;
@@ -118,197 +129,257 @@ const titles = {
   place-items: safe center;
   overflow: auto;
   box-sizing: border-box;
-  padding: clamp(.65rem, 2.5vh, 1.5rem) clamp(.65rem, 3vw, 1.5rem);
+  padding: clamp(.75rem, 4vw, 2rem);
   background:
-    radial-gradient(ellipse at 50% 38%, #26372f, transparent 67%),
-    repeating-linear-gradient(135deg, #ffffff03 0 1px, transparent 1px 7px),
-    #090e0c;
-  color: var(--muted);
+    radial-gradient(ellipse at 50% 40%, #243930, transparent 65%),
+    repeating-linear-gradient(90deg, #9ab8a008 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(0deg, #9ab8a008 0 1px, transparent 1px 48px),
+    #0b100e;
+  color: var(--ink);
   font: 15px/1.5 'IBM Plex Mono', Consolas, 'Microsoft YaHei', monospace;
 }
 .receiver {
+  position: relative;
   box-sizing: border-box;
-  width: min(100%, 38rem);
-  padding: clamp(.72rem, 2.6vw, 1.2rem);
-  border: 1px solid var(--edge);
-  border-top-color: #78877c;
-  border-bottom-color: #0a0f0d;
-  border-radius: .6rem;
-  background:
-    repeating-linear-gradient(0deg, #ffffff03 0 1px, transparent 1px 3px),
-    linear-gradient(155deg, #323c36, var(--chassis) 62%);
-  box-shadow: inset 0 0 0 3px #111814, 0 .35rem 0 #0a100d, 0 1.5rem 4rem #000a;
+  width: min(100%, 43rem);
+  padding: clamp(.875rem, 3vw, 1.5rem);
+  border: 1px solid #485750;
+  border-top-color: #647269;
+  border-radius: .8rem;
+  background: linear-gradient(155deg, #2a332e, #161f1a 65%);
+  box-shadow: inset 0 0 0 3px #161c19, 0 4px 0 #0a100d, 0 24px 65px #0008;
   container-type: inline-size;
 }
 .receiver-scope {
-  position: relative;
-  overflow: hidden;
-  padding: clamp(.65rem, 3cqi, 1.1rem);
-  border: 1px solid #0a100d;
-  border-radius: .34rem;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 3px, #030a0750 3px 4px),
-    radial-gradient(ellipse at 42% 0%, #19352a, var(--glass) 85%);
-  box-shadow: inset 0 0 1.75rem #000a, inset 0 0 0 1px #92ac9726, 0 1px #97a79b57;
-}
-.receiver-scope::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent 31%, #37cbae1f 49%, #85ffc99c 50%, transparent 50.5%);
-  animation: receiver-sweep 2.7s linear -.45s infinite;
-  pointer-events: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: clamp(1rem, 4cqi, 1.75rem);
+  align-items: stretch;
+  padding: clamp(.85rem, 3.5cqi, 1.35rem);
+  border: 1px solid #090f0c;
+  border-radius: .45rem;
+  background: radial-gradient(ellipse at 28% 0%, #193029, transparent 80%), #0b1511;
+  box-shadow: inset 0 1px 12px #0007, 0 1px #5d6d615e;
 }
 .receiver-readout {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .4rem;
-  padding-bottom: .65rem;
-  border-bottom: 1px solid #91d4b531;
+  display: grid;
+  align-content: space-between;
+  justify-items: start;
+  gap: .65rem;
+}
+.receiver-label {
+  color: var(--muted);
+  font-size: .72rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
 }
 .receiver-readout output {
   display: block;
-  color: var(--phosphor);
-  font-size: clamp(1.8rem, 9cqi, 3.25rem);
+  color: var(--ink);
+  font-size: clamp(2.6rem, 9.1cqi, 3.6rem);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  letter-spacing: -.055em;
-  text-shadow: 0 0 1rem #a9f6c74d;
+  letter-spacing: -.07em;
   white-space: nowrap;
 }
 .receiver-readout small {
-  color: var(--muted);
-  font-size: .68rem;
-  letter-spacing: .08em;
+  color: var(--signal);
+  font-size: .72rem;
+  font-weight: 400;
+  letter-spacing: .06em;
 }
-.receiver-antenna {
-  margin: 0;
-  color: var(--amber);
-  font-family: inherit;
-  font-size: clamp(.55rem, 2.35cqi, .77rem);
-  line-height: .9;
-  text-shadow: 0 0 .55rem #f2cd8e45;
+.receiver-index {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  color: var(--accent);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+.receiver-index span { color: var(--muted); }
+.receiver-index svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-inline-end: .15rem;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
 }
 .receiver-spectrum {
-  --cell: 1.12em;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) .45rem;
+  min-height: 7.5rem;
+  color: var(--signal);
+}
+.receiver-plot {
   position: relative;
   overflow: hidden;
-  width: max-content;
-  max-width: 100%;
-  margin: .72rem auto 0;
-  font-size: min(1.13rem, 3.7cqi);
-  line-height: var(--cell);
-}
-.receiver-spectrum pre {
-  margin: 0;
-  font: inherit;
-}
-.receiver-trace {
-  height: calc(8 * var(--cell));
-  overflow: hidden;
+  border: 1px solid #365146;
   background:
-    repeating-linear-gradient(90deg, #89bda023 0 1px, transparent 1px 5ch),
-    repeating-linear-gradient(0deg, #89bda01c 0 1px, transparent 1px calc(2 * var(--cell)));
-  background-position: .5ch 0, 0 0;
+    linear-gradient(to right, #8dc4a32a 1px, transparent 1px) -.5px 0 / 10% 100%,
+    linear-gradient(to bottom, #8dc4a323 1px, transparent 1px) 0 -.5px / 100% 25%,
+    repeating-linear-gradient(0deg, transparent 0 3px, #0003 3px 4px),
+    #0b1713;
 }
-.receiver-signal {
-  color: var(--phosphor);
-  text-shadow: 0 0 .48rem #a9f6c77a;
-  animation: receiver-signal-frames 1s steps(4, end) infinite;
-}
-.receiver-grid { color: #88b69a; }
-.receiver-lock {
+.receiver-plot svg {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.receiver-signal {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px #91e9ae6b);
+}
+.receiver-ticks {
+  opacity: .7;
+  background:
+    repeating-linear-gradient(90deg, #7a9c87 0 1px, transparent 1px 10%) top left / 100% 100%,
+    repeating-linear-gradient(90deg, #7a9c877a 0 1px, transparent 1px 2%) top left / 100% 45%;
+  background-repeat: no-repeat;
+}
+.receiver-scan, .receiver-lock {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 22%;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent 20%, #30ebba60 49%, #e5fff4 50%, #70ffe3 51%, #41ffcd32 58%, transparent 70%);
-  animation: receiver-lock .58s ease-out both;
+}
+.receiver-scan {
+  border-right: 1px solid #a3e7b67a;
+  background: linear-gradient(90deg, transparent, #95e2ad24);
+  animation: receiver-sweep 4s linear -1.25s infinite;
+}
+.receiver-lock {
+  border-right: 1px solid #ffd793c9;
+  background: linear-gradient(90deg, transparent, #edb96946);
+  animation: receiver-sweep .55s ease-out both;
 }
 .receiver-controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: .55rem;
-  margin-top: .75rem;
+  gap: .65rem;
+  margin-top: .85rem;
 }
 .receiver-presets {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .42rem;
+  padding: 3px;
+  border: 1px solid #405048;
+  border-radius: .4rem;
+  background: #101813;
 }
 .receiver button {
   min-height: 2.75rem;
-  padding: .35rem .3rem;
-  border: 1px solid #647268;
-  border-bottom-color: #101713;
-  border-radius: .23rem;
-  background: linear-gradient(#3c4840, #252e28);
-  box-shadow: inset 0 1px #ffffff15, 0 2px #111713;
-  color: #d1ded4;
-  font-family: inherit;
-  font-size: .88rem;
-  font-weight: 600;
-  line-height: 1.15;
+  padding: .4rem .6rem;
+  border: 1px solid transparent;
+  border-radius: .25rem;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.2;
   cursor: pointer;
+  transition: color .18s, background-color .18s, border-color .18s;
 }
-.receiver button:hover { border-top-color: var(--phosphor); color: var(--phosphor); }
-.receiver button:active { box-shadow: inset 0 1px 4px #0008; transform: translateY(1px); }
-.receiver button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
-.receiver-preset { font-variant-numeric: tabular-nums; }
-.receiver-marker {
-  display: block;
-  height: .75rem;
-  line-height: .7rem;
-  visibility: hidden;
+.receiver button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.receiver-preset {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: center;
+  align-items: baseline;
+  justify-content: center;
+  gap: clamp(.3rem, 1.3cqi, .75rem);
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+}
+.receiver-preset:hover { background-color: #26372d; }
+.receiver-preset-index {
+  color: var(--muted);
+  font-size: .65rem;
 }
 .receiver-preset[aria-pressed='true'] {
-  border-color: #92764d #735e42 #231e16;
-  background: linear-gradient(#443a2b, #30281e);
-  color: var(--amber);
+  border-color: #826c48;
+  background: linear-gradient(150deg, #403526, #2b281e);
+  color: var(--accent);
 }
-.receiver-preset[aria-pressed='true'] .receiver-marker {
-  visibility: visible;
-  text-shadow: 0 0 .55rem #f2cd8e85;
+.receiver-preset[aria-pressed='true'] .receiver-preset-index { color: var(--accent); }
+.receiver-preset[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 24% -1px;
+  height: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 .5rem #f1cb8960;
 }
 .receiver .receiver-tune {
-  padding-inline: .7rem;
-  color: var(--phosphor);
-  font-size: .78rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding-inline: .85rem;
+  border-color: #54635a;
+  border-radius: .4rem;
+  background: #2a352e;
+  color: var(--ink);
+  font-size: .79rem;
 }
-.receiver-tune span { color: var(--amber); white-space: nowrap; }
+.receiver .receiver-tune:hover { border-color: #91ad9a; background-color: #36463b; }
+.receiver-tune svg {
+  flex: 0 0 1rem;
+  width: 1rem;
+  height: 1rem;
+  color: var(--signal);
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .receiver-footer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: .48rem .6rem;
-  margin-top: .85rem;
-  padding: .62rem .65rem;
-  border: 1px solid #64726860;
-  border-radius: .3rem;
-  background: #121a16;
-  box-shadow: inset 0 1px 4px #0006;
+  gap: .6rem 1rem;
+  margin-top: 1rem;
+  padding: .85rem .15rem .1rem;
+  border-top: 1px solid #53655a65;
 }
 .receiver-status h1 {
+  display: flex;
+  align-items: baseline;
+  gap: .55rem;
   margin: 0;
-  color: var(--amber);
-  font-size: clamp(.875rem, 3.65cqi, 1rem);
+  font-size: .94rem;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.5;
 }
-.receiver-status p { margin: .4rem 0 0; }
-.receiver-percent {
-  color: var(--phosphor);
-  font-size: .78rem;
-  font-variant-numeric: tabular-nums;
+.receiver-status h1::before {
+  content: '';
+  flex: 0 0 .38rem;
+  height: .38rem;
+  align-self: start;
+  margin-top: .54em;
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 .5rem #98e0af75;
 }
+.startup-screen:is([data-phase='waiting'], [data-phase='failed']) .receiver-status h1::before {
+  background: var(--accent);
+  box-shadow: 0 0 .5rem #f1cb8960;
+}
+.receiver-status p { margin: .35rem 0 0 .93rem; color: var(--muted); font-size: .82rem; }
+.receiver-percent { color: var(--signal); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .receiver .receiver-enter { display: block; margin-top: .75rem; padding-inline: .7rem; }
 .receiver-progress {
-  --segment: .58rem;
+  --segment: .54rem;
   position: relative;
   grid-column: 1 / -1;
   overflow: hidden;
-  height: .43rem;
-  background: repeating-linear-gradient(90deg, #42564a 0 calc(var(--segment) - 2px), transparent calc(var(--segment) - 2px) var(--segment));
+  height: .32rem;
+  background: #3b5144;
+  mask-image: repeating-linear-gradient(90deg, #000 0 calc(var(--segment) - 2px), transparent calc(var(--segment) - 2px) var(--segment));
 }
 .receiver-progress progress {
   position: absolute;
@@ -320,41 +391,39 @@ const titles = {
 .receiver-progress-fill {
   display: block;
   height: 100%;
-  background: repeating-linear-gradient(90deg, var(--phosphor) 0 calc(var(--segment) - 2px), transparent calc(var(--segment) - 2px) var(--segment));
+  background: linear-gradient(90deg, #518e6b, var(--signal));
+  transition: width .2s ease-out;
 }
 .receiver-progress.is-scanning .receiver-progress-fill {
   width: 24%;
-  animation: receiver-progress-scan 1.55s ease-in-out infinite;
+  background: linear-gradient(90deg, transparent, var(--signal));
+  animation: receiver-sweep 1.65s linear infinite;
 }
 @keyframes receiver-sweep {
-  from { transform: translateX(-70%); }
-  to { transform: translateX(70%); }
+  from { transform: translateX(-100%); }
+  to { transform: translateX(460%); }
 }
-@keyframes receiver-signal-frames {
-  to { transform: translateY(-100%); }
+@container (max-width: 32rem) {
+  .receiver-scope { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  .receiver-readout { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .4rem .6rem; }
+  .receiver-label { grid-column: 1 / -1; }
+  .receiver-index { margin-bottom: .2rem; }
+  .receiver-spectrum { min-height: 5.5rem; }
 }
-@keyframes receiver-lock {
-  0% { transform: translateX(-70%); opacity: .9; }
-  72% { opacity: .75; }
-  100% { transform: translateX(70%); opacity: 0; }
-}
-@keyframes receiver-progress-scan {
-  0% { transform: translateX(-40%); }
-  100% { transform: translateX(417%); }
+@container (max-width: 22rem) {
+  .receiver-controls { grid-template-columns: minmax(0, 1fr); }
+  .receiver-preset { padding-inline: .25rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .receiver-scope::after, .receiver-lock { display: none; }
-  .receiver-signal, .receiver-progress.is-scanning .receiver-progress-fill { animation: none; }
+  .receiver-scan, .receiver-lock { display: none; }
+  .receiver button, .receiver-progress-fill { transition: none; }
+  .receiver-progress.is-scanning .receiver-progress-fill { animation: none; }
 }
 @media (forced-colors: active) {
   .receiver-preset[aria-pressed='true'] { border-color: Highlight; }
+  .receiver-plot { color: CanvasText; }
+  .receiver-progress { height: .65rem; mask: none; }
   .receiver-progress progress { opacity: 1; margin: 0; }
-  .receiver-progress { height: .65rem; }
-}
-@container (max-width: 24rem) {
-  .receiver-controls { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-height: 32rem) {
-  .receiver-spectrum { --cell: 1em; }
+  .receiver-progress-fill { display: none; }
 }
 </style>
