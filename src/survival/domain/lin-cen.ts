@@ -45,13 +45,23 @@ export const LIN_CEN_CONVERSATIONS: readonly Conversation[] = [
 ];
 
 const MAX_AFFINITY = 10;
-type LinCenProgress = { affinity: number; answers: Partial<Record<ConversationId, LinCenChoice>> };
+const ENDING_AFFINITY = 6;
+const LEGACY_ENDING_AFFINITY = 8;
+type LinCenProgress = {
+  affinity: number;
+  answers: Partial<Record<ConversationId, LinCenChoice>>;
+  scoreByAnswers: boolean;
+};
 
 function readProgress(state: NativeState): LinCenProgress {
   const saved = isRecord(state.linCen) ? state.linCen : {};
   const affinity = typeof saved.affinity === 'number' && Number.isFinite(saved.affinity)
     ? Math.min(MAX_AFFINITY, Math.max(0, Math.floor(saved.affinity))) : 0;
-  return { affinity, answers: isRecord(saved.answers) ? saved.answers : {} };
+  return {
+    affinity,
+    answers: isRecord(saved.answers) ? saved.answers : {},
+    scoreByAnswers: saved.scoreByAnswers === true,
+  };
 }
 
 function hasBeacon(state: NativeState): boolean {
@@ -59,7 +69,7 @@ function hasBeacon(state: NativeState): boolean {
 }
 
 export function hasLinCenEnding(state: NativeState): boolean {
-  return hasBeacon(state) && readProgress(state).affinity >= 8;
+  return hasBeacon(state) && readProgress(state).affinity >= ENDING_AFFINITY;
 }
 
 function reached(state: NativeState, milestone: Milestone): boolean {
@@ -100,9 +110,10 @@ export function answerLinCen(state: NativeState, id: ConversationId, choice: Lin
   if (!beat || !reached(state, beat.milestone) || Object.hasOwn(progress.answers, id) || !LIN_CEN_CHOICES.includes(choice)) return;
   const favorable = choice === beat.preferred;
   state.linCen = {
-    ...progress,
+    ...(isRecord(state.linCen) ? state.linCen : {}),
     affinity: Math.min(MAX_AFFINITY, progress.affinity + Number(favorable)),
     answers: { ...progress.answers, [id]: choice },
+    scoreByAnswers: progress.scoreByAnswers || progress.affinity < LEGACY_ENDING_AFFINITY,
   };
   return { gift: favorable ? beat.gift : undefined, portrait: favorable && beat.gift ? 'supplies' : beat.portrait } as const;
 }

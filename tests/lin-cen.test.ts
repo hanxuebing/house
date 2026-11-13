@@ -10,7 +10,7 @@ test('conversations follow native milestones and old saves can catch up without 
   save.game!.builder!.level = 1;
   assert.equal(nextLinCenConversation(save)?.id, 'cup');
   assert.equal(answerLinCen(save, 'cup', 1)?.gift, undefined);
-  assert.deepEqual(save.linCen, { affinity: 0, answers: { cup: 1 } });
+  assert.deepEqual(save.linCen, { affinity: 0, answers: { cup: 1 }, scoreByAnswers: true });
   assert.equal(nextLinCenConversation(save), undefined);
   save.game!.builder!.level = 3;
   assert.equal(nextLinCenConversation(save)?.id, 'hinge');
@@ -55,7 +55,34 @@ test('all 23 conversations have distinct bilingual replies and one settlement pe
   assert.equal((save.linCen as { affinity: number }).affinity, 10);
   assert.equal(hasLinCenEnding(save), true);
   assert.equal(hasLinCenEnding({ ...save, stores: {} }), false);
-  assert.equal(hasLinCenEnding({ ...save, linCen: { affinity: 7 } }), false);
-  assert.equal(hasLinCenEnding({ ...save, linCen: { affinity: 8 } }), true);
   assert.equal(hasLinCenEnding({ ...save, linCen: undefined }), false);
+});
+
+test('the ending requires six accumulated affinity and the beacon for both save formats', () => {
+  const save: NativeState = {
+    features: { location: { world: true, spaceShip: true } },
+    game: { builder: { level: 4 }, population: 3, buildings: { hut: 1 }, spaceShip: { hull: 1 } },
+    stores: { 'fleet beacon': 1 },
+  };
+  assert.equal(hasLinCenEnding({ ...save, linCen: { affinity: 6 } }), true);
+  assert.equal(hasLinCenEnding({ ...save, linCen: { affinity: 5 } }), false);
+
+  const oldSave = { ...save, linCen: { affinity: 5, answers: { cup: 0 } } };
+  assert.equal(nextLinCenConversation(oldSave)?.id, 'hinge');
+  const [, hinge] = LIN_CEN_CONVERSATIONS;
+  assert.ok(answerLinCen(oldSave, hinge.id, hinge.preferred));
+  assert.deepEqual(oldSave.linCen, { affinity: 6, answers: { cup: 0, hinge: 0 }, scoreByAnswers: true });
+  assert.equal(hasLinCenEnding(oldSave), true);
+
+  for (const beat of LIN_CEN_CONVERSATIONS.slice(0, 5)) {
+    assert.ok(answerLinCen(save, beat.id, beat.preferred));
+  }
+  assert.equal(hasLinCenEnding(save), false);
+  const [wrong, favorable] = LIN_CEN_CONVERSATIONS.slice(5);
+  assert.ok(answerLinCen(save, wrong.id, LIN_CEN_CHOICES.find(choice => choice !== wrong.preferred)!));
+  assert.equal(hasLinCenEnding(save), false);
+  assert.ok(answerLinCen(save, favorable.id, favorable.preferred));
+  const loaded: NativeState = JSON.parse(JSON.stringify(save));
+  assert.equal(hasLinCenEnding(loaded), true);
+  assert.equal(hasLinCenEnding({ ...loaded, stores: {} }), false);
 });

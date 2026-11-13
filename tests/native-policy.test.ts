@@ -71,7 +71,7 @@ for (const locale of ['zh-Hans', 'en'] as const) test(`the actual beacon epilogu
   window.setTimeout = ((run: () => void, delay: number) => { tasks.push({ delay, run }); return tasks.length; }) as typeof window.setTimeout;
   let resets = 0;
   try {
-    core.Engine.init({ state: { stores: { 'fleet beacon': 1 }, linCen: { affinity: 8 } } });
+    core.Engine.init({ state: { stores: { 'fleet beacon': 1 }, linCen: { affinity: 6 } } });
     controller.connect(core, jquery);
     core.Engine.GAME_OVER = true;
     core.Engine.deleteSave = () => { resets++; };
@@ -128,7 +128,7 @@ for (const locale of ['zh-Hans', 'en'] as const) test(`the actual beacon epilogu
     button.click();
     assert.equal(controller.state.dialog, null, 'detached epilogue actions no longer respond');
     tasks.length = 0;
-    core.State.linCen = { affinity: 7 };
+    core.State.linCen = { affinity: 5 };
     const ordinaryEnding = core.Space.showExpansionEnding();
     await runAt(2000);
     await runAt(7000);
