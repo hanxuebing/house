@@ -5,7 +5,7 @@ export default {
   "ui.scene.cctv.remote": "远程监控",
   "ui.scene.cctv.live": "频道 01 · 实时",
   "ui.startup.starting": "正在启动终端…",
-  "ui.startup.loadingArtwork": "数据接入中",
+  "ui.startup.loadingArtwork": "文件下载中。。。",
   "ui.startup.tune": "切换频率",
   "ui.startup.frequency": "接收频率",
   "ui.startup.waitingTitle": "游戏已在另一个标签页运行",

@@ -1631,11 +1631,12 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       } finally { original[0]!.quantity = quantity; state.supplies = original; await settle(); }
     });
 
-    await t.test('startup waits for artwork while allowing tuning and holds the save lock through pagehide cleanup', async () => {
+    await t.test('startup waits for files and the scene before starting gameplay and holds the save lock through cleanup', async () => {
       app?.unmount();
       const access = Promise.withResolvers<void>();
       const released = Promise.withResolvers<void>();
       const artwork = Promise.withResolvers<void>();
+      const files = Promise.withResolvers<void>();
       let lockHeld = false;
       const phases: string[] = [];
       const storageKey = 'district17-survival-state-v1';
@@ -1655,21 +1656,28 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
           assert.equal(lockHeld, true);
           assert.equal(window.localStorage.getItem(storageKey), 'latest');
           assert.ok(window.document.getElementById('native-event-host'));
-          phases.push('start');
-          window.addEventListener('pagehide', () => {
-            assert.equal(lockHeld, true);
-            phases.push('save');
-          }, { capture: true, once: true });
-          return { ready: Promise.resolve(), artworkReady: artwork.promise, getNative: () => undefined, dispose() {
-            assert.equal(lockHeld, true);
-            phases.push('dispose');
-          } };
+          phases.push('prepare');
+          return { ready: artwork.promise, getNative: () => undefined,
+            start() {
+              phases.push('start');
+              window.addEventListener('pagehide', () => {
+                assert.equal(lockHeld, true);
+                phases.push('save');
+              }, { capture: true, once: true });
+            },
+            dispose() {
+              assert.equal(lockHeld, true);
+              phases.push('dispose');
+            },
+          };
         },
       };
       const App = componentLoader(Vue, new Map([[path.join(root, 'src/game/session.ts'), {
         ...runtime, GameShell, ButtonHintLayer: Vue.defineComponent({ render: () => null }),
         createSurvivalController: () => ({ state, requestSoundChoice() {} }),
         createButtonHelpResolver: () => () => undefined,
+      }], [path.join(root, 'src/game/asset-cache.ts'), {
+        prepareAssetLoading: async () => ({}), preloadGameAssets: () => files.promise,
       }]]))('src/App.vue');
       const waitingApp = Vue.createApp(App);
       app = waitingApp;
@@ -1683,11 +1691,11 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       window.localStorage.setItem(storageKey, 'latest');
       access.resolve();
       await settle();
-      assert.deepEqual(phases, ['start']);
+      assert.deepEqual(phases, ['prepare']);
       assert.ok(window.document.getElementById('field-fire'));
       const loader = window.document.querySelector('.startup-screen')!;
       assert.ok(loader);
-      assert.equal(loader.querySelector('#startup-title')?.textContent, '数据接入中');
+      assert.equal(loader.querySelector('#startup-title')?.textContent, '文件下载中。。。');
       assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), true);
       const [first, second, third, tune] = loader.querySelectorAll('button');
       assert.equal(loader.querySelectorAll('button').length, 4);
@@ -1717,12 +1725,17 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(window.document.querySelector('.startup-screen'), loader);
       artwork.resolve();
       await settle();
+      assert.deepEqual(phases, ['prepare']);
+      assert.equal(window.document.querySelector('.startup-screen'), loader);
+      files.resolve();
+      await settle();
+      assert.deepEqual(phases, ['prepare', 'start']);
       assert.equal(window.document.querySelector('.startup-screen'), null);
       assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), false);
       assert.equal(lockHeld, true);
       window.dispatchEvent(new window.Event('pagehide'));
       await released.promise;
-      assert.deepEqual(phases, ['start', 'save', 'dispose']);
+      assert.deepEqual(phases, ['prepare', 'start', 'save', 'dispose']);
     });
 
     assert.deepEqual(networkAttempts, []);

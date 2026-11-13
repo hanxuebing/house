@@ -43,9 +43,8 @@ function node(type='node'){
  for(const method of ['fillStyle','fillRect','fillTriangle','lineStyle','lineBetween','strokeRect','strokeEllipse'])value[method]=function(...args){this.commands.push([method,...args]);return this;};
  return value;
 }
-function rendererStub({gl=false,missingAtlases=[],holdRemoteImages=false}={}){
+function rendererStub({gl=false,missingAtlases=[]}={}){
  const nodes=[],atlases=[],images=[],animations=new Map(),textures=new Map(),events=new Map(),sourceFrames=new Map(),gradients=[];
- const pendingImages=[];
  const finishImage=(key,path)=>{
   if(missingAtlases.includes(key))return;
   const image=fs.readFileSync(new URL('../public'+path,import.meta.url));textures.set(key,{});
@@ -64,13 +63,12 @@ function rendererStub({gl=false,missingAtlases=[],holdRemoteImages=false}={}){
   item.x=args[0];item.y=args[1];item.setTexture=(key,name)=>{item.texture={key};item.frameName=name;const frame=sourceFrames.get(key)?.[name??'__BASE'];item.frame={name,realHeight:frame?.sourceSize.h??100,realWidth:frame?.sourceSize.w??100,customPivot:!!frame?.pivot,pivotX:frame?.pivot?.x??.5,pivotY:frame?.pivot?.y??.5};return item;};item.setTexture(args[2],args[3]);
   item.play=key=>{item.animation=key;const first=animations.get(key)?.frames[0];if(first)item.setTexture(first.key,first.frame);return item;};
  }nodes.push(item);return item;};
- return {nodes,atlases,images,filters,gradients,eventHandlers:events,finishImages:()=>pendingImages.splice(0).forEach(args=>finishImage(...args)),anims:{exists:key=>animations.has(key),create:def=>animations.set(def.key,def)},
+ return {nodes,atlases,images,filters,gradients,eventHandlers:events,anims:{exists:key=>animations.has(key),create:def=>animations.set(def.key,def)},
   add:{container:add('container'),graphics:add('graphics'),image:add('image'),sprite:add('sprite'),rectangle:add('rectangle')},
   load:{atlas:(...args)=>{atlases.push(args);if(!missingAtlases.includes(args[0])){textures.set(args[0],{});sourceFrames.set(args[0],JSON.parse(fs.readFileSync(new URL('../public'+args[2],import.meta.url),'utf8')).frames);}},image:(key,path)=>{
    images.push([key,path]);
-   if(holdRemoteImages&&path.endsWith('.jpg'))pendingImages.push([key,path]);
-   else finishImage(key,path);
-  },start(){},isReady:()=>pendingImages.length===0,on(){}},
+   finishImage(key,path);
+  },on(){}},
   textures:{exists:key=>textures.has(key),createCanvas(key){const texture={key,context:{createRadialGradient(...args){const stops=[];gradients.push({key,args,stops});return{addColorStop(...stop){stops.push(stop);}};},fillRect(){}},refresh(){}};textures.set(key,texture);return texture;}},
   game:{renderer:{gl,renderNodes:{hasNode:key=>filterNodes.has(key),addNodeConstructor:(key,value)=>filterNodes.set(key,value)}}},cameras:{main:camera,add(){throw Error('Characters must not bypass the world camera');}},children:{list:nodes},events:{once:(key,callback)=>events.set(key,callback)}
  };
@@ -85,7 +83,7 @@ test('typed scene retains approved plate colors, responsive fit, native selectio
  const selected=[],hover=[],game=createCamp({snapshot:()=>state,onSelect:r=>selected.push(r.id),onHover:text=>hover.push(text)});
  const scene=new game.config.scene(),environment=rendererStub({gl:true});Object.assign(scene,environment);
  scene.preload();scene.create();const reference=scene.reference;
- assert.equal(environment.atlases.length,18+runtime.load('builder-figure').BUILDER_FIGURES.filter(asset=>asset.ready).length);assert.equal(environment.images.length,9);
+ assert.equal(environment.atlases.length,18+runtime.load('builder-figure').BUILDER_FIGURES.filter(asset=>asset.ready).length);assert.equal(environment.images.length,16);
  assert.equal(game.config.width,1506);assert.equal(game.config.height,640);
  assert.equal(environment.cameras.main.scrollX,-273);assert.equal(environment.cameras.main.scrollY,0);
  assert.equal(reference.ready,true);assert.equal(scene.referenceMode,true);assert.equal(stage.dataset.art,'reference');
@@ -330,54 +328,50 @@ test('typed fire intensity, extinguishing smoke, reduced motion and map/display 
  missing.eventHandlers.get('shutdown')();
 });
 
-test('remote art loads once on demand and follows the current view when requests finish',()=>{
+test('city and boarding art load in preload and require no requests during exploration',()=>{
  const {createCamp}=loadRenderer().load('camp-scene');
  const state={module:'room',away:false,worldEvent:true,worldQuadrant:'southeast',options:{ascii:true,motion:false}};
  const game=createCamp({snapshot:()=>state}),scene=new game.config.scene();
- const env=rendererStub({holdRemoteImages:true,missingAtlases:['city-locked-core']});
+ const env=rendererStub({missingAtlases:['city-locked-core']});
  const requested=()=>env.images.filter(([,url])=>url.includes('/backgrounds-v1/')).map(([key])=>key);
  Object.assign(scene,env);scene.preload();scene.create();
- assert.deepEqual(requested(),[]);
+ const preloaded=['city-outskirts','city-shutdown-district','urban-encounter-ink','city-locked-core','urban-encounter','ship-boarding-ascii','ship-boarding'];
+ assert.deepEqual(requested(),preloaded);
  Object.assign(state,{module:'world',away:true});scene.update(10,10);scene.update(20,10);
- assert.deepEqual(requested(),['city-locked-core']);
  assert.equal(scene.remoteArtwork.visible,false);
  assert.equal(scene.remoteScreen.visible,false);
 
  state.worldQuadrant='southwest';scene.update(30,10);
- env.finishImages();scene.update(40,10);
- assert.deepEqual(requested(),['city-locked-core','urban-encounter-ink']);
  assert.equal(scene.remoteArtwork.texture.key,'urban-encounter-ink');
  assert.equal(scene.remoteArtwork.visible,true);
 
  state.worldQuadrant='southeast';scene.update(50,10);
- assert.deepEqual(requested(),['city-locked-core','urban-encounter-ink']);
  assert.equal(scene.remoteArtwork.texture.key,'__MISSING');
  assert.equal(scene.remoteArtwork.visible,false);
+ assert.deepEqual(requested(),preloaded);
 });
 
-test('a new city event stays dark until its own background is ready',()=>{
+test('the camp animation clock waits for gameplay and the first city event paints immediately',()=>{
  const {createCamp}=loadRenderer().load('camp-scene');
- const state={module:'world',worldEvent:false,worldQuadrant:'southwest',options:{ascii:true,motion:false}};
- const game=createCamp({snapshot:()=>state}),scene=new game.config.scene();
- const env=rendererStub({gl:true,holdRemoteImages:true});Object.assign(scene,env);
+ const state={module:'world',worldEvent:true,worldQuadrant:'southwest',options:{ascii:true,motion:true}};
+ let playing=false;
+ const game=createCamp({snapshot:()=>state,isPlaying:()=>playing}),scene=new game.config.scene();
+ const env=rendererStub({gl:true});Object.assign(scene,env);
  scene.preload();scene.create();
- const requested=()=>env.images.filter(([,url])=>url.includes('/backgrounds-v1/')).map(([key])=>key);
- assert.deepEqual(requested(),['urban-encounter-ink']);
- env.finishImages();scene.update(10,10);
+ scene.update(10,10);
+ assert.equal(scene.elapsed,0);
  assert.equal(scene.remoteArtwork.texture.key,'__MISSING');
 
- state.worldEvent=true;scene.update(20,10);
+ playing=true;scene.update(20,10);
+ assert.ok(scene.elapsed>0);
  assert.equal(scene.remoteArtwork.texture.key,'urban-encounter-ink');
  state.worldEvent=false;scene.update(30,10);
  assert.equal(scene.remoteArtwork.texture.key,'__MISSING');
  state.worldQuadrant='southeast';state.worldEvent=true;scene.update(40,10);
- assert.deepEqual(requested(),['urban-encounter-ink','city-locked-core']);
- assert.equal(scene.remoteArtwork.texture.key,'__MISSING');
- assert.equal(scene.remoteArtwork.visible,false);
+ assert.equal(scene.remoteArtwork.texture.key,'city-locked-core');
+ assert.equal(scene.remoteArtwork.visible,true);
  assert.equal(scene.remoteScreen.visible,false);
  assert.equal(scene.ascii.enabled,0);
- env.finishImages();scene.update(50,10);
- assert.equal(scene.remoteArtwork.texture.key,'city-locked-core');
 });
 
 test('one surface group owns fire exposure while emissive fire stays outside and native heat is unchanged',()=>{

@@ -2,11 +2,11 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { readLocale } from '@district17/survival-engine/startup';
 import StartupScreen from './components/StartupScreen.vue';
+import { prepareAssetLoading, preloadGameAssets } from './game/asset-cache';
 import type { SurvivalRuntime } from './game/runtime';
 import type { SurvivalController } from './survival/controller';
 import type { createButtonHelpResolver } from './survival/hints/button-help';
 
-const props = defineProps<{ assetCacheReady?: Promise<void> }>();
 const controller = shallowRef<SurvivalController>();
 const session = shallowRef<typeof import('./game/session')>();
 const resolveButtonHelp = shallowRef<ReturnType<typeof createButtonHelpResolver>>();
@@ -38,8 +38,13 @@ const play = async () => {
   window.clearTimeout(waitNotice);
   startup.value = 'starting';
   try {
-    await props.assetCacheReady;
-    if (lifetime.signal.aborted) return;
+    const assets = await prepareAssetLoading(lifetime.signal);
+    startup.value = 'artwork';
+    const artworkProgress = { files: 0, scene: 0 };
+    const updateProgress = (part: keyof typeof artworkProgress, value: number) => {
+      artworkProgress[part] = value;
+      progress.value = (artworkProgress.files + artworkProgress.scene) / 2;
+    };
     const game = await import('./game/session');
     if (lifetime.signal.aborted) return;
     const bridge = game.createSurvivalController();
@@ -52,16 +57,17 @@ const play = async () => {
     }));
     await nextTick();
     if (lifetime.signal.aborted) return;
-    runtime = game.mountSurvival(bridge, value => { progress.value = value; });
-    await runtime.ready;
+    runtime = game.mountSurvival(bridge, value => updateProgress('scene', value));
+    await Promise.all([runtime.ready, preloadGameAssets(assets, lifetime.signal, value => updateProgress('files', value))]);
     if (lifetime.signal.aborted) return;
-    startup.value = 'artwork';
-    await Promise.race([runtime.artworkReady, sessionEnded]);
-    if (lifetime.signal.aborted) return;
+    runtime.start();
     startup.value = 'playing';
     bridge.requestSoundChoice();
     await sessionEnded;
-  } catch { fail(); }
+  } catch (error) {
+    if (!lifetime.signal.aborted) console.error('Survival startup:', error);
+    fail();
+  }
 };
 const reloadRestoredPage = (event: PageTransitionEvent) => {
   if (event.persisted) window.location.reload();

@@ -108,7 +108,7 @@ export function createHouseServer(options: HouseServerOptions = {}): http.Server
         return;
       }
       const contentType = mime[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
-      if (contentType.startsWith('image/')) {
+      if (contentType.startsWith('image/') || pathname === '/survival/css/dark.css' || pathname.startsWith('/survival/assets/audio/')) {
         const version = `"${info.size.toString(16)}-${info.mtimeMs.toString(16)}"`;
         res.setHeader('Cache-Control', 'public, max-age=300');
         res.setHeader('ETag', `W/${version}`);

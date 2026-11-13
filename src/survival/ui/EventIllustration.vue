@@ -23,7 +23,7 @@ const particles = computed(() => Array.from({ length: artwork.value.atmosphere =
 </script>
 
 <template>
-  <!-- Separate from the native DOM/save observer; only the current event image loads. -->
+  <!-- Keep the illustration outside the native DOM and save observer. -->
   <div v-show="!failed" class="event-illustration" :data-kind="kind" :data-motion="motion" :data-atmosphere="artwork.atmosphere" :style="{ '--scene-image': 'url(' + artwork.src + ')', '--light-x': artwork.light[0] + '%', '--light-y': artwork.light[1] + '%' }" aria-hidden="true">
     <img :key="kind" class="scene-image" :src="artwork.src" alt="" decoding="async" draggable="false" @error="failed = true" />
     <div class="scene-light" :class="{ flame: kind === 'fire' }"></div>

@@ -1,13 +1,11 @@
-export async function startAssetCache(): Promise<void> {
-  if (!window.isSecureContext || !navigator.serviceWorker || !window.indexedDB) return;
-  const release = document.querySelector<HTMLMetaElement>('meta[name="asset-cache-release"]')?.content;
-  if (!release) return;
+async function startAssetCache(release: string, signal: AbortSignal): Promise<boolean> {
+  if (!window.isSecureContext || !navigator.serviceWorker || !window.indexedDB) return false;
   const workers = navigator.serviceWorker;
   const script = new URL('/asset-cache-worker.js', location.origin);
   script.searchParams.set('v', release);
-  const registration = workers.register(script.href, { updateViaCache: 'none' }).catch(() => {});
   const isCurrent = () => workers.controller?.scriptURL === script.href;
-  if (isCurrent()) return;
+  if (isCurrent()) return true;
+  const registration = workers.register(script.href, { updateViaCache: 'none' }).catch(() => {});
 
   // A first visit gives the worker a brief head start without blocking on it.
   let timer: number | undefined;
@@ -15,6 +13,7 @@ export async function startAssetCache(): Promise<void> {
   const claimed = new Promise<void>(resolve => { claim = resolve; });
   const onControllerChange = () => { if (isCurrent()) claim(); };
   workers.addEventListener('controllerchange', onControllerChange);
+  signal.addEventListener('abort', claim, { once: true });
   try {
     if (!isCurrent()) {
       await Promise.race([
@@ -26,5 +25,65 @@ export async function startAssetCache(): Promise<void> {
   } finally {
     window.clearTimeout(timer);
     workers.removeEventListener('controllerchange', onControllerChange);
+    signal.removeEventListener('abort', claim);
   }
+  if (isCurrent()) return true;
+  if (workers.controller && !signal.aborted) throw new Error('The asset cache is still switching releases.');
+  return false;
+}
+
+// Keep references to the decoded fight sheets for the first encounter.
+const combatImages: HTMLImageElement[] = [];
+
+interface StartupAssets {
+  files: string[];
+  options: RequestInit;
+}
+
+export async function prepareAssetLoading(signal: AbortSignal): Promise<StartupAssets> {
+  const embeddedManifest = document.getElementById('startup-assets');
+  const release = document.querySelector<HTMLMetaElement>('meta[name="asset-cache-release"]')?.content;
+  const managed = release ? await startAssetCache(release, signal) : false;
+  signal.throwIfAborted();
+  let files: string[];
+  if (embeddedManifest) files = JSON.parse(embeddedManifest.textContent ?? '');
+  else {
+    const manifest = await fetch('/asset-cache-manifest.json', { signal });
+    if (!manifest.ok) throw new Error(`Startup asset manifest unavailable (${manifest.status})`);
+    files = await manifest.json();
+  }
+  const options: RequestInit = managed ? { headers: { 'X-District17-Preload': release! } }
+    : { cache: release ? 'no-cache' : 'default' };
+  return { files, options };
+}
+
+export async function preloadGameAssets({ files, options }: StartupAssets,
+  signal: AbortSignal, onProgress: (progress: number) => void): Promise<void> {
+  let next = 0;
+  let loaded = 0;
+  const download = async (path: string) => {
+    const response = await fetch(path, { ...options, signal });
+    if (!response.ok) throw new Error(`Asset failed to load (${response.status}): ${path}`);
+    await response.arrayBuffer();
+    if (path.startsWith('/survival/assets/combat-v1/')) {
+      const image = new Image();
+      image.src = path;
+      await image.decode();
+      combatImages.push(image);
+    }
+  };
+  const load = async () => {
+    while (next < files.length) {
+      signal.throwIfAborted();
+      const path = files[next++]!;
+      try { await download(path); }
+      catch {
+        signal.throwIfAborted();
+        await download(path);
+      }
+      onProgress(++loaded / files.length);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(6, files.length) }, load));
+  onProgress(1);
 }

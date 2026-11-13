@@ -12,7 +12,7 @@ import{installCanvasFireLight,installRadialFireLight,type RadialFireController}f
 import{FirstFireTransition}from'../domain/first-fire';
 import{FireHeatTransition}from'../domain/fire-heat';
 import type {Resident,SceneSnapshot,CampVisualState,WorldBackdrop} from '../domain/types';
-export interface CampOptions {snapshot: ()=>SceneSnapshot;locale?: Locale;onSelect?: (resident: Resident)=>void;onError?: (error: Error)=>void;onHover?: HoverCallback;parent?: string | HTMLElement;onProgress?: (progress: number)=>void;onFirstFrame?: ()=>void;onBuilderAnchor?: (anchor: {x: number; y: number} | null)=>void;onWorldBackdrop?: (backdrop: WorldBackdrop | null)=>void}
+export interface CampOptions {snapshot: ()=>SceneSnapshot;locale?: Locale;onSelect?: (resident: Resident)=>void;onError?: (error: Error)=>void;onHover?: HoverCallback;parent?: string | HTMLElement;onProgress?: (progress: number)=>void;onFirstFrame?: ()=>void;isPlaying?: ()=>boolean;onBuilderAnchor?: (anchor: {x: number; y: number} | null)=>void;onWorldBackdrop?: (backdrop: WorldBackdrop | null)=>void}
 const P=Phaser;
 const URBAN='/survival/assets/urban-ruins';
 const PHOSPHOR='/survival/assets/phosphor-objects-v11';
@@ -29,7 +29,7 @@ const SHIP_BOARDING_ART='ship-boarding';
 const SHIP_BOARDING_ASCII_ART='ship-boarding-ascii';
 const REMOTE_ART=[...Object.values(CITY_ART),CITY_FALLBACK_ART,SHIP_BOARDING_ASCII_ART,SHIP_BOARDING_ART];
 
-export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=console.error,onHover,parent='port-scene',onProgress,onFirstFrame,onBuilderAnchor,onWorldBackdrop}: CampOptions): Phaser.Game{
+export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=console.error,onHover,parent='port-scene',onProgress,onFirstFrame,isPlaying=()=>true,onBuilderAnchor,onWorldBackdrop}: CampOptions): Phaser.Game{
  class Camp extends P.Scene{
   elapsed: number;lastSignature: string;lastAmbient: number;smokeAge: number;lastHeat: number;
   lastRemote?: string;lastDevice?: string;artKey='urban-ruins';referenceMode=false;
@@ -37,7 +37,6 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
   environment!: Phaser.GameObjects.Container;camp!: Phaser.GameObjects.Container;remote!: Phaser.GameObjects.Container;
   remoteArtwork!: Phaser.GameObjects.Image;
   worldBackdrop: WorldBackdrop|null=null;
-  requestedRemoteArtwork=new Set<string>();
   litWorld!: Phaser.GameObjects.Container;fireField: RadialFireController|null=null;
   canvasFireLight: ReturnType<typeof installCanvasFireLight>=null;
   distantTower!: Phaser.GameObjects.Image;distantFactory!: Phaser.GameObjects.Image;mainRuin!: Phaser.GameObjects.Image;
@@ -54,7 +53,6 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
 
   constructor(){super('District17Shelter');this.elapsed=0;this.lastSignature='';this.lastAmbient=-1;this.smokeAge=Infinity;this.lastHeat=0;}
   preload(): void{
-   this.requestedRemoteArtwork.clear();
    this.worldBackdrop=null;
    if(onProgress){
     this.load.on('progress',onProgress);
@@ -67,6 +65,7 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    CampMemorials.preload(this);
    ShadowCrowd.preload(this);
    ReferenceScene.preload(this);
+   for(const key of REMOTE_ART)this.load.image(key,`${BACKGROUND_ART}${key}.jpg`);
    // The previous atlas remains a source-art fallback, never a second layer.
    this.load.on('loaderror',(file: Phaser.Loader.File)=>{if(!ReferenceScene.isAsset(file.key)&&!BuilderFigure.isAsset(file.key)&&file.key!==MEMORIAL_ATLAS&&file.key!==STRONG_WORKER_ATLAS&&!['phosphor-objects-v11','phosphor-hero-building-v13',...REMOTE_ART].includes(file.key))onError(new Error('Missing district asset: '+file.key));});
   }
@@ -147,18 +146,8 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    this.update(0,0);
    if(onFirstFrame)this.game.events.once(P.Core.Events.POST_RENDER,onFirstFrame);
   }
-  requestRemoteArtwork(key: string): void{
-   if(this.requestedRemoteArtwork.has(key))return;
-   this.requestedRemoteArtwork.add(key);
-   this.load.image(key,`${BACKGROUND_ART}${key}.jpg`);
-   this.load.start();
-  }
   remoteTexture(preferred: string,fallback: string): string|null{
-   if(!this.textures.exists(preferred))this.requestRemoteArtwork(preferred);
    if(this.textures.exists(preferred))return preferred;
-   if(preferred===fallback)return null;
-   // Once the preferred image finishes unsuccessfully, try the original fallback.
-   if(!this.textures.exists(fallback)&&this.load.isReady())this.requestRemoteArtwork(fallback);
    return this.textures.exists(fallback)?fallback:null;
   }
   drawRemote(state: SceneSnapshot,view: CampVisualState,seconds: number): void{
@@ -184,15 +173,13 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    }
   }
   update(time: number,delta: number): void{
-   if(!this.crowd)return;
+   if(!this.crowd||!isPlaying())return;
    const state=snapshot(),view=campVisualState(state),previous=this.elapsed;
    this.elapsed=advanceSceneClock(this.elapsed,delta,view.motion&&!globalThis.document?.hidden);const seconds=this.elapsed,dt=seconds-previous;
    const campVisible=view.mode==='camp';this.referenceMode=campVisible&&view.ascii&&this.reference.ready;
    const cityVisible=view.mode==='map';
    const cityEvent=cityVisible&&state.worldEvent;
    const cityArt=state.worldQuadrant?CITY_ART[state.worldQuadrant]:CITY_FALLBACK_ART;
-   // Warm the current quadrant while the player is still on the map.
-   if(cityVisible&&!this.textures.exists(cityArt))this.requestRemoteArtwork(cityArt);
    const remoteTexture=state.launchConfirmation
     ?this.remoteTexture(view.ascii?SHIP_BOARDING_ASCII_ART:SHIP_BOARDING_ART,SHIP_BOARDING_ART)
     :cityEvent&&this.textures.exists(cityArt)?cityArt:null;
