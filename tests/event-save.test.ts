@@ -244,14 +244,23 @@ test('a ranged or melee attack saved before impact lands exactly once after rest
   } finally { await first.close(); await second?.close(); }
 });
 
-test('an attack saved after impact resumes its callback without applying damage twice', async () => {
+test('an attack saved after impact resumes its callback without applying damage twice', { timeout: 5000 }, async () => {
   const first = await fixture(); let second: Awaited<ReturnType<typeof fixture>> | undefined;
   try {
     first.core.Path.outfit = { 'cured meat': 10 }; first.core.World.health = 8;
     first.core.Events.startEvent(first.event); first.core.Events.loadScene('fight');
     Reflect.set(first.core.World, 'getHitChance', () => 1); first.$.fx.off = false;
-    first.$('#attack_fists').click(); await new Promise(resolve => setTimeout(resolve, 130));
-    const state = first.snapshot(), saved = state.district17Event as { attacks: Array<{ phase: string }> };
+    const impact = Promise.withResolvers<NativeState>();
+    const events = first.core.Events as typeof first.core.Events & {
+      damage(fighter: JQuery, target: JQuery, damage: number, type: string, callback?: () => void): void;
+    };
+    const damage = events.damage;
+    events.damage = function (fighter, target, ...args) {
+      damage.call(this, fighter, target, ...args);
+      if (fighter.attr('id') === 'wanderer' && target.attr('id') === 'enemy') impact.resolve(first.snapshot());
+    };
+    first.$('#attack_fists').click();
+    const state = await impact.promise, saved = state.district17Event as { attacks: Array<{ phase: string }> };
     assert.equal(saved.attacks[0]!.phase, 'landed');
     const hp = first.$('#enemy').data('hp'), wood = state.stores!.wood; second = await fixture(state);
     await new Promise(resolve => setTimeout(resolve, 140));
