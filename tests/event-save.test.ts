@@ -194,6 +194,34 @@ test('an active fight restores enemy hp and live actions while retaining the sav
   } finally { await first.close(); await second?.close(); }
 });
 
+test('the regenerative subject turns digital at 25% and keeps the form after shield healing and reload', async () => {
+  const first = await fixture();
+  let restored: Awaited<ReturnType<typeof fixture>> | undefined;
+  try {
+    first.core.World.health = 8;
+    first.core.Path.outfit = {};
+    first.core.Events.startEvent(first.core.Events.Executioner['executioner-command']);
+    first.core.Events.loadScene('6');
+    const enemy = first.$('#enemy');
+    const wanderer = first.$('#wanderer');
+    first.core.Events.damage(wanderer, enemy, 374, 'melee');
+    assert.equal(enemy.data('hp'), 126);
+    assert.equal(enemy.is('[data-digital]'), false);
+    first.core.Events.damage(wanderer, enemy, 1, 'melee');
+    assert.equal(enemy.data('hp'), 125);
+    assert.equal(enemy.is('[data-digital]'), true);
+
+    first.core.Events.setStatus(enemy, 'shield');
+    first.core.Events.damage(wanderer, enemy, 20, 'melee');
+    assert.equal(enemy.data('hp'), 145);
+    restored = await fixture(first.snapshot());
+    assert.equal(restored.$('#enemy').data('hp'), 145);
+    assert.equal(restored.$('#enemy').is('[data-digital]'), true);
+    assert.match(restored.$('#enemy .boss-ascii img').attr('src') ?? '', /regenerative-subject-ascii\.webp$/);
+    assert.ok(restored.doc.querySelector('#attack_fists'));
+  } finally { await first.close(); await restored?.close(); }
+});
+
 test('saving during the encounter warning restores combat with the full first attack delay', async () => {
   let shown = 0;
   const first = await fixture(undefined, 'zh-Hans', () => { shown++; });

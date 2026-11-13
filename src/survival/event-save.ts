@@ -3,7 +3,7 @@ import { createEventOutcome, type EventOutcome } from './event-outcome';
 
 type Method = (...args: any[]) => any;
 type Events = NativeRuntime['Events'] & Record<string, any>;
-interface FighterSave { hp: number; status: string; stunned: boolean; statusLeft?: number; stunLeft?: number }
+interface FighterSave { hp: number; status: string; stunned: boolean; statusLeft?: number; stunLeft?: number; digital?: true }
 interface PendingAttack { source: string; target: string; damage: number | 'stun'; type: 'melee' | 'ranged'; phase: 'pending' | 'landed'; left: number }
 interface EventSave {
   version: 1;
@@ -68,6 +68,7 @@ export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Docu
         hp, status: String(target.data('status') || 'none'), stunned: target.data('stunned') === true,
         statusLeft: statusExpiry.has(id) ? Math.max(0, statusExpiry.get(id)! - now()) : undefined,
         stunLeft: stunExpiry.has(id) ? Math.max(0, stunExpiry.get(id)! - now()) : undefined,
+        ...(target.is('[data-boss][data-digital]') ? { digital: true as const } : {}),
       };
     }
     const loot: Record<string, number> = {};
@@ -278,6 +279,7 @@ export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Docu
             for (const [id, data] of Object.entries(snapshot.fighters)) {
               const target = panel.find('#' + id); target.data('hp', data.hp);
               target.data('status', data.status);
+              if (data.digital === true && target.is('[data-boss]')) target.attr('data-digital', '');
               if (data.status === 'enraged' && id === 'enemy') events.startEnemyAttacks(.5);
               if (finite(data.statusLeft) && ['enraged', 'meditation', 'boost'].includes(data.status)) {
                 statusExpiry.set(id, now() + data.statusLeft);

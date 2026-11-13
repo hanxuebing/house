@@ -1,0 +1,195 @@
+@property --boss-scan-y {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 112%;
+}
+
+#fight[data-boss-fight] {
+  min-height: 242px;
+}
+
+#fight [data-boss] {
+  --fighter-ink: #ffc584;
+  --fighter-health: #e9a664;
+}
+
+#fight [data-boss][data-digital] {
+  --fighter-ink: #a8f0df;
+  --fighter-health: #8ed7c6;
+}
+
+#fight [data-boss] .fighter-readout,
+#fight [data-boss] .fighter-effects {
+  z-index: 2;
+}
+
+#fight [data-boss] .fighter-art::before {
+  background: radial-gradient(ellipse, color-mix(in srgb, currentColor 30%, transparent), transparent 72%);
+}
+
+.boss-visual {
+  position: absolute;
+  width: 193px;
+  aspect-ratio: 1;
+  bottom: -1px;
+  left: 55%;
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+
+.boss-frames, .boss-ascii, .boss-color, .boss-scan, .boss-fragments, .boss-fragment {
+  position: absolute;
+  inset: 0;
+}
+
+.boss-ascii, .boss-color, .boss-fragment {
+  overflow: hidden;
+}
+
+.boss-ascii, .boss-color { display: none; }
+[data-ascii-ready] .boss-ascii { display: block; }
+[data-color-ready] .boss-color { display: block; }
+[data-color-ready][data-ascii-ready] .boss-ascii {
+  mask-image: linear-gradient(to bottom, transparent calc(var(--boss-scan-y) - 7%), #000 calc(var(--boss-scan-y) + 7%));
+}
+
+[data-color-ready][data-ascii-ready] .boss-color {
+  mask-image: linear-gradient(to bottom, #000 calc(var(--boss-scan-y) - 7%), transparent calc(var(--boss-scan-y) + 7%));
+}
+
+.boss-sheet {
+  position: absolute;
+  display: block;
+  width: 400%;
+  height: 300%;
+  max-width: none;
+  translate: var(--boss-sheet-x, var(--boss-frame-x, 0%)) var(--boss-sheet-y, var(--boss-frame-y, 0%));
+}
+
+.boss-scan {
+  display: none;
+  background: radial-gradient(ellipse 39% 3% at 50% var(--boss-scan-y), #e6fff5dc, #91f9db60 58%, transparent);
+  opacity: .75;
+}
+
+[data-digital] .boss-visual { --boss-scan-y: -12%; }
+[data-digital] .boss-ascii {
+  filter: drop-shadow(0 0 3px #63e1c65c);
+}
+
+[data-boss].shield .boss-visual { --boss-frame-y: -66.666667%; }
+[data-boss].enraged .boss-visual { --boss-frame-x: -25%; --boss-frame-y: -66.666667%; }
+[data-boss].meditation .boss-visual { --boss-frame-x: -50%; --boss-frame-y: -66.666667%; }
+
+[data-dissolving] :is(.boss-ascii, .boss-color, .boss-scan) { visibility: hidden; }
+
+#fight [data-dissolving] .fighter-art::before {
+  opacity: 0;
+  transition: opacity 2.4s ease-out;
+}
+
+/* Short viewports keep the scrollable action panel. On taller stages the boss
+   can overlap the illustration and extend past the right edge of the panel. */
+@media (min-width: 700px) and (min-height: 560px) {
+  #survival-terminal #native-event-dialog:has(#fight[data-boss-fight]),
+  #native-event-dialog:has(#fight[data-boss-fight]) #native-event-host {
+    overflow: visible;
+  }
+
+  #fight[data-boss-fight] { min-height: 266px; }
+  .boss-visual { width: 265px; left: 91%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #native-event-dialog:not([data-motion="false"]) [data-color-ready][data-ascii-ready]:not([data-digital]) .boss-visual {
+    animation: boss-idle-scan 6.6s ease-in-out infinite;
+  }
+
+  #native-event-dialog:not([data-motion="false"]) [data-digitizing] .boss-visual {
+    animation: boss-digitize 1.05s cubic-bezier(.45, 0, .23, 1) both;
+  }
+
+  #native-event-dialog:not([data-motion="false"]) [data-color-ready][data-ascii-ready]:not([data-dissolving]) .boss-scan {
+    display: block;
+  }
+
+  #native-event-dialog:not([data-motion="false"]) [data-boss]:not([data-dissolving]) .boss-visual {
+    transition: scale 220ms ease-out, rotate 220ms ease-out;
+  }
+
+  #native-event-dialog:not([data-motion="false"]) [data-boss].enraged .boss-visual { scale: 1.08; rotate: -4deg; }
+  #native-event-dialog:not([data-motion="false"]) [data-boss].meditation .boss-visual { scale: 1.02; }
+
+  #native-event-dialog:not([data-motion="false"]) [data-boss] .boss-frames {
+    transform-origin: 50% 100%;
+    animation: boss-breathe 2.8s ease-in-out infinite, var(--boss-pose-animation, none);
+  }
+
+  #native-event-dialog:not([data-motion="false"]) [data-boss]:not(.shield, .enraged, .meditation) .boss-frames {
+    --boss-pose-animation: boss-idle-frames 2.8s step-end infinite;
+  }
+
+  #native-event-dialog:not([data-motion="false"]) [data-boss] .fighter-art[data-attacking] .boss-frames {
+    --boss-pose-animation: boss-strike-frames var(--combat-attack-duration) step-end both;
+  }
+
+  #native-event-dialog:not([data-motion="false"]) [data-boss]:has(.damageText--hit) .fighter-art:not([data-attacking]) .boss-frames {
+    --boss-pose-animation: boss-recoil 230ms step-end both;
+  }
+
+  #native-event-dialog:not([data-motion="false"]) [data-boss][data-digital]:not([data-dissolving]) .boss-ascii {
+    animation: boss-signal 2.6s ease-in-out infinite;
+  }
+
+  #native-event-dialog:not([data-motion="false"]) [data-dissolving] .boss-fragment {
+    animation: boss-shatter 2.9s cubic-bezier(.18, .62, .22, 1) var(--shard-delay) both;
+  }
+}
+
+@keyframes boss-idle-scan {
+  0%, 46%, 100% { --boss-scan-y: 112%; }
+  69%, 77% { --boss-scan-y: 34%; }
+}
+
+@keyframes boss-digitize {
+  from { --boss-scan-y: var(--boss-digital-start, 112%); }
+  to { --boss-scan-y: -12%; }
+}
+
+@keyframes boss-breathe {
+  0%, 100% { scale: 1 .996; }
+  50% { scale: 1 1.015; }
+}
+
+@keyframes boss-idle-frames {
+  0%, 100% { --boss-sheet-x: 0%; }
+  25% { --boss-sheet-x: -25%; }
+  50% { --boss-sheet-x: -50%; }
+  75% { --boss-sheet-x: -75%; }
+}
+
+@keyframes boss-strike-frames {
+  0%, 100% { --boss-sheet-y: -33.333333%; }
+  0% { --boss-sheet-x: 0%; }
+  35% { --boss-sheet-x: -25%; }
+  60% { --boss-sheet-x: -50%; }
+  79%, 100% { --boss-sheet-x: -75%; }
+}
+
+@keyframes boss-recoil {
+  0%, 60% { --boss-sheet-x: -75%; --boss-sheet-y: -66.666667%; }
+  100% { --boss-sheet-x: var(--boss-frame-x, 0%); --boss-sheet-y: var(--boss-frame-y, 0%); }
+}
+
+@keyframes boss-signal {
+  50% { filter: drop-shadow(0 0 5px #63e1c688) brightness(1.1); }
+}
+
+@keyframes boss-shatter {
+  0% { opacity: 1; }
+  11% { opacity: 1; translate: 0 0; rotate: 0deg; }
+  24% { filter: brightness(1.4) drop-shadow(0 0 3px #a8f0df); }
+  65% { opacity: .46; }
+  100% { opacity: 0; translate: var(--shard-x) var(--shard-y); rotate: var(--shard-turn); scale: .76; }
+}
