@@ -793,7 +793,7 @@ test('only the current seated asset is loaded and retired textures are ignored e
 });
 
 
-test('memorial PNG ink belongs to the main lit world and follows camp visibility',()=>{
+test('wooden memorial atlas belongs to the main lit world and follows camp visibility',()=>{
  const runtime=loadRenderer(),{createCamp}=runtime.load('camp-scene');
  const state={fire:4,population:0,deaths:12,memorialSeed:42,options:{ascii:true,motion:false}};
  const game=createCamp({snapshot:()=>state}),scene=new game.config.scene();
@@ -801,7 +801,7 @@ test('memorial PNG ink belongs to the main lit world and follows camp visibility
  assert.ok(scene.litWorld.children.includes(scene.memorials.root));
  const stones=scene.memorials.root.children;
  assert.equal(stones.length,12);
- assert.ok(stones.every(stone=>stone.type==='image'&&stone.texture.key==='memorial-ascii-v6'));
+ assert.ok(stones.every(stone=>stone.type==='image'&&stone.texture.key==='memorial-wood-ascii-v1'));
  assert.equal(new Set(stones.map(stone=>stone.frameName)).size,12);
  assert.ok(stones.every(stone=>stone.tint===0xade7ef));
  assert.ok(stones.every(stone=>stone.frame.customPivot&&stone.originX===stone.frame.pivotX&&stone.originY===stone.frame.pivotY&&stone.height>=96));
@@ -811,7 +811,7 @@ test('memorial PNG ink belongs to the main lit world and follows camp visibility
  assert.equal(scene.litWorld.visible,true);assert.ok(stones.every(stone=>!stone.visible));
 });
 
-test('missing optional memorial PNG retains bitmap graves and the native scene',()=>{
+test('missing optional memorial atlas retains bitmap grave markers and the native scene',()=>{
  const runtime=loadRenderer(),{createCamp}=runtime.load('camp-scene');
  const errors=[],state={fire:4,deaths:2,options:{ascii:true,motion:false}};
  const game=createCamp({snapshot:()=>state,onError:error=>errors.push(error)}),scene=new game.config.scene();

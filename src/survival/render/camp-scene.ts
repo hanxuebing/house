@@ -6,7 +6,7 @@ import{ShadowCrowd,STRONG_WORKER_ATLAS}from'./crowd';
 import{BuilderFigure}from'./builder-figure';
 import{campVisualState,advanceSceneClock,ambientFrame}from'../domain/scene-state';
 import{ReferenceScene,type HoverCallback}from'./reference-scene';
-import{CampMemorials,MEMORIAL_ATLAS}from'./memorials';
+import{CampMemorials,GRAVE_SITES,MEMORIAL_ATLAS}from'./memorials';
 import{CAMP_FRAME}from'./scene-frame';
 import{installCanvasFireLight,installRadialFireLight,type RadialFireController}from'./radial-fire';
 import{FirstFireTransition}from'../domain/first-fire';
@@ -106,6 +106,12 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    }
    ground.lineStyle(1,0x8bbdce,.16).lineBetween(38,582,97,570).lineBetween(97,570,121,579).lineBetween(121,579,175,565);
    ground.lineBetween(488,621,541,605).lineBetween(541,605,572,612).lineBetween(747,618,789,603).lineBetween(789,603,847,611);
+   // The generated scenery needs its own rubble along the two outer banks.
+   for(const [i,[x,y]] of GRAVE_SITES.entries()){
+    const spread=14+(i*7)%15;
+    ground.lineBetween(x-spread,y+2,x+spread,y);
+    ground.fillStyle(0xa9e5f2,.15).fillRect(x+spread+5,y+5,4+i%5,2);
+   }
    this.litWorld=this.add.container();
    this.reference=new ReferenceScene(this,onHover,locale);
    if(this.reference.root)this.litWorld.add(this.reference.root);
