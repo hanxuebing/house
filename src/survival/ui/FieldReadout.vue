@@ -48,10 +48,11 @@ const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.bui
         <section class="inventory-group inventory-buildings" aria-labelledby="buildings-heading">
           <h2 id="buildings-heading">{{ t('ui.inventory.buildings') }} <span>{{ t('ui.inventory.types', bridge.state.buildings.length) }}</span></h2>
           <div class="building-stocks tabular-nums" tabindex="0" role="region" :aria-label="t('ui.inventory.builtBuildings')" :style="{ gridTemplateColumns: `repeat(${buildingColumns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${buildingRows}, max-content)` }">
-            <div v-for="building in bridge.state.buildings" :key="building.key" class="building-stock" :data-building="building.key" :data-inventory-hint="building.key" :data-inventory-label="building.label" :data-inventory-quantity="building.quantity" :data-inventory-description="building.description" tabindex="0">
+            <div v-for="building in bridge.state.buildings" :key="building.key" class="building-stock" :data-building="building.key" :data-inventory-hint="building.key" :data-inventory-label="building.label" :data-inventory-quantity="building.quantity" :data-inventory-maximum="building.maximum" :data-inventory-description="building.description" tabindex="0">
               <InventoryIcon :item="building.key" building />
               <div class="building-copy"><span>{{ building.label }}</span></div>
-              <output :aria-label="t('ui.inventory.buildingQuantity', building.label, building.quantity)">×{{ building.quantity }}</output>
+              <output v-if="building.maximum" :aria-label="t('ui.inventory.buildingQuantityWithLimit', building.label, building.quantity, building.maximum)">{{ building.quantity }}/{{ building.maximum }}</output>
+              <output v-else :aria-label="t('ui.inventory.buildingQuantity', building.label, building.quantity)">×{{ building.quantity }}</output>
             </div>
             <p v-if="!bridge.state.buildings.length" class="inventory-empty">{{ t('ui.inventory.empty') }}</p>
           </div>

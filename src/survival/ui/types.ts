@@ -72,7 +72,7 @@ export interface SurvivalUiState {
   /** Page-memory run identity for story reminders; never written into the save. */
   storyRun: number;
   supplies: Array<{ key: string; label: string; quantity: string }>;
-  buildings: Array<{ key: string; label: string; quantity: string; description: string }>;
+  buildings: Array<{ key: string; label: string; quantity: string; maximum?: string; description: string }>;
   actions: Record<QuickActionId, ActionView>;
   opening: OpeningGuidance;
   buildDisabled: boolean;

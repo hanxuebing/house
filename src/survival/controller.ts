@@ -353,10 +353,16 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     state.story = storyChapter(core.State, moduleName(), locale);
     state.researchAppendix = researchAppendix(core.State, locale);
     const stores = core.State.stores || {}, number = (key: string) => Number.isFinite(Number(stores[key])) ? Math.max(0, Math.floor(Number(stores[key]))).toLocaleString(locale) : '—';
+    const { Craftables } = core.Room;
     state.buildings = Object.entries(core.State.game?.buildings || {})
       .filter(([, count]) => typeof count === 'number' && Number.isFinite(count) && count > 0)
-      .map(([key, count]) => ({ key, label: core!.translate(key), quantity: Math.floor(Number(count)).toLocaleString(locale),
-        description: itemHelpDescriptions[key] || message(locale, 'ui.inventory.buildingDescription') }));
+      .map(([key, count]) => {
+        const recipe = Craftables[key];
+        const maximum = recipe?.type === 'building' ? recipe.maximum : undefined;
+        return { key, label: core!.translate(key), quantity: Math.floor(count).toLocaleString(locale),
+          maximum: maximum !== undefined && Number.isFinite(maximum) ? maximum.toLocaleString(locale) : undefined,
+          description: itemHelpDescriptions[key] || message(locale, 'ui.inventory.buildingDescription') };
+      });
     state.supplies = [...new Set(['wood', 'cured meat', ...Object.keys(stores)])].map(key => ({
       key, label: core!.translate(key), quantity: Object.hasOwn(stores, key) ? number(key) : key === 'wood' ? '0' : '—',
     }));

@@ -1536,6 +1536,26 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       await settle();
     });
 
+    await t.test('camp inventory displays built counts against configured limits', async () => {
+      state.buildings = [
+        { key: 'trap', label: '感应陷阱', quantity: '3', maximum: '10', description: '' },
+        { key: 'iron mine', label: '金属仓库', quantity: '1', description: '' },
+      ];
+      try {
+        await settle();
+        const trap = window.document.querySelector('[data-building="trap"] output')!;
+        assert.equal(trap.textContent, '3/10');
+        assert.equal(trap.getAttribute('aria-label'), '感应陷阱已建 3，上限 10');
+        assert.equal(window.document.querySelector('[data-building="iron mine"] output')?.textContent, '×1');
+        state.buildings[0].quantity = '10';
+        await settle();
+        assert.equal(trap.textContent, '10/10');
+      } finally {
+        state.buildings = [];
+        await settle();
+      }
+    });
+
     await t.test('restart keeps the original terminal confirmation style and stays independent of the workspace', async () => {
       bridge.openDialog('restart'); await settle();
       const dialog = get<HTMLDialogElement>('restart-dialog');
