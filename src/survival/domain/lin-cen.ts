@@ -109,13 +109,18 @@ export function answerLinCen(state: NativeState, id: ConversationId, choice: Lin
   const beat = LIN_CEN_CONVERSATIONS.find(candidate => candidate.id === id);
   if (!beat || !reached(state, beat.milestone) || Object.hasOwn(progress.answers, id) || !LIN_CEN_CHOICES.includes(choice)) return;
   const favorable = choice === beat.preferred;
+  const affinity = Math.min(MAX_AFFINITY, progress.affinity + Number(favorable));
   state.linCen = {
     ...(isRecord(state.linCen) ? state.linCen : {}),
-    affinity: Math.min(MAX_AFFINITY, progress.affinity + Number(favorable)),
+    affinity,
     answers: { ...progress.answers, [id]: choice },
     scoreByAnswers: progress.scoreByAnswers || progress.affinity < LEGACY_ENDING_AFFINITY,
   };
-  return { gift: favorable ? beat.gift : undefined, portrait: favorable && beat.gift ? 'supplies' : beat.portrait } as const;
+  return {
+    affinityGained: affinity > progress.affinity,
+    gift: favorable ? beat.gift : undefined,
+    portrait: favorable && beat.gift ? 'supplies' : beat.portrait,
+  } as const;
 }
 
 export interface LinCenView {

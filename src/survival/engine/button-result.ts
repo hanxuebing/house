@@ -1,10 +1,10 @@
-type ButtonResult = boolean | void;
-const results = new WeakMap<Event, false | Promise<ButtonResult>>();
+type ButtonResult = boolean | void | 'affinity-gained';
+const results = new WeakMap<Event, false | 'affinity-gained' | Promise<ButtonResult>>();
 
-/** Associate rejections with the original activation, including proxied clicks. */
+/** Associate feedback with the original activation, including proxied clicks. */
 export function recordButtonResult(event: Event | undefined, result: ButtonResult | Promise<ButtonResult>): void {
   if (!event) return;
-  if (result === false) results.set(event, false);
+  if (result === false || result === 'affinity-gained') results.set(event, result);
   else if (result && typeof result !== 'boolean') results.set(event, Promise.resolve(result).catch(() => false));
 }
 

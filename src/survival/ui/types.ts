@@ -134,7 +134,7 @@ export interface SurvivalUiController {
   clearKey(): void | boolean;
   setProposal(value: string): void;
   openLinCen(): void | false;
-  answerLinCen(choice: LinCenChoice): void | false;
+  answerLinCen(choice: LinCenChoice): void | false | 'affinity-gained';
   continueLinCen(): void | false;
   interact(action: ResidentAction, payment?: RoutePayment): void | Promise<void | false>;
   performAction(id: SurvivalActionId, activation?: Event): void | boolean;

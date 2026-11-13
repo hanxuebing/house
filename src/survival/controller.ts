@@ -214,7 +214,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     return openDialog('linCen');
   }
 
-  function replyToLinCen(choice: LinCenChoice): void | false {
+  function replyToLinCen(choice: LinCenChoice): ReturnType<SurvivalUiController['answerLinCen']> {
     const current = state.linCen.view;
     if (!core || !canTalkToLinCen() || state.dialog !== 'linCen' || !current || current.response !== undefined) return false;
     const result = answerLinCen(core.State, current.id, choice);
@@ -231,6 +231,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     core.Engine.saveGame();
     if (received) core.$SM.fireUpdate('stores');
     synchronize();
+    if (result.affinityGained) return 'affinity-gained';
   }
 
   function worldQuadrant(position: number[] | undefined | null, origin: number): WorldQuadrant | undefined {
