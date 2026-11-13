@@ -101,7 +101,11 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
     controller.connect(core, jquery);
     lifecycle.registerCleanup(installBackgroundMusic(document,
       () => controller.state.sound.enabled, () => controller.state.musicCue !== 'silent',
-      () => controller.state.musicCue === 'departure' ? 'departure' : 'gameplay',
+      () => {
+        const { musicCue, dialog, eventActive } = controller.state;
+        if (musicCue === 'departure') return 'departure';
+        return musicCue === 'gameplay' && dialog === 'linCen' && !eventActive ? 'linCen' : 'gameplay';
+      },
       cue => { if (cue === 'departure') departure.musicEnded(); }));
     lifecycle.registerCleanup(installAutosave(core, document, () => {
       controller.state.saveMessage = message(locale, 'ui.menu.autosaveFailed'); controller.state.saveFailed = true;
