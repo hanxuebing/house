@@ -3,6 +3,8 @@ import { message, type Locale } from '@district17/survival-engine';
 import { defaultHover, type HoverCallback } from '../scene-hover';
 import { unit } from '../domain/society';
 import { GLYPHS, CELL_COLUMNS, CELL_ROWS } from '../domain/phosphor-glyphs';
+import { radialFireLightAt } from '../domain/radial-fire';
+import { CAMP_FRAME } from './scene-frame';
 
 /** Wooden silhouettes used when the memorial atlas is unavailable. */
 export const GRAVE_ART = [
@@ -100,8 +102,6 @@ export class CampMemorials {
       const i = this.markers.length, [x, y] = GRAVE_SITES[i];
       let marker: MemorialMarker;
       if (this.scene.textures?.exists(MEMORIAL_ATLAS)) {
-        // Authored ASCII sprites pass through unchanged: the shared litWorld
-        // surface applies radial fire exposure and warmth once, just like ruins.
         const image = this.scene.add.image(x, y, MEMORIAL_ATLAS, 'grave-' + styles[i]);
         const size = 96 + (i % 3) * 4;
         // Generated cells can have different transparent foot margins. Use the
@@ -142,5 +142,18 @@ export class CampMemorials {
       if (marker.input) marker.input.enabled = active && visible;
       if ((!active || !visible) && this.hovered === marker) this.clearHover();
     });
+  }
+
+  updateLighting(referenceMode: boolean, heat: number, seconds: number, reveal: number): void {
+    // Strong fire lifts the contrast of the wood even on the far banks.
+    const strongFire = Math.max(0, (heat - .5) * 2);
+    const fill = .30 * strongFire * strongFire * reveal;
+    for (const marker of this.markers) {
+      if (!marker.visible) continue;
+      const exposure = referenceMode
+        ? radialFireLightAt(marker.x - CAMP_FRAME.scrollX, marker.y - 28, heat, seconds, reveal)
+        : 1;
+      marker.setAlpha(exposure + (1 - exposure) * fill);
+    }
   }
 }

@@ -114,7 +114,6 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    this.litWorld=this.add.container();
    this.reference=new ReferenceScene(this,onHover,locale);
    if(this.reference.root)this.litWorld.add(this.reference.root);
-   this.memorials=new CampMemorials(this,onHover,locale);this.litWorld.add(this.memorials.root);
    this.camp=this.add.container();this.litWorld.add(this.camp);
    this.homes=[[76,535,77,.27],[185,514,65,.23],[280,528,58,.19],[651,580,72,.2],[863,572,66,.17]].map(([x,y,h,a])=>this.prop(this.camp,'tarp-shelter',x,y,h,a).setTint(0xafe9f8).setVisible(false));
    this.generator=this.prop(this.camp,'generator',611,611,86,.56).setVisible(false);
@@ -137,6 +136,7 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    this.crowd=new ShadowCrowd(this,{reduced:snapshot().options?.reduced,locale,onSelect,onHover});this.crowd.installAnimations();this.litWorld.add(this.crowd.root);
    this.fireField=installRadialFireLight(this,this.litWorld);
    if(!this.fireField&&this.reference.ready)this.canvasFireLight=installCanvasFireLight(this,this.litWorld,CAMP_FRAME.scrollX);
+   this.memorials=new CampMemorials(this,onHover,locale);
    this.remote=this.add.container().setVisible(false);this.remoteScreen=this.add.graphics();this.remote.add(this.remoteScreen);
    this.remoteArtwork=this.add.image(CAMP_FRAME.scrollX+CAMP_FRAME.width/2,CAMP_FRAME.height/2,'__MISSING').setVisible(false);
    this.remote.add(this.remoteArtwork);
@@ -208,7 +208,9 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    if(this.fireField){this.fireField.active=this.referenceMode;this.fireField.enabled=this.referenceMode?1:0;this.fireField.heat=heat;this.fireField.time=seconds;this.fireField.reveal=reveal;}
    this.canvasFireLight?.(this.referenceMode,heat,seconds,reveal);
    this.litWorld.setAlpha(this.referenceMode&&!this.fireField&&!this.canvasFireLight?(.07+.93*heat*emission):1);
+   this.memorials.root.setVisible(campVisible);
    this.memorials.update(state.deaths,state.memorialSeed,campVisible);
+   if(campVisible)this.memorials.updateLighting(this.referenceMode,heat,seconds,reveal);
    this.reference.update({active:this.referenceMode,heat,burning:view.heat>0,background:view.background,reveal,motion:view.motion},seconds);
    const element=typeof parent==='string'?globalThis.document?.getElementById(parent):parent;if(element?.dataset)element.dataset.art=this.referenceMode?'reference':'generated';
    const frame=ambientFrame(seconds);

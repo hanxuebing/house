@@ -431,7 +431,7 @@ test('first-fire surface radius and emissive ink share one three-second reveal w
 test('stoking and cooling share one second of fire and surface exposure in WebGL and Canvas',()=>{
  for(const gl of [true,false]){
   const doc={hidden:false,getElementById:()=>null},runtime=loadRenderer({document:doc}),{createCamp}=runtime.load('camp-scene');
-  const state={fire:1,ignition:0,builder:4,population:0,roster:[],options:{ascii:true,motion:true}};
+  const state={fire:1,ignition:0,builder:4,population:0,deaths:2,roster:[],options:{ascii:true,motion:true}};
   const game=createCamp({snapshot:()=>state}),scene=new game.config.scene(),env=rendererStub({gl});
   if(gl){
    const add=env.add.container;
@@ -447,18 +447,24 @@ test('stoking and cooling share one second of fire and surface exposure in WebGL
   const frame=()=>scene.update(time+=100,100);
   const advance=frames=>{for(let i=0;i<frames;i++)frame();};
   close(displayedHeat(),.25);
+  const markers=scene.memorials.root.children;
+  const exposure=()=>Math.min(...markers.map(marker=>marker.alpha));
+  close(exposure(),.07);
   state.fire=3;const snapshot=clone(state);frame();close(displayedHeat(),.25);
+  close(exposure(),.07);
   advance(5);close(displayedHeat(),.5);
   close(scene.reference.flame.alpha,(.5/.75)*(1+Math.sin(scene.elapsed*7.3)*.018));
   doc.hidden=true;advance(10);close(displayedHeat(),.5);
   doc.hidden=false;advance(5);close(displayedHeat(),.75);
+  assert.ok(exposure()>.07&&exposure()<.4);
   assert.equal(scene.fireField?.reveal??1,1,'later stokes do not replay the opening');
   assert.deepEqual(state,snapshot,'interpolation cannot change native fire or save data');
   state.fire=2;frame();advance(5);close(displayedHeat(),.625);advance(5);close(displayedHeat(),.5);
   state.fire=0;frame();close(displayedHeat(),.5);
   assert.ok(scene.reference.smoke.commands.some(([name])=>name==='fillRect'),'native extinction still starts smoke immediately');
-  advance(10);close(displayedHeat(),0);assert.equal(scene.reference.flame.visible,false);
+  advance(10);close(displayedHeat(),0);close(exposure(),.07);assert.equal(scene.reference.flame.visible,false);
   state.fire=4;state.options.reduced=true;frame();close(displayedHeat(),1);
+  assert.ok(exposure()>=.3);
   state.fire=2;state.options.reduced=false;state.options.motion=false;frame();close(displayedHeat(),.5);
   env.eventHandlers.get('shutdown')();
  }
@@ -787,12 +793,12 @@ test('only the current seated asset is loaded and retired textures are ignored e
 });
 
 
-test('wooden memorial atlas belongs to the main lit world and follows camp visibility',()=>{
+test('wooden memorials receive their own exposure and follow camp visibility',()=>{
  const runtime=loadRenderer(),{createCamp}=runtime.load('camp-scene');
  const state={fire:4,population:0,deaths:12,memorialSeed:42,options:{ascii:true,motion:false}};
  const game=createCamp({snapshot:()=>state}),scene=new game.config.scene();
  Object.assign(scene,rendererStub({gl:true}));scene.preload();scene.create();
- assert.ok(scene.litWorld.children.includes(scene.memorials.root));
+ assert.ok(!scene.litWorld.children.includes(scene.memorials.root),'the world filter does not attenuate the marker exposure a second time');
  const stones=scene.memorials.root.children;
  assert.equal(stones.length,12);
  assert.ok(stones.every(stone=>stone.type==='image'&&stone.texture.key==='memorial-wood-ascii-v1'));
@@ -800,9 +806,13 @@ test('wooden memorial atlas belongs to the main lit world and follows camp visib
  assert.ok(stones.every(stone=>stone.tint===0xade7ef));
  assert.ok(stones.every(stone=>stone.frame.customPivot&&stone.originX===stone.frame.pivotX&&stone.originY===stone.frame.pivotY&&stone.height>=96));
  assert.ok(stones.every(stone=>stone.originY>.6&&stone.originY<1));
+ assert.ok(stones.every(stone=>stone.alpha>=.3&&stone.alpha<.6),'full fire reveals even the furthest marker');
+ state.options.ascii=false;scene.update(0,16);
+ assert.ok(stones.every(stone=>stone.alpha===1),'the generated scene already uses the unfiltered sprites');
  state.module='world';scene.update(0,16);assert.equal(scene.litWorld.visible,false);
+ assert.equal(scene.memorials.root.visible,false);
  state.module='room';state.deaths=0;scene.update(0,16);
- assert.equal(scene.litWorld.visible,true);assert.ok(stones.every(stone=>!stone.visible));
+ assert.equal(scene.memorials.root.visible,true);assert.ok(stones.every(stone=>!stone.visible));
 });
 
 test('missing optional memorial atlas retains bitmap grave markers and the native scene',()=>{
@@ -811,7 +821,7 @@ test('missing optional memorial atlas retains bitmap grave markers and the nativ
  const game=createCamp({snapshot:()=>state,onError:error=>errors.push(error)}),scene=new game.config.scene();
  Object.assign(scene,rendererStub({missingAtlases:[runtime.load('memorials').MEMORIAL_ATLAS]}));scene.preload();scene.create();
  assert.equal(scene.memorials.root.children.length,2);
- assert.ok(scene.memorials.root.children.every(stone=>stone.type==='graphics'));
+ assert.ok(scene.memorials.root.children.every(stone=>stone.type==='graphics'&&stone.alpha>=.3));
  assert.equal(errors.length,0);
 });
 
