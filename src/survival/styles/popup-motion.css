@@ -27,7 +27,6 @@
   .chapter-reading, .tooltip, .game-button-hint) { box-shadow: none !important; }
 #port-scene::after { box-shadow: none; }
 
-#survival-terminal #native-event-dialog { width: min(480px, calc(100vw - 28px)); }
 /* Event artwork and choices close together without a second exit transition. */
 #survival-terminal #native-event-dialog:not([open]) { transition: none; }
 #native-event-dialog .eventPanel { display: flow-root; padding: 15px 17px !important; }

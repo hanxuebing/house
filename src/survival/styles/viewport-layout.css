@@ -11,6 +11,16 @@ body#survival-terminal #app { width: 100%; height: 100%; overflow: hidden; }
   background: radial-gradient(ellipse at 12% 0, #12231955, transparent 65%), #010603;
   border: 1px solid #294b31; isolation: isolate;
 }
+/* Top-layer dialogs use the same design pixels as the stage. */
+:is(.game-stage, .game-dialogs) dialog {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  transform-origin: top left;
+  scale: var(--stage-scale, 1);
+  max-width: none;
+}
 .game-stage .field-header { display: grid; grid-template-columns: 280px minmax(300px, .9fr) minmax(0, 1.1fr) 112px; align-items: center; margin: 0; padding: 0 0 12px; gap: 18px; }
 .game-stage .terminal-heading { width: 280px; min-width: 0; }
 .game-stage .terminal-kicker { grid-column: 1 / -1; font-size: 9px; letter-spacing: 1.8px; margin: 0; }
@@ -96,14 +106,13 @@ body#survival-terminal #app { width: 100%; height: 100%; overflow: hidden; }
   backdrop-filter: none;
 }
 #survival-terminal #native-event-dialog {
-  /* Reserve the field readout beneath the event at every stage scale. */
-  --event-readout-top: calc(50dvh + min(21.333333dvh, 12vw));
+  /* Center the event inside the stage area above the field readout. */
   position: fixed;
-  inset: 12px 0 calc(100dvh - var(--event-readout-top) + 8px);
-  width: min(560px, calc(100vw - 32px));
+  top: calc(50% - 92px * var(--stage-scale, 1));
+  width: 480px;
   height: fit-content;
-  max-height: calc(var(--event-readout-top) - 20px);
-  margin: auto;
+  max-height: 672px;
+  margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -121,7 +130,15 @@ body#survival-terminal #app { width: 100%; height: 100%; overflow: hidden; }
   overflow: visible;
   box-shadow: none !important;
 }
-.restart-dialog { position: fixed; inset: 0 !important; transform: none; width: min(335px, calc(100vw - 32px)); height: fit-content; margin: auto; padding: 20px; overflow: auto; border: 2px solid #96c77a; }
+#survival-terminal #restart-dialog {
+  top: 50% !important;
+  transform: translate(-50%, -50%);
+  width: 335px !important;
+  max-height: 868px;
+  height: fit-content;
+  padding: 14px 16px !important;
+  overflow: auto;
+}
 .restart-dialog::before, .restart-dialog::after { display: none; }
 .restart-dialog::backdrop { background: #010704b3; }
 .restart-description { min-height: 100px; color: #c9dfbf; font-size: 15px; line-height: 1.95; }
@@ -182,7 +199,7 @@ body#survival-terminal #app { width: 100%; height: 100%; overflow: hidden; }
 .game-stage .opening-record p { margin: 12px 0 0; color: var(--story-ink); font-size: 13px; line-height: 1.9; }
 .game-stage #port-error { position: absolute; bottom: 220px; left: 44px; z-index: 350; max-width: 1040px; padding: 12px; background: #160d07; border: 1px solid #ad8856; }
 
-body#survival-terminal dialog { max-height: calc(100dvh - 32px); overflow: auto; }
+body#survival-terminal dialog { max-height: 868px; overflow: auto; }
 
 /* Quantity deltas float above the readout without shifting the row. */
 .quantity-change {

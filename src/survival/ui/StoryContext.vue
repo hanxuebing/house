@@ -176,7 +176,7 @@ onBeforeUnmount(() => {
 .reader-unread { color: #f0c786; }
 @media (prefers-reduced-motion: reduce) { .chapter-launch::after { content: none !important; animation: none !important; } }
 @media (max-width: 600px) { .story-update-notice { gap: 12px; } }
-body#survival-terminal #chapter-reader { box-sizing: border-box; position: fixed; inset: 0; width: min(860px, calc(100vw - 32px)); height: min(560px, calc(100dvh - 32px)); max-width: none; max-height: none; margin: auto; padding: 0; overflow: hidden; border: 1px solid #526e4a; border-top: 2px solid #e2bc80; background: #061009; color: #bfceb6; }
+body#survival-terminal #chapter-reader { box-sizing: border-box; width: 860px; height: 560px; max-width: none; max-height: none; padding: 0; overflow: hidden; border: 1px solid #526e4a; border-top: 2px solid #e2bc80; background: #061009; color: #bfceb6; }
 #chapter-reader::backdrop { background: #010503b8; }
 .reader-heading { display: flex; align-items: center; gap: 14px; height: 50px; padding: 0 16px; border-bottom: 1px solid #2e4932; }
 .reader-heading h2 { margin: 0; color: #e2bc80; font-size: 15px; font-weight: 500; letter-spacing: 2px; }
@@ -196,14 +196,4 @@ body#survival-terminal #chapter-reader { box-sizing: border-box; position: fixed
 .reader-document .reader-label { margin: 0 0 8px; color: #8aa180; font-size: 10px; letter-spacing: 2px; }
 .reader-document h3 { margin: 0 0 22px; color: #e2bc80; font-size: 21px; font-weight: 400; line-height: 1.5; }
 .reader-prose p { margin: 0 0 14px; color: #bfceb6; font-size: 14px; line-height: 2; overflow-wrap: anywhere; }
-@media (max-width: 600px) {
-  .reader-layout { grid-template-columns: 124px minmax(0, 1fr); }
-  .reader-directory { padding: 12px 5px; }
-  .reader-directory button { flex-wrap: wrap; gap: 3px 6px; padding: 8px 5px; }
-  .reader-directory strong { flex-basis: 100%; order: 1; }
-  .reader-document { padding: 18px 16px; }
-  .reader-document h3 { font-size: 18px; margin-bottom: 16px; }
-  .reader-prose p { font-size: 13px; line-height: 1.85; }
-  .reader-heading > span { display: none; }
-}
 </style>
