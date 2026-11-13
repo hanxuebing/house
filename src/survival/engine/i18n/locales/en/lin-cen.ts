@@ -3,8 +3,8 @@ import { linCenMessages } from '../../lin-cen-messages.js';
 export default {
   ...linCenMessages({
     cup: [
-      'She cups both hands around the enamel mug. Her knuckles are still shaking. “Set it down for now. I might drop it.”',
-      ['Set the mug down where she can reach it.', 'After a while, she draws it half an inch closer. “There is good. Thanks.”'],
+      'She holds the enamel mug in both hands, her fingers still trembling. “Can you take this for a second? I’m afraid I’ll spill it.”',
+      ['Take the mug and set it down where she can reach it.', 'After a while, she draws it half an inch closer. “There is good. Thanks.”'],
       ['Ask which way she came while she’s awake.', 'She looks toward the door and opens her mouth. “I can’t remember the street names right now.”'],
       ['Go back to the stove and check how much fuel is left.', 'She nods, rests the mug by her knee, and waits for her breathing to settle.'],
     ],
