@@ -16,7 +16,7 @@ export default {
   "ui.native.defeat.empty": "None",
   "ui.native.defeat.quantity": "×{0}",
   "ui.native.defeat.note": "Your carried supplies and unbanked expedition progress were lost.",
-  "ui.native.defeat.confirm": "Confirm return to {term:place.camp}",
+  "ui.native.defeat.confirm": "Return to {term:place.campShort}",
   "ui.native.loot.drop": "Drop:",
   "ui.native.loot.take": "Loot:",
   "ui.native.loot.empty": "Nothing to take",

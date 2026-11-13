@@ -105,6 +105,7 @@ export default {
   "vehicle.petrel": "海燕号",
   "vehicle.supplyTruck": "补给卡车",
   "place.camp": "避难营地",
+  "place.campShort": "避难所",
   "place.metalWarehouse": "金属仓库",
   "place.thermalStation": "热能站",
   "place.chemicalDepot": "化学库",

@@ -105,6 +105,7 @@ export default {
   "vehicle.petrel": "Petrel",
   "vehicle.supplyTruck": "supply truck",
   "place.camp": "shelter camp",
+  "place.campShort": "shelter",
   "place.metalWarehouse": "metal warehouse",
   "place.thermalStation": "thermal station",
   "place.chemicalDepot": "chemical depot",
