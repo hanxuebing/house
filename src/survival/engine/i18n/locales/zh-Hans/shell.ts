@@ -8,7 +8,6 @@ export default {
   "ui.startup.loadingArtwork": "数据接入中",
   "ui.startup.tune": "切换频率",
   "ui.startup.frequency": "接收频率",
-  "ui.startup.enterEarly": "先进入游戏",
   "ui.startup.waitingTitle": "游戏已在另一个标签页运行",
   "ui.startup.waitingBody": "请在原标签页继续游玩。关闭原标签页后，此页会自动读取最新存档。",
   "ui.startup.failedTitle": "终端启动未完成",

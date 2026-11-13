@@ -8,7 +8,6 @@ export default {
   "ui.startup.loadingArtwork": "Receiving data",
   "ui.startup.tune": "Tune receiver",
   "ui.startup.frequency": "Receiver frequency",
-  "ui.startup.enterEarly": "Enter game now",
   "ui.startup.waitingTitle": "The game is running in another tab",
   "ui.startup.waitingBody": "Continue in the other tab. When you close it, this tab will load your latest save.",
   "ui.startup.failedTitle": "The terminal could not start",

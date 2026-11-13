@@ -18,12 +18,6 @@ let waitNotice: number | undefined;
 let runtime: SurvivalRuntime | undefined;
 let releaseSession!: () => void;
 const sessionEnded = new Promise<void>(resolve => { releaseSession = resolve; });
-const enter = () => {
-  if (startup.value !== 'artwork') return;
-  startup.value = 'playing';
-  controller.value?.requestSoundChoice();
-};
-
 const stop = () => {
   if (lifetime.signal.aborted) return;
   window.clearTimeout(waitNotice);
@@ -63,7 +57,9 @@ const play = async () => {
     if (lifetime.signal.aborted) return;
     startup.value = 'artwork';
     await Promise.race([runtime.artworkReady, sessionEnded]);
-    if (!lifetime.signal.aborted) enter();
+    if (lifetime.signal.aborted) return;
+    startup.value = 'playing';
+    bridge.requestSoundChoice();
     await sessionEnded;
   } catch { fail(); }
 };
@@ -96,5 +92,5 @@ onBeforeUnmount(() => {
     <component :is="session.GameShell" :bridge="controller" :starting="startup !== 'playing'" />
     <component :is="session.ButtonHintLayer" v-if="startup === 'playing' && resolveButtonHelp" :resolve="resolveButtonHelp" :locale="controller.state.locale" />
   </div>
-  <StartupScreen v-if="startup !== 'playing'" :locale="startupLocale" :phase="startup" :progress="progress" @enter="enter" />
+  <StartupScreen v-if="startup !== 'playing'" :locale="startupLocale" :phase="startup" :progress="progress" />
 </template>

@@ -1586,7 +1586,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       } finally { original[0]!.quantity = quantity; state.supplies = original; await settle(); }
     });
 
-    await t.test('startup allows tuning and early entry while artwork loads and holds the save lock through pagehide cleanup', async () => {
+    await t.test('startup waits for artwork while allowing tuning and holds the save lock through pagehide cleanup', async () => {
       app?.unmount();
       const access = Promise.withResolvers<void>();
       const released = Promise.withResolvers<void>();
@@ -1645,7 +1645,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(loader.querySelector('#startup-title')?.textContent, '数据接入中');
       assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), true);
       const [first, second, third, tune] = loader.querySelectorAll('button');
-      assert.equal(loader.querySelectorAll('button').length, 5);
+      assert.equal(loader.querySelectorAll('button').length, 4);
       const spectrum = loader.querySelector('.receiver-signal')!.getAttribute('points');
       assert.ok(spectrum);
       assert.equal(loader.querySelector('.receiver-lock'), null);
@@ -1670,14 +1670,13 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       await settle();
       assert.equal(second!.getAttribute('aria-pressed'), 'true');
       assert.equal(window.document.querySelector('.startup-screen'), loader);
-      loader.querySelector<HTMLButtonElement>('.receiver-enter')!.click();
+      artwork.resolve();
       await settle();
       assert.equal(window.document.querySelector('.startup-screen'), null);
       assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), false);
       assert.equal(lockHeld, true);
       window.dispatchEvent(new window.Event('pagehide'));
       await released.promise;
-      artwork.resolve();
       assert.deepEqual(phases, ['start', 'save', 'dispose']);
     });
 

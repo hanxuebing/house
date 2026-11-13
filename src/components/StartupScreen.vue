@@ -7,7 +7,6 @@ const props = defineProps<{
   phase: 'starting' | 'waiting' | 'artwork' | 'failed';
   progress?: number;
 }>();
-defineEmits<{ enter: [] }>();
 
 const channels = [
   { frequency: '87.6', signal: '11223334567432212213222112345432211212221' },
@@ -111,7 +110,6 @@ const titles = {
           <span class="receiver-progress-fill" :style="{ width: progress === undefined ? undefined : `${progress * 100}%` }" aria-hidden="true"></span>
         </div>
       </div>
-      <button v-if="phase === 'artwork'" class="receiver-enter" type="button" @click="$emit('enter')">{{ t('ui.startup.enterEarly') }}</button>
     </section>
   </main>
 </template>
@@ -371,7 +369,6 @@ const titles = {
 }
 .receiver-status p { margin: .35rem 0 0 .93rem; color: var(--muted); font-size: .82rem; }
 .receiver-percent { color: var(--signal); font-size: .8rem; font-variant-numeric: tabular-nums; }
-.receiver .receiver-enter { display: block; margin-top: .75rem; padding-inline: .7rem; }
 .receiver-progress {
   --segment: .54rem;
   position: relative;
