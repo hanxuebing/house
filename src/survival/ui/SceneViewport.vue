@@ -31,7 +31,7 @@ onBeforeUnmount(() => sceneHover?.destroy());
     <!-- Phaser owns only this canvas container. -->
     <div id="port-scene" ref="sceneHost" v-once></div>
     <button v-if="markerVisible && bridge.state.linCen.anchor" ref="linCenMarker"
-      type="button" class="lin-cen-marker" :data-motion="bridge.state.display.motion && !bridge.state.display.reduced"
+      type="button" class="lin-cen-marker sequential-dots" :data-motion="bridge.state.display.motion && !bridge.state.display.reduced"
       :class="{ 'lin-cen-marker-behind-dialog': bridge.state.dialog === 'linCen' }"
       :style="{ left: bridge.state.linCen.anchor.x * 100 + '%', top: bridge.state.linCen.anchor.y * 100 + '%' }"
       :aria-label="message(bridge.state.locale, 'linCen.ui.talk', term(bridge.state.linCen.speaker, bridge.state.locale))"
@@ -75,13 +75,4 @@ onBeforeUnmount(() => sceneHover?.destroy());
 .lin-cen-marker:hover, .lin-cen-marker:focus-visible { border-color: currentColor; box-shadow: 0 0 18px #91ffc6a0; }
 .lin-cen-marker-behind-dialog { opacity: 0; }
 .lin-cen-marker span { width: max(4px, calc(3px / var(--stage-scale, 1))); aspect-ratio: 1; border-radius: 50%; background: currentColor; }
-.lin-cen-marker[data-motion="true"] span { animation: lin-cen-dots 1.5s steps(1, end) infinite; }
-.lin-cen-marker[data-motion="true"] span:nth-child(2) { animation-name: lin-cen-dots-second; }
-.lin-cen-marker[data-motion="true"] span:nth-child(3) { animation-name: lin-cen-dots-third; }
-@keyframes lin-cen-dots { 0% { opacity: 1; } 82% { opacity: 0; } }
-@keyframes lin-cen-dots-second { 0% { opacity: 0; } 22% { opacity: 1; } 82% { opacity: 0; } }
-@keyframes lin-cen-dots-third { 0% { opacity: 0; } 44% { opacity: 1; } 82% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .lin-cen-marker[data-motion="true"] span { animation: none; }
-}
 </style>

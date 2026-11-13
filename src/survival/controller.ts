@@ -308,7 +308,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     state.linCen.speaker = Number(core.State.game?.buildings?.hut) > 0 || Number(core.State.game?.population) > 0
       ? 'person.linCen' : 'person.firesideWoman';
     state.workspaceTasks = (['room', 'outside', 'path', 'fabricator', 'ship'] as const).map(id => ({
-      id, label: id === 'ship' ? term('vehicle.shuttle', locale) : message(locale, id === 'path' ? 'ui.workspace.pathLauncher' : `ui.workspace.title.${id}`),
+      id, label: id === 'ship' ? term('vehicle.petrel', locale) : message(locale, id === 'path' ? 'ui.workspace.pathLauncher' : `ui.workspace.title.${id}`),
       available: hasLocation(taskLocation(id)!),
     }));
     state.production = productionReadout(core.State, key => core!.translate(key), locale);

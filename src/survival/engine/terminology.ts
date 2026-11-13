@@ -34,7 +34,7 @@ const legacyAliases: Readonly<Record<string, TermId>> = {
   'glow stone': 'item.glowstone',
   Fabricator: 'building.fabricator',
   'A Whirring Fabricator': 'building.fabricator',
-  Ship: 'vehicle.shuttle',
+  Ship: 'vehicle.petrel',
   'The Nomad': 'person.nomad',
   'The Village': 'place.camp',
   'iron mine': 'place.metalWarehouse',

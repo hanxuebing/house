@@ -736,7 +736,7 @@ test('task navigation immediately selects distinct modules, retains advanced ent
   const f = fixture();
   try {
     const tasks = [['outside', f.core.Outside, '居民与分工', '信号 / 避难营地'], ['path', f.core.Path, '行囊整备', '出发准备'],
-      ['fabricator', f.core.Fabricator, '自动制造', '制造'], ['ship', f.core.Ship, '运输艇整备', '运输艇整备'],
+      ['fabricator', f.core.Fabricator, '自动制造', '制造'], ['ship', f.core.Ship, '海燕号整备', '海燕号整备'],
       ['room', f.core.Room, '建设与制作', '信号 / 避难营地']] as const;
     for (const [task, module, title, mode] of tasks) {
       f.controller.selectWorkspaceTask(task);

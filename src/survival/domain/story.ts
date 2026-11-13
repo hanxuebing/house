@@ -80,7 +80,7 @@ const openingLog: readonly MessageId[] = [
 const epilogueScenes = [
   {
     source: 'the beacon pulses gently as the ship glides through space.<br>coordinates are locked. nothing to do but wait.',
-    panels: [{ art: 'approach', paragraphs: [
+    panels: [{ art: 'approach', file: 'approach-instant', paragraphs: [
       'story.epilogue.approach.paragraph.beacon', 'story.epilogue.approach.paragraph.checklist',
     ] }],
     restart: false,
@@ -104,7 +104,7 @@ const epilogueScenes = [
   },
   {
     source: 'the capsule is cold.',
-    panels: [{ art: 'blackout', paragraphs: [
+    panels: [{ art: 'blackout', file: 'blackout-instant', paragraphs: [
       'story.epilogue.return.paragraph.fingers',
       'story.epilogue.return.paragraph.light',
       'story.epilogue.return.paragraph.cold',
@@ -112,7 +112,7 @@ const epilogueScenes = [
     ] }, { art: 'rescue', paragraphs: [
       'story.epilogue.return.paragraph.waking',
       'story.epilogue.return.paragraph.rescue',
-    ] }, { art: 'resolve', paragraphs: [
+    ] }, { art: 'resolve', file: 'resolve-instant', paragraphs: [
       'story.epilogue.return.paragraph.war',
       'story.epilogue.return.paragraph.isolation',
       'story.epilogue.return.paragraph.briefing',
@@ -150,6 +150,7 @@ function buildStoryArchive(locale: Locale) {
       ...scene,
       panels: scene.panels.map(panel => ({
         art: panel.art,
+        file: 'file' in panel ? panel.file : panel.art,
         alt: message(locale, `story.epilogue.art.${panel.art}`),
         paragraphs: localizeParagraphs(panel.paragraphs),
       })),

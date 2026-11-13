@@ -4,8 +4,8 @@ import { isRecord } from './types';
 type ConversationIdFromMessage<Id> = Id extends `linCen.${infer Name}.opening` ? Name : never;
 type ConversationId = ConversationIdFromMessage<MessageId>;
 export type LinCenChoice = 0 | 1 | 2;
-type Portrait = 'cup' | 'wrench' | 'supplies' | 'map' | 'cuff' | 'photo' | 'measure' | 'file' | 'badge'
-  | 'lantern' | 'radio' | 'compass' | 'ledger' | 'checklist' | 'beacon' | 'return-map' | 'receiver' | 'farewell';
+type Portrait = 'cup' | 'wrench' | 'supplies' | 'map' | 'cuff' | 'photo-instant' | 'measure' | 'file' | 'badge'
+  | 'lantern' | 'radio' | 'navigator' | 'ledger' | 'checklist' | 'beacon' | 'return-map' | 'receiver' | 'farewell-instant';
 type Milestone = 'arrival' | 'recovering' | 'company' | 'settlement' | 'residents' | 'roads' | 'returned' | 'shuttle' | 'reinforced' | 'beacon';
 type Gift = { item: 'cured meat' | 'medicine'; amount: number };
 type Conversation = {
@@ -27,7 +27,7 @@ export const LIN_CEN_CONVERSATIONS: readonly Conversation[] = [
   { id: 'lamp', milestone: 'settlement', portrait: 'lantern', preferred: 1 },
   { id: 'shifts', milestone: 'residents', portrait: 'ledger', preferred: 1, gift: { item: 'cured meat', amount: 1 } },
   { id: 'static', milestone: 'settlement', portrait: 'radio', preferred: 0 },
-  { id: 'compass', milestone: 'roads', portrait: 'compass', preferred: 1, gift: { item: 'cured meat', amount: 1 } },
+  { id: 'compass', milestone: 'roads', portrait: 'navigator', preferred: 1, gift: { item: 'cured meat', amount: 1 } },
   { id: 'passages', milestone: 'roads', portrait: 'map', preferred: 1 },
   { id: 'relay', milestone: 'roads', portrait: 'cuff', preferred: 2 },
   { id: 'supplies', milestone: 'roads', portrait: 'supplies', preferred: 0, gift: { item: 'medicine', amount: 1 } },
@@ -37,11 +37,11 @@ export const LIN_CEN_CONVERSATIONS: readonly Conversation[] = [
   { id: 'hull', milestone: 'shuttle', portrait: 'wrench', preferred: 0 },
   { id: 'manual', milestone: 'shuttle', portrait: 'map', preferred: 1, gift: { item: 'medicine', amount: 1 } },
   { id: 'checklist', milestone: 'shuttle', portrait: 'checklist', preferred: 1 },
-  { id: 'alloy', milestone: 'reinforced', portrait: 'wrench', preferred: 0 },
+  { id: 'alloy', milestone: 'reinforced', portrait: 'checklist', preferred: 0 },
   { id: 'signal', milestone: 'reinforced', portrait: 'receiver', preferred: 0 },
-  { id: 'photo', milestone: 'reinforced', portrait: 'photo', preferred: 1 },
+  { id: 'photo', milestone: 'reinforced', portrait: 'photo-instant', preferred: 1 },
   { id: 'beacon', milestone: 'beacon', portrait: 'beacon', preferred: 1 },
-  { id: 'farewell', milestone: 'reinforced', portrait: 'farewell', preferred: 0 },
+  { id: 'farewell', milestone: 'reinforced', portrait: 'farewell-instant', preferred: 0 },
 ];
 
 const MAX_AFFINITY = 10;

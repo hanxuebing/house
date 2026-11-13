@@ -160,7 +160,7 @@ test('skip appears only after the asteroid challenge and never restarts the game
     assert.equal(f.doc.querySelector('.flight-footer'), null);
     const labels = flying.filter(call => call.method === 'fillText').map(call => String(call.args[0]));
     assert.equal(labels.includes('原生飞行遥测'), false);
-    for (const text of ['01  运输艇', '推进器', '02  上升轨迹', '03  位置向量', '系统状态', '大气层外', '太空']) {
+    for (const text of ['01  海燕号', '推进器', '02  上升轨迹', '03  位置向量', '系统状态', '大气层外', '太空']) {
       assert.ok(labels.includes(text), text);
     }
     f.core.Space.altitude = 0;
@@ -206,7 +206,7 @@ test('English flight presents localized canvas, announcements, skip and restart 
     }
     assert.equal(labels.some(text => /\p{Script=Han}/u.test(text)), false);
     const canvas = f.doc.querySelector('.flight-canvas')!;
-    assert.match(canvas.getAttribute('aria-label')!, /arrow keys or WASD.*transport shuttle/);
+    assert.match(canvas.getAttribute('aria-label')!, /arrow keys or WASD.*Petrel/);
     const announcement = f.doc.querySelector('.flight-announcement')!;
     assert.equal(announcement.textContent, 'Hull 8/12 · Lifting off');
 

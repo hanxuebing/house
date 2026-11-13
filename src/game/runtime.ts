@@ -71,7 +71,8 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
     });
     native = core;
     lifecycle.registerCleanup(core.dispose);
-    lifecycle.registerCleanup(installNativePolicy(core, document, () => controller.openDialog('restart'), locale));
+    lifecycle.registerCleanup(installNativePolicy(core, document, () => controller.openDialog('restart'), locale,
+      () => controller.state.display.motion && !controller.state.display.reduced));
     const departure = installDepartureSequence(core, jquery, document, {
       onPhase: phase => controller.setDeparturePhase(phase),
       onSaveFailure: () => {

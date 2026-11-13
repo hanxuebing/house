@@ -13,7 +13,8 @@ const heading = computed(() => {
     scene: 'city', title: message('zh-Hans', 'ui.workspace.title.world'), section: 'CITY / RECON', registration: 'FIELD—MAP', roman: 'CITY EXPLORATION',
   };
   if (props.bridge.state.workspaceModule === 'space') return {
-    scene: 'space', title: message('zh-Hans', 'story.heading.flight'), section: 'HOME / ESCAPE', registration: 'FLIGHT—SYS', roman: 'ESCAPE FROM HOME',
+    scene: 'space', title: message('zh-Hans', 'story.heading.flight'), section: message('en', 'story.heading.flight.section'),
+    registration: 'FLIGHT—SYS', roman: message('en', 'story.heading.flight.roman'),
   };
   return {
     scene: 'camp', title: term('place.gaoyuanStation', 'zh-Hans'), section: 'METRO / LINE 12', registration: 'CN—012', roman: 'GAO+YUAN STATION',

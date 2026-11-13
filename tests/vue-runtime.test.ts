@@ -331,8 +331,8 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         ['path', '12号线高+园站', 'camp'], ['world', '城市探索', 'city'],
         ['path', '12号线高+园站', 'camp'], ['world', '城市探索', 'city'],
         ['room', '12号线高+园站', 'camp'], ['fabricator', '12号线高+园站', 'camp'],
-        ['ship', '12号线高+园站', 'camp'], ['space', '逃离家园', 'space'],
-        ['ship', '12号线高+园站', 'camp'], ['space', '逃离家园', 'space'],
+        ['ship', '12号线高+园站', 'camp'], ['space', '轨道求援', 'space'],
+        ['ship', '12号线高+园站', 'camp'], ['space', '轨道求援', 'space'],
       ] as const;
       try {
         for (const [locale, [module, expectedTitle, scene]] of (['zh-Hans', 'en'] as const).flatMap(locale => cases.map(entry => [locale, entry] as const))) {
@@ -363,7 +363,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         assert.ok(exhaust);
         assert.equal(exhaust.getAttribute('aria-hidden'), 'true');
         assert.equal(exhaust.dataset.motion, 'true');
-        assert.equal(window.document.querySelector('.port-title')!.getAttribute('aria-label'), '逃离家园');
+        assert.equal(window.document.querySelector('.port-title')!.getAttribute('aria-label'), '轨道求援');
         state.display.reduced = true; await settle(); assert.equal(exhaust.dataset.motion, 'false');
         state.display.reduced = false; state.display.motion = false; await settle(); assert.equal(exhaust.dataset.motion, 'false');
         state.display.motion = true; await settle(); assert.equal(exhaust.dataset.motion, 'true');
