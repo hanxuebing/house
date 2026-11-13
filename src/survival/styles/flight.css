@@ -60,6 +60,40 @@ body#survival-terminal #starsContainer { display: none !important; pointer-event
 .flight-announcement {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
+
+body#survival-terminal > .orbital-epilogue {
+  padding: clamp(16px, 4vw, 52px) max(12px, calc((100vw - 54rem) / 2)) 40px;
+  background: #111210;
+}
+.orbital-epilogue .outro { margin: 0 0 clamp(16px, 3vw, 36px); }
+.orbital-epilogue-panel {
+  padding: clamp(7px, 1.4vw, 15px);
+  background: #eeeae1;
+  color: #23201c;
+  text-shadow: none;
+}
+.orbital-epilogue-panel + .orbital-epilogue-panel { margin-top: clamp(16px, 3vw, 36px); }
+.orbital-epilogue-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto 2 / 1;
+  border: 1px solid #26231f;
+}
+.orbital-epilogue-panel:is([data-art="fleet"], [data-art="air"], [data-art="rescue"]) { padding: 0; }
+.orbital-epilogue-panel:is([data-art="fleet"], [data-art="air"], [data-art="rescue"]) .orbital-epilogue-art { border: 0; }
+.orbital-epilogue-panel[data-art="rescue"] { background: #f8f7f3; }
+.orbital-epilogue-captions {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: clamp(13px, 2.8vw, 24px) clamp(12px, 2.8vw, 24px);
+  font: 400 clamp(15px, 2vw, 19px)/1.75 Georgia, "Songti SC", SimSun, serif;
+  overflow-wrap: anywhere;
+}
+.orbital-epilogue-captions p { margin: 0; }
+.orbital-epilogue-captions p + p { margin-top: .65em; }
+.orbital-epilogue #wait-btn { margin-top: 12px; }
+
 @media (prefers-reduced-motion: reduce) {
   :is(.game-stage #flight-mode-slot, body#survival-terminal .centerCont, body#survival-terminal .outroContainer) .flight-return { transition: none; }
   .flight-return::before, .flight-return::after { content: none; animation: none; }

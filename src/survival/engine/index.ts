@@ -2425,49 +2425,37 @@ var Events = {
         if (cooldown == null) {
             cooldown = Events._EAT_COOLDOWN;
         }
-        var btn = new Button.Button({
+        return new Button.Button({
             id: 'eat',
             text: _('eat meat'),
             cooldown: cooldown,
             click: Events.eatMeat,
             cost: { 'cured meat': 1 }
         });
-        if (Path.outfit['cured meat'] === 0) {
-            Button.setDisabled(btn, true);
-        }
-        return btn;
     },
     createUseMedsButton: function (cooldown?) {
         if (cooldown == null) {
             cooldown = Events._MEDS_COOLDOWN;
         }
-        var btn = new Button.Button({
+        return new Button.Button({
             id: 'meds',
             text: _('use meds'),
             cooldown: cooldown,
             click: Events.useMeds,
             cost: { 'medicine': 1 }
         });
-        if ((Path.outfit['medicine'] || 0) === 0) {
-            Button.setDisabled(btn, true);
-        }
-        return btn;
     },
     createUseHypoButton: function (cooldown?) {
         if (cooldown == null) {
             cooldown = Events._HYPO_COOLDOWN;
         }
-        var btn = new Button.Button({
+        return new Button.Button({
             id: 'hypo',
             text: _('use hypo'),
             cooldown: cooldown,
             click: Events.useHypo,
             cost: { 'hypo': 1 }
         });
-        if ((Path.outfit['hypo'] ?? 0) > 0) {
-            Button.setDisabled(btn, true);
-        }
-        return btn;
     },
     createShieldButton: function () {
         var btn = new Button.Button({
@@ -2520,35 +2508,42 @@ var Events = {
             cb && cb();
         });
     },
-    setHeal: function (healBtns?) {
-        if (!healBtns) {
-            healBtns = $('#healButtons');
-        }
-        healBtns = healBtns.children('.button');
-        var canHeal = (World.health < World.getMaxHealth());
-        healBtns.each(function (i?) {
-            const btn = $(this);
-            Button.setDisabled(btn, !canHeal && btn.attr('id') !== 'shld');
+    setHeal: function (healBtns = $('#healButtons')) {
+        const supplies: Record<string, string> = { eat: 'cured meat', meds: 'medicine', hypo: 'hypo' };
+        const canHeal = World.health < World.getMaxHealth();
+        healBtns.children('.button').each(function () {
+            const supply = supplies[this.id];
+            const missingSupply = supply && !(Path.outfit?.[supply] > 0);
+            Button.setDisabled($(this), this.id !== 'shld' && (!canHeal || !!missingSupply));
         });
-        return canHeal;
     },
-    doHeal: function (healing?, cured?, btn?) {
-        if (Path.outfit[healing] > 0) {
+    drawVictoryHealing: function () {
+        const buttons = $('#buttons', Events.eventPanel());
+        const healBtns = $('<div>').attr('id', 'healButtons').appendTo(buttons);
+        Events.createEatMeatButton(0).appendTo(healBtns);
+        Events.createUseMedsButton(0).appendTo(healBtns);
+        Events.createUseHypoButton(0).appendTo(healBtns);
+        $('<div>').addClass('clear').appendTo(healBtns);
+        Events.setHeal(healBtns);
+    },
+    doHeal: function (healing: string, cured: number) {
+        if (Path.outfit[healing] > 0 && World.health < World.getMaxHealth()) {
             Path.outfit[healing]--;
             World.updateSupplies();
-            if (Path.outfit[healing] === 0) {
-                Button.setDisabled(btn, true);
-            }
             var hp = World.health + cured;
             hp = Math.min(World.getMaxHealth(), hp);
             const restored = hp - World.health;
             World.setHp(hp);
             Events.setHeal();
             if (Events.activeEvent()) {
-                var w = $('#wanderer');
-                w.data('hp', hp);
-                Events.updateFighterDiv(w);
-                Events.drawFloatText('+' + restored, '#wanderer .fighter-effects', undefined, healing === 'cured meat' ? 'heal' : undefined);
+                const fighter = $('#fight #wanderer');
+                if (fighter.length) {
+                    fighter.data('hp', hp);
+                    Events.updateFighterDiv(fighter);
+                    Events.drawFloatText('+' + restored, fighter.find('.fighter-effects'), undefined, healing === 'cured meat' ? 'heal' : undefined);
+                } else {
+                    Events.updateButtons();
+                }
                 var takeETbutton = Events.setTakeAll();
                 Events.canLeave(takeETbutton);
             }
@@ -2556,16 +2551,16 @@ var Events = {
         }
         return false;
     },
-    eatMeat: function (btn?) {
-        if (!Events.doHeal('cured meat', World.meatHeal(), btn)) return false;
+    eatMeat: function () {
+        if (!Events.doHeal('cured meat', World.meatHeal())) return false;
         AudioEngine.playSound(AudioLibrary.EAT_MEAT);
     },
-    useMeds: function (btn?) {
-        if (!Events.doHeal('medicine', World.medsHeal(), btn)) return false;
+    useMeds: function () {
+        if (!Events.doHeal('medicine', World.medsHeal())) return false;
         AudioEngine.playSound(AudioLibrary.USE_MEDS);
     },
-    useHypo: (btn?) => {
-        if (!Events.doHeal('hypo', World.hypoHeal(), btn)) return false;
+    useHypo: () => {
+        if (!Events.doHeal('hypo', World.hypoHeal())) return false;
         AudioEngine.playSound(AudioLibrary.USE_MEDS);
     },
     useShield: (btn?) => {
@@ -2897,17 +2892,8 @@ var Events = {
                             text: _('leave')
                         });
                         Button.cooldown(leaveBtn.appendTo(exitBtns));
-                        var healBtns = $('<div>').appendTo(btns).attr('id', 'healButtons');
-                        Events.createEatMeatButton(0).appendTo(healBtns);
-                        if ((Path.outfit['medicine'] || 0) !== 0) {
-                            Events.createUseMedsButton(0).appendTo(healBtns);
-                        }
-                        if (Path.outfit['hypo'] ?? 0 > 0) {
-                            Events.createUseHypoButton(0).appendTo(healBtns);
-                        }
-                        $('<div>').addClass('clear').appendTo(healBtns);
-                        Events.setHeal(healBtns);
                     }
+                    if (Engine.activeModule === World || !scene.buttons) Events.drawVictoryHealing();
                     $('<div>').addClass('clear').appendTo(exitBtns);
                     Events.allowLeave(takeETbtn, leaveBtn);
                 }, 1000, true);
@@ -4962,7 +4948,7 @@ var Outside = {
         {
             rollUnder: 1.0,
             name: 'charm',
-            message: _('a crudely made charm')
+            message: _("log.native.trap.accessChip")
         }
     ],
     init: function (options?) {
@@ -5798,6 +5784,7 @@ var World = {
         // Update bagspace
         $('#backpackSpace').text(_("ui.native.outfit.freeCapacity", Math.floor(Path.getCapacity() - total), Path.getCapacity()));
         Events.updateExpeditionStatus();
+        Events.setHeal();
     },
     setWater: function (w?) {
         World.water = w;

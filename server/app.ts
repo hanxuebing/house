@@ -112,11 +112,8 @@ export function createHouseServer(options: HouseServerOptions = {}): http.Server
         const version = `"${info.size.toString(16)}-${info.mtimeMs.toString(16)}"`;
         res.setHeader('Cache-Control', 'public, max-age=300');
         res.setHeader('ETag', `W/${version}`);
-        const validators = req.headers['if-none-match']?.split(',');
-        if (validators?.some(value => {
-          const tag = value.trim();
-          return tag === '*' || tag.replace(/^W\//, '') === version;
-        })) {
+        const validators = req.headers['if-none-match']?.trim();
+        if (validators === '*' || validators?.split(',').some(tag => tag.trim().replace(/^W\//, '') === version)) {
           res.writeHead(304).end();
           return;
         }

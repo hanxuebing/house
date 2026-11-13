@@ -231,7 +231,8 @@ export interface EventsSystem {
   startEvent(event: EventDefinition): void;
   endEvent(): void;
   loadScene(name: string): void;
-  doHeal(item: string, amount: number, button: JQuery): void;
+  drawVictoryHealing(): void;
+  doHeal(item: string, amount: number): boolean;
 }
 export interface StateManagerSystem {
   init(options?: Record<string, unknown>): void;

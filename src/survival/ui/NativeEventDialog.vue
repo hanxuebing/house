@@ -4,18 +4,18 @@ import { onBeforeUnmount, ref, watch } from 'vue';
 import EventIllustration from './EventIllustration.vue';
 import type { EventIllustrationKind } from './event-illustration';
 
-const props = defineProps<{ active: boolean; illustration?: EventIllustrationKind | null; motion?: boolean; locale?: Locale }>();
+const props = defineProps<{ active: boolean; starting?: boolean; illustration?: EventIllustrationKind | null; motion?: boolean; locale?: Locale }>();
 const panel = ref<HTMLDialogElement>();
 let disposing = false;
 
-watch([panel, () => props.active], ([dialog, active]) => {
+watch([panel, () => props.active && !props.starting], ([dialog, active]) => {
   if (!dialog) return;
   if (active && !dialog.open) dialog.showModal();
   else if (!active && dialog.open) dialog.close();
 }, { flush: 'post' });
 
 const onClose = () => {
-  if (!disposing && props.active && panel.value && !panel.value.open) panel.value.showModal();
+  if (!disposing && props.active && !props.starting && panel.value && !panel.value.open) panel.value.showModal();
 };
 
 onBeforeUnmount(() => {

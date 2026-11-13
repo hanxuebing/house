@@ -131,6 +131,7 @@ export default {
   "log.native.trap.sheets": "odd {term:item.scales}",
   "log.native.trap.parts": "broken {term:item.teeth}",
   "log.native.trap.cloth": "tattered {term:item.cloth}",
+  "log.native.trap.accessChip": "an {term:item.charm}",
   "log.native.trap.caughtPrefix": "The {term:building.trap}s caught ",
   "log.native.trap.conjunction": " and ",
   "log.native.terrain.woodlandToGrassland": "Trees lie toppled in the dry grass. Yellowed brush rustles in the wind.",

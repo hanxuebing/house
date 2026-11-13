@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
+import { assetCacheBuild } from './scripts/asset-cache-build.ts';
 
 // The original simulation installs global callbacks once per document. Reload on
 // integration edits instead of creating another simulation through component HMR.
@@ -17,7 +18,7 @@ function gameReload(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [vue(), tailwindcss(), gameReload()],
+  plugins: [vue(), tailwindcss(), gameReload(), assetCacheBuild()],
   base: '/',
   optimizeDeps: { exclude: ['@district17/survival-engine'] },
   server: {

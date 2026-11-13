@@ -128,6 +128,7 @@ export default {
   "strange scales": "log.native.trap.sheets",
   "scattered teeth": "log.native.trap.parts",
   "tattered cloth": "log.native.trap.cloth",
+  "a crudely made charm": "log.native.trap.accessChip",
   "the traps contain ": "log.native.trap.caughtPrefix",
   " and ": "log.native.trap.conjunction",
   "the trees yield to dry grass. the yellowed brush rustles in the wind.": "log.native.terrain.woodlandToGrassland",

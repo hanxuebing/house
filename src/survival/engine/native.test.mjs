@@ -290,19 +290,28 @@ test('English camp event branches and perk readouts share a complete localized c
   } finally { await game.close(); }
 });
 
-test('the shared chip name reaches old inventory, the event cost and paid dialogue in both locales', async () => {
-  for (const locale of ['zh_cn', 'en']) {
+test('the access chip name reaches old inventory, trap rewards and paid dialogue in both locales', async () => {
+  for (const [locale, name] of [['zh_cn', '通行芯片'], ['en', 'access chip']]) {
     const game = host({ locale });
     try {
       const { runtime: rt, window, $ } = game;
-      const name = term('item.charm', locale);
       const saveKey = 'district17-survival-state-v1';
       window.localStorage.setItem(saveKey, JSON.stringify({
         version: 1.3, stores: { charm: 2, wood: 100 }, game: {}, district17: { custom: 'keep' }
       }));
       rt.Engine.init();
       assert.equal($('#row_charm .row_key').text(), name);
-      assert.ok(rt.translate('a crudely made charm').includes(name));
+
+      rt.Engine.activeModule = rt.Outside;
+      rt.$SM.set('game.buildings["trap"]', 1);
+      const originalRandom = Math.random;
+      try {
+        Math.random = () => 0.999;
+        rt.Outside.checkTraps();
+      } finally { Math.random = originalRandom; }
+      const trapLog = locale === 'en' ? 'The sensor traps caught an access chip.' : '感应陷阱捕获到一枚通行芯片.';
+      assert.equal($('#notifications .notification').first().text(), trapLog);
+      assert.equal(rt.State.stores.charm, 3);
 
       rt.World.init();
       rt.World.state = structuredClone(rt.State.game.world);
@@ -327,7 +336,7 @@ test('the shared chip name reaches old inventory, the event cost and paid dialog
 
       rt.Engine.saveGame();
       const saved = JSON.parse(window.localStorage.getItem(saveKey));
-      assert.equal(saved.stores.charm, 2);
+      assert.equal(saved.stores.charm, 3);
       assert.equal(Object.hasOwn(saved.stores, name), false);
       assert.deepEqual(saved.district17, { custom: 'keep' });
     } finally { await game.close(); }
@@ -506,7 +515,7 @@ test('compiled native map generation, medicine consumption and safe return retai
     for (const tile of ['I', 'C', 'S', 'W', 'X']) assert.equal(rt.World.mapSearch(tile, map).length, 1, tile);
     rt.Path.outfit = { medicine: 2, 'cured meat': 4 };
     rt.World.health = 3;
-    rt.Events.doHeal('medicine', 20, $('<div>'));
+    rt.Events.doHeal('medicine', 20);
     assert.equal(rt.Path.outfit.medicine, 1);
     assert.equal(rt.World.health, rt.World.getMaxHealth());
     const priorMask = structuredClone(rt.State.game.world.mask);
@@ -621,13 +630,13 @@ test('new compiled combat opens its real panel, creates attack controls and sett
   } finally { await game.close(); }
 });
 
-test('victory shows current expedition status through looting and healing', async () => {
+test('victory with a story choice allows healing from newly looted supplies', async () => {
   const game = host();
   try {
     const { runtime: rt, $ } = game;
     rt.Engine.init();
     rt.Path.init();
-    rt.Path.outfit = { 'cured meat': 1 };
+    rt.Path.outfit = {};
     rt.World.setHp(rt.World.getMaxHealth());
     rt.World.setWater(3);
     rt.Engine.activeModule = rt.World;
@@ -637,7 +646,8 @@ test('victory shows current expedition status through looting and healing', asyn
       scenes: { start: {
         combat: true, enemy: 'fixture', chara: 'G', health: 5, attackDelay: 60,
         deathMessage: 'Defeated', loot: { 'cured meat': { chance: 1, min: 1, max: 2 } },
-      } },
+        buttons: { advance: { text: 'Continue', cost: { hp: 9 }, nextScene: { 1: 'next' } } },
+      }, next: { text: ['Next scene'] } },
     });
     rt.Events.damage($('#enemy'), $('#wanderer'), 2, 'melee');
     const injuredHealth = rt.World.health;
@@ -650,20 +660,25 @@ test('victory shows current expedition status through looting and healing', asyn
     const capacity = rt.Path.getCapacity();
     assert.equal($('#fight').length, 0);
     assert.equal(readout('health'), rt.translate('event.status.health', injuredHealth, rt.World.getMaxHealth()));
-    assert.equal(readout('rations'), '口粮:1');
+    assert.equal(readout('rations'), '口粮:0');
     assert.equal(readout('water'), '水:3');
     assert.equal(readout('capacity'), rt.translate('ui.map.capacity', freeSpace, capacity));
+    assert.equal($('#eat').hasClass('disabled'), true);
+    assert.equal($('#advance').hasClass('disabled'), true);
 
     $('#take_cured-meat').trigger('click');
-    assert.equal(readout('rations'), '口粮:2');
+    assert.equal(readout('rations'), '口粮:1');
     assert.equal(readout('capacity'), rt.translate('ui.map.capacity', freeSpace - 1, capacity));
     assert.equal($('#lootButtons').length, 0);
 
     $('#eat').trigger('click');
     assert.equal(rt.World.health, rt.World.getMaxHealth());
     assert.equal(readout('health'), rt.translate('event.status.health', rt.World.getMaxHealth(), rt.World.getMaxHealth()));
-    assert.equal(readout('rations'), '口粮:1');
+    assert.equal(readout('rations'), '口粮:0');
     assert.equal(readout('capacity'), rt.translate('ui.map.capacity', freeSpace, capacity));
+    assert.equal($('#eat').hasClass('disabled'), true);
+    $('#advance').trigger('click');
+    assert.equal(rt.Events.activeScene, 'next');
   } finally { await game.close(); }
 });
 

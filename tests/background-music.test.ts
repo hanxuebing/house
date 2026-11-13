@@ -43,6 +43,9 @@ interface HostOptions {
   prefixed?: boolean;
   unsupported?: boolean;
   suspended?: boolean;
+  previouslyActive?: boolean;
+  restrictResumeToGesture?: boolean;
+  audioSession?: { type: string };
   constructorFailures?: number;
   fetchFailures?: number;
   decodeFailures?: number;
@@ -56,7 +59,9 @@ function host(options: HostOptions = {}) {
   const document = window.document as unknown as Document;
   document.body.innerHTML = '<button id="action">继续游戏</button><button id="enable">开启声音</button>';
   window.localStorage.setItem('district17-survival-state-v1', '{"stores":{"wood":42}}');
-  Reflect.set(window.navigator, 'userActivation', { hasBeenActive: false, isActive: false });
+  const activation = { hasBeenActive: options.previouslyActive ?? false, isActive: false };
+  Reflect.set(window.navigator, 'userActivation', activation);
+  if (options.audioSession) Reflect.set(window.navigator, 'audioSession', options.audioSession);
   let hidden = false;
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => hidden ? 'hidden' : 'visible' });
@@ -67,6 +72,7 @@ function host(options: HostOptions = {}) {
   let delayFetch = false, delayDecode = false, delayResume = false;
   const pendingFetches: Array<() => void> = [];
   const pendingDecodes: Array<() => void> = [];
+  const blockedResumes: Array<() => void> = [];
   let pendingResume: (() => void) | undefined;
   const contexts: FakeAudioContext[] = [];
   const requests: Array<{ input: unknown; signal: AbortSignal | null | undefined }> = [];
@@ -138,10 +144,15 @@ function host(options: HostOptions = {}) {
     resume(): Promise<void> {
       this.resumes++;
       if (resumeFailures-- > 0) return Promise.reject(Error('Resume denied'));
+      if (options.restrictResumeToGesture && !activation.isActive) {
+        return new Promise(resolve => { blockedResumes.push(resolve); });
+      }
       if (delayResume) return new Promise(resolve => {
         pendingResume = () => { this.state = 'running'; resolve(); };
       });
-      this.state = 'running'; return Promise.resolve();
+      this.state = 'running';
+      for (const resolve of blockedResumes.splice(0)) resolve();
+      return Promise.resolve();
     }
     suspend() { this.suspends++; this.state = 'suspended'; return Promise.resolve(); }
     close() { this.closes++; this.state = 'closed'; return Promise.resolve(); }
@@ -159,13 +170,17 @@ function host(options: HostOptions = {}) {
   Reflect.set(window, 'AudioContext', options.unsupported || options.prefixed ? undefined : FakeAudioContext);
   Reflect.set(window, 'webkitAudioContext', options.unsupported || !options.prefixed ? undefined : FakeAudioContext);
   const dispose = installBackgroundMusic(document, options.enabled, options.playing, options.cue, options.onEnded);
-  const click = (selector = '#action') => {
+  const dispatchGesture = (event: Event, selector: string) => {
     const target = document.querySelector(selector);
     assert.ok(target);
-    target.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    activation.hasBeenActive = activation.isActive = true;
+    try { target.dispatchEvent(event); }
+    finally { activation.isActive = false; }
   };
   return {
-    window, document, contexts, requests, dispose, click,
+    window, document, contexts, requests, dispose,
+    click(selector = '#action') { dispatchGesture(new window.MouseEvent('click', { bubbles: true }), selector); },
+    touch() { dispatchGesture(new window.Event('touchend', { bubbles: true }), '#action'); },
     get attempts() { return constructorAttempts; },
     key() { document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); },
     setHidden(value: boolean) { hidden = value; document.dispatchEvent(new window.Event('visibilitychange')); },
@@ -186,6 +201,53 @@ function host(options: HostOptions = {}) {
 }
 
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+
+test('a tap starts music when the browser kept a resume request pending outside a gesture', async () => {
+  const game = host({ suspended: true, previouslyActive: true, restrictResumeToGesture: true });
+  try {
+    await flush();
+    const context = game.contexts[0]!;
+    assert.equal(context.state, 'suspended');
+    assert.equal(context.sources.length, 0);
+    game.click(); await flush();
+    assert.equal(context.state, 'running');
+    assert.equal(context.sources[0]?.starts.length, 1);
+    assert.equal(game.requests.length, 1);
+  } finally { await game.close(); }
+});
+
+test('a touch release can unlock saved audio without a click', async () => {
+  const game = host({ suspended: true, restrictResumeToGesture: true });
+  try {
+    game.touch(); await flush();
+    assert.equal(game.contexts[0]?.sources[0]?.starts.length, 1);
+    game.click(); await flush();
+    assert.equal(game.contexts[0]!.sources.length, 1);
+  } finally { await game.close(); }
+});
+
+test('music uses media playback on browsers where default Web Audio follows the silent switch', async () => {
+  const enabled = ref(false);
+  const audioSession = { type: 'auto' };
+  const game = host({ enabled: () => enabled.value, audioSession });
+  try {
+    game.click();
+    assert.equal(audioSession.type, 'auto');
+    game.document.querySelector('#enable')!.addEventListener('click', () => { enabled.value = true; });
+    game.click('#enable'); await flush();
+    assert.equal(game.contexts[0]?.sources[0]?.starts.length, 1);
+    assert.equal(audioSession.type, 'playback');
+    game.setHidden(true);
+    assert.equal(audioSession.type, 'auto');
+    game.setHidden(false); await flush();
+    assert.equal(audioSession.type, 'playback');
+    enabled.value = false;
+    assert.equal(audioSession.type, 'auto');
+    enabled.value = true; await flush();
+    game.dispose();
+    assert.equal(audioSession.type, 'auto');
+  } finally { await game.close(); }
+});
 
 test('background music waits for consent, and the enabling click starts it without another gesture', async () => {
   const enabled = ref(false);
@@ -424,7 +486,8 @@ test('a late decode for the old cue is cached but cannot overlap the newly selec
 test('natural departure EOF notifies once and cannot be replayed by gestures or preference changes', async () => {
   const cue = ref<MusicCue>('departure'), enabled = ref(true);
   const ended: MusicCue[] = [];
-  const game = host({ cue: () => cue.value, enabled: () => enabled.value, onEnded: value => ended.push(value) });
+  const audioSession = { type: 'ambient' };
+  const game = host({ cue: () => cue.value, enabled: () => enabled.value, onEnded: value => ended.push(value), audioSession });
   try {
     game.click(); await flush();
     const context = game.contexts[0]!;
@@ -432,7 +495,9 @@ test('natural departure EOF notifies once and cannot be replayed by gestures or 
     assert.equal(source.loop, false);
     const naturalEnd = source.onended;
     assert.ok(naturalEnd);
+    assert.equal(audioSession.type, 'playback');
     naturalEnd(); naturalEnd();
+    assert.equal(audioSession.type, 'ambient');
     assert.deepEqual(ended, ['departure']);
     game.click(); game.key();
     enabled.value = false; enabled.value = true;

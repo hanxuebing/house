@@ -331,11 +331,12 @@ export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Docu
             }
           } else {
             // Draw only. loadScene() would repeat onLoad, notifications and rewards.
-            const story: EventScene = (snapshot.phase === 'loot' || snapshot.phase === 'victory') ? { ...scene, combat: false, text: [String(scene.deathMessage || '')] } : { ...scene };
+            const victory = snapshot.phase === 'loot' || snapshot.phase === 'victory';
+            const story: EventScene = victory ? { ...scene, combat: false, text: [String(scene.deathMessage || '')] } : { ...scene };
             const loot: NonNullable<EventScene['loot']> = {};
             for (const [key, amount] of Object.entries(snapshot.loot)) loot[key] = { min: amount, max: amount, chance: 1 };
-            if (scene.loot || snapshot.phase === 'loot' || snapshot.phase === 'victory') story.loot = loot; else delete story.loot;
-            const defaultExit = (snapshot.phase === 'loot' || snapshot.phase === 'victory') && !story.buttons;
+            if (scene.loot || victory) story.loot = loot; else delete story.loot;
+            const defaultExit = victory && !story.buttons;
             if (defaultExit) {
               story.buttons = { leaveBtn: { text: core.translate('leave'), nextScene: typeof scene.nextScene === 'string' && scene.nextScene !== 'end' ? { 1: scene.nextScene } : 'end' } };
               // The generated leave button is part of native combat cleanup, not a
@@ -343,13 +344,7 @@ export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Docu
               syntheticButtons.set(scene, scene.buttons); scene.buttons = story.buttons;
             }
             events.startStory(story);
-            if (defaultExit) {
-              const heal = $('<div>').attr('id', 'healButtons').appendTo(panel.find('#buttons'));
-              events.createEatMeatButton(0).appendTo(heal);
-              if ((core.Path.outfit?.medicine ?? 0) > 0) events.createUseMedsButton(0).appendTo(heal);
-              if ((core.Path.outfit?.hypo ?? 0) > 0) events.createUseHypoButton(0).appendTo(heal);
-              events.setHeal(heal);
-            }
+            if (victory && (snapshot.module === 'World' || defaultExit)) events.drawVictoryHealing();
           }
           for (const [id, seconds] of Object.entries(snapshot.cooldowns)) {
             const target = panel.find('.button').filter(function () { return this.id === id; });

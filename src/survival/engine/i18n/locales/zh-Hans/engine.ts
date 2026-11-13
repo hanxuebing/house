@@ -9,7 +9,6 @@ export default {
   "the world fades": "探索失败，已返回营地。再次出发需冷却{0}秒。",
   "not enough {0}": "{0}不足。",
   "not enough wood to get the fire going": "{term:item.wood}不足，无法点燃炉火。",
-  "a crudely made charm": "一枚边缘刻着旧编号的{term:item.charm}",
   "a torch to keep the dark away": "做了一支{term:item.torch}，可以照亮前路。",
   "stunned": "眩晕",
   "never go thirsty again": "{term:item.water tank}能装更多水，途中仍需补给。",

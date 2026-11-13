@@ -14,7 +14,7 @@ import RestartDialog from '../survival/ui/RestartDialog.vue';
 import SoundPrompt from '../survival/ui/SoundPrompt.vue';
 import { isSettingsDialog, type SurvivalUiController } from '../survival/ui/types';
 
-defineProps<{ bridge: SurvivalUiController }>();
+defineProps<{ bridge: SurvivalUiController; starting?: boolean }>();
 // Keep native 700px slider measurements and scale the entire design uniformly.
 const scale = ref(1);
 const fitViewport = () => {
@@ -35,14 +35,14 @@ onBeforeUnmount(() => window.removeEventListener('resize', fitViewport));
       <TerminalPanel :bridge="bridge" />
     </div>
     <FieldReadout :bridge="bridge" />
-    <CampTaskPanels :bridge="bridge" />
+    <CampTaskPanels :bridge="bridge" :starting="starting" />
     <!-- Move the existing native nodes between camp management and expedition views. -->
     <Teleport defer :to="bridge.state.workspaceModule === 'world' || bridge.state.workspaceModule === 'space' ? '#field-expedition-slot' : `#camp-task-${bridge.state.workspaceModule}`">
       <NativeWorkspace :bridge="bridge" />
     </Teleport>
     <p v-show="bridge.state.error" id="port-error" role="status">{{ bridge.state.error }}</p>
   </main>
-  <NativeEventDialog :active="bridge.state.eventActive && !bridge.state.combatIntro && !isSettingsDialog(bridge.state.dialog)" :illustration="bridge.state.eventIllustration" :motion="bridge.state.display.motion && !bridge.state.display.reduced" :locale="bridge.state.locale" />
+  <NativeEventDialog :active="bridge.state.eventActive && !bridge.state.combatIntro && !isSettingsDialog(bridge.state.dialog)" :starting="starting" :illustration="bridge.state.eventIllustration" :motion="bridge.state.display.motion && !bridge.state.display.reduced" :locale="bridge.state.locale" />
   <KeyDialog v-if="bridge.state.key.available" :bridge="bridge" />
   <ResidentDialog :bridge="bridge" />
   <IntelDialog :bridge="bridge" />

@@ -72,6 +72,8 @@ for (const locale of ['zh-Hans', 'en'] as const) test(`the actual beacon epilogu
     await runAt(7000);
     await runAt(14000);
     assert.match(doc.querySelector('.outroContainer')!.textContent!, locale === 'zh-Hans' ? /舱内的空气一点点耗尽/ : /The air in the cabin is running out/);
+    assert.match(doc.querySelector('.outroContainer')!.textContent!, locale === 'zh-Hans' ? /铁桶炉.*笑出了声/ : /barrel stove.*laughed/);
+    assert.equal(doc.querySelectorAll('.orbital-epilogue-art').length, 3);
     assert.equal(doc.getElementById('outro-restart'), null, 'the restart waits for the final description');
     await runAt(17000);
     const button = doc.getElementById('outro-restart')!;
@@ -86,6 +88,11 @@ for (const locale of ['zh-Hans', 'en'] as const) test(`the actual beacon epilogu
     assert.doesNotMatch(doc.querySelector('.outroContainer')!.textContent!, /虫洞|另一个地球|星光弯成|wormhole|another Earth|starlight bends/i);
     assert.equal(button.textContent, locale === 'zh-Hans' ? '重燃炉火' : 'Rekindle the fire');
     assert.equal(doc.querySelectorAll('.outroContainer .outro').length, 4, 'expanded prose keeps the four timed native scenes');
+    const art = [...doc.querySelectorAll<HTMLImageElement>('.orbital-epilogue-art')];
+    assert.deepEqual(art.map(image => image.src.split('/').at(-1)), ['approach.webp', 'fleet.webp', 'air.webp', 'blackout.webp', 'rescue.webp', 'resolve.webp']);
+    assert.ok(art.every(image => image.alt && !image.alt.includes('{term:')));
+    art[0].dispatchEvent(new window.Event('error') as unknown as Event);
+    assert.match(doc.querySelector('.orbital-epilogue-captions')!.textContent!, locale === 'zh-Hans' ? /合影/ : /photo/);
     assert.doesNotMatch(doc.querySelector('.outroContainer')!.textContent!, /the beacon pulses gently|the capsule is cold./);
     assert.equal(doc.querySelectorAll('#outro-restart').length, 1);
     button.click();

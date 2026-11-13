@@ -12,7 +12,7 @@ import{installCanvasFireLight,installRadialFireLight,type RadialFireController}f
 import{FirstFireTransition}from'../domain/first-fire';
 import{FireHeatTransition}from'../domain/fire-heat';
 import type {Resident,SceneSnapshot,CampVisualState} from '../domain/types';
-export interface CampOptions {snapshot: ()=>SceneSnapshot;locale?: Locale;onSelect?: (resident: Resident)=>void;onError?: (error: Error)=>void;onHover?: HoverCallback;parent?: string | HTMLElement}
+export interface CampOptions {snapshot: ()=>SceneSnapshot;locale?: Locale;onSelect?: (resident: Resident)=>void;onError?: (error: Error)=>void;onHover?: HoverCallback;parent?: string | HTMLElement;onProgress?: (progress: number)=>void;onFirstFrame?: ()=>void}
 const P=Phaser;
 const URBAN='/survival/assets/urban-ruins';
 const PHOSPHOR='/survival/assets/phosphor-objects-v11';
@@ -29,7 +29,7 @@ const SHIP_BOARDING_ART='ship-boarding';
 const SHIP_BOARDING_ASCII_ART='ship-boarding-ascii';
 const REMOTE_ART=[...Object.values(CITY_ART),CITY_FALLBACK_ART,SHIP_BOARDING_ASCII_ART,SHIP_BOARDING_ART];
 
-export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=console.error,onHover,parent='port-scene'}: CampOptions): Phaser.Game{
+export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=console.error,onHover,parent='port-scene',onProgress,onFirstFrame}: CampOptions): Phaser.Game{
  class Camp extends P.Scene{
   elapsed: number;lastSignature: string;lastAmbient: number;smokeAge: number;lastHeat: number;
   lastRemote?: string;lastDevice?: string;artKey='urban-ruins';referenceMode=false;
@@ -53,6 +53,10 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
   constructor(){super('District17Shelter');this.elapsed=0;this.lastSignature='';this.lastAmbient=-1;this.smokeAge=Infinity;this.lastHeat=0;}
   preload(): void{
    this.requestedRemoteArtwork.clear();
+   if(onProgress){
+    this.load.on('progress',onProgress);
+    this.load.once('complete',()=>this.load.off('progress',onProgress));
+   }
    this.load.atlas('urban-ruins',URBAN+'.webp',URBAN+'.json');
    this.load.atlas('phosphor-objects-v11',PHOSPHOR+'.webp',PHOSPHOR+'.json');
    this.load.atlas('phosphor-hero-building-v13',HERO+'.webp',HERO+'.json');
@@ -132,6 +136,7 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    this.ascii=installPhosphorAscii(this)?.ascii;this.crt=installPixelFilters(this)?.neon;
    this.events.once('shutdown',()=>{this.crowd.destroy();this.reference.destroy();});
    this.update(0,0);
+   if(onFirstFrame)this.game.events.once(P.Core.Events.POST_RENDER,onFirstFrame);
   }
   requestRemoteArtwork(key: string): void{
    if(this.requestedRemoteArtwork.has(key))return;

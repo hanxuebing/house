@@ -173,6 +173,9 @@ test('public images revalidate by ETag and only hashed bundles receive immutable
       assert.equal(cached.headers.get('ETag'), etag);
       assert.equal(await cached.text(), '');
       assert.equal((await fetch(imageUrl, { method: 'HEAD', headers: { 'If-None-Match': '*' } })).status, 304);
+      const other = await fetch(imageUrl, { headers: { 'If-None-Match': '"a,*,b"' } });
+      assert.equal(other.status, 200);
+      assert.equal(await other.text(), 'image v1');
 
       await writeFile(imagePath, 'updated image');
       const updated = await fetch(imageUrl, { headers: { 'If-None-Match': etag } });
