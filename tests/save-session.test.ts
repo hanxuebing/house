@@ -26,6 +26,11 @@ function fixture(saved?: NativeState) {
       loot: { meat: { min: 4, max: 4, chance: 1 } } },
     cache: { text: ['发现储备'], loot: { meat: { min: 4, max: 4, chance: 1 } }, buttons: { leave: { text: '离开', nextScene: 'end' } } },
   } };
+  event.scenes.streetFight = {
+    ...event.scenes.fight!,
+    loot: { medicine: { min: 1, max: 1, chance: 1 }, hypo: { min: 1, max: 1, chance: 1 } },
+    buttons: { leave: { text: '离开', nextScene: 'end' } },
+  };
   core.Events.Global.push(event);
   // Match production hook and restore order. Each wrapper must preserve the
   // other modules' loaded checkpoints while Engine.init performs native saves.
@@ -136,6 +141,42 @@ test('whole-session partially taken loot resumes its exact remainder and never d
     second.core.World.goHome();
     assert.equal(second.snapshot().stores!.meat, 2);
   } finally { await second?.close(); await first.close(); }
+});
+
+test('restored expedition victory offers healing and saves the consumed loot and recovered health', async () => {
+  const first = fixture();
+  let second: ReturnType<typeof fixture> | undefined, third: ReturnType<typeof fixture> | undefined;
+  try {
+    embark(first);
+    first.core.Events.startEvent(first.event);
+    first.core.Events.loadScene('streetFight');
+    first.$('#enemy').data('hp', 0);
+    second = fixture(first.snapshot());
+    assert.equal(second.$('#fight').length, 0);
+    assert.equal(second.$('#leave').length, 1);
+    assert.equal(second.$('#meds').hasClass('disabled'), true);
+    assert.equal(second.$('#hypo').hasClass('disabled'), true);
+
+    second.$('#take_medicine').click();
+    second.$('#take_hypo').click();
+    assert.equal(second.$('#meds').hasClass('disabled'), false);
+    assert.equal(second.$('#hypo').hasClass('disabled'), false);
+    second.$('#hypo').click();
+    assert.equal(second.core.World.health, second.core.World.getMaxHealth());
+    assert.equal(second.core.Path.outfit!.hypo, 0);
+    assert.equal(second.$('#meds').hasClass('disabled'), true);
+    second.$('#meds').click();
+    assert.equal(second.core.Path.outfit!.medicine, 1);
+
+    third = fixture(second.snapshot());
+    assert.equal(third.core.World.health, third.core.World.getMaxHealth());
+    assert.equal(third.core.Path.outfit!.hypo, 0);
+    assert.equal(third.core.Path.outfit!.medicine, 1);
+    assert.equal(third.$('.lootRow').length, 0);
+    assert.equal(third.$('#eat').hasClass('disabled'), true);
+    third.$('#leave').click();
+    assert.equal(third.core.Events.activeEvent(), null);
+  } finally { await third?.close(); await second?.close(); await first.close(); }
 });
 
 test('whole-session save during lethal hit cleanup resumes the native death outcome instead of an orphan fight', async () => {
