@@ -10,13 +10,41 @@ type AudioWindow = Window & {
 
 interface LoopRegion { start: number; end: number; duration: number }
 export type MusicCue = 'gameplay' | 'linCen' | 'departure';
-const LIN_CEN_FADE_SECONDS = .7;
+const LIN_CEN_FADE_SECONDS = 1.2;
+const FADE_STEPS = 12;
+interface GainFade { from: number; to: number; start: number; end: number }
 interface CuePlayback {
   buffer?: AudioBuffer;
   region?: LoopRegion;
   loading?: Promise<AudioBuffer>;
   offset: number;
   finished: boolean;
+}
+
+function fadeGainAt(fade: GainFade, step: number) {
+  const progress = step / FADE_STEPS;
+  const eased = progress * progress * (3 - 2 * progress);
+  return fade.from + (fade.to - fade.from) * eased;
+}
+
+function currentGain(fade: GainFade, time: number) {
+  if (time >= fade.end) return fade.to;
+  // Match the interpolation between the scheduled ramps when reversing a fade.
+  const step = Math.max(0, (time - fade.start) / (fade.end - fade.start) * FADE_STEPS);
+  const previous = Math.floor(step);
+  const value = fadeGainAt(fade, previous);
+  return value + (fadeGainAt(fade, previous + 1) - value) * (step - previous);
+}
+
+function scheduleFade(param: AudioParam, from: number, to: number, start: number): GainFade {
+  const end = start + LIN_CEN_FADE_SECONDS;
+  const fade = { from, to, start, end };
+  param.cancelScheduledValues(start);
+  param.setValueAtTime(from, start);
+  for (let step = 1; step <= FADE_STEPS; step++) {
+    param.linearRampToValueAtTime(fadeGainAt(fade, step), start + LIN_CEN_FADE_SECONDS * (step / FADE_STEPS));
+  }
+  return fade;
 }
 
 /** Match the PCM fingerprint to account for MP3 guard frames and decoder padding. */
@@ -75,10 +103,13 @@ export function installBackgroundMusic(
   let disposed = false;
   let gesture = view.navigator.userActivation?.hasBeenActive ?? false;
   let context: AudioContext | undefined;
+  let output: GainNode | undefined;
+  let outputFade: GainFade | undefined;
+  let muteTimer: number | undefined;
   let gain: GainNode | undefined;
   let source: AudioBufferSourceNode | undefined;
   let sourceCue: MusicCue | undefined;
-  let fadeIn: { start: number; end: number } | undefined;
+  let fadeIn: GainFade | undefined;
   const fading = new Map<AudioBufferSourceNode, GainNode>();
   let activeCue = cue();
   let wasPlaying = playing();
@@ -113,12 +144,12 @@ export function installBackgroundMusic(
   };
 
   const canPlay = () => !disposed && gesture && enabled() && playing() && !doc.hidden && !playback[activeCue].finished;
-  const rememberPosition = (preserveGameplay: boolean) => {
+  const rememberPosition = (preserveGameplay: boolean, time = context?.currentTime) => {
     if (!source || !sourceCue) return;
     const stoppedCue = sourceCue;
     const state = playback[stoppedCue];
-    if (context && state.region) {
-      const elapsed = state.offset + Math.max(0, context.currentTime - startedAt);
+    if (time !== undefined && state.region) {
+      const elapsed = state.offset + Math.max(0, time - startedAt);
       state.offset = stoppedCue !== 'departure'
         ? elapsed % state.region.duration
         : Math.min(elapsed, state.region.duration);
@@ -132,14 +163,30 @@ export function installBackgroundMusic(
     try { node.disconnect(); channel.disconnect(); } catch { /* The device may have closed. */ }
   };
 
+  const clearMuteTimer = () => {
+    if (muteTimer !== undefined) view.clearTimeout(muteTimer);
+    muteTimer = undefined;
+  };
+
+  const resetOutput = () => {
+    clearMuteTimer();
+    if (outputFade && output && context) {
+      output.gain.cancelScheduledValues(context.currentTime);
+      output.gain.setValueAtTime(1, context.currentTime);
+    }
+    outputFade = undefined;
+  };
+
   const pause = (preserveGameplay = false) => {
     generation++;
     for (const [node, channel] of fading) {
       try { node.stop(); } catch { /* Already stopped. */ }
       releaseFade(node, channel);
     }
-    if (!source || !sourceCue) return;
-    rememberPosition(preserveGameplay);
+    if (!source || !sourceCue) { resetOutput(); return; }
+    const now = context?.currentTime;
+    const muteEnd = outputFade?.to === 0 ? outputFade.end : undefined;
+    rememberPosition(preserveGameplay, now !== undefined && muteEnd !== undefined ? Math.min(now, muteEnd) : now);
     const previous = source;
     const stoppedCue = sourceCue;
     source = undefined;
@@ -148,20 +195,34 @@ export function installBackgroundMusic(
     previous.onended = null;
     try { previous.stop(); } catch { /* Already stopped by the audio device. */ }
     try { previous.disconnect(); } catch { /* Audio failure must not affect play. */ }
+    resetOutput();
     setPlaybackSession(false);
     if (import.meta.env?.DEV) console.debug('[bgm] paused', JSON.stringify({ cue: stoppedCue, offset: playback[stoppedCue].offset }));
+  };
+
+  const muteDialogue = (audio: AudioContext, channel: GainNode) => {
+    if (muteTimer !== undefined) return;
+    generation++;
+    const now = audio.currentTime;
+    const from = outputFade ? currentGain(outputFade, now) : 1;
+    outputFade = scheduleFade(channel.gain, from, 0, now);
+    const { end } = outputFade;
+    const finishMute = () => {
+      const remaining = end - audio.currentTime;
+      if (remaining > 0 && audio.state === 'running') {
+        muteTimer = view.setTimeout(finishMute, Math.ceil(remaining * 1000));
+      } else {
+        pause();
+      }
+    };
+    muteTimer = view.setTimeout(finishMute, LIN_CEN_FADE_SECONDS * 1000);
   };
 
   const fadesBetween = (from: MusicCue | undefined, to: MusicCue) =>
     (from === 'gameplay' && to === 'linCen') || (from === 'linCen' && to === 'gameplay');
 
   const fadeOut = (node: AudioBufferSourceNode, channel: GainNode, selected: MusicCue, now: number) => {
-    // A second switch can arrive while this cue is still fading in.
-    const fraction = fadeIn ? Math.min(1, Math.max(0, (now - fadeIn.start) / (fadeIn.end - fadeIn.start))) : 1;
-    const end = now + LIN_CEN_FADE_SECONDS;
-    channel.gain.cancelScheduledValues(now);
-    channel.gain.setValueAtTime(tracks[selected].volume * fraction, now);
-    channel.gain.linearRampToValueAtTime(0, end);
+    const { end } = scheduleFade(channel.gain, fadeIn ? currentGain(fadeIn, now) : tracks[selected].volume, 0, now);
     fading.set(node, channel);
     node.onended = () => releaseFade(node, channel);
     try { node.stop(end); } catch { releaseFade(node, channel); }
@@ -204,7 +265,20 @@ export function installBackgroundMusic(
       if (nextCue === 'linCen' && sourceCue !== nextCue) playback.linCen.offset = 0;
       activeCue = nextCue;
     }
-    if (!canPlay()) { pause(); return; }
+    if (!canPlay()) {
+      if (!enabled() && playing() && !doc.hidden && (activeCue === 'linCen' || muteTimer !== undefined) &&
+        source && context?.state === 'running' && output) {
+        muteDialogue(context, output);
+      } else {
+        pause();
+      }
+      return;
+    }
+    if (muteTimer !== undefined && context && output && outputFade) {
+      clearMuteTimer();
+      const now = context.currentTime;
+      outputFade = scheduleFade(output.gain, currentGain(outputFade, now), 1, now);
+    }
     if (source && sourceCue === activeCue && context?.state === 'running') return;
     // A resume made outside an allowed gesture can stay pending until another
     // call made from a gesture actually starts the context.
@@ -220,8 +294,9 @@ export function installBackgroundMusic(
           if (!Audio) return;
           context = new Audio();
           gain = context.createGain();
-          gain.gain.value = tracks[selected].volume;
-          gain.connect(context.destination);
+          output = context.createGain();
+          gain.connect(output);
+          output.connect(context.destination);
         }
         const audio = context;
         if (audio.state !== 'running') await audio.resume();
@@ -233,14 +308,15 @@ export function installBackgroundMusic(
         if (!canPlay() || token !== generation || selected !== activeCue || audio.state !== 'running' ||
           (source && sourceCue === selected) || !region) return;
         const crossfade = !!source && fadesBetween(sourceCue, selected);
-        const fade = crossfade || (selected === 'linCen' && state.offset === 0);
+        const fade = crossfade || selected === 'linCen';
         const now = audio.currentTime;
         const channel = crossfade ? audio.createGain() : gain!;
-        if (crossfade) channel.connect(audio.destination);
-        channel.gain.cancelScheduledValues(now);
-        channel.gain.setValueAtTime(fade ? 0 : tracks[selected].volume, now);
-        const end = now + LIN_CEN_FADE_SECONDS;
-        if (fade) channel.gain.linearRampToValueAtTime(tracks[selected].volume, end);
+        if (crossfade) channel.connect(output!);
+        const incomingFade = fade ? scheduleFade(channel.gain, 0, tracks[selected].volume, now) : undefined;
+        if (!fade) {
+          channel.gain.cancelScheduledValues(now);
+          channel.gain.setValueAtTime(tracks[selected].volume, now);
+        }
         const node = audio.createBufferSource();
         node.buffer = decoded;
         node.loop = selected !== 'departure';
@@ -278,7 +354,7 @@ export function installBackgroundMusic(
           rememberPosition(true);
           fadeOut(source!, gain!, sourceCue!, now);
         }
-        fadeIn = fade ? { start: now, end } : undefined;
+        fadeIn = incomingFade;
         gain = channel;
         startedAt = now;
         source = node;
@@ -314,7 +390,7 @@ export function installBackgroundMusic(
     doc.removeEventListener('visibilitychange', onVisibility);
     cancellation.abort();
     pause();
-    try { gain?.disconnect(); } catch { /* The device may have already closed. */ }
+    try { gain?.disconnect(); output?.disconnect(); } catch { /* The device may have already closed. */ }
     if (context && context.state !== 'closed') void context.close().catch(() => {});
   };
 }

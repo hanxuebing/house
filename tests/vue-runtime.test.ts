@@ -213,6 +213,19 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       const question = conversation.querySelector('.lin-cen-content p');
       assert.ok(question);
       assert.equal(conversation.open, true);
+      const sound = conversation.querySelector<HTMLButtonElement>('[role="switch"]');
+      assert.ok(sound);
+      const originalSound = { ...state.sound };
+      try {
+        for (const enabled of [!originalSound.enabled, originalSound.enabled]) {
+          sound.click(); await settle();
+          assert.equal(state.sound.enabled, enabled);
+          assert.equal(sound.getAttribute('aria-checked'), String(enabled));
+          assert.equal(get('port-sound').getAttribute('aria-checked'), String(enabled));
+          assert.equal(conversation.open, true);
+          assert.equal(conversation.querySelector('.lin-cen-content p'), question);
+        }
+      } finally { Object.assign(state.sound, originalSound); await settle(); }
       state.eventActive = true;
       await settle();
       assert.equal(event.open, true);
