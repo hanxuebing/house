@@ -3034,23 +3034,24 @@ var Events = {
             else {
                 const list = $('<ul>').appendTo(section);
                 for (const [item, amount] of items) {
-                    $('<li>').text(_('fieldLog.event.resource', _(item), Number(amount.toFixed(6)))).appendTo(list);
+                    const row = $('<li>').appendTo(list);
+                    $('<span>').text(_(item)).appendTo(row);
+                    $('<span>').addClass('defeat-quantity')
+                        .text(_('ui.native.defeat.quantity', Number(amount.toFixed(6)))).appendTo(row);
                 }
             }
         }
         $('<p>').addClass('defeat-note').text(_('ui.native.defeat.note')).appendTo(desc);
         const buttons = panel.find('#buttons').empty();
-        new Button.Button({
-            id: 'confirm-defeat',
-            text: _('ui.native.defeat.confirm'),
-            click: () => {
-                if (State.district17CombatDefeat !== defeat) return false;
+        $('<button>').attr({ id: 'confirm-defeat', type: 'button' }).addClass('button')
+            .text(_('ui.native.defeat.confirm')).on('click', event => {
+                const pending = State.district17CombatDefeat === defeat;
+                recordButtonResult(event.originalEvent, pending);
+                if (!pending) return;
                 delete State.district17CombatDefeat;
                 Events.endEvent();
                 World.returnAfterDeath(true);
-                return true;
-            },
-        }).appendTo(buttons).trigger('focus');
+            }).appendTo(buttons).trigger('focus');
         options.onCombatIntroChange?.();
     },
     drawDrop: function (btn?) {

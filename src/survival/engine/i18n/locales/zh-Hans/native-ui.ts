@@ -14,6 +14,7 @@ export default {
   "ui.native.defeat.gained": "本场事件取得",
   "ui.native.defeat.lost": "败北损失",
   "ui.native.defeat.empty": "无",
+  "ui.native.defeat.quantity": "×{0}",
   "ui.native.defeat.note": "随身物资遗失，未带回的探索成果也已丢失。",
   "ui.native.defeat.confirm": "确认返回{term:place.camp}",
   "ui.native.loot.drop": "丢弃:",
