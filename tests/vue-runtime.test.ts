@@ -8,6 +8,7 @@ import { parse, compileScript } from 'vue/compiler-sfc';
 import ts from 'typescript';
 import type { Component } from 'vue';
 import * as survivalEngine from '@district17/survival-engine';
+import * as startupMessages from '@district17/survival-engine/startup';
 import { createInitialUiState } from '../src/survival/ui/types';
 import type { ResidentAction, SurvivalActionId, SurvivalUiController, TerminalDialog, WorkspaceTask } from '../src/survival/ui/types';
 import { STORY_CHAPTERS, storyChapter } from '../src/survival/domain/story';
@@ -69,6 +70,7 @@ function componentLoader(Vue: VueApi, replacements = new Map<string, Record<stri
     const resolve = (request: string): unknown => {
       if (request === 'vue') return Vue;
       if (request === '@district17/survival-engine') return survivalEngine;
+      if (request === '@district17/survival-engine/startup') return startupMessages;
       if (!request.startsWith('.')) throw new Error('Unexpected component dependency: ' + request);
       const target = path.resolve(path.dirname(filename), request);
       return load(path.extname(target) ? target : target + '.ts');
@@ -1531,10 +1533,11 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       } finally { original[0]!.quantity = quantity; state.supplies = original; await settle(); }
     });
 
-    await t.test('a waiting page starts the game only after acquiring the save lock and releases it after pagehide cleanup', async () => {
+    await t.test('startup stays interactive while artwork loads and holds the save lock through pagehide cleanup', async () => {
       app?.unmount();
       const access = Promise.withResolvers<void>();
       const released = Promise.withResolvers<void>();
+      const artwork = Promise.withResolvers<void>();
       let lockHeld = false;
       const phases: string[] = [];
       const storageKey = 'district17-survival-state-v1';
@@ -1559,13 +1562,17 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
             assert.equal(lockHeld, true);
             phases.push('save');
           }, { capture: true, once: true });
-          return { ready: Promise.resolve(), getNative: () => undefined, dispose() {
+          return { ready: Promise.resolve(), artworkReady: artwork.promise, getNative: () => undefined, dispose() {
             assert.equal(lockHeld, true);
             phases.push('dispose');
           } };
         },
       };
-      const App = componentLoader(Vue, new Map([[path.join(root, 'src/game/runtime.ts'), runtime]]))('src/App.vue');
+      const App = componentLoader(Vue, new Map([[path.join(root, 'src/game/session.ts'), {
+        ...runtime, GameShell, ButtonHintLayer: Vue.defineComponent({ render: () => null }),
+        createSurvivalController: () => ({ state, requestSoundChoice() {} }),
+        createButtonHelpResolver: () => () => undefined,
+      }]]))('src/App.vue');
       const waitingApp = Vue.createApp(App);
       app = waitingApp;
       waitingApp.mount('#app');
@@ -1580,9 +1587,21 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       await settle();
       assert.deepEqual(phases, ['start']);
       assert.ok(window.document.getElementById('field-fire'));
+      const loader = window.document.querySelector('.startup-screen')!;
+      assert.ok(loader);
+      assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), true);
+      const frequency = loader.querySelector('output')!.textContent;
+      loader.querySelector('button')!.click();
+      await settle();
+      assert.notEqual(loader.querySelector('output')!.textContent, frequency);
+      loader.querySelector<HTMLButtonElement>('.receiver-enter')!.click();
+      await settle();
+      assert.equal(window.document.querySelector('.startup-screen'), null);
+      assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), false);
       assert.equal(lockHeld, true);
       window.dispatchEvent(new window.Event('pagehide'));
       await released.promise;
+      artwork.resolve();
       assert.deepEqual(phases, ['start', 'save', 'dispose']);
     });
 

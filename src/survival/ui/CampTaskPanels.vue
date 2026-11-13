@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { message } from '@district17/survival-engine';
 import type { SurvivalUiController, WorkspaceTask } from './types';
 
-const props = defineProps<{ bridge: SurvivalUiController }>();
+const props = defineProps<{ bridge: SurvivalUiController; starting?: boolean }>();
 const panels = ref<HTMLDialogElement[]>([]);
 const tasks: WorkspaceTask[] = ['room', 'outside', 'path', 'fabricator', 'ship'];
 const taskLabel = (task: WorkspaceTask) => message(props.bridge.state.locale, task === 'path' ? 'ui.workspace.pathLauncher' : `ui.workspace.title.${task}`);
@@ -31,7 +31,7 @@ const closePanel = (panel: HTMLDialogElement) => {
   programmaticClose.set(panel, (programmaticClose.get(panel) || 0) + 1);
   panel.close();
 };
-watch([panels, () => props.bridge.state.workspaceModule, () => props.bridge.state.workspaceOpen,
+watch([panels, () => props.starting, () => props.bridge.state.workspaceModule, () => props.bridge.state.workspaceOpen,
   () => props.bridge.state.eventActive, () => props.bridge.state.dialog], () => {
   const state = props.bridge.state;
   const active = panels.value.find(panel => panel.dataset.task === state.workspaceModule);
@@ -39,7 +39,7 @@ watch([panels, () => props.bridge.state.workspaceModule, () => props.bridge.stat
   for (const panel of panels.value) {
     if (panel !== active || !state.workspaceOpen || state.eventActive || state.dialog) closePanel(panel);
   }
-  if (active && state.workspaceOpen && !state.eventActive && !state.dialog && !active.open) {
+  if (active && !props.starting && state.workspaceOpen && !state.eventActive && !state.dialog && !active.open) {
     active.showModal();
   }
   if (active && wasOpen && !state.workspaceOpen && !state.eventActive && !state.dialog) restoreTrigger(active);

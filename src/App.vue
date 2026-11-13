@@ -1,25 +1,28 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import { message, readLocale } from '@district17/survival-engine';
-import GameShell from './components/GameShell.vue';
-import { mountSurvival, type SurvivalRuntime } from './game/runtime';
-import { createSurvivalController, type SurvivalController } from './survival/controller';
-import ButtonHintLayer from './survival/ui/ButtonHintLayer.vue';
-import { createButtonHelpResolver } from './survival/hints/button-help';
+import { readLocale } from '@district17/survival-engine/startup';
+import StartupScreen from './components/StartupScreen.vue';
+import type { SurvivalRuntime } from './game/runtime';
+import type { SurvivalController } from './survival/controller';
+import type { createButtonHelpResolver } from './survival/hints/button-help';
 
+const props = defineProps<{ assetCacheReady?: Promise<void> }>();
 const controller = shallowRef<SurvivalController>();
+const session = shallowRef<typeof import('./game/session')>();
+const resolveButtonHelp = shallowRef<ReturnType<typeof createButtonHelpResolver>>();
 const startupLocale = readLocale(window);
-const startup = ref<'starting' | 'waiting' | 'failed'>('starting');
+const startup = ref<'starting' | 'waiting' | 'artwork' | 'failed' | 'playing'>('starting');
+const progress = ref<number>();
 const lifetime = new AbortController();
 let waitNotice: number | undefined;
 let runtime: SurvivalRuntime | undefined;
 let releaseSession!: () => void;
 const sessionEnded = new Promise<void>(resolve => { releaseSession = resolve; });
-const resolveButtonHelp = createButtonHelpResolver(() => ({
-  native: runtime?.getNative(),
-  ui: controller.value?.state,
-  jquery: (window as Window & { jQuery?: JQueryStatic }).jQuery,
-}));
+const enter = () => {
+  if (startup.value !== 'artwork') return;
+  startup.value = 'playing';
+  controller.value?.requestSoundChoice();
+};
 
 const stop = () => {
   if (lifetime.signal.aborted) return;
@@ -39,13 +42,28 @@ const fail = () => {
 const play = async () => {
   if (lifetime.signal.aborted) return;
   window.clearTimeout(waitNotice);
+  startup.value = 'starting';
   try {
-    const bridge = createSurvivalController();
+    await props.assetCacheReady;
+    if (lifetime.signal.aborted) return;
+    const game = await import('./game/session');
+    if (lifetime.signal.aborted) return;
+    const bridge = game.createSurvivalController();
+    session.value = game;
     controller.value = bridge;
+    resolveButtonHelp.value = game.createButtonHelpResolver(() => ({
+      native: runtime?.getNative(),
+      ui: bridge.state,
+      jquery: (window as Window & { jQuery?: JQueryStatic }).jQuery,
+    }));
     await nextTick();
     if (lifetime.signal.aborted) return;
-    runtime = mountSurvival(bridge);
+    runtime = game.mountSurvival(bridge, value => { progress.value = value; });
     await runtime.ready;
+    if (lifetime.signal.aborted) return;
+    startup.value = 'artwork';
+    await Promise.race([runtime.artworkReady, sessionEnded]);
+    if (!lifetime.signal.aborted) enter();
     await sessionEnded;
   } catch { fail(); }
 };
@@ -74,36 +92,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <template v-if="controller">
-    <GameShell :bridge="controller" />
-    <ButtonHintLayer :resolve="resolveButtonHelp" :locale="controller.state.locale" />
-  </template>
-  <main v-else class="startup-message" :role="startup === 'failed' ? 'alert' : 'status'">
-    <template v-if="startup === 'waiting'">
-      <h1>{{ message(startupLocale, 'ui.startup.waitingTitle') }}</h1>
-      <p>{{ message(startupLocale, 'ui.startup.waitingBody') }}</p>
-    </template>
-    <template v-else-if="startup === 'failed'">
-      <h1>{{ message(startupLocale, 'ui.startup.failedTitle') }}</h1>
-      <p>{{ message(startupLocale, 'ui.startup.failedBody') }}</p>
-    </template>
-    <h1 v-else>{{ message(startupLocale, 'ui.startup.starting') }}</h1>
-  </main>
+  <div v-if="session && controller" :inert="startup !== 'playing'">
+    <component :is="session.GameShell" :bridge="controller" :starting="startup !== 'playing'" />
+    <component :is="session.ButtonHintLayer" v-if="startup === 'playing' && resolveButtonHelp" :resolve="resolveButtonHelp" :locale="controller.state.locale" />
+  </div>
+  <StartupScreen v-if="startup !== 'playing'" :locale="startupLocale" :phase="startup" :progress="progress" @enter="enter" />
 </template>
-
-<style scoped>
-.startup-message {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(28rem, calc(100% - 2rem));
-  padding: 1.5rem;
-  border: 1px solid #69885b;
-  background: #07150d;
-  color: #d3e1c8;
-  line-height: 1.6;
-}
-.startup-message h1 { margin: 0; color: #efc888; font-size: 1.125rem; }
-.startup-message p { margin: .65rem 0 0; }
-</style>

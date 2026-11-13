@@ -1,9 +1,9 @@
 import type Phaser from 'phaser';
+import { nextTick } from 'vue';
 import { initializeNativeCore, message, type NativeRuntime } from '@district17/survival-engine';
 import { createLifecycle } from './lifecycle';
 import { loadNativeVendors } from '../survival/vendors';
 import { installNativePolicy } from '../survival/native-policy';
-import { createCamp } from '../survival/render/camp-scene';
 import { installTerrainScreen } from '../survival/terrain-runtime';
 import { installFlightScreen } from '../survival/flight-runtime';
 import { installWorkspaceSize } from '../survival/workspace-size';
@@ -18,25 +18,44 @@ import { installAutosave } from '../survival/autosave';
 import type { SurvivalController } from '../survival/controller';
 
 export interface SurvivalRuntime {
-  /** Typed simulation and Phaser instance are constructed; textures load asynchronously. */
   ready: Promise<void>;
+  artworkReady: Promise<void>;
   getGame(): Phaser.Game | undefined;
   getNative(): NativeRuntime | undefined;
   dispose(): void;
 }
 
 let installed = false;
-export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
+export function mountSurvival(controller: SurvivalController, onArtworkProgress?: (progress: number) => void): SurvivalRuntime {
   if (installed) throw new Error('Reload the document before mounting another simulation.');
   installed = true;
   const lifecycle = createLifecycle();
-  controller.requestSoundChoice();
   lifecycle.registerCleanup(installButtonAudio(document, () => controller.state.sound.enabled));
   const cancellation = new AbortController();
   let game: Phaser.Game | undefined;
   let native: NativeRuntime | undefined;
   lifecycle.registerCleanup(() => { cancellation.abort(); game = undefined; native = undefined; });
   lifecycle.registerCleanup(controller.dispose);
+  let resolveCamp!: () => void;
+  const campReady = new Promise<void>(resolve => { resolveCamp = resolve; });
+  lifecycle.registerCleanup(resolveCamp);
+  void import('../survival/render/camp-scene').then(({ createCamp }) => {
+    if (lifecycle.isDisposed()) return;
+    game = createCamp({
+      snapshot: controller.snapshot, locale: controller.state.locale,
+      onSelect: controller.selectResident, onError: controller.reportError,
+      onProgress: onArtworkProgress, onFirstFrame: resolveCamp,
+    });
+    const scene = game;
+    lifecycle.registerCleanup(() => scene.destroy(true));
+  }).catch(error => {
+    controller.reportError(error);
+    resolveCamp();
+  });
+
+  const broadcast = new Image();
+  broadcast.src = '/survival/assets/emergency-broadcast-v2/anchor-broadcast-atlas.png';
+  const broadcastReady = broadcast.decode().catch(() => {});
 
   const ready = (async () => {
     const jquery = await loadNativeVendors(cancellation.signal);
@@ -86,7 +105,6 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
     lifecycle.registerCleanup(installAutosave(core, document, () => {
       controller.state.saveMessage = message(locale, 'ui.menu.autosaveFailed'); controller.state.saveFailed = true;
     }));
-    if (lifecycle.isDisposed()) return;
     lifecycle.registerCleanup(installTerrainScreen(core, jquery, { ui: () => controller.state, onError: controller.reportError }));
     lifecycle.registerCleanup(installFlightScreen(core, jquery, {
       locale,
@@ -98,10 +116,19 @@ export function mountSurvival(controller: SurvivalController): SurvivalRuntime {
     }));
     lifecycle.registerCleanup(installWorkspaceSize(core));
     lifecycle.registerCleanup(installActionFeedback(core, { locale, motion: () => controller.state.display.motion && !controller.state.display.reduced }));
-    game = createCamp({ snapshot: controller.snapshot, locale, onSelect: controller.selectResident, onError: controller.reportError });
-    const scene = game;
-    lifecycle.registerCleanup(() => scene.destroy(true));
   })().catch(error => { lifecycle.dispose(); throw error; });
 
-  return { ready, getGame: () => game, getNative: () => native, dispose: lifecycle.dispose };
+  const artworkReady = (async () => {
+    await ready;
+    if (!native || lifecycle.isDisposed()) return;
+    const event = native.Events.activeEvent();
+    const scene = native.Events.activeScene;
+    const inFlight = native.Engine.activeModule === native.Space && !native.Space.done;
+    // Restored combat and flight already have live timers. Give the player control immediately.
+    if (inFlight || (event && scene && event.scenes[scene]?.combat)) return;
+    await nextTick();
+    const eventImage = document.querySelector<HTMLImageElement>('#native-event-dialog .scene-image');
+    await Promise.all([campReady, broadcastReady, eventImage?.decode().catch(() => {})]);
+  })().catch(() => { /* A failed core is already reported through ready. */ });
+  return { ready, artworkReady, getGame: () => game, getNative: () => native, dispose: lifecycle.dispose };
 }
