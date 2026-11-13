@@ -8,7 +8,7 @@ export type WorkspaceTask = Exclude<NativeModuleName, 'world' | 'space'>;
 export type TerminalDialog = 'display' | 'key' | 'resident' | 'intel' | 'restart' | 'sound';
 
 export function isSettingsDialog(dialog: TerminalDialog | null): boolean {
-  return dialog === 'display' || dialog === 'key';
+  return dialog === 'display' || dialog === 'key' || dialog === 'restart';
 }
 
 export type QuickActionId = 'fire' | 'gather' | 'traps' | 'pack';
