@@ -84,12 +84,29 @@ export function installBackgroundMusic(
     departure: { offset: 0, finished: false },
   };
   const tracks = { gameplay: GAMEPLAY_MUSIC, departure: DEPARTURE_MUSIC };
-  let resuming: Promise<void> | undefined;
   let starting: Promise<void> | undefined;
   let startingGeneration = -1;
   let generation = 0;
   let startedAt = 0;
+  let previousSessionType: string | undefined;
   const cancellation = new AbortController();
+
+  const setPlaybackSession = (playingMusic: boolean) => {
+    try {
+      const session = (view.navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+      if (!session) return;
+      // iOS treats default Web Audio as ambient and silences it in Silent Mode.
+      if (playingMusic && session.type !== 'playback') {
+        const previous = session.type;
+        session.type = 'playback';
+        previousSessionType = previous;
+      } else if (!playingMusic && previousSessionType !== undefined) {
+        const previous = previousSessionType;
+        previousSessionType = undefined;
+        if (session.type === 'playback') session.type = previous;
+      }
+    } catch { /* Optional audio session controls must not block playback. */ }
+  };
 
   const canPlay = () => !disposed && gesture && enabled() && playing() && !doc.hidden && !playback[activeCue].finished;
   const pause = (preserveGameplay = false) => {
@@ -110,6 +127,7 @@ export function installBackgroundMusic(
     previous.onended = null;
     try { previous.stop(); } catch { /* Already stopped by the audio device. */ }
     try { previous.disconnect(); } catch { /* Audio failure must not affect play. */ }
+    setPlaybackSession(false);
     if (import.meta.env?.DEV) console.debug('[bgm] paused', JSON.stringify({ cue: stoppedCue, offset: state.offset }));
   };
 
@@ -131,7 +149,7 @@ export function installBackgroundMusic(
     return state.loading;
   };
 
-  const synchronize = () => {
+  const synchronize = (fromGesture = false) => {
     const nextCue = cue();
     // Keep the original three-argument API's gameplay-completion reset, even
     // when muting already stopped its source. Cue transitions retain the saved
@@ -150,7 +168,10 @@ export function installBackgroundMusic(
     }
     if (!canPlay()) { pause(); return; }
     if (source && context?.state === 'running') return;
-    if (starting && startingGeneration === generation) return;
+    // A resume made outside an allowed gesture can stay pending until another
+    // call made from a gesture actually starts the context.
+    const retryResume = fromGesture && context && context.state !== 'running';
+    if (starting && startingGeneration === generation && !retryResume) return;
     const token = generation;
     const selected = activeCue;
     startingGeneration = token;
@@ -165,10 +186,7 @@ export function installBackgroundMusic(
           gain.connect(context.destination);
         }
         const audio = context;
-        if (audio.state !== 'running') {
-          resuming ??= audio.resume().finally(() => { resuming = undefined; });
-          await resuming;
-        }
+        if (audio.state !== 'running') await audio.resume();
         if (!canPlay() || token !== generation || selected !== activeCue || audio.state !== 'running') return;
         if (source) return;
         const decoded = await load(audio, selected);
@@ -189,6 +207,7 @@ export function installBackgroundMusic(
           if (!current) return;
           source = undefined;
           sourceCue = undefined;
+          setPlaybackSession(false);
           if (selected === 'departure') {
             state.finished = true;
             state.offset = region.duration;
@@ -199,8 +218,14 @@ export function installBackgroundMusic(
         const offset = selected === 'gameplay' ? state.offset % region.duration
           : Math.min(state.offset, Math.max(0, region.duration - 1 / decoded.sampleRate));
         state.offset = offset;
+        setPlaybackSession(true);
         try { node.start(0, region.start + offset); }
-        catch (error) { node.onended = null; node.disconnect(); throw error; }
+        catch (error) {
+          setPlaybackSession(false);
+          node.onended = null;
+          node.disconnect();
+          throw error;
+        }
         startedAt = audio.currentTime;
         source = node;
         sourceCue = selected;
@@ -217,10 +242,11 @@ export function installBackgroundMusic(
     void attempt.finally(() => { if (starting === attempt) starting = undefined; });
   };
 
-  const onGesture = () => { gesture = true; synchronize(); };
+  const onGesture = () => { gesture = true; synchronize(true); };
   const onVisibility = () => synchronize();
-  const stopWatching = watch([enabled, playing, cue], synchronize, { flush: 'sync' });
+  const stopWatching = watch([enabled, playing, cue], () => synchronize(), { flush: 'sync' });
   doc.addEventListener('click', onGesture, true);
+  doc.addEventListener('touchend', onGesture, { capture: true, passive: true });
   doc.addEventListener('keydown', onGesture, true);
   doc.addEventListener('visibilitychange', onVisibility);
   synchronize();
@@ -229,6 +255,7 @@ export function installBackgroundMusic(
     disposed = true;
     stopWatching();
     doc.removeEventListener('click', onGesture, true);
+    doc.removeEventListener('touchend', onGesture, true);
     doc.removeEventListener('keydown', onGesture, true);
     doc.removeEventListener('visibilitychange', onVisibility);
     cancellation.abort();
