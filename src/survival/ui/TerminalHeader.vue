@@ -70,7 +70,7 @@ const heading = computed(() => {
       </h1>
       <div class="station-rule" aria-hidden="true"><span /><i /><i /><i /></div>
     </div>
-    <StoryContext :chapter="bridge.state.story" :run="bridge.state.storyRun" :blocked="!!bridge.state.dialog || bridge.state.eventActive || (bridge.state.workspaceOpen && !['world', 'space'].includes(bridge.state.workspaceModule))" :motion="bridge.state.display.motion && !bridge.state.display.reduced" :locale="bridge.state.locale" />
+    <StoryContext :chapter="bridge.state.story" :appendix="bridge.state.researchAppendix" :run="bridge.state.storyRun" :blocked="!!bridge.state.dialog || bridge.state.eventActive || (bridge.state.workspaceOpen && !['world', 'space'].includes(bridge.state.workspaceModule))" :motion="bridge.state.display.motion && !bridge.state.display.reduced" :locale="bridge.state.locale" />
     <EmergencyBroadcast :status="bridge.state.status" :attention="bridge.state.statusAttention" :motion="bridge.state.display.motion && !bridge.state.display.reduced" :locale="bridge.state.locale" />
     <SystemMenu :bridge="bridge" />
   </header>

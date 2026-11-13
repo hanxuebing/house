@@ -11,7 +11,7 @@ import * as survivalEngine from '@district17/survival-engine';
 import * as startupMessages from '@district17/survival-engine/startup';
 import { createInitialUiState } from '../src/survival/ui/types';
 import type { ResidentAction, SurvivalActionId, SurvivalUiController, TerminalDialog, WorkspaceTask } from '../src/survival/ui/types';
-import { STORY_CHAPTERS, storyChapter } from '../src/survival/domain/story';
+import { researchAppendix, STORY_CHAPTERS, storyChapter } from '../src/survival/domain/story';
 import type { RoutePayment } from '../src/survival/domain/types';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -521,10 +521,11 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     await t.test('new story reminders highlight unread chapters, defer to dialogs and open the matching article without interrupting play', async () => {
       const target = window.document.createElement('div'); window.document.body.append(target);
       const chapter = Vue.ref(storyChapter({}, 'room'));
+      const appendix = Vue.ref<ReturnType<typeof researchAppendix>>(null);
       const run = Vue.ref(1), blocked = Vue.ref(false), motion = Vue.ref(true);
       const StoryContext = componentLoader(Vue)('src/survival/ui/StoryContext.vue');
       const isolated = Vue.createApp({ setup: () => () => Vue.h(StoryContext, {
-        chapter: chapter.value, run: run.value, blocked: blocked.value, motion: motion.value,
+        chapter: chapter.value, appendix: appendix.value, run: run.value, blocked: blocked.value, motion: motion.value,
       }) });
       isolated.mount(target); await settle();
       const launch = target.querySelector<HTMLButtonElement>('.chapter-launch')!;
@@ -587,6 +588,18 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         run.value++; chapter.value = STORY_CHAPTERS.shelter; await settle();
         assert.equal(notice(), null);
         assert.equal(launch.dataset.unread, 'false', 'replacing a save clears the previous run’s unread stories');
+
+        appendix.value = researchAppendix({ game: { world: { southRidgeResearch: 'archived' } } }, 'zh-Hans');
+        await settle();
+        assert.match(notice()?.textContent ?? '', /附录1（未破译内容）/);
+        launch.click(); await settle();
+        assert.match(currentEntry(), /附录1（未破译内容）/);
+        assert.equal(reader.querySelectorAll('.reader-cipher p').length, 6);
+        assert.match(reader.querySelector('.reader-cipher')!.textContent!, /╠═▷/);
+        assert.equal(reader.querySelectorAll('.reader-directory button').length, 3, 'the appendix does not unlock later chapters');
+        closeReader(); await settle();
+        run.value++; appendix.value = null; await settle();
+        assert.doesNotMatch(reader.textContent!, /附录1（未破译内容）/);
       } finally { isolated.unmount(); target.remove(); await settle(); }
       assert.equal(notice(), null, 'unmount removes the toast and cancels its timer');
     });

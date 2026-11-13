@@ -5,11 +5,13 @@ import { runInContext, type Context } from 'node:vm';
 import { Window } from 'happy-dom';
 import { initializeNativeCore, type NativeState, type NativeRuntime } from '@district17/survival-engine';
 import { installExpeditionSave, EXPEDITION_SAVE_KEY } from '../src/survival/expedition-save';
+import { installEventSave } from '../src/survival/event-save';
 import { createSurvivalController } from '../src/survival/controller';
+import { researchAppendix } from '../src/survival/domain/story';
 const read = (name: string) => readFileSync(new URL('../public/survival/lib/' + name, import.meta.url), 'utf8');
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 type MutableWorld = NativeRuntime['World'] & { foodMove: number; waterMove: number; fightMove: number; starvation: boolean; thirst: boolean; danger: boolean; seenAll: boolean; usedOutposts: Record<string, boolean> };
-function fixture(state?: NativeState) {
+function fixture(state?: NativeState, withEventSave = false) {
   const window = new Window({ url: 'http://localhost:4177/survival/', settings: { enableJavaScriptEvaluation: true, suppressInsecureJavaScriptEnvironmentWarning: true } });
   const doc = window.document as unknown as Document;
   doc.body.innerHTML = '<div id="wrapper"><div id="saveNotify"></div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>';
@@ -24,10 +26,11 @@ function fixture(state?: NativeState) {
     game: { fire: { value: 3 }, builder: { level: 4 }, population: 4, buildings: { hut: 1 } },
   }));
   const service = installExpeditionSave(core, jquery, doc);
-  core.Engine.init(); service.restore();
+  const eventSave = withEventSave ? installEventSave(core, jquery, doc) : undefined;
+  core.Engine.init(); service.restore(); eventSave?.restore();
   return { window, doc, core, world: core.World as MutableWorld, jquery, service,
     saved: () => JSON.parse(window.localStorage.getItem('district17-survival-state-v1')!) as NativeState,
-    async close() { service.dispose(); core.dispose(); await window.happyDOM.abort(); window.close(); },
+    async close() { eventSave?.dispose(); service.dispose(); core.dispose(); await window.happyDOM.abort(); window.close(); },
   };
 }
 
@@ -184,4 +187,127 @@ test('old saves and invalid resume data keep the existing camp path and service 
       assert.equal(loaded.saved()[EXPEDITION_SAVE_KEY], undefined);
     } finally { await loaded.close(); }
   } finally { await f.close(); }
+});
+
+test('South Ridge is added at the fogged south edge of old and new maps without replacing roads or landmarks', async () => {
+  const original = fixture();
+  let old: ReturnType<typeof fixture> | undefined;
+  try {
+    const fresh = original.saved();
+    const map = fresh.game!.world!.map!, mask = fresh.game!.world!.mask!;
+    const marker = original.world.TILE.SOUTH_RIDGE;
+    const locations = (tiles: string[][]) => tiles.flatMap((column, x) => column.flatMap((tile, y) => tile === marker ? [[x, y]] : []));
+    const [[x, y]] = locations(map);
+    assert.equal(y, original.world.RADIUS * 2);
+    assert.notEqual(mask[x][y], true);
+    map[x][y] = '#';
+    map[x - 2][y] = 'P';
+    const before = clone(fresh.game!.world!);
+    old = fixture(fresh);
+    const restored = old.core.State.game!.world!;
+    const positions = locations(restored.map!);
+    assert.equal(positions.length, 1);
+    const [[newX, newY]] = positions;
+    assert.equal(newY, y);
+    assert.notEqual(newX, x);
+    assert.ok(['.', ',', ';'].includes(before.map![newX][newY]));
+    before.map![newX][newY] = marker;
+    assert.deepEqual(restored, before, 'the location is the only map change, including the fog');
+    assert.deepEqual(locations(old.saved().game!.world!.map!), positions);
+  } finally { await old?.close(); await original.close(); }
+});
+
+test('South Ridge resumes between fights and at the door, and the garbled appendix requires safe return', async () => {
+  const first = fixture(undefined, true);
+  const fixtures = [first];
+  const reload = (from: ReturnType<typeof fixture>) => {
+    const next = fixture(from.saved(), true); fixtures.push(next); return next;
+  };
+  const enter = (f: ReturnType<typeof fixture>) => {
+    const [x, column] = [...f.world.state!.map!.entries()].find(([, column]) => column.includes(f.world.TILE.SOUTH_RIDGE))!;
+    const y = column.indexOf(f.world.TILE.SOUTH_RIDGE);
+    f.world.curPos = [x, y - 1];
+    f.world.move([0, 1]);
+    assert.equal(f.core.Events.activeEvent(), f.core.Events.Setpieces.southRidgeResearch);
+  };
+  const choose = (f: ReturnType<typeof fixture>, id: string) => {
+    const button = f.jquery('#event #' + id);
+    assert.equal(button.length, 1, id);
+    button.trigger('click');
+  };
+  try {
+    embark(first);
+    enter(first);
+    const research = first.core.Events.Setpieces.southRidgeResearch;
+    const boss = first.core.Events.Executioner['executioner-command'].scenes['6'];
+    for (const guard of [research.scenes.patrol, research.scenes.guard]) {
+      assert.equal(guard.health, boss.health! * .4);
+      assert.equal(guard.damage, Math.round(boss.damage! * .4));
+      assert.equal(guard.hit, boss.hit! * .4);
+      assert.equal(guard.attackDelay, boss.attackDelay);
+      assert.equal(guard.specials, undefined);
+    }
+    choose(first, 'enterResearch');
+    assert.equal(first.jquery('#enemy').data('hp'), 200);
+    assert.ok(first.doc.querySelector('.security-unit-portrait'));
+    const events = first.core.Events as typeof first.core.Events & { winFight(): void; _FIGHT_SPEED: number };
+    const win = (f: ReturnType<typeof fixture>, button: string) => {
+      const queue: Array<() => void> = [];
+      const setTimeout = f.core.Engine.setTimeout;
+      f.core.Engine.setTimeout = callback => { queue.push(callback); return 0; };
+      try {
+        f.jquery('#enemy').data('hp', 0);
+        (f.core.Events as typeof events).winFight();
+        while (queue.length) queue.shift()!();
+        assert.equal(f.jquery('#fight').length, 0);
+        choose(f, button);
+      } finally { f.core.Engine.setTimeout = setTimeout; }
+    };
+    win(first, 'continueInside');
+    assert.equal(first.core.Events.activeScene, 'vestibule');
+    choose(first, 'leave');
+    first.core.Engine.saveGame();
+
+    const second = reload(first);
+    enter(second);
+    assert.equal(second.core.Events.activeScene, 'vestibule');
+    choose(second, 'approachGuard');
+    win(second, 'inspectGuard');
+    const bag = clone(second.core.Path.outfit);
+    const capacity = second.core.Path.getFreeSpace();
+    choose(second, 'takeVioletCard');
+    assert.deepEqual(second.core.Path.outfit, bag);
+    assert.equal(second.core.Path.getFreeSpace(), capacity);
+    assert.equal(second.core.Events.activeScene, 'dataDoor');
+    assert.match(second.doc.querySelector('#description')!.textContent!, /普通磁卡权限不足/);
+    assert.equal(second.doc.querySelector('#openDataDoor'), null);
+    choose(second, 'swipeVioletCard');
+    assert.equal(second.doc.querySelector('#swipeVioletCard'), null);
+    assert.match(second.doc.querySelector('#description')!.textContent!, /指示灯转绿/);
+    second.core.Engine.saveGame();
+
+    const third = reload(second);
+    assert.equal(third.core.Events.activeEvent(), third.core.Events.Setpieces.southRidgeResearch);
+    assert.equal(third.core.Events.activeScene, 'greenLight', 'the used card never returns');
+    choose(third, 'openDataDoor');
+    assert.match(third.doc.querySelector('#description')!.textContent!, /血样匹配.*认得我的血/);
+    choose(third, 'readArchive');
+    assert.equal(third.world.state!.southRidgeResearch, 'archived');
+    assert.equal(researchAppendix(third.core.State, 'zh-Hans'), null);
+    choose(third, 'leave');
+    third.core.Engine.saveGame();
+
+    const lost = reload(third);
+    lost.world.die();
+    assert.equal(researchAppendix(lost.core.State, 'zh-Hans'), null);
+    const returned = reload(third);
+    assert.equal(returned.world.state!.southRidgeResearch, 'archived');
+    returned.world.goHome();
+    const appendix = researchAppendix(returned.core.State, 'zh-Hans');
+    assert.equal(appendix?.title, '附录1（未破译内容）');
+    assert.equal(appendix?.paragraphs.length, 6);
+    assert.match(appendix!.paragraphs.join(''), /▒/);
+    assert.equal(researchAppendix(returned.saved(), 'en')?.title, 'Appendix 1 (Undeciphered)');
+    assert.equal(Object.keys(returned.core.State.stores ?? {}).some(key => /violet|research/i.test(key)), false);
+  } finally { for (const f of fixtures.reverse()) await f.close(); }
 });

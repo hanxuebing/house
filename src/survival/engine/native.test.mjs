@@ -713,7 +713,10 @@ test('every active event, scene, weighted branch, recipe and weapon matches the 
   try {
     for (const [name, expected] of Object.entries(originalRuleHashes)) {
       const [system, catalog] = name.split('.');
-      const rules = rulesOnly(game.runtime[system][catalog]);
+      const source = game.runtime[system][catalog];
+      const rules = rulesOnly(name === 'Events.Setpieces'
+        ? Object.fromEntries(Object.entries(source).filter(([key]) => key !== 'southRidgeResearch'))
+        : source);
       assert.equal(createHash('sha256').update(JSON.stringify(rules)).digest('hex'), expected, name);
     }
   } finally { await game.close(); }

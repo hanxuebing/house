@@ -1,4 +1,13 @@
 export default {
+  "story.appendix.southRidge.title": "Appendix 1 (Undeciphered)",
+  "story.appendix.southRidge.summary": "Raw data brought back from the {term:place.southRidgeResearch}.",
+  "story.ui.appendixLabel": "Appendix",
+  "story.appendix.southRidge.block1": "00:F9:8C // 7C FF 03 A0 6D E1 B4 21\n╠═▷ 9C0D-77AF :: ▒▓▒░ ∴ 0x04F3 ⟦E7/B9⟧\n0010  3A 5C 9F E2 00 4D FE 7F  │ ░░▒╬╳⌁░",
+  "story.appendix.southRidge.block2": "0020  AF 15 3E 66 E8 20 09 C1  │ ╳¿▓ ∵ ╎\n0030  8B 00 00 FF 12 E7 30 D9  │ ░██ ▒↯▒\n⟦07:14:00⟧ 3F/3F/3F → FF:00:FC // ⌁⌁┄",
+  "story.appendix.southRidge.block3": "×× 0F 0F 0F | 5D 1A 8E 70 5D 1A 8E 70\n▒▒▷ A7-B3-0D-49 ▷ ▓▓▧▒ ∷ 9D A4 01 00\n⟪F0/9F/80⟫ :: 44 D3 7C 09  :: ▯▯▯",
+  "story.appendix.southRidge.block4": "0040  21 7E B8 2D 00 06 8A B8  │ ╳▒⟂░→\n0050  FF FF C4 31 D8 F4 88 A7  │ ██∵▓▒╳\n0060  1B 2B 4D 00 7C 31 05 9E  │ ┆ ░↯┆",
+  "story.appendix.southRidge.block5": "⟦000A⟧ ≠ ⟦000A⟧ // 43 6E 5D 07 90 CE\n▒×╳⟂░ ◇◇◇ ░⟂╳×▒ :: 9A77-32BE\n0070  7A 11 A0 4E DC E3 00 7F  │ ▧▓░▒▒░",
+  "story.appendix.southRidge.block6": "0080  FF 00 FF 00 FF 00 3F 3F  │ ▒╎▒╎▒╎\n0090  08 C0 09 7D A4 13 13 13  │ ░░░╳▓▒\n⟪E0:F7:00⟫ ──── ░ ░ ░ ░ ░",
   "story.heading.flight": "Seeking Help in Orbit",
   "story.heading.flight.section": "ORBIT / RESCUE",
   "story.heading.flight.roman": "SEEKING HELP IN ORBIT",

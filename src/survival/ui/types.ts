@@ -68,6 +68,7 @@ export interface SurvivalUiState {
   error: string;
   mode: string;
   story: StoryChapter;
+  researchAppendix: StoryChapter | null;
   /** Page-memory run identity for story reminders; never written into the save. */
   storyRun: number;
   supplies: Array<{ key: string; label: string; quantity: string }>;
@@ -152,7 +153,7 @@ export function createInitialUiState(jevAvailable = false, locale: Locale = 'zh-
     populationChange: 0,
     status: message(locale, 'ui.camp.initial.status'), statusAttention: false, error: '',
     mode: message(locale, 'ui.camp.mode.shelter'),
-    story: storyArchive(locale).chapters.shelter, storyRun: 0,
+    story: storyArchive(locale).chapters.shelter, researchAppendix: null, storyRun: 0,
     supplies: [{ key: 'wood', label: term('item.wood', locale), quantity: '—' }, { key: 'cured meat', label: term('item.cured meat', locale), quantity: '—' }],
     buildings: [],
     opening: { firstIgnition: false },

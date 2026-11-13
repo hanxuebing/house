@@ -1,4 +1,4 @@
-import type { NativeRuntime, ResourceMap, WorldSave } from '@district17/survival-engine';
+import { addSouthRidgeLandmark, type NativeRuntime, type ResourceMap, type WorldSave } from '@district17/survival-engine';
 
 /** Separate from the committed map: resuming an outing must never bank its rewards. */
 export const EXPEDITION_SAVE_KEY = 'district17Expedition';
@@ -104,6 +104,14 @@ export function installExpeditionSave(core: NativeRuntime, jquery: JQueryStatic,
           // Construct the original controls without embark payment or doSpace rewards.
           core.Path.outfit = clone(checkpoint.outfit);
           world.onArrival();
+          const committedMap = core.State.game?.world?.map;
+          if (committedMap) {
+            const x = committedMap.findIndex(column => column.includes(world.TILE.SOUTH_RIDGE));
+            if (x >= 0) {
+              const y = committedMap[x].indexOf(world.TILE.SOUTH_RIDGE);
+              addSouthRidgeLandmark(checkpoint.world.map!, world.isTerrain, [x, y]);
+            }
+          }
           world.state = checkpoint.world;
           world.curPos = [...checkpoint.position];
           core.Path.outfit = checkpoint.outfit;

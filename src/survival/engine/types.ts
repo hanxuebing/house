@@ -6,6 +6,8 @@ export type ResourceMap = Record<string, number>;
 export interface WorldSave {
   map?: string[][];
   mask?: boolean[][];
+  /** Expedition-local until the player returns home, including the story-only access card. */
+  southRidgeResearch?: 'patrolDown' | 'guardDown' | 'cardTaken' | 'cardAccepted' | 'doorOpen' | 'archived';
   [key: string]: unknown;
 }
 export interface NativeGameState {
@@ -120,6 +122,7 @@ export interface WorldSystem extends NativeLocation {
   dead?: boolean;
   getMaxHealth(): number;
   getDistance(): number;
+  isTerrain(tile: string): boolean;
   setHp(value: number): void;
   setWater(value: number): void;
   useSupplies(): boolean;

@@ -20,7 +20,7 @@ const landmarkTerms = {
   A: 'place.camp', I: 'place.metalWarehouse', C: 'place.thermalStation', S: 'place.chemicalDepot',
   H: 'place.apartment', V: 'place.utilityTunnel', O: 'place.abandonedDistrict', Y: 'place.innerCity',
   P: 'place.outpost', W: 'place.crashedShuttle', B: 'place.abandonedShaft', F: 'place.battlefield',
-  M: 'place.wastewater', U: 'place.destroyedSettlement', X: 'place.patrolMothership',
+  M: 'place.wastewater', U: 'place.destroyedSettlement', X: 'place.patrolMothership', R: 'place.southRidgeResearch',
 } satisfies Record<string, TermId>;
 
 export function landmarkName(tile: string, locale: LocaleInput = 'zh-Hans'): string | undefined {

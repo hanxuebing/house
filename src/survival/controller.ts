@@ -9,7 +9,7 @@ import { checkJevConnection, requestReaction } from './domain/decision-client';
 import { isRecord } from './domain/types';
 import type { Resident, InteractionAction, NativeModuleName, RoutePayment, SceneSnapshot } from './domain/types';
 import { actionView, controlNode, dispatchNative, fireControlId, hasLocation, nativeAway, nativeRequired } from './native-controls';
-import { storyArchive, storyChapter } from './domain/story';
+import { researchAppendix, storyArchive, storyChapter } from './domain/story';
 import { eventIllustration } from './ui/event-illustration';
 import { openingGuidance } from './opening-guidance';
 import { broadcastBulletin } from './ui/broadcast-bulletin';
@@ -339,6 +339,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     const mode = state.workspaceModule;
     state.mode = message(locale, mode === 'room' || mode === 'outside' ? 'ui.camp.mode.shelter' : `ui.camp.mode.${mode}`);
     state.story = storyChapter(core.State, moduleName(), locale);
+    state.researchAppendix = researchAppendix(core.State, locale);
     const stores = core.State.stores || {}, number = (key: string) => Number.isFinite(Number(stores[key])) ? Math.max(0, Math.floor(Number(stores[key]))).toLocaleString(locale) : '—';
     state.buildings = Object.entries(core.State.game?.buildings || {})
       .filter(([, count]) => typeof count === 'number' && Number.isFinite(count) && count > 0)

@@ -1,4 +1,9 @@
 export default {
+  "system.asi": "ASI",
+  "place.southRidgeResearch": "National Computing Corporation (South Ridge Research Center)",
+  "place.southRidgeDataCenter": "central data center",
+  "item.violetResearchCard": "violet access card",
+  "creature.researchSecurity": "security unit",
   "person.campRepairer": "woman who fixes things",
   "stat.hp": "HP",
   "format.blueprint": "{0} blueprint",

@@ -1,4 +1,9 @@
 export default {
+  "system.asi": "ASI",
+  "place.southRidgeResearch": "国家算力总公司（南麓研究中心）",
+  "place.southRidgeDataCenter": "中央数据中心",
+  "item.violetResearchCard": "紫色通行芯片磁卡",
+  "creature.researchSecurity": "机械安保",
   "person.campRepairer": "会修东西的女人",
   "stat.hp": "生命",
   "format.blueprint": "{0}蓝图",

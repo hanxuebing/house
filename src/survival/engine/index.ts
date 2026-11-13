@@ -13,10 +13,12 @@ import type { LocaleInput } from './i18n/locale.js';
 import { indoorProductionSpeed, isIndoorProduction, productionCycleSeconds } from './production-temperature.js';
 import {readStatePath,writeStatePath,removeStatePath} from './state-path.js';
 import { recordButtonResult } from './button-result.js';
+import { addSouthRidgeLandmark, createSouthRidgeEvent, southRidgeEntry, SOUTH_RIDGE_GUARD, SOUTH_RIDGE_SITE, SOUTH_RIDGE_TILE } from './south-ridge-research.js';
 import { blastPortrait, combatSpriteRows, enemyAppearance, wandererSprite, type CombatSprite } from './combat-portraits.js';
 export type * from './types.js';
 export { buttonResult, recordButtonResult } from './button-result.js';
 export { term, formatTermReferences, landmarkName } from './terminology.js';
+export { addSouthRidgeLandmark } from './south-ridge-research.js';
 export { LANGUAGE_STORAGE_KEY, normalizeLocale, readLocale } from './i18n/locale.js';
 export type { Locale } from './i18n/locale.js';
 export { message, renderItemHelpDescriptions } from './i18n/messages.js';
@@ -2255,6 +2257,14 @@ var Events = {
         const isRegenerativeSubject = scene.enemy === 'immortal wanderer';
         const enemy = Events.createFighterDiv(scene.chara, scene.health, scene.health, scene.enemyName ?? _(appearance.nameId),
             isRegenerativeSubject ? undefined : appearance.portrait).attr('id', 'enemy').appendTo(fightBox);
+        if (scene.enemy === SOUTH_RIDGE_GUARD) {
+            const art = enemy.find('.fighter-art');
+            const portrait = $('<img>').attr({ alt: '', draggable: 'false', class: 'label security-unit-portrait' });
+            portrait.one('load', () => art.addClass('security-unit-ready'));
+            portrait.one('error', () => portrait.remove());
+            art.prepend(portrait);
+            portrait.attr('src', '/survival/assets/combat-v1/south-ridge-security.webp');
+        }
         if (isRegenerativeSubject) {
             const art = enemy.find('.fighter-art');
             const visual = $('<div>').addClass('boss-visual').prependTo(art);
@@ -3556,7 +3566,7 @@ var Events = {
         $('<div>').addClass('eventTitle').text(Events.activeEvent().title).appendTo(Events.eventPanel());
         $('<div>').attr('id', 'description').appendTo(Events.eventPanel());
         $('<div>').attr('id', 'buttons').appendTo(Events.eventPanel());
-        Events.loadScene('start');
+        Events.loadScene(options?.startScene ?? 'start');
         (eventHost ? $(eventHost) : $('div#wrapper')).append(Events.eventPanel());
         Events.eventPanel().animate({ opacity: 1 }, Events._PANEL_FADE, 'linear');
         var currentSceneInformation = Events.activeEvent().scenes[Events.activeScene];
@@ -5575,7 +5585,8 @@ var World = {
         BATTLEFIELD: 'F',
         SWAMP: 'M',
         CACHE: 'U',
-        EXECUTIONER: 'X'
+        EXECUTIONER: 'X',
+        SOUTH_RIDGE: SOUTH_RIDGE_TILE
     },
     TILE_PROBS: {},
     LANDMARKS: {},
@@ -5697,6 +5708,7 @@ var World = {
         World.LANDMARKS[World.TILE.BATTLEFIELD] = { num: 5, minRadius: 18, maxRadius: World.RADIUS * 1.5, scene: 'battlefield', label: _('A&nbsp;Battlefield') };
         World.LANDMARKS[World.TILE.SWAMP] = { num: 1, minRadius: 15, maxRadius: World.RADIUS * 1.5, scene: 'swamp', label: _('A&nbsp;Murky&nbsp;Swamp') };
         World.LANDMARKS[World.TILE.EXECUTIONER] = { num: 1, minRadius: 28, maxRadius: 28, scene: 'executioner', 'label': _('A&nbsp;Ravaged&nbsp;Battleship') };
+        World.LANDMARKS[World.TILE.SOUTH_RIDGE] = { num: 1, scene: SOUTH_RIDGE_SITE, label: _('event.expedition.southRidge.title') };
         // Only add the cache if there is prestige data
         if ($SM.get('previous.stores')) {
             World.LANDMARKS[World.TILE.CACHE] = { num: 1, minRadius: 10, maxRadius: World.RADIUS * 1.5, scene: 'cache', label: _('A&nbsp;Destroyed&nbsp;Village') };
@@ -5719,6 +5731,8 @@ var World = {
             $SM.set('game.world.map', map);
             $SM.set('features.executioner', true);
         }
+        const map = $SM.get('game.world.map');
+        if (addSouthRidgeLandmark(map, World.isTerrain)) $SM.set('game.world.map', map);
         // Create the World panel
         this.panel = $('<div>').attr('id', "worldPanel").addClass('location').appendTo('#outerSlider');
         // Create the shrink wrapper
@@ -6093,6 +6107,9 @@ var World = {
         if (curTile == World.TILE.VILLAGE) {
             World.goHome();
         }
+        else if (curTile === World.TILE.SOUTH_RIDGE) {
+            Events.startEvent(Events.Setpieces[SOUTH_RIDGE_SITE], { startScene: southRidgeEntry(World.state) });
+        }
         else if (curTile === World.TILE.EXECUTIONER) {
             const scene = World.state.executioner ? 'executioner-antechamber' : 'executioner-intro';
             const sceneData = Events.Executioner[scene];
@@ -6242,11 +6259,13 @@ var World = {
         }
         // Place landmarks
         for (var k in World.LANDMARKS) {
+            if (k === World.TILE.SOUTH_RIDGE) continue;
             var landmark = World.LANDMARKS[k];
             for (var l = 0; l < landmark.num; l++) {
                 var pos = World.placeLandmark(landmark.minRadius, landmark.maxRadius, k, map);
             }
         }
+        addSouthRidgeLandmark(map, World.isTerrain);
         return map;
     },
     mapSearch: function (target?, map?, required?) {
@@ -15416,6 +15435,9 @@ Events.Executioner = {
         }
     }
 };
+
+ Events.Setpieces[SOUTH_RIDGE_SITE] = createSouthRidgeEvent(_, () => World.state,
+     Events.Executioner['executioner-command'].scenes['6'], _('leave'));
 
  const installedDispatch=$.Dispatch;
  return {Engine,Room,Outside,World,Path,Ship,Space,Fabricator,Events,Notifications,Button,$SM,AudioEngine,
