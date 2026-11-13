@@ -1,9 +1,9 @@
-/* These dialogs sit outside the scaled game stage. Size them in viewport space. */
+/* Layout uses the same design dimensions as the game stage. */
 :is(#key-dialog, #resident-dialog, #intel-dialog, #display-dialog, #restart-dialog, #sound-dialog) {
   box-sizing: border-box;
-  width: min(var(--dialog-width, 420px), calc(100vw - 24px));
+  width: var(--dialog-width, 420px);
   height: fit-content;
-  max-height: calc(100dvh - 24px);
+  max-height: 876px;
   padding: 14px 16px;
   overflow: auto;
   overflow-wrap: anywhere;
@@ -114,7 +114,7 @@
 #intel-dialog .intel-filters .intel-unverified-filter { color: var(--intel-pending); }
 #intel-dialog .intel-filters input { width: 14px; height: 14px; margin: 0; accent-color: #c5b57f; cursor: pointer; }
 #intel-dialog .intel-filters input:focus-visible { outline: 2px solid var(--intel-accent); outline-offset: 3px; }
-#intel-dialog .intel-table-scroll { max-height: min(360px, 48dvh); overflow: auto; overscroll-behavior: contain; border-block: 1px solid #40573a; scrollbar-gutter: stable; }
+#intel-dialog .intel-table-scroll { max-height: 360px; overflow: auto; overscroll-behavior: contain; border-block: 1px solid #40573a; scrollbar-gutter: stable; }
 #intel-dialog .intel-table-scroll:focus-visible { outline: 1px solid var(--intel-accent); outline-offset: 2px; }
 #intel-dialog .intel-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; line-height: 1.7; }
 #intel-dialog .intel-landmark-column { width: 27%; }
@@ -131,14 +131,6 @@
 #intel-dialog .intel-footer output { color: var(--intel-muted); font-size: 11px; }
 #intel-dialog .intel-footer form { margin: 0; }
 #intel-dialog .intel-footer button { margin: 0; min-height: 32px; padding: 5px 12px; font-size: 12px; }
-@media (max-width: 440px) {
-  #intel-dialog .intel-filters { gap: 6px 12px; padding-inline: 8px; }
-  #intel-dialog .intel-filters label { gap: 4px; }
-  #intel-dialog .intel-state-column { width: 66px; }
-  #intel-dialog .intel-table th, #intel-dialog .intel-table td { padding-inline: 5px; }
-  #intel-dialog .intel-table td { font-size: 12px; }
-  #intel-dialog .intel-table .intel-route { font-size: 11px; }
-}
 
 #display-dialog .port-setting {
   margin: 0;
@@ -154,11 +146,6 @@
 .sound-dialog .sound-actions button { flex: 1 1 120px; min-height: 42px; margin: 0; padding: 8px 12px; font-size: 13px; }
 #sound-dialog #sound-enable { color: var(--sound-accent); border-color: var(--sound-accent); }
 
-#restart-dialog {
-  width: fit-content;
-  max-width: calc(100vw - 24px);
-}
-
 #restart-dialog > .eventTitle {
   margin: 0 0 7px;
   padding-bottom: 5px;
@@ -170,9 +157,6 @@
 #restart-dialog .restart-actions { gap: 8px; margin-top: 9px; }
 #restart-dialog .restart-actions .button { width: 64px; }
 
-@media (max-width: 340px) {
-  #resident-dialog .resident-actions { grid-template-columns: minmax(0, 1fr); }
-}
 
 /* Keep each event choice intact; floats wrap whole buttons onto the next row. */
 #native-event-dialog .eventPanel :is(button, .button, [role="button"]) {

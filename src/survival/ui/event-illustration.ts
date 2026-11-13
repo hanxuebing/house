@@ -9,6 +9,7 @@ export type EventIllustrationKind = 'visitor' | 'trader' | 'craftswoman' | 'nois
   | 'medical-wing' | 'medical-cold-storage' | 'medical-dispatch' | 'security-training' | 'security-training-wreck'
   | 'command-deck' | 'command-deck-aftermath' | 'district-school' | 'district-clinic' | 'district-park-basket'
   | 'inner-city-hospital' | 'inner-city-hospital-interior' | 'inner-city-platform'
+  | 'south-ridge-research' | 'south-ridge-gate' | 'south-ridge-gate-green' | 'south-ridge-data-center'
   | 'save-transfer' | 'signal';
 
 interface EventArtwork {
@@ -75,6 +76,10 @@ export const EVENT_ARTWORKS: Record<EventIllustrationKind, EventArtwork> = {
   'inner-city-hospital': artwork('inner-city-hospital', [49, 42]),
   'inner-city-hospital-interior': artwork('inner-city-hospital-interior', [56, 46]),
   'inner-city-platform': artwork('inner-city-platform', [52, 43]),
+  'south-ridge-research': artwork('south-ridge-research', [54, 53]),
+  'south-ridge-gate': artwork('south-ridge-gate', [79, 53]),
+  'south-ridge-gate-green': artwork('south-ridge-gate-green', [79, 53]),
+  'south-ridge-data-center': artwork('south-ridge-data-center', [59, 49], 'signal'),
   'save-transfer': artwork('save-transfer', [49, 66]),
   signal: artwork('signal', [48, 55], 'signal'),
 };
@@ -83,6 +88,11 @@ type SceneArtworks = Readonly<Record<string, EventIllustrationKind>>;
 
 // A scene's setting takes precedence when the same panel also offers loot.
 const sceneArtworks: ReadonlyArray<readonly [string, SceneArtworks]> = [
+  ['event.expedition.southRidge.title', {
+    start: 'south-ridge-research', patrol: 'south-ridge-research', vestibule: 'south-ridge-gate',
+    guard: 'south-ridge-gate', guardWreck: 'south-ridge-gate', dataDoor: 'south-ridge-gate',
+    greenLight: 'south-ridge-gate-green', serverRoom: 'south-ridge-data-center', copied: 'south-ridge-data-center',
+  }],
   ['A Murky Swamp', { cabin: 'swamp-caretaker', talk: 'swamp-ration-lesson' }],
   ['A Military Raid', { start: 'raid' }],
   ['A Forgotten Battlefield', { start: 'battlefield' }],

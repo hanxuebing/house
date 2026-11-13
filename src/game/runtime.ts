@@ -45,6 +45,7 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
       snapshot: controller.snapshot, locale: controller.state.locale,
       onSelect: controller.selectResident, onError: controller.reportError,
       onProgress: onArtworkProgress, onFirstFrame: resolveCamp,
+      onBuilderAnchor: controller.setLinCenAnchor,
     });
     const scene = game;
     lifecycle.registerCleanup(() => scene.destroy(true));
@@ -70,7 +71,8 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
     });
     native = core;
     lifecycle.registerCleanup(core.dispose);
-    lifecycle.registerCleanup(installNativePolicy(core, document, () => controller.openDialog('restart'), locale));
+    lifecycle.registerCleanup(installNativePolicy(core, document, () => controller.openDialog('restart'), locale,
+      () => controller.state.display.motion && !controller.state.display.reduced));
     const departure = installDepartureSequence(core, jquery, document, {
       onPhase: phase => controller.setDeparturePhase(phase),
       onSaveFailure: () => {
@@ -100,7 +102,11 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
     controller.connect(core, jquery);
     lifecycle.registerCleanup(installBackgroundMusic(document,
       () => controller.state.sound.enabled, () => controller.state.musicCue !== 'silent',
-      () => controller.state.musicCue === 'departure' ? 'departure' : 'gameplay',
+      () => {
+        const { musicCue, dialog, eventActive } = controller.state;
+        if (musicCue === 'departure') return 'departure';
+        return musicCue === 'gameplay' && dialog === 'linCen' && !eventActive ? 'linCen' : 'gameplay';
+      },
       cue => { if (cue === 'departure') departure.musicEnded(); }));
     lifecycle.registerCleanup(installAutosave(core, document, () => {
       controller.state.saveMessage = message(locale, 'ui.menu.autosaveFailed'); controller.state.saveFailed = true;

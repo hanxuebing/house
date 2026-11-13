@@ -5,6 +5,7 @@ export interface StoryChapter {
   id: string;
   /** Distinguishes new prose revealed inside an existing directory entry. */
   beat?: string;
+  appendix?: true;
   number: string;
   title: string;
   summary: string;
@@ -80,7 +81,7 @@ const openingLog: readonly MessageId[] = [
 const epilogueScenes = [
   {
     source: 'the beacon pulses gently as the ship glides through space.<br>coordinates are locked. nothing to do but wait.',
-    panels: [{ art: 'approach', paragraphs: [
+    panels: [{ art: 'approach', file: 'approach-instant', paragraphs: [
       'story.epilogue.approach.paragraph.beacon', 'story.epilogue.approach.paragraph.checklist',
     ] }],
     restart: false,
@@ -104,7 +105,7 @@ const epilogueScenes = [
   },
   {
     source: 'the capsule is cold.',
-    panels: [{ art: 'blackout', paragraphs: [
+    panels: [{ art: 'blackout', file: 'blackout-instant', paragraphs: [
       'story.epilogue.return.paragraph.fingers',
       'story.epilogue.return.paragraph.light',
       'story.epilogue.return.paragraph.cold',
@@ -112,7 +113,7 @@ const epilogueScenes = [
     ] }, { art: 'rescue', paragraphs: [
       'story.epilogue.return.paragraph.waking',
       'story.epilogue.return.paragraph.rescue',
-    ] }, { art: 'resolve', paragraphs: [
+    ] }, { art: 'resolve', file: 'resolve-instant', paragraphs: [
       'story.epilogue.return.paragraph.war',
       'story.epilogue.return.paragraph.isolation',
       'story.epilogue.return.paragraph.briefing',
@@ -145,11 +146,21 @@ function buildStoryArchive(locale: Locale) {
   };
   return {
     prologue: chapter('prologue'), chapters, arrival,
+    researchAppendix: {
+      id: 'south-ridge-appendix', appendix: true, number: '01',
+      title: message(locale, 'story.appendix.southRidge.title'),
+      summary: message(locale, 'story.appendix.southRidge.summary'),
+      paragraphs: localizeParagraphs([
+        'story.appendix.southRidge.block1', 'story.appendix.southRidge.block2', 'story.appendix.southRidge.block3',
+        'story.appendix.southRidge.block4', 'story.appendix.southRidge.block5', 'story.appendix.southRidge.block6',
+      ]),
+    } satisfies StoryChapter,
     openingLog: localizeParagraphs(openingLog),
     epilogue: epilogueScenes.map(scene => ({
       ...scene,
       panels: scene.panels.map(panel => ({
         art: panel.art,
+        file: 'file' in panel ? panel.file : panel.art,
         alt: message(locale, `story.epilogue.art.${panel.art}`),
         paragraphs: localizeParagraphs(panel.paragraphs),
       })),
@@ -169,6 +180,10 @@ export function storyArchive(locale: Locale = 'zh-Hans') {
 }
 
 export const STORY_CHAPTERS = storyArchive().chapters;
+
+export function researchAppendix(state: NativeState, locale: Locale): StoryChapter | null {
+  return state.game?.world?.southRidgeResearch === 'archived' ? storyArchive(locale).researchAppendix : null;
+}
 
 export function storyChapter(state: NativeState, module: NativeModuleName, locale: Locale = 'zh-Hans'): StoryChapter {
   const { chapters, arrival } = storyArchive(locale);

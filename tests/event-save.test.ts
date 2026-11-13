@@ -194,6 +194,34 @@ test('an active fight restores enemy hp and live actions while retaining the sav
   } finally { await first.close(); await second?.close(); }
 });
 
+test('the regenerative subject turns digital at 25% and keeps the form after shield healing and reload', async () => {
+  const first = await fixture();
+  let restored: Awaited<ReturnType<typeof fixture>> | undefined;
+  try {
+    first.core.World.health = 8;
+    first.core.Path.outfit = {};
+    first.core.Events.startEvent(first.core.Events.Executioner['executioner-command']);
+    first.core.Events.loadScene('6');
+    const enemy = first.$('#enemy');
+    const wanderer = first.$('#wanderer');
+    first.core.Events.damage(wanderer, enemy, 374, 'melee');
+    assert.equal(enemy.data('hp'), 126);
+    assert.equal(enemy.is('[data-digital]'), false);
+    first.core.Events.damage(wanderer, enemy, 1, 'melee');
+    assert.equal(enemy.data('hp'), 125);
+    assert.equal(enemy.is('[data-digital]'), true);
+
+    first.core.Events.setStatus(enemy, 'shield');
+    first.core.Events.damage(wanderer, enemy, 20, 'melee');
+    assert.equal(enemy.data('hp'), 145);
+    restored = await fixture(first.snapshot());
+    assert.equal(restored.$('#enemy').data('hp'), 145);
+    assert.equal(restored.$('#enemy').is('[data-digital]'), true);
+    assert.match(restored.$('#enemy .boss-ascii img').attr('src') ?? '', /regenerative-subject-ascii\.webp$/);
+    assert.ok(restored.doc.querySelector('#attack_fists'));
+  } finally { await first.close(); await restored?.close(); }
+});
+
 test('saving during the encounter warning restores combat with the full first attack delay', async () => {
   let shown = 0;
   const first = await fixture(undefined, 'zh-Hans', () => { shown++; });
@@ -282,17 +310,21 @@ test('a saved dying enemy still explodes and cannot become free victory loot', a
   } finally { await first.close(); await second?.close(); }
 });
 
-test('zero player hp at a saved animation boundary follows death instead of reviving the fight', async () => {
+test('an older combat save with zero player hp opens the defeat panel', async () => {
   const first = await fixture(); let second: Awaited<ReturnType<typeof fixture>> | undefined;
   try {
     first.core.Path.outfit = { 'cured meat': 10 }; first.core.World.health = 8;
     first.core.Events.startEvent(first.event); first.core.Events.loadScene('fight');
     first.$('#wanderer').data('hp', 0); first.core.World.health = 0;
     second = await fixture(first.snapshot());
-    assert.equal(second.core.Events.activeEvent(), null);
+    assert.equal(second.$('.eventPanel[data-combat-defeat]').length, 1);
+    assert.equal(second.$('#fight, #lootButtons').length, 0);
     assert.equal(second.core.World.dead, true);
     assert.equal(second.core.State.district17Event, undefined);
     assert.deepEqual(second.core.Path.outfit, {});
+    second.$('#confirm-defeat').trigger('click');
+    assert.equal(second.core.Events.activeEvent(), null);
+    assert.equal(second.core.State.district17CombatDefeat, undefined);
   } finally { await first.close(); await second?.close(); }
 });
 

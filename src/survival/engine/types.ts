@@ -3,9 +3,18 @@ import type { EnemyPortrait } from './combat-portraits.js';
 
 /** Public engine boundary. Original JSON save names and primitive values are retained. */
 export type ResourceMap = Record<string, number>;
+export interface CombatDefeat {
+  gained: ResourceMap;
+  lost: ResourceMap;
+  maxHealth: number;
+  freeCapacity: number;
+  capacity: number;
+}
 export interface WorldSave {
   map?: string[][];
   mask?: boolean[][];
+  /** Expedition-local until the player returns home, including the story-only access card. */
+  southRidgeResearch?: 'patrolDown' | 'guardDown' | 'cardTaken' | 'cardAccepted' | 'doorOpen' | 'archived';
   [key: string]: unknown;
 }
 export interface NativeGameState {
@@ -24,6 +33,7 @@ export interface NativeState {
   game?: NativeGameState;
   stores?: ResourceMap;
   outfit?: ResourceMap;
+  district17CombatDefeat?: CombatDefeat;
   features?: Record<string, unknown>;
   character?: Record<string, unknown>;
   income?: Record<string, { delay?: number; timeLeft?: number; stores?: ResourceMap }>;
@@ -120,11 +130,12 @@ export interface WorldSystem extends NativeLocation {
   dead?: boolean;
   getMaxHealth(): number;
   getDistance(): number;
+  isTerrain(tile: string): boolean;
   setHp(value: number): void;
   setWater(value: number): void;
   useSupplies(): boolean;
   goHome(): void;
-  die(): void;
+  die(waitForConfirmation?: boolean): void;
   move(direction: [number, number]): void;
   mapSearch(tile: string, map: string[][]): Array<[number, number]>;
   lightMap(x: number, y: number, mask: boolean[][]): void;
@@ -232,6 +243,8 @@ export interface EventsSystem {
   endEvent(): void;
   loadScene(name: string): void;
   drawVictoryHealing(): void;
+  loseFight(gained?: ResourceMap): void;
+  restoreCombatDefeat(): boolean;
   doHeal(item: string, amount: number): boolean;
 }
 export interface StateManagerSystem {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { startupMessage } from '@district17/survival-engine/startup';
 
 const props = defineProps<{
@@ -7,15 +7,36 @@ const props = defineProps<{
   phase: 'starting' | 'waiting' | 'artwork' | 'failed';
   progress?: number;
 }>();
-defineEmits<{ enter: [] }>();
 
 const channels = [
-  { frequency: '87.6', trace: '· · ⌁ · ▂ ▄ ▂ · · ⌁ · ▂ · ·', bars: [9, 14, 20, 10, 30, 52, 25, 15, 9, 24, 13, 33, 12, 9] },
-  { frequency: '94.2', trace: '· ▂ ▃ ▅ ▇ ▅ ▃ ▂ · · ▂ ▄ ▂ ·', bars: [10, 16, 27, 48, 76, 55, 28, 17, 8, 12, 21, 36, 16, 9] },
-  { frequency: '103.7', trace: '· ▃ ▇ ▆ ▅ ▂ ▅ ▆ ▇ ▃ · ▃ ▅ ·', bars: [10, 35, 70, 60, 40, 20, 43, 64, 81, 35, 12, 31, 52, 11] },
+  { frequency: '87.6', signal: '11223334567432212213222112345432211212221' },
+  { frequency: '94.2', signal: '11121223345678765433212112233345232121211' },
+  { frequency: '103.7', signal: '12123565432122345432111223456787543221211' },
 ];
 const selected = ref(0);
+const tuningRun = ref(0);
 const channel = computed(() => channels[selected.value]!);
+const fillId = useId();
+const channelNumber = (index: number) => String(index + 1).padStart(2, '0');
+const tune = (index: number) => {
+  selected.value = index;
+  tuningRun.value += 1;
+};
+
+const spectrum = computed(() => {
+  const samples = [...channel.value.signal];
+  return samples.flatMap((sample, index) => {
+    const x = index * 560 / (samples.length - 1);
+    const y = 104 - Number(sample) * 10;
+    if (index === samples.length - 1) return [`${x},${y}`];
+    const nextY = 104 - Number(samples[index + 1]) * 10;
+    const drift = index * 5 % 7 + 2;
+    return [`${x},${y}`, `${x + 5},${Math.min(y, nextY) - drift}`, `${x + 9},${(y + nextY) / 2 + drift}`];
+  }).join(' ');
+});
+
+const progressLabel = computed(() => props.progress === undefined ? '' :
+  new Intl.NumberFormat(props.locale, { style: 'percent' }).format(props.progress));
 const t = (id: Parameters<typeof startupMessage>[1]) => startupMessage(props.locale, id);
 const titles = {
   starting: 'ui.startup.starting', artwork: 'ui.startup.loadingArtwork',
@@ -24,117 +45,382 @@ const titles = {
 </script>
 
 <template>
-  <main class="startup-screen" @keydown.stop @keyup.stop>
+  <main class="startup-screen" :data-phase="phase" @keydown.stop @keyup.stop>
     <section class="receiver" aria-labelledby="startup-title">
-      <div class="receiver-scope" aria-hidden="true">
-        <div class="receiver-bars">
-          <span v-for="(level, index) in channel.bars" :key="index" :style="{ '--level': level + '%', '--delay': -index * .12 + 's' }"></span>
+      <div class="receiver-scope">
+        <div class="receiver-readout">
+          <span class="receiver-label">{{ t('ui.startup.frequency') }}</span>
+          <output :aria-label="t('ui.startup.frequency')">{{ channel.frequency }} <small>MHz</small></output>
+          <span class="receiver-index" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M5 4a9.9 9.9 0 0 0 0 14m14 0a9.9 9.9 0 0 0 0-14M8 7a5.7 5.7 0 0 0 0 8m8 0a5.7 5.7 0 0 0 0-8m-4 4v10" />
+              <circle cx="12" cy="11" r="1.6" />
+            </svg>
+            {{ channelNumber(selected) }} <span>/</span> {{ channelNumber(channels.length - 1) }}
+          </span>
         </div>
-        <div class="receiver-trace">{{ channel.trace }}</div>
+        <div class="receiver-spectrum" aria-hidden="true">
+          <div class="receiver-plot">
+            <svg viewBox="0 0 560 108" preserveAspectRatio="none">
+              <defs>
+                <linearGradient :id="fillId" x2="0%" y2="100%">
+                  <stop stop-color="currentColor" stop-opacity=".26" />
+                  <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+              <polygon :fill="`url(#${fillId})`" :points="`0,108 ${spectrum} 560,108`" />
+              <polyline class="receiver-signal" :points="spectrum" vector-effect="non-scaling-stroke" />
+            </svg>
+            <span class="receiver-scan"></span>
+            <span v-if="tuningRun" :key="tuningRun" class="receiver-lock"></span>
+          </div>
+          <div class="receiver-ticks"></div>
+        </div>
       </div>
       <div class="receiver-controls">
-        <output :aria-label="t('ui.startup.frequency')">{{ channel.frequency }} <small>MHz</small></output>
-        <button type="button" @click="selected = (selected + 1) % channels.length">{{ t('ui.startup.tune') }}</button>
+        <div class="receiver-presets" role="group" :aria-label="t('ui.startup.frequency')">
+          <button
+            v-for="(preset, index) in channels"
+            :key="preset.frequency"
+            class="receiver-preset"
+            type="button"
+            :aria-pressed="selected === index"
+            @click="tune(index)"
+          >
+            <span class="receiver-preset-index" aria-hidden="true">{{ channelNumber(index) }}</span>
+            {{ preset.frequency }}
+          </button>
+        </div>
+        <button class="receiver-tune" type="button" @click="tune((selected + 1) % channels.length)">
+          {{ t('ui.startup.tune') }}
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 8h10m-4-4 4 4-4 4" />
+          </svg>
+        </button>
       </div>
-      <div class="receiver-status" :role="phase === 'failed' ? 'alert' : 'status'">
-        <h1 id="startup-title">{{ t(titles[phase]) }}</h1>
-        <p v-if="phase === 'waiting'">{{ t('ui.startup.waitingBody') }}</p>
-        <p v-if="phase === 'failed'">{{ t('ui.startup.failedBody') }}</p>
+      <div class="receiver-footer">
+        <div class="receiver-status" :role="phase === 'failed' ? 'alert' : 'status'">
+          <h1 id="startup-title">{{ t(titles[phase]) }}</h1>
+          <p v-if="phase === 'waiting'">{{ t('ui.startup.waitingBody') }}</p>
+          <p v-if="phase === 'failed'">{{ t('ui.startup.failedBody') }}</p>
+        </div>
+        <span v-if="progressLabel && (phase === 'starting' || phase === 'artwork')" class="receiver-percent" aria-hidden="true">{{ progressLabel }}</span>
+        <div v-if="phase === 'starting' || phase === 'artwork'" class="receiver-progress" :class="{ 'is-scanning': progress === undefined }">
+          <progress :value="progress" max="1" aria-labelledby="startup-title"></progress>
+          <span class="receiver-progress-fill" :style="{ width: progress === undefined ? undefined : `${progress * 100}%` }" aria-hidden="true"></span>
+        </div>
       </div>
-      <progress v-if="phase === 'starting' || phase === 'artwork'" :value="progress" max="1" aria-labelledby="startup-title"></progress>
-      <button v-if="phase === 'artwork'" class="receiver-enter" type="button" @click="$emit('enter')">{{ t('ui.startup.enterEarly') }}</button>
     </section>
   </main>
 </template>
 
 <style scoped>
 .startup-screen {
+  --ink: #e4ebe0;
+  --muted: #a7b6aa;
+  --signal: #98e0af;
+  --accent: #f1cb89;
   position: fixed;
   inset: 0;
   z-index: 1000;
   display: grid;
-  place-items: center;
+  place-items: safe center;
   overflow: auto;
-  padding: 1rem;
   box-sizing: border-box;
-  background: radial-gradient(ellipse at 50% 25%, #162c23 0%, #08130f 48%, #030805 100%);
-  color: #c6dbc9;
-  font: 15px/1.55 'IBM Plex Mono', Consolas, 'Microsoft YaHei', monospace;
+  padding: clamp(.75rem, 4vw, 2rem);
+  background:
+    radial-gradient(ellipse at 50% 40%, #243930, transparent 65%),
+    repeating-linear-gradient(90deg, #9ab8a008 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(0deg, #9ab8a008 0 1px, transparent 1px 48px),
+    #0b100e;
+  color: var(--ink);
+  font: 15px/1.5 'IBM Plex Mono', Consolas, 'Microsoft YaHei', monospace;
 }
 .receiver {
+  position: relative;
   box-sizing: border-box;
-  width: min(100%, 32rem);
-  padding: clamp(1rem, 4vw, 1.75rem);
-  border: 1px solid #4f6b55;
-  background: linear-gradient(145deg, #172920, #0b1712 70%);
-  box-shadow: inset 0 0 0 4px #0a140f, 0 18px 75px #0009;
+  width: min(100%, 43rem);
+  padding: clamp(.875rem, 3vw, 1.5rem);
+  border: 1px solid #485750;
+  border-top-color: #647269;
+  border-radius: .8rem;
+  background: linear-gradient(155deg, #2a332e, #161f1a 65%);
+  box-shadow: inset 0 0 0 3px #161c19, 0 4px 0 #0a100d, 0 24px 65px #0008;
+  container-type: inline-size;
 }
 .receiver-scope {
-  position: relative;
-  height: clamp(5.5rem, 24vh, 11rem);
-  overflow: hidden;
-  border: 1px solid #395746;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 3px, #01080366 3px 4px),
-    repeating-linear-gradient(90deg, transparent 0 23px, #87de9c18 23px 24px),
-    repeating-linear-gradient(0deg, transparent 0 23px, #87de9c18 23px 24px),
-    radial-gradient(ellipse, #14362a, #050c09 80%);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: clamp(1rem, 4cqi, 1.75rem);
+  align-items: stretch;
+  padding: clamp(.85rem, 3.5cqi, 1.35rem);
+  border: 1px solid #090f0c;
+  border-radius: .45rem;
+  background: radial-gradient(ellipse at 28% 0%, #193029, transparent 80%), #0b1511;
+  box-shadow: inset 0 1px 12px #0007, 0 1px #5d6d615e;
 }
-.receiver-scope::after {
-  position: absolute;
-  inset: 0;
-  content: '';
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent 42%, #a6ffc51f 49%, #a6ffc52b 50%, transparent 52%);
-  animation: receiver-sweep 3s linear infinite;
+.receiver-readout {
+  display: grid;
+  align-content: space-between;
+  justify-items: start;
+  gap: .65rem;
 }
-.receiver-bars {
-  position: absolute;
-  inset: 0 8% 1.5rem;
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 3%;
+.receiver-label {
+  color: var(--muted);
+  font-size: .72rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
 }
-.receiver-bars span {
-  flex: 1;
-  height: var(--level);
-  transform-origin: bottom;
-  border-top: 1px solid #a6ffc5;
-  background: linear-gradient(#77e99b88, #77e99b09);
-  animation: receiver-signal .9s ease-in-out var(--delay) infinite alternate;
-  transition: height .2s ease-out;
-}
-.receiver-trace {
-  position: absolute;
-  inset: auto 0 .3rem;
-  text-align: center;
-  color: #a6ffc5;
-  letter-spacing: .12em;
+.receiver-readout output {
+  display: block;
+  color: var(--ink);
+  font-size: clamp(2.6rem, 9.1cqi, 3.6rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -.07em;
   white-space: nowrap;
 }
-.receiver-controls { display: flex; gap: .75rem; align-items: center; justify-content: space-between; margin-top: .85rem; }
-.receiver-controls output { color: #a6ffc5; font-size: clamp(1.35rem, 6vw, 2.25rem); font-variant-numeric: tabular-nums; line-height: 1; }
-.receiver-controls small { color: #bdd5bf; font-size: .65rem; }
-.receiver button {
-  padding: .42rem .75rem;
-  min-height: 2.4rem;
-  border: 1px solid #6c9e78;
-  background: #10271a;
-  color: #c3f0cb;
-  font: inherit;
-  cursor: pointer;
+.receiver-readout small {
+  color: var(--signal);
+  font-size: .72rem;
+  font-weight: 400;
+  letter-spacing: .06em;
 }
-.receiver button:hover { background: #204430; }
-.receiver button:focus-visible { outline: 2px solid #ffcf89; outline-offset: 2px; }
-.receiver-status { margin-top: 1.3rem; }
-.receiver-status h1 { margin: 0; color: #f5d6a2; font-size: clamp(1rem, 4vw, 1.3rem); font-weight: 600; line-height: 1.4; }
-.receiver-status p { margin: .5rem 0 0; }
-.receiver progress { display: block; width: 100%; height: .65rem; margin-top: .7rem; accent-color: #a6ffc5; }
-.receiver .receiver-enter { display: block; margin-top: 1rem; }
-@keyframes receiver-sweep { from { transform: translateX(-55%); } to { transform: translateX(55%); } }
-@keyframes receiver-signal { from { transform: scaleY(.67); } to { transform: scaleY(1); } }
+.receiver-index {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  color: var(--accent);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+.receiver-index span { color: var(--muted); }
+.receiver-index svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-inline-end: .15rem;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+.receiver-spectrum {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) .45rem;
+  min-height: 7.5rem;
+  color: var(--signal);
+}
+.receiver-plot {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #365146;
+  background:
+    linear-gradient(to right, #8dc4a32a 1px, transparent 1px) -.5px 0 / 10% 100%,
+    linear-gradient(to bottom, #8dc4a323 1px, transparent 1px) 0 -.5px / 100% 25%,
+    repeating-linear-gradient(0deg, transparent 0 3px, #0003 3px 4px),
+    #0b1713;
+}
+.receiver-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.receiver-signal {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px #91e9ae6b);
+}
+.receiver-ticks {
+  opacity: .7;
+  background:
+    repeating-linear-gradient(90deg, #7a9c87 0 1px, transparent 1px 10%) top left / 100% 100%,
+    repeating-linear-gradient(90deg, #7a9c877a 0 1px, transparent 1px 2%) top left / 100% 45%;
+  background-repeat: no-repeat;
+}
+.receiver-scan, .receiver-lock {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 22%;
+  pointer-events: none;
+}
+.receiver-scan {
+  border-right: 1px solid #a3e7b67a;
+  background: linear-gradient(90deg, transparent, #95e2ad24);
+  animation: receiver-sweep 4s linear -1.25s infinite;
+}
+.receiver-lock {
+  border-right: 1px solid #ffd793c9;
+  background: linear-gradient(90deg, transparent, #edb96946);
+  animation: receiver-sweep .55s ease-out both;
+}
+.receiver-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .65rem;
+  margin-top: .85rem;
+}
+.receiver-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 3px;
+  border: 1px solid #405048;
+  border-radius: .4rem;
+  background: #101813;
+}
+.receiver button {
+  min-height: 2.75rem;
+  padding: .4rem .6rem;
+  border: 1px solid transparent;
+  border-radius: .25rem;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: color .18s, background-color .18s, border-color .18s;
+}
+.receiver button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.receiver-preset {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: center;
+  align-items: baseline;
+  justify-content: center;
+  gap: clamp(.3rem, 1.3cqi, .75rem);
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+}
+.receiver-preset:hover { background-color: #26372d; }
+.receiver-preset-index {
+  color: var(--muted);
+  font-size: .65rem;
+}
+.receiver-preset[aria-pressed='true'] {
+  border-color: #826c48;
+  background: linear-gradient(150deg, #403526, #2b281e);
+  color: var(--accent);
+}
+.receiver-preset[aria-pressed='true'] .receiver-preset-index { color: var(--accent); }
+.receiver-preset[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 24% -1px;
+  height: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 .5rem #f1cb8960;
+}
+.receiver .receiver-tune {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding-inline: .85rem;
+  border-color: #54635a;
+  border-radius: .4rem;
+  background: #2a352e;
+  color: var(--ink);
+  font-size: .79rem;
+}
+.receiver .receiver-tune:hover { border-color: #91ad9a; background-color: #36463b; }
+.receiver-tune svg {
+  flex: 0 0 1rem;
+  width: 1rem;
+  height: 1rem;
+  color: var(--signal);
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.receiver-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: .6rem 1rem;
+  margin-top: 1rem;
+  padding: .85rem .15rem .1rem;
+  border-top: 1px solid #53655a65;
+}
+.receiver-status h1 {
+  display: flex;
+  align-items: baseline;
+  gap: .55rem;
+  margin: 0;
+  font-size: .94rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.receiver-status h1::before {
+  content: '';
+  flex: 0 0 .38rem;
+  height: .38rem;
+  align-self: start;
+  margin-top: .54em;
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 .5rem #98e0af75;
+}
+.startup-screen:is([data-phase='waiting'], [data-phase='failed']) .receiver-status h1::before {
+  background: var(--accent);
+  box-shadow: 0 0 .5rem #f1cb8960;
+}
+.receiver-status p { margin: .35rem 0 0 .93rem; color: var(--muted); font-size: .82rem; }
+.receiver-percent { color: var(--signal); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.receiver-progress {
+  --segment: .54rem;
+  position: relative;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  height: .32rem;
+  background: #3b5144;
+  mask-image: repeating-linear-gradient(90deg, #000 0 calc(var(--segment) - 2px), transparent calc(var(--segment) - 2px) var(--segment));
+}
+.receiver-progress progress {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.receiver-progress-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #518e6b, var(--signal));
+  transition: width .2s ease-out;
+}
+.receiver-progress.is-scanning .receiver-progress-fill {
+  width: 24%;
+  background: linear-gradient(90deg, transparent, var(--signal));
+  animation: receiver-sweep 1.65s linear infinite;
+}
+@keyframes receiver-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(460%); }
+}
+@container (max-width: 32rem) {
+  .receiver-scope { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  .receiver-readout { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .4rem .6rem; }
+  .receiver-label { grid-column: 1 / -1; }
+  .receiver-index { margin-bottom: .2rem; }
+  .receiver-spectrum { min-height: 5.5rem; }
+}
+@container (max-width: 22rem) {
+  .receiver-controls { grid-template-columns: minmax(0, 1fr); }
+  .receiver-preset { padding-inline: .25rem; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .receiver-scope::after, .receiver-bars span { animation: none; transition: none; }
+  .receiver-scan, .receiver-lock { display: none; }
+  .receiver button, .receiver-progress-fill { transition: none; }
+  .receiver-progress.is-scanning .receiver-progress-fill { animation: none; }
+}
+@media (forced-colors: active) {
+  .receiver-preset[aria-pressed='true'] { border-color: Highlight; }
+  .receiver-plot { color: CanvasText; }
+  .receiver-progress { height: .65rem; mask: none; }
+  .receiver-progress progress { opacity: 1; margin: 0; }
+  .receiver-progress-fill { display: none; }
 }
 </style>

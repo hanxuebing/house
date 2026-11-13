@@ -94,7 +94,6 @@ const enemyAppearances: Readonly<Record<string, readonly [EnemyPortrait, Message
   'murderous robot': ['robot'],
   'unstable automaton': ['robot'],
   'malformed experiment': ['mutant'],
-  'immortal wanderer': ['mutant'],
 };
 
 export function enemyAppearance(scene: EventScene) {

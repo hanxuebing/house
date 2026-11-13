@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { CSSProperties } from 'vue';
 import { message, type Locale, type MessageId } from '@district17/survival-engine';
 import { storyArchive, type StoryChapter } from '../domain/story';
-const props = withDefaults(defineProps<{ chapter: StoryChapter; run: number; blocked: boolean; motion: boolean; locale?: Locale }>(), { locale: 'zh-Hans' });
+const props = withDefaults(defineProps<{ chapter: StoryChapter; appendix?: StoryChapter | null; run: number; blocked: boolean; motion: boolean; locale?: Locale }>(), { locale: 'zh-Hans' });
 const t = (id: MessageId, ...values: Array<string | number>) => message(props.locale, id, ...values);
 const dialog = ref<HTMLDialogElement>();
 const launcher = ref<HTMLButtonElement>();
@@ -58,17 +58,21 @@ const markRead = () => {
   if (notice.value?.id === active.value.id) hideNotice();
 };
 const archive = computed(() => storyArchive(props.locale));
-const chapters = computed<StoryChapter[]>(() => [archive.value.prologue, ...Object.values(archive.value.chapters)
-  .filter(chapter => Number(chapter.number) <= Number(props.chapter.number))
-  .map(chapter => chapter.id === props.chapter.id ? props.chapter : chapter)]);
+const chapters = computed<StoryChapter[]>(() => {
+  const reached = Object.values(archive.value.chapters)
+    .filter(chapter => Number(chapter.number) <= Number(props.chapter.number))
+    .map(chapter => chapter.id === props.chapter.id ? props.chapter : chapter);
+  return [archive.value.prologue, ...reached, ...(props.appendix ? [props.appendix] : [])];
+});
 const active = computed(() => chapters.value.find(chapter => chapter.id === selected.value) ?? props.chapter);
 const rememberReached = () => {
-  for (const chapter of chapters.value) if (Number(chapter.number) < Number(props.chapter.number)) seen.add(chapter.beat ?? chapter.id);
+  for (const chapter of chapters.value) if (!chapter.appendix && Number(chapter.number) < Number(props.chapter.number)) seen.add(chapter.beat ?? chapter.id);
   seen.add(props.chapter.beat ?? props.chapter.id);
   if (Number(props.chapter.number) >= Number(archive.value.chapters.company.number)) seen.add('company-arrival');
 };
-const open = (id = props.chapter.id) => {
-  selected.value = id;
+const open = (id?: string) => {
+  const appendix = props.appendix;
+  selected.value = id ?? (appendix && unread.value.has(appendix.id) ? appendix.id : props.chapter.id);
   dialog.value?.showModal();
   markRead();
   if (reading.value) reading.value.scrollTop = 0;
@@ -85,13 +89,22 @@ watch(active, async () => {
   if (reading.value) reading.value.scrollTop = 0;
   markRead();
 });
-watch([() => props.run, () => props.chapter.beat ?? props.chapter.id], ([run, beat], [previousRun, previousBeat]) => {
-  if (run !== previousRun || !run) { seen.clear(); rememberReached(); unread.value.clear(); pending = null; hideNotice(); return; }
-  if (beat === previousBeat || seen.has(beat)) return;
-  rememberReached();
-  unread.value.add(props.chapter.id);
-  pending = props.chapter;
-  markRead(); showPending();
+watch([() => props.run, () => props.chapter.beat ?? props.chapter.id, () => props.appendix?.id], ([run, beat, appendix], [previousRun, previousBeat, previousAppendix]) => {
+  if (run !== previousRun || !run) {
+    seen.clear(); rememberReached(); unread.value.clear(); pending = null; hideNotice();
+    return;
+  }
+  const newChapter = beat !== previousBeat && !seen.has(beat);
+  if (newChapter) {
+    rememberReached();
+    unread.value.add(props.chapter.id);
+    pending = props.chapter;
+  }
+  if (appendix && appendix !== previousAppendix && props.appendix) {
+    unread.value.add(appendix);
+    pending = props.appendix;
+  }
+  if (newChapter || appendix !== previousAppendix) { markRead(); showPending(); }
 }, { flush: 'post' });
 watch(() => props.blocked, showPending, { flush: 'post' });
 watch(notice, async value => { if (value) { await nextTick(); positionNotice(); } }, { flush: 'post' });
@@ -131,16 +144,16 @@ onBeforeUnmount(() => {
         <nav class="reader-directory" :aria-label="t('story.ui.directoryAria')">
           <p>{{ t('story.ui.directory') }}</p>
           <button v-for="entry in chapters" :key="entry.id" :id="entry.id === 'prologue' ? 'survival-intro' : undefined" type="button" :aria-current="active.id === entry.id ? 'page' : undefined" @click="selected = entry.id">
-            <span>{{ entry.number === '00' ? t('story.ui.prologue') : entry.number }}</span>
+            <span>{{ entry.appendix ? t('story.ui.appendixLabel') : entry.number === '00' ? t('story.ui.prologue') : entry.number }}</span>
             <strong>{{ entry.title }}</strong>
             <small v-if="entry.id === chapter.id">{{ t('story.ui.current') }}</small>
             <small v-if="unread.has(entry.id)" class="reader-unread">{{ t('story.ui.unread') }}</small>
           </button>
         </nav>
         <article id="chapter-reading" ref="reading" class="reader-document" tabindex="0" aria-labelledby="reader-chapter-title">
-          <p class="reader-label">{{ active.number === '00' ? t('story.ui.prologueLabel') : t('story.ui.chapterLabel', active.number) }}</p>
+          <p class="reader-label">{{ active.appendix ? t('story.ui.appendixLabel') : active.number === '00' ? t('story.ui.prologueLabel') : t('story.ui.chapterLabel', active.number) }}</p>
           <h3 id="reader-chapter-title">{{ active.title }}</h3>
-          <div class="reader-prose">
+          <div class="reader-prose" :class="{ 'reader-cipher': active.appendix }">
             <p v-for="(paragraph, index) in active.paragraphs" :key="active.id + '-' + index">{{ paragraph }}</p>
           </div>
         </article>
@@ -176,7 +189,7 @@ onBeforeUnmount(() => {
 .reader-unread { color: #f0c786; }
 @media (prefers-reduced-motion: reduce) { .chapter-launch::after { content: none !important; animation: none !important; } }
 @media (max-width: 600px) { .story-update-notice { gap: 12px; } }
-body#survival-terminal #chapter-reader { box-sizing: border-box; position: fixed; inset: 0; width: min(860px, calc(100vw - 32px)); height: min(560px, calc(100dvh - 32px)); max-width: none; max-height: none; margin: auto; padding: 0; overflow: hidden; border: 1px solid #526e4a; border-top: 2px solid #e2bc80; background: #061009; color: #bfceb6; }
+body#survival-terminal #chapter-reader { box-sizing: border-box; width: 860px; height: 560px; max-width: none; max-height: none; padding: 0; overflow: hidden; border: 1px solid #526e4a; border-top: 2px solid #e2bc80; background: #061009; color: #bfceb6; }
 #chapter-reader::backdrop { background: #010503b8; }
 .reader-heading { display: flex; align-items: center; gap: 14px; height: 50px; padding: 0 16px; border-bottom: 1px solid #2e4932; }
 .reader-heading h2 { margin: 0; color: #e2bc80; font-size: 15px; font-weight: 500; letter-spacing: 2px; }
@@ -196,14 +209,5 @@ body#survival-terminal #chapter-reader { box-sizing: border-box; position: fixed
 .reader-document .reader-label { margin: 0 0 8px; color: #8aa180; font-size: 10px; letter-spacing: 2px; }
 .reader-document h3 { margin: 0 0 22px; color: #e2bc80; font-size: 21px; font-weight: 400; line-height: 1.5; }
 .reader-prose p { margin: 0 0 14px; color: #bfceb6; font-size: 14px; line-height: 2; overflow-wrap: anywhere; }
-@media (max-width: 600px) {
-  .reader-layout { grid-template-columns: 124px minmax(0, 1fr); }
-  .reader-directory { padding: 12px 5px; }
-  .reader-directory button { flex-wrap: wrap; gap: 3px 6px; padding: 8px 5px; }
-  .reader-directory strong { flex-basis: 100%; order: 1; }
-  .reader-document { padding: 18px 16px; }
-  .reader-document h3 { font-size: 18px; margin-bottom: 16px; }
-  .reader-prose p { font-size: 13px; line-height: 1.85; }
-  .reader-heading > span { display: none; }
-}
+.reader-cipher p { font-family: Consolas, "Microsoft YaHei", monospace; color: #a2c5b6; white-space: pre-wrap; }
 </style>

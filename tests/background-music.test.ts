@@ -6,6 +6,7 @@ import { installBackgroundMusic } from '../src/survival/background-music';
 import type { MusicCue } from '../src/survival/background-music';
 import { GAMEPLAY_MUSIC } from '../src/survival/background-music-track';
 import { DEPARTURE_MUSIC } from '../src/survival/departure-music-track';
+import { LIN_CEN_MUSIC } from '../src/survival/lin-cen-music-track';
 
 const SOURCE_RATE = 44100;
 const SOURCE_FRAMES = 2419200;
@@ -88,20 +89,27 @@ function host(options: HostOptions = {}) {
     playbackRate = { value: 1 };
     starts: Array<{ when: number; offset: number }> = [];
     stops = 0;
+    stopTimes: number[] = [];
     disconnects = 0;
     output: unknown;
     connect(output: unknown) { this.output = output; return output; }
     start(when = 0, offset = 0) { this.starts.push({ when, offset }); }
-    stop() { this.stops++; }
+    stop(when = 0) { this.stops++; this.stopTimes.push(when); }
     disconnect() { this.disconnects++; }
   }
   class FakeGain {
     disconnects = 0;
     output: unknown;
+    values: Array<{ value: number; time: number }> = [];
+    ramps: Array<{ value: number; time: number }> = [];
     gain = {
       value: 1,
-      setValueAtTime(value: number) { this.value = value; },
-      linearRampToValueAtTime(value: number) { this.value = value; },
+      setValueAtTime: (value: number, time: number) => {
+        this.values.push({ value, time }); this.gain.value = value;
+      },
+      linearRampToValueAtTime: (value: number, time: number) => {
+        this.ramps.push({ value, time }); this.gain.value = value;
+      },
       setTargetAtTime(value: number) { this.value = value; },
       cancelScheduledValues() {},
     };
@@ -432,7 +440,7 @@ test('decoder prefixes are excluded at both native and resampled rates using the
   }
 });
 
-test('switching cues reuses one device and gain, with independent cached buffers and gameplay position', async () => {
+test('switching cues reuses one device and channel, with independent cached buffers and gameplay position', async () => {
   const cue = ref<MusicCue>('gameplay');
   const game = host({ cue: () => cue.value });
   try {
@@ -456,7 +464,8 @@ test('switching cues reuses one device and gain, with independent cached buffers
     assert.equal(context.sources[2]!.starts[0]!.offset, 4.25);
     assert.equal(context.gains[0]!.gain.value, GAMEPLAY_MUSIC.volume);
     assert.equal(game.contexts.length, 1);
-    assert.equal(context.gains.length, 1);
+    assert.equal(context.sources[2]!.output, gameplay.output);
+    assert.equal(context.gains.length, 2);
     assert.equal(game.requests.length, 2, 'both cue buffers remain cached');
   } finally { await game.close(); }
 });
@@ -480,6 +489,96 @@ test('a late decode for the old cue is cached but cannot overlap the newly selec
     assert.equal(context.sources[1]!.loop, true);
     assert.equal(context.decodes, 2, 'late old work is available for the next cue visit');
     assert.equal(game.requests.length, 2);
+  } finally { await game.close(); }
+});
+
+test('Lin Cen waits for the loop, crossfades both ways, and resumes camp at its saved position', async () => {
+  const cue = ref<MusicCue>('gameplay'), enabled = ref(true);
+  const game = host({ cue: () => cue.value, enabled: () => enabled.value });
+  try {
+    game.click(); await flush();
+    const context = game.contexts[0]!;
+    const camp = context.sources[0]!;
+    game.deferDecode();
+    cue.value = 'linCen'; await flush();
+    assert.equal(camp.stops, 0, 'camp keeps playing while the dialogue track decodes');
+    cue.value = 'gameplay';
+    game.finishDecode(); await flush();
+    assert.equal(context.sources.length, 1, 'closing before decode cannot start the dialogue track');
+
+    context.currentTime = 7;
+    cue.value = 'linCen'; await flush();
+    const dialogue = context.sources[1]!;
+    assert.equal(String(game.requests[1]!.input), LIN_CEN_MUSIC.src);
+    assert.equal(dialogue.loop, true);
+    assert.equal(dialogue.loopEnd - dialogue.loopStart, LIN_CEN_MUSIC.frameCount / LIN_CEN_MUSIC.sampleRate);
+    assert.equal(dialogue.starts[0]!.offset, dialogue.loopStart);
+    assert.ok(camp.stopTimes[0]! > 8 && camp.stopTimes[0]! < 8.5);
+    assert.deepEqual(context.gains[0]!.ramps.at(-1), { value: 0, time: camp.stopTimes[0] });
+    assert.deepEqual(context.gains[2]!.ramps.at(-1), { value: LIN_CEN_MUSIC.volume, time: camp.stopTimes[0] });
+    assert.ok(context.gains[2]!.ramps[0]!.value < LIN_CEN_MUSIC.volume / context.gains[2]!.ramps.length);
+    camp.onended?.();
+    assert.equal(context.gains[0]!.disconnects, 1);
+
+    context.currentTime = 8.25;
+    cue.value = 'gameplay'; await flush();
+    assert.equal(context.sources[2]!.starts[0]!.offset, 7);
+    assert.ok(dialogue.stopTimes[0]! > 9.25 && dialogue.stopTimes[0]! < 9.75);
+    assert.deepEqual(context.gains[3]!.ramps.at(-1), { value: GAMEPLAY_MUSIC.volume, time: dialogue.stopTimes[0] });
+    enabled.value = false;
+    assert.equal(dialogue.stopTimes.at(-1), 0, 'muting also cuts any track still fading out');
+    assert.equal(context.sources[2]!.stopTimes.at(-1), 0);
+    assert.equal(game.requests.length, 2, 'both tracks are cached across dialogue visits');
+  } finally { await game.close(); }
+});
+
+test('Lin Cen mute reverses from the current gain and resumes the saved position after a full fade', async t => {
+  const enabled = ref(true);
+  const audioSession = { type: 'auto' };
+  const game = host({ cue: () => 'linCen', enabled: () => enabled.value, audioSession });
+  const timers = t.mock.method(game.window, 'setTimeout', (_callback: () => void, _delay: number) => 1);
+  const clearTimer = t.mock.method(game.window, 'clearTimeout', (_timer: number) => {});
+  try {
+    game.click(); await flush();
+    const context = game.contexts[0]!;
+    const source = context.sources[0]!;
+    const channel = context.gains[0]!, output = context.gains[1]!;
+    assert.equal(channel.output, output);
+    assert.equal(channel.values[0]?.value, 0);
+    assert.equal(channel.ramps.at(-1)?.value, LIN_CEN_MUSIC.volume);
+
+    context.currentTime = 3;
+    enabled.value = false;
+    assert.deepEqual(output.values.at(-1), { value: 1, time: 3 });
+    assert.deepEqual(output.ramps.at(-1), { value: 0, time: 4.2 });
+    assert.equal(source.stops, 0);
+    assert.equal(audioSession.type, 'playback');
+
+    const firstSegment = output.ramps[0]!;
+    assert.ok(firstSegment.value > 1 - 1 / output.ramps.length);
+    context.currentTime = (3 + firstSegment.time) / 2;
+    enabled.value = true;
+    assert.equal(clearTimer.mock.callCount(), 1);
+    assert.ok(Math.abs(output.values.at(-1)!.value - (1 + firstSegment.value) / 2) < 1e-6);
+    assert.equal(output.ramps.at(-1)?.value, 1);
+    assert.equal(context.sources.length, 1);
+
+    context.currentTime = 5;
+    enabled.value = false;
+    assert.equal(source.stops, 0);
+    const fadeEnd = output.ramps.at(-1)!.time;
+    const finish = timers.mock.calls.at(-1)!.arguments[0];
+    context.currentTime = fadeEnd + 0.1;
+    finish();
+    assert.equal(source.stops, 1);
+    assert.equal(audioSession.type, 'auto');
+
+    enabled.value = true; await flush();
+    const resumed = context.sources[1]!;
+    assert.equal(resumed.starts[0]!.offset - resumed.loopStart, fadeEnd);
+    assert.equal(channel.values.at(-1)?.value, 0);
+    assert.equal(channel.ramps.at(-1)?.value, LIN_CEN_MUSIC.volume);
+    assert.equal(game.requests.length, 1);
   } finally { await game.close(); }
 });
 

@@ -31,21 +31,3 @@ onBeforeUnmount(() => {
     <div id="native-event-hint" class="event-action-hint" :aria-label="message(locale ?? 'zh-Hans', 'ui.dialog.event.combatHint')"></div>
   </dialog>
 </template>
-
-<style scoped>
-@media (max-width: 540px) {
-  #native-event-dialog[open]:has(.eventPanel #fight) { display: block; }
-  #native-event-dialog:has(.eventPanel #fight) #native-event-host { overflow-y: visible; }
-  #native-event-dialog:has(#fight) :deep(.scene-image) {
-    height: clamp(56px, 9dvh, 80px);
-    object-fit: cover;
-  }
-  #native-event-dialog :deep(.eventPanel:has(#fight)) { padding-block: 11px !important; }
-  #native-event-dialog :deep(.eventPanel:has(#fight) .eventTitle) {
-    font-size: 15px;
-    letter-spacing: .3px;
-    line-height: 1.4;
-  }
-  #native-event-dialog :deep(.combat-notice) { font-size: 13px; line-height: 1.55; }
-}
-</style>

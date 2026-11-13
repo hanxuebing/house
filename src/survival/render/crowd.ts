@@ -70,6 +70,10 @@ export class ShadowCrowd{
   scene.load.atlas(STRONG_WORKER_ATLAS,STRONG_WORKER_FILE+'.png',STRONG_WORKER_FILE+'.json');
  }
  private texture(category:string,sheet:string):string{const key='crowd-'+category+'-'+sheet;return this.textureKeys.get(key)??key;}
+ get builderHead(): { x: number; y: number } | null {
+  const builder=this.records.get(0);
+  return builder && this.root.visible ? {x:builder.group.x,y:builder.group.y-builder.height} : null;
+ }
  private installAnimation(prefix:string,state:ResidentActivity,texture:string,order:readonly number[]):void{
   const key='shadow-'+prefix+'-'+state;
   if(this.scene.anims.exists(key))return;
@@ -123,7 +127,7 @@ export class ShadowCrowd{
    const record: CrowdRecord={resident,group,sprite,underlay,referenceUnderlay,ground,state:null,height,animationPrefix};this.records.set(resident.id,record);
    const hover=this.onHover;
    if(resident.id===0){
-    const figure=BuilderFigure.create(this.scene,group,hover,this.locale);
+    const figure=BuilderFigure.create(this.scene,group,hover,this.locale,()=>this.onSelect(resident));
     if(figure){record.builderFigure=figure;record.height=BUILDER_FIGURE_HEIGHT;sprite.setVisible(false);if(sprite.input)sprite.input.enabled=false;underlay?.setVisible(false);}
    }
    sprite.setInteractive({useHandCursor:resident.id>0,...(workerTexture?{pixelPerfect:true,alphaTolerance:32}:{})}).on('pointerover',()=>{
@@ -131,7 +135,8 @@ export class ShadowCrowd{
     const appearance=resident.id===0?resident.appearance:residentAppearance(resident,this.locale);
     const activity=record.activity??activityText(resident,record.state||'idle',this.locale);
     hover(message(this.locale,'scene.hover.resident',appearance,activity));
-   }).on('pointerout',()=>hover('')).on('pointerdown',()=>{if(resident.id>0)this.onSelect(resident);});
+   }).on('pointerout',()=>hover('')).on('pointerdown',()=>{if(resident.id>0)this.onSelect(resident);})
+    .on('pointerup',()=>{if(resident.id===0)this.onSelect(resident);});
    if(record.builderFigure&&sprite.input)sprite.input.enabled=false;
   }
   // The roster remains complete. A restrained sample stands for the larger

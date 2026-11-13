@@ -74,12 +74,6 @@
   padding: 7px 12px; border: 1px solid #45653f; border-top-color: #617b4d;
   background: #061009; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
 }
-/* On short screens the full-width illustration can take most of the height.
-   Scroll the whole dialog so the combat controls keep their natural height. */
-@media (max-height: 560px) {
-  #native-event-dialog[open]:has(.eventPanel :is(#fight, #healButtons)) { display: block; }
-  #native-event-dialog:has(.eventPanel :is(#fight, #healButtons)) #native-event-host { overflow-y: visible; }
-}
 .combat-action-help { margin: 0; color: #b5c9a9; font: 12px/19px Consolas, 'Microsoft YaHei', monospace; overflow-wrap: anywhere; }
 .combat-action-help strong { color: #e8c68e; font-weight: 600; }
 .combat-action-help__costs { color: #c7d6b5; font-variant-numeric: tabular-nums; }

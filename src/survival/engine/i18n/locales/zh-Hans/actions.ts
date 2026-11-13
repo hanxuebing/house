@@ -57,7 +57,7 @@ export default {
   "ui.camp.mode.space": "最终飞行",
   "ui.camp.mode.path": "出发准备",
   "ui.camp.mode.fabricator": "制造",
-  "ui.camp.mode.ship": "{term:vehicle.shuttle}整备",
+  "ui.camp.mode.ship": "{term:vehicle.petrel}整备",
   "ui.camp.mode.shelter": "信号 / {term:place.camp}",
   "ui.workspace.expand": "点击展开",
   "ui.workspace.collapse": "点击收起",

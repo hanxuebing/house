@@ -16,8 +16,5 @@ export default {
   "Space": "ui.flight.layer.space",
   "wait": "ui.flight.native.wait",
   "score for this game: {0}": "ui.flight.native.score",
-  "total score: {0}": "ui.flight.native.totalScore",
-  "expanded story. alternate ending. behind the scenes commentary. get the app.": "ui.flight.native.storeDescription",
-  "iOS.": "ui.flight.native.ios",
-  "android.": "ui.flight.native.android"
+  "total score: {0}": "ui.flight.native.totalScore"
 } as const;

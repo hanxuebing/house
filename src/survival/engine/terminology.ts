@@ -20,7 +20,7 @@ const landmarkTerms = {
   A: 'place.camp', I: 'place.metalWarehouse', C: 'place.thermalStation', S: 'place.chemicalDepot',
   H: 'place.apartment', V: 'place.utilityTunnel', O: 'place.abandonedDistrict', Y: 'place.innerCity',
   P: 'place.outpost', W: 'place.crashedShuttle', B: 'place.abandonedShaft', F: 'place.battlefield',
-  M: 'place.wastewater', U: 'place.destroyedSettlement', X: 'place.patrolMothership',
+  M: 'place.wastewater', U: 'place.destroyedSettlement', X: 'place.patrolMothership', R: 'place.southRidgeResearch',
 } satisfies Record<string, TermId>;
 
 export function landmarkName(tile: string, locale: LocaleInput = 'zh-Hans'): string | undefined {
@@ -34,7 +34,7 @@ const legacyAliases: Readonly<Record<string, TermId>> = {
   'glow stone': 'item.glowstone',
   Fabricator: 'building.fabricator',
   'A Whirring Fabricator': 'building.fabricator',
-  Ship: 'vehicle.shuttle',
+  Ship: 'vehicle.petrel',
   'The Nomad': 'person.nomad',
   'The Village': 'place.camp',
   'iron mine': 'place.metalWarehouse',

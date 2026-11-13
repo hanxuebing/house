@@ -51,11 +51,11 @@ export class BuilderFigure {
     }
   }
   static isAsset(key: string): boolean { return BUILDER_FIGURES.some(asset => asset.key === key); }
-  static create(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, onHover: HoverCallback, locale: Locale = 'zh-Hans'): BuilderFigure | null {
+  static create(scene: Phaser.Scene, parent: Phaser.GameObjects.Container, onHover: HoverCallback, locale: Locale = 'zh-Hans', onSelect: () => void = () => {}): BuilderFigure | null {
     const asset = BUILDER_FIGURES.find(asset => asset.ready && scene.textures.exists(asset.key));
-    return asset ? new BuilderFigure(scene, parent, onHover, asset, locale) : null;
+    return asset ? new BuilderFigure(scene, parent, onHover, asset, locale, onSelect) : null;
   }
-  private constructor(private readonly scene: Phaser.Scene, parent: Phaser.GameObjects.Container, onHover: HoverCallback, asset: BuilderFigureAsset, private readonly locale: Locale) {
+  private constructor(private readonly scene: Phaser.Scene, parent: Phaser.GameObjects.Container, onHover: HoverCallback, asset: BuilderFigureAsset, private readonly locale: Locale, onSelect: () => void) {
     this.current = asset.key; this.displayHeight = asset.displayHeight; this.posture = asset.posture;
     this.sceneAnchor = asset.sceneAnchor ?? DEFAULT_ANCHOR;
     this.image = scene.add.image(0, 0, asset.key, 'standing').setOrigin(.5, 1).setTint(0xe1e8e3)
@@ -65,7 +65,8 @@ export class BuilderFigure {
     parent.add(this.image);
     this.image.setInteractive({ useHandCursor: false, pixelPerfect: true, alphaTolerance: 32 })
       .on('pointerover', () => onHover(message(locale, 'scene.hover.builder', this.activity)))
-      .on('pointerout', () => onHover(''));
+      .on('pointerout', () => onHover(''))
+      .on('pointerup', onSelect);
   }
   update(seconds: number, motion: boolean, _builderLevel: number, _referenceMode = true): void {
     const asset = BUILDER_FIGURES.find(asset => asset.ready && asset.posture === 'seated' && this.scene.textures.exists(asset.key));

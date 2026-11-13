@@ -28,10 +28,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', fitViewport));
 </script>
 
 <template>
-  <main class="port-shell field-shell game-stage min-w-0" :style="{ transform: `translate(-50%, -50%) scale(${scale})` }">
+  <main class="port-shell field-shell game-stage min-w-0" :style="{ transform: `translate(-50%, -50%) scale(${scale})`, '--stage-scale': scale }">
     <TerminalHeader :bridge="bridge" />
     <div class="play-layout study-layout">
-      <SceneViewport :bridge="bridge" />
+      <SceneViewport :bridge="bridge" :scale="scale" />
       <TerminalPanel :bridge="bridge" />
     </div>
     <FieldReadout :bridge="bridge" />
@@ -42,10 +42,12 @@ onBeforeUnmount(() => window.removeEventListener('resize', fitViewport));
     </Teleport>
     <p v-show="bridge.state.error" id="port-error" role="status">{{ bridge.state.error }}</p>
   </main>
-  <NativeEventDialog :active="bridge.state.eventActive && !bridge.state.combatIntro && !isSettingsDialog(bridge.state.dialog)" :starting="starting" :illustration="bridge.state.eventIllustration" :motion="bridge.state.display.motion && !bridge.state.display.reduced" :locale="bridge.state.locale" />
-  <KeyDialog v-if="bridge.state.key.available" :bridge="bridge" />
-  <ResidentDialog :bridge="bridge" />
-  <IntelDialog :bridge="bridge" />
-  <RestartDialog :bridge="bridge" />
-  <SoundPrompt :bridge="bridge" />
+  <div class="game-dialogs" :style="{ '--stage-scale': scale }">
+    <NativeEventDialog :active="bridge.state.eventActive && !bridge.state.combatIntro && !isSettingsDialog(bridge.state.dialog)" :starting="starting" :illustration="bridge.state.eventIllustration" :motion="bridge.state.display.motion && !bridge.state.display.reduced" :locale="bridge.state.locale" />
+    <KeyDialog v-if="bridge.state.key.available" :bridge="bridge" />
+    <ResidentDialog :bridge="bridge" />
+    <IntelDialog :bridge="bridge" />
+    <RestartDialog :bridge="bridge" />
+    <SoundPrompt :bridge="bridge" />
+  </div>
 </template>

@@ -659,6 +659,15 @@ body.noMask #description {
 	mask-repeat: no-repeat;
 }
 
+#fight .security-unit-portrait {
+	grid-area: 1 / 1;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	object-position: center bottom;
+}
+#fight .security-unit-ready .combat-sprite { display: none; }
+
 #fight .fighter-readout {
 	position: absolute;
 	box-sizing: border-box;
@@ -892,6 +901,244 @@ body.noMask #description {
 
 #event-expedition-status > span { white-space: nowrap; }
 #event-expedition-status > .expedition-status-health { color: #f3c378; }
+
+#native-event-dialog:has([data-combat-defeat]) > .event-illustration { display: none; }
+
+#survival-terminal #native-event-dialog[open]:has([data-combat-defeat]) {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+#native-event-dialog:has([data-combat-defeat])::backdrop {
+	background: #050302a8;
+}
+
+#native-event-dialog:has([data-combat-defeat]) #native-event-host,
+#native-event-dialog .eventPanel[data-combat-defeat] {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+#native-event-dialog [data-combat-defeat] #description {
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	scrollbar-color: #785247 transparent;
+}
+
+#native-event-dialog [data-combat-defeat] #description:focus-visible {
+	outline: 1px solid #a76e5c;
+	outline-offset: -1px;
+}
+
+@media (max-width: 760px), (max-height: 680px) {
+	#survival-terminal #native-event-dialog:has([data-combat-defeat]) {
+		top: 50%;
+		width: min(480px, calc(100vw - 24px));
+		max-height: min(672px, calc(100dvh - 24px));
+		scale: 1;
+	}
+}
+
+#survival-terminal .eventPanel[data-combat-defeat] {
+	border-color: #8e5749 !important;
+	background: #0d0d0b !important;
+}
+
+#survival-terminal .eventPanel[data-combat-defeat] .eventTitle {
+	flex: none;
+	color: #ffc0a8;
+	border-bottom-color: #744239;
+	font-size: 24px;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+#description > .defeat-stage {
+	--defeat-stage-height: clamp(126px, 28dvh, 230px);
+	position: relative;
+	display: grid;
+	place-items: center;
+	height: var(--defeat-stage-height);
+	margin-bottom: 10px;
+	padding: 0;
+	overflow: hidden;
+	isolation: isolate;
+	border: 1px solid #623b32;
+	background:
+		repeating-linear-gradient(transparent 0 4px, #09060555 4px 5px),
+		radial-gradient(ellipse at 50% 82%, #381b16, #1a1210 45%, #0b0908 85%);
+}
+
+.defeat-stage::before {
+	position: absolute;
+	inset: auto 0 0;
+	height: 31%;
+	content: '';
+	background:
+		radial-gradient(ellipse at 50% 82%, #d852364d, transparent 34%),
+		repeating-linear-gradient(0deg, transparent 0 10px, #d67e6226 10px 11px),
+		repeating-linear-gradient(90deg, transparent 0 24px, #d67e6226 24px 25px);
+	mask-image: radial-gradient(ellipse at 50% 85%, #000, transparent 72%);
+	transform: perspective(70px) rotateX(30deg);
+	transform-origin: bottom;
+}
+
+.defeat-stage::after {
+	position: absolute;
+	inset: 0;
+	content: '';
+	opacity: 0;
+	background: radial-gradient(ellipse at 50% 78%, #ff6c4138, transparent 45%, #ac372c80 94%);
+	pointer-events: none;
+}
+
+.defeat-sprite {
+	position: absolute;
+	bottom: 3%;
+	width: min(100%, calc(var(--defeat-stage-height) * 1.06));
+	aspect-ratio: 1;
+	background: url('/survival/assets/combat-v1/wanderer-defeat.png') 100% 0 / 600% 100% no-repeat;
+	filter: brightness(1.18) drop-shadow(0 0 2px #ff422b80);
+	transform-origin: 50% 92%;
+}
+
+[data-combat-defeat] #description > #event-expedition-status {
+	justify-content: space-between;
+	column-gap: 10px;
+	margin-bottom: 10px;
+	border-color: #594039;
+	background: #191411;
+	color: #e8d8c8;
+}
+
+#description > .defeat-summary {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+	padding: 0;
+}
+
+.defeat-summary > section {
+	min-width: 0;
+	padding: 8px 10px;
+	border: 1px solid #414635;
+	background: #141712;
+}
+
+.defeat-summary > .defeat-lost {
+	border-color: #5c3b33;
+	background: #1b1311;
+}
+
+.defeat-summary h3 {
+	margin: 0 0 5px;
+	color: #c8d6ad;
+	font-size: 13px;
+}
+
+.defeat-lost h3,
+[data-combat-defeat] #event-expedition-status > .expedition-status-health { color: #ffab94; }
+
+.defeat-summary :is(ul, p) {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 12px;
+	line-height: 1.6;
+	overflow-wrap: anywhere;
+}
+
+.defeat-summary li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 6px;
+	padding: 3px 0;
+	border-top: 1px solid #dfb8991a;
+}
+
+.defeat-quantity {
+	color: #ebd7b9;
+	font-variant-numeric: tabular-nums;
+}
+
+.defeat-lost .defeat-quantity { color: #ffab94; }
+.defeat-summary p { color: #a8a89a; }
+
+#description > .defeat-note {
+	margin: 9px 0 2px;
+	color: #c4aa9c;
+	font-size: 12px;
+	line-height: 1.5;
+}
+
+[data-combat-defeat] #buttons {
+	display: flex;
+	flex: none;
+	justify-content: flex-end;
+	margin-top: 9px;
+	border-top: 1px solid #54362e;
+}
+
+#native-event-dialog [data-combat-defeat] #confirm-defeat {
+	float: none;
+	width: auto;
+	margin: 9px 0 0 !important;
+	padding: 8px 14px !important;
+	border-color: #a96552 !important;
+	background: #39211a !important;
+	color: #ffe1ca !important;
+	line-height: 1.5;
+	cursor: pointer;
+}
+
+#native-event-dialog [data-combat-defeat] #confirm-defeat:is(:hover, :focus-visible) {
+	border-color: #ffc0a8 !important;
+	background: #542c22 !important;
+	color: #fff0de !important;
+}
+
+#native-event-dialog [data-combat-defeat] #confirm-defeat:focus-visible {
+	outline: 1px solid #ffe1ca;
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#native-event-dialog[data-motion="true"] .defeat-stage::after {
+		animation: defeat-impact 1.35s ease-out both;
+	}
+	#native-event-dialog[data-motion="true"] .defeat-sprite {
+		animation: defeat-kneel 1.35s step-end both, defeat-stagger 1.35s ease-out both;
+	}
+}
+
+@keyframes defeat-kneel {
+	0% { background-position: 0 0; }
+	12% { background-position: 20% 0; }
+	22% { background-position: 40% 0; }
+	35% { background-position: 60% 0; }
+	49% { background-position: 80% 0; }
+	70%, 100% { background-position: 100% 0; }
+}
+
+@keyframes defeat-stagger {
+	0% { translate: -6px 0; rotate: -2deg; filter: brightness(1.55) drop-shadow(0 0 4px #ff5238a0); }
+	12% { translate: 2px 0; rotate: 1deg; }
+	35% { translate: 0 1px; rotate: 0deg; }
+	46% { translate: 0 -1px; }
+	50% { translate: 0 4px; scale: 1.025 .975; }
+	61%, 100% { translate: 0 0; scale: 1; }
+}
+
+@keyframes defeat-impact {
+	0% { opacity: .85; }
+	17%, 46% { opacity: .06; }
+	51% { opacity: .46; }
+	68% { opacity: .08; }
+	100% { opacity: 0; }
+}
 
 #lootButtons {
 	padding-bottom: 0px !important;

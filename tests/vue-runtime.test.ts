@@ -11,7 +11,7 @@ import * as survivalEngine from '@district17/survival-engine';
 import * as startupMessages from '@district17/survival-engine/startup';
 import { createInitialUiState } from '../src/survival/ui/types';
 import type { ResidentAction, SurvivalActionId, SurvivalUiController, TerminalDialog, WorkspaceTask } from '../src/survival/ui/types';
-import { STORY_CHAPTERS, storyChapter } from '../src/survival/domain/story';
+import { researchAppendix, STORY_CHAPTERS, storyChapter } from '../src/survival/domain/story';
 import type { RoutePayment } from '../src/survival/domain/types';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -139,6 +139,9 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       checkKey() { calls.checked++; },
       clearKey() { calls.cleared++; state.key.draft = ''; state.key.canApply = false; state.key.configured = false; state.key.status = 'Key已清除，当前使用本地判断。'; },
       setProposal(value) { calls.proposals.push(value); state.resident.proposal = value; },
+      openLinCen() {},
+      answerLinCen() {},
+      continueLinCen() {},
       interact(action, payment) { calls.interactions.push(action); if (payment) calls.routePayments.push(payment); },
       performAction(id) { calls.actions.push(id); if (id === 'workspace') state.workspaceOpen = true; },
       setWorkspaceOpen(open) { calls.toggles.push(open); state.workspaceOpen = requiredWorkspace || open; },
@@ -199,6 +202,43 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       state.eventActive = false; state.eventIllustration = null; state.display.reduced = false; await settle();
       assert.equal(window.document.querySelector('.event-illustration'), null, 'closed events leave no running artwork');
       choice.remove();
+    });
+
+    await t.test('the event modal opens over Lin Cen without replacing the active dialogue or the native choices', async () => {
+      const conversation = get<HTMLDialogElement>('lin-cen-dialog');
+      const event = get<HTMLDialogElement>('native-event-dialog');
+      state.linCen.view = { id: 'cup', portrait: 'cup', speaker: 'person.firesideWoman' };
+      state.dialog = 'linCen';
+      await settle();
+      const question = conversation.querySelector('.lin-cen-content p');
+      assert.ok(question);
+      assert.equal(conversation.open, true);
+      const sound = conversation.querySelector<HTMLButtonElement>('[role="switch"]');
+      assert.ok(sound);
+      const originalSound = { ...state.sound };
+      try {
+        for (const enabled of [!originalSound.enabled, originalSound.enabled]) {
+          sound.click(); await settle();
+          assert.equal(state.sound.enabled, enabled);
+          assert.equal(sound.getAttribute('aria-checked'), String(enabled));
+          assert.equal(get('port-sound').getAttribute('aria-checked'), String(enabled));
+          assert.equal(conversation.open, true);
+          assert.equal(conversation.querySelector('.lin-cen-content p'), question);
+        }
+      } finally { Object.assign(state.sound, originalSound); await settle(); }
+      state.eventActive = true;
+      await settle();
+      assert.equal(event.open, true);
+      assert.equal(conversation.open, true);
+      assert.equal(conversation.querySelector('.lin-cen-content p'), question);
+      state.eventActive = false;
+      await settle();
+      assert.equal(event.open, false);
+      assert.equal(conversation.open, true);
+      assert.equal(conversation.querySelector('.lin-cen-content p'), question);
+      state.dialog = null;
+      state.linCen.view = null;
+      await settle();
     });
 
     await t.test('gameplay entry points survive the requested removal of display settings and the generic workspace launcher', async () => {
@@ -304,8 +344,8 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         ['path', '12号线高+园站', 'camp'], ['world', '城市探索', 'city'],
         ['path', '12号线高+园站', 'camp'], ['world', '城市探索', 'city'],
         ['room', '12号线高+园站', 'camp'], ['fabricator', '12号线高+园站', 'camp'],
-        ['ship', '12号线高+园站', 'camp'], ['space', '逃离家园', 'space'],
-        ['ship', '12号线高+园站', 'camp'], ['space', '逃离家园', 'space'],
+        ['ship', '12号线高+园站', 'camp'], ['space', '轨道求援', 'space'],
+        ['ship', '12号线高+园站', 'camp'], ['space', '轨道求援', 'space'],
       ] as const;
       try {
         for (const [locale, [module, expectedTitle, scene]] of (['zh-Hans', 'en'] as const).flatMap(locale => cases.map(entry => [locale, entry] as const))) {
@@ -336,7 +376,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         assert.ok(exhaust);
         assert.equal(exhaust.getAttribute('aria-hidden'), 'true');
         assert.equal(exhaust.dataset.motion, 'true');
-        assert.equal(window.document.querySelector('.port-title')!.getAttribute('aria-label'), '逃离家园');
+        assert.equal(window.document.querySelector('.port-title')!.getAttribute('aria-label'), '轨道求援');
         state.display.reduced = true; await settle(); assert.equal(exhaust.dataset.motion, 'false');
         state.display.reduced = false; state.display.motion = false; await settle(); assert.equal(exhaust.dataset.motion, 'false');
         state.display.motion = true; await settle(); assert.equal(exhaust.dataset.motion, 'true');
@@ -494,10 +534,11 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     await t.test('new story reminders highlight unread chapters, defer to dialogs and open the matching article without interrupting play', async () => {
       const target = window.document.createElement('div'); window.document.body.append(target);
       const chapter = Vue.ref(storyChapter({}, 'room'));
+      const appendix = Vue.ref<ReturnType<typeof researchAppendix>>(null);
       const run = Vue.ref(1), blocked = Vue.ref(false), motion = Vue.ref(true);
       const StoryContext = componentLoader(Vue)('src/survival/ui/StoryContext.vue');
       const isolated = Vue.createApp({ setup: () => () => Vue.h(StoryContext, {
-        chapter: chapter.value, run: run.value, blocked: blocked.value, motion: motion.value,
+        chapter: chapter.value, appendix: appendix.value, run: run.value, blocked: blocked.value, motion: motion.value,
       }) });
       isolated.mount(target); await settle();
       const launch = target.querySelector<HTMLButtonElement>('.chapter-launch')!;
@@ -560,6 +601,18 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         run.value++; chapter.value = STORY_CHAPTERS.shelter; await settle();
         assert.equal(notice(), null);
         assert.equal(launch.dataset.unread, 'false', 'replacing a save clears the previous run’s unread stories');
+
+        appendix.value = researchAppendix({ game: { world: { southRidgeResearch: 'archived' } } }, 'zh-Hans');
+        await settle();
+        assert.match(notice()?.textContent ?? '', /附录1（未破译内容）/);
+        launch.click(); await settle();
+        assert.match(currentEntry(), /附录1（未破译内容）/);
+        assert.equal(reader.querySelectorAll('.reader-cipher p').length, 6);
+        assert.match(reader.querySelector('.reader-cipher')!.textContent!, /╠═▷/);
+        assert.equal(reader.querySelectorAll('.reader-directory button').length, 3, 'the appendix does not unlock later chapters');
+        closeReader(); await settle();
+        run.value++; appendix.value = null; await settle();
+        assert.doesNotMatch(reader.textContent!, /附录1（未破译内容）/);
       } finally { isolated.unmount(); target.remove(); await settle(); }
       assert.equal(notice(), null, 'unmount removes the toast and cancels its timer');
     });
@@ -1533,7 +1586,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       } finally { original[0]!.quantity = quantity; state.supplies = original; await settle(); }
     });
 
-    await t.test('startup stays interactive while artwork loads and holds the save lock through pagehide cleanup', async () => {
+    await t.test('startup waits for artwork while allowing tuning and holds the save lock through pagehide cleanup', async () => {
       app?.unmount();
       const access = Promise.withResolvers<void>();
       const released = Promise.withResolvers<void>();
@@ -1589,19 +1642,41 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.ok(window.document.getElementById('field-fire'));
       const loader = window.document.querySelector('.startup-screen')!;
       assert.ok(loader);
+      assert.equal(loader.querySelector('#startup-title')?.textContent, '数据接入中');
       assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), true);
-      const frequency = loader.querySelector('output')!.textContent;
-      loader.querySelector('button')!.click();
+      const [first, second, third, tune] = loader.querySelectorAll('button');
+      assert.equal(loader.querySelectorAll('button').length, 4);
+      const spectrum = loader.querySelector('.receiver-signal')!.getAttribute('points');
+      assert.ok(spectrum);
+      assert.equal(loader.querySelector('.receiver-lock'), null);
+      assert.equal(first!.getAttribute('aria-pressed'), 'true');
+      third!.click();
       await settle();
-      assert.notEqual(loader.querySelector('output')!.textContent, frequency);
-      loader.querySelector<HTMLButtonElement>('.receiver-enter')!.click();
+      assert.equal(loader.querySelector('output')!.textContent, '103.7 MHz');
+      assert.notEqual(loader.querySelector('.receiver-signal')!.getAttribute('points'), spectrum);
+      assert.equal(third!.getAttribute('aria-pressed'), 'true');
+      assert.equal(first!.getAttribute('aria-pressed'), 'false');
+      const firstSweep = loader.querySelector('.receiver-lock');
+      assert.ok(firstSweep);
+      third!.click();
+      await settle();
+      assert.equal(loader.querySelector('output')!.textContent, '103.7 MHz');
+      assert.equal(firstSweep.isConnected, false);
+      assert.ok(loader.querySelector('.receiver-lock'));
+      tune!.click();
+      await settle();
+      assert.equal(loader.querySelector('output')!.textContent, '87.6 MHz');
+      tune!.click();
+      await settle();
+      assert.equal(second!.getAttribute('aria-pressed'), 'true');
+      assert.equal(window.document.querySelector('.startup-screen'), loader);
+      artwork.resolve();
       await settle();
       assert.equal(window.document.querySelector('.startup-screen'), null);
       assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), false);
       assert.equal(lockHeld, true);
       window.dispatchEvent(new window.Event('pagehide'));
       await released.promise;
-      artwork.resolve();
       assert.deepEqual(phases, ['start', 'save', 'dispose']);
     });
 

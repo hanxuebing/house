@@ -40,7 +40,7 @@ export function installWorkspaceSize(core: NativeRuntime): () => void {
 
     dialog.setAttribute('data-workspace-compact', '');
     const get = (selector: string) => scroll.querySelector<HTMLElement>(selector);
-    if (active === core.Outside && view.innerWidth > 700) {
+    if (active === core.Outside) {
       const workers = get('#workers');
       const top = workers && layoutTop(workers, card);
       if (top !== null && top !== undefined && card.clientHeight > top) {

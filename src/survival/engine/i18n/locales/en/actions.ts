@@ -57,7 +57,7 @@ export default {
   "ui.camp.mode.space": "FLIGHT / FINAL APPROACH",
   "ui.camp.mode.path": "PACK / PREPARATION",
   "ui.camp.mode.fabricator": "FABRICATOR",
-  "ui.camp.mode.ship": "TRANSPORT / {term:vehicle.shuttle}",
+  "ui.camp.mode.ship": "TRANSPORT / {term:vehicle.petrel}",
   "ui.camp.mode.shelter": "SIGNAL / SHELTER",
   "ui.workspace.expand": "Click to expand",
   "ui.workspace.collapse": "Click to collapse",
