@@ -925,21 +925,20 @@ body.noMask #description {
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	scrollbar-width: thin;
+	scrollbar-color: #785247 transparent;
 }
 
-@media (max-width: 760px) {
+#native-event-dialog [data-combat-defeat] #description:focus-visible {
+	outline: 1px solid #a76e5c;
+	outline-offset: -1px;
+}
+
+@media (max-width: 760px), (max-height: 680px) {
 	#survival-terminal #native-event-dialog:has([data-combat-defeat]) {
 		top: 50%;
 		width: min(480px, calc(100vw - 24px));
-		max-height: calc(100dvh - 24px);
-		scale: 1;
-	}
-}
-
-@media (max-height: 680px) {
-	#survival-terminal #native-event-dialog:has([data-combat-defeat]) {
-		top: 50%;
 		max-height: min(672px, calc(100dvh - 24px));
+		scale: 1;
 	}
 }
 
@@ -1006,7 +1005,7 @@ body.noMask #description {
 	transform-origin: 50% 92%;
 }
 
-[data-combat-defeat] #event-expedition-status {
+[data-combat-defeat] #description > #event-expedition-status {
 	justify-content: space-between;
 	column-gap: 10px;
 	margin-bottom: 10px;
@@ -1087,17 +1086,23 @@ body.noMask #description {
 	float: none;
 	width: auto;
 	margin: 9px 0 0 !important;
-	padding: 8px 14px;
-	border-color: #a96552;
-	background: #39211a;
-	color: #ffe1ca;
+	padding: 8px 14px !important;
+	border-color: #a96552 !important;
+	background: #39211a !important;
+	color: #ffe1ca !important;
 	line-height: 1.5;
+	cursor: pointer;
 }
 
 #native-event-dialog [data-combat-defeat] #confirm-defeat:is(:hover, :focus-visible) {
-	border-color: #ffc0a8;
-	background: #542c22;
-	color: #fff0de;
+	border-color: #ffc0a8 !important;
+	background: #542c22 !important;
+	color: #fff0de !important;
+}
+
+#native-event-dialog [data-combat-defeat] #confirm-defeat:focus-visible {
+	outline: 1px solid #ffe1ca;
+	outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
