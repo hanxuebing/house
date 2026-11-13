@@ -80,46 +80,47 @@ const openingLog: readonly MessageId[] = [
 const epilogueScenes = [
   {
     source: 'the beacon pulses gently as the ship glides through space.<br>coordinates are locked. nothing to do but wait.',
-    paragraphs: [
-      'story.epilogue.approach.paragraph.beacon',
-      'story.epilogue.approach.paragraph.checklist',
-    ],
+    panels: [{ art: 'approach', paragraphs: [
+      'story.epilogue.approach.paragraph.beacon', 'story.epilogue.approach.paragraph.checklist',
+    ] }],
     restart: false,
   },
   {
     source: 'the beacon glows a solid blue, and then goes dim. the ship slows.<br>gradually, the vast wanderer homefleet comes into view.<br>massive worldships drift unnaturally through clouds of debris, scarred and dead.',
-    paragraphs: [
+    panels: [{ art: 'fleet', paragraphs: [
       'story.epilogue.fleet.paragraph.arrival',
       'story.epilogue.fleet.paragraph.silence',
       'story.epilogue.fleet.paragraph.evacuation',
-    ],
+    ] }],
     restart: false,
   },
   {
     source: 'the air is running out.',
-    paragraphs: [
+    panels: [{ art: 'air', paragraphs: [
       'story.epilogue.air.paragraph.oxygen',
       'story.epilogue.air.paragraph.warning',
-    ],
+    ] }],
     restart: false,
   },
   {
     source: 'the capsule is cold.',
-    paragraphs: [
+    panels: [{ art: 'blackout', paragraphs: [
       'story.epilogue.return.paragraph.fingers',
       'story.epilogue.return.paragraph.light',
       'story.epilogue.return.paragraph.cold',
       'story.epilogue.return.paragraph.voice',
+    ] }, { art: 'rescue', paragraphs: [
       'story.epilogue.return.paragraph.waking',
       'story.epilogue.return.paragraph.rescue',
+    ] }, { art: 'resolve', paragraphs: [
       'story.epilogue.return.paragraph.war',
       'story.epilogue.return.paragraph.isolation',
       'story.epilogue.return.paragraph.briefing',
       'story.epilogue.return.paragraph.resolve',
-    ],
+    ] }],
     restart: true,
   },
-] satisfies ReadonlyArray<{ source: string; paragraphs: readonly MessageId[]; restart: boolean }>;
+] as const;
 
 function buildStoryArchive(locale: Locale) {
   const localizeParagraphs = (ids: readonly MessageId[]) => ids.map(id => message(locale, id));
@@ -145,7 +146,14 @@ function buildStoryArchive(locale: Locale) {
   return {
     prologue: chapter('prologue'), chapters, arrival,
     openingLog: localizeParagraphs(openingLog),
-    epilogue: epilogueScenes.map(scene => ({ ...scene, paragraphs: localizeParagraphs(scene.paragraphs) })),
+    epilogue: epilogueScenes.map(scene => ({
+      ...scene,
+      panels: scene.panels.map(panel => ({
+        art: panel.art,
+        alt: message(locale, `story.epilogue.art.${panel.art}`),
+        paragraphs: localizeParagraphs(panel.paragraphs),
+      })),
+    })),
   };
 }
 

@@ -19,7 +19,8 @@ export function installNativePolicy(core: NativeRuntime, doc: Document, requestR
   core.Notifications.clearHidden = () => {
     doc.querySelectorAll('#notifications .notification').forEach((node, index) => { if (index >= 24) node.remove(); });
   };
-  const copy = new Map(storyArchive(locale).epilogue.map(scene => [scene.source, scene]));
+  const epilogue = storyArchive(locale).epilogue;
+  const copy = new Map<string, typeof epilogue[number]>(epilogue.map(scene => [scene.source, scene]));
   const observers = new Set<MutationObserver>();
   const endingButtons = new Map<HTMLButtonElement, () => void>();
   const nativeEnding = core.Space.showExpansionEnding;
@@ -27,13 +28,32 @@ export function installNativePolicy(core: NativeRuntime, doc: Document, requestR
     const before = new Set(doc.querySelectorAll('.outroContainer'));
     const result = nativeEnding.call(this), active: MutationObserver[] = [];
     for (const container of doc.querySelectorAll('.outroContainer')) if (!before.has(container)) {
+      container.classList.add('orbital-epilogue');
       const translate = () => {
-        for (const node of container.querySelectorAll('.outro')) {
-          const original = node.innerHTML;
-          const scene = copy.get(original); if (!scene) continue;
-          const children: Node[] = [];
-          scene.paragraphs.forEach((text, index) => { if (index) children.push(doc.createElement('br')); children.push(doc.createTextNode(text)); });
-          node.replaceChildren(...children);
+        for (const node of container.querySelectorAll('.outro:not(.orbital-epilogue-scene)')) {
+          const scene = copy.get(node.innerHTML); if (!scene) continue;
+          node.classList.add('orbital-epilogue-scene');
+          node.replaceChildren(...scene.panels.map(panel => {
+            const frame = doc.createElement('div');
+            frame.className = 'orbital-epilogue-panel';
+            frame.dataset.art = panel.art;
+            const image = doc.createElement('img');
+            image.className = 'orbital-epilogue-art';
+            image.alt = panel.alt;
+            image.decoding = 'async';
+            image.loading = 'lazy';
+            image.addEventListener('error', () => image.remove(), { once: true });
+            image.src = `/survival/assets/orbital-epilogue/${panel.art}.webp`;
+            const captions = doc.createElement('div');
+            captions.className = 'orbital-epilogue-captions';
+            for (const text of panel.paragraphs) {
+              const paragraph = doc.createElement('p');
+              paragraph.textContent = text;
+              captions.append(paragraph);
+            }
+            frame.append(image, captions);
+            return frame;
+          }));
           if (scene.restart && !container.querySelector('#outro-restart')) {
             const button = doc.createElement('button');
             button.id = 'outro-restart'; button.type = 'button'; button.className = 'button';
