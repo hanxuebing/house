@@ -131,6 +131,7 @@ export default {
   "log.native.trap.sheets": "古怪{term:item.scales}",
   "log.native.trap.parts": "残缺{term:item.teeth}",
   "log.native.trap.cloth": "破烂{term:item.cloth}",
+  "log.native.trap.accessChip": "一枚{term:item.charm}",
   "log.native.trap.caughtPrefix": "{term:building.trap}捕获到",
   "log.native.trap.conjunction": "以及",
   "log.native.terrain.woodlandToGrassland": "树木歪倒在干草丛中，枯黄的灌木在风中沙沙作响",

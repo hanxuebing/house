@@ -4962,7 +4962,7 @@ var Outside = {
         {
             rollUnder: 1.0,
             name: 'charm',
-            message: _('a crudely made charm')
+            message: _("log.native.trap.accessChip")
         }
     ],
     init: function (options?) {

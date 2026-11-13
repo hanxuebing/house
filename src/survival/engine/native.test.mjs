@@ -290,19 +290,28 @@ test('English camp event branches and perk readouts share a complete localized c
   } finally { await game.close(); }
 });
 
-test('the shared chip name reaches old inventory, the event cost and paid dialogue in both locales', async () => {
-  for (const locale of ['zh_cn', 'en']) {
+test('the access chip name reaches old inventory, trap rewards and paid dialogue in both locales', async () => {
+  for (const [locale, name] of [['zh_cn', '通行芯片'], ['en', 'access chip']]) {
     const game = host({ locale });
     try {
       const { runtime: rt, window, $ } = game;
-      const name = term('item.charm', locale);
       const saveKey = 'district17-survival-state-v1';
       window.localStorage.setItem(saveKey, JSON.stringify({
         version: 1.3, stores: { charm: 2, wood: 100 }, game: {}, district17: { custom: 'keep' }
       }));
       rt.Engine.init();
       assert.equal($('#row_charm .row_key').text(), name);
-      assert.ok(rt.translate('a crudely made charm').includes(name));
+
+      rt.Engine.activeModule = rt.Outside;
+      rt.$SM.set('game.buildings["trap"]', 1);
+      const originalRandom = Math.random;
+      try {
+        Math.random = () => 0.999;
+        rt.Outside.checkTraps();
+      } finally { Math.random = originalRandom; }
+      const trapLog = locale === 'en' ? 'The sensor traps caught an access chip.' : '感应陷阱捕获到一枚通行芯片.';
+      assert.equal($('#notifications .notification').first().text(), trapLog);
+      assert.equal(rt.State.stores.charm, 3);
 
       rt.World.init();
       rt.World.state = structuredClone(rt.State.game.world);
@@ -327,7 +336,7 @@ test('the shared chip name reaches old inventory, the event cost and paid dialog
 
       rt.Engine.saveGame();
       const saved = JSON.parse(window.localStorage.getItem(saveKey));
-      assert.equal(saved.stores.charm, 2);
+      assert.equal(saved.stores.charm, 3);
       assert.equal(Object.hasOwn(saved.stores, name), false);
       assert.deepEqual(saved.district17, { custom: 'keep' });
     } finally { await game.close(); }
