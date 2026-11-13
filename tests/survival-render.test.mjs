@@ -278,10 +278,10 @@ test('typed fire intensity, extinguishing smoke, reduced motion and map/display 
  assert.equal(scene.reference.smoke.commands.filter(([name])=>name==='fillRect').length,0,'extinguishing smoke fades after 5.5 seconds');
  state={...state,module:'world',away:true,location:{x:29,y:34},worldQuadrant:'southwest'};scene.update(7000,100);
  assert.equal(scene.reference.root.visible,false);assert.equal(scene.remote.visible,true);assert.equal(scene.crowd.root.visible,false);
- assert.equal(scene.remoteArtwork.texture.key,'urban-encounter');
- assert.equal(scene.remoteArtwork.visible,true);assert.equal(scene.remoteScreen.visible,false);
- assert.equal(scene.remoteArtwork.x,480);assert.equal(scene.remoteArtwork.width,game.config.width);
- assert.equal(scene.ascii.enabled,0,'the city illustration bypasses camera glyph conversion');
+ assert.equal(scene.remoteArtwork.texture.key,'__MISSING');
+ assert.equal(scene.remoteArtwork.visible,false);assert.equal(scene.remoteScreen.visible,true);
+ assert.equal(scene.remoteArtwork.x,480);
+ assert.equal(scene.ascii.enabled,0,'the city view bypasses camera glyph conversion');
  assert.equal(scene.crt.enabled,1);
  state={...state,worldEvent:true};
  for(const [quadrant,texture] of [['northwest','city-outskirts'],['northeast','city-shutdown-district'],['southwest','urban-encounter-ink'],['southeast','city-locked-core']]){
@@ -296,7 +296,8 @@ test('typed fire intensity, extinguishing smoke, reduced motion and map/display 
  assert.equal(scene.remoteArtwork.visible,true);assert.equal(scene.remoteScreen.visible,false);
  assert.equal(scene.remoteArtwork.width,game.config.width,'the painted version fills the same frame');
  state={...state,worldEvent:false};scene.update(7000,0);
- assert.equal(scene.remoteArtwork.texture.key,'urban-encounter','closing the event restores the shared city texture');
+ assert.equal(scene.remoteArtwork.texture.key,'__MISSING','closing the event clears its illustration');
+ assert.equal(scene.remoteArtwork.visible,false);
  state={...state,module:'ship',options:{...state.options,ascii:true}};scene.update(7000,0);
  assert.equal(scene.remoteArtwork.visible,false);assert.equal(scene.remoteScreen.visible,true);
  assert.ok(scene.remoteScreen.commands.some(([name])=>name==='strokeRect'),'ship keeps its own drawing');
@@ -318,7 +319,8 @@ test('typed fire intensity, extinguishing smoke, reduced motion and map/display 
  const fallback=new game.config.scene();Object.assign(fallback,missing);
  state={...state,module:'world',away:true,worldEvent:true,worldQuadrant:'southeast',options:{...state.options,ascii:true}};
  fallback.preload();fallback.create();
- assert.equal(fallback.remoteArtwork.texture.key,'urban-encounter');
+ assert.equal(fallback.remoteArtwork.visible,false);
+ assert.equal(fallback.remoteScreen.visible,false,'a missing event background leaves a dark frame');
  assert.equal(fallback.ascii.enabled,0);
  state={...state,worldQuadrant:'southwest'};fallback.update(7300,100);
  assert.equal(fallback.remoteArtwork.texture.key,'urban-encounter-ink','a missing regional image does not disable the others');
@@ -339,7 +341,7 @@ test('remote art loads once on demand and follows the current view when requests
  Object.assign(state,{module:'world',away:true});scene.update(10,10);scene.update(20,10);
  assert.deepEqual(requested(),['city-locked-core']);
  assert.equal(scene.remoteArtwork.visible,false);
- assert.equal(scene.remoteScreen.visible,true);
+ assert.equal(scene.remoteScreen.visible,false);
 
  state.worldQuadrant='southwest';scene.update(30,10);
  env.finishImages();scene.update(40,10);
@@ -348,11 +350,34 @@ test('remote art loads once on demand and follows the current view when requests
  assert.equal(scene.remoteArtwork.visible,true);
 
  state.worldQuadrant='southeast';scene.update(50,10);
- assert.deepEqual(requested(),['city-locked-core','urban-encounter-ink','urban-encounter']);
+ assert.deepEqual(requested(),['city-locked-core','urban-encounter-ink']);
+ assert.equal(scene.remoteArtwork.texture.key,'__MISSING');
  assert.equal(scene.remoteArtwork.visible,false);
- env.finishImages();scene.update(60,10);
- assert.equal(scene.remoteArtwork.texture.key,'urban-encounter');
- assert.equal(scene.remoteArtwork.visible,true);
+});
+
+test('a new city event stays dark until its own background is ready',()=>{
+ const {createCamp}=loadRenderer().load('camp-scene');
+ const state={module:'world',worldEvent:false,worldQuadrant:'southwest',options:{ascii:true,motion:false}};
+ const game=createCamp({snapshot:()=>state}),scene=new game.config.scene();
+ const env=rendererStub({gl:true,holdRemoteImages:true});Object.assign(scene,env);
+ scene.preload();scene.create();
+ const requested=()=>env.images.filter(([,url])=>url.includes('/backgrounds-v1/')).map(([key])=>key);
+ assert.deepEqual(requested(),['urban-encounter-ink']);
+ env.finishImages();scene.update(10,10);
+ assert.equal(scene.remoteArtwork.texture.key,'__MISSING');
+
+ state.worldEvent=true;scene.update(20,10);
+ assert.equal(scene.remoteArtwork.texture.key,'urban-encounter-ink');
+ state.worldEvent=false;scene.update(30,10);
+ assert.equal(scene.remoteArtwork.texture.key,'__MISSING');
+ state.worldQuadrant='southeast';state.worldEvent=true;scene.update(40,10);
+ assert.deepEqual(requested(),['urban-encounter-ink','city-locked-core']);
+ assert.equal(scene.remoteArtwork.texture.key,'__MISSING');
+ assert.equal(scene.remoteArtwork.visible,false);
+ assert.equal(scene.remoteScreen.visible,false);
+ assert.equal(scene.ascii.enabled,0);
+ env.finishImages();scene.update(50,10);
+ assert.equal(scene.remoteArtwork.texture.key,'city-locked-core');
 });
 
 test('one surface group owns fire exposure while emissive fire stays outside and native heat is unchanged',()=>{

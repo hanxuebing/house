@@ -11,8 +11,8 @@ import{CAMP_FRAME}from'./scene-frame';
 import{installCanvasFireLight,installRadialFireLight,type RadialFireController}from'./radial-fire';
 import{FirstFireTransition}from'../domain/first-fire';
 import{FireHeatTransition}from'../domain/fire-heat';
-import type {Resident,SceneSnapshot,CampVisualState} from '../domain/types';
-export interface CampOptions {snapshot: ()=>SceneSnapshot;locale?: Locale;onSelect?: (resident: Resident)=>void;onError?: (error: Error)=>void;onHover?: HoverCallback;parent?: string | HTMLElement;onProgress?: (progress: number)=>void;onFirstFrame?: ()=>void;onBuilderAnchor?: (anchor: {x: number; y: number} | null)=>void}
+import type {Resident,SceneSnapshot,CampVisualState,WorldBackdrop} from '../domain/types';
+export interface CampOptions {snapshot: ()=>SceneSnapshot;locale?: Locale;onSelect?: (resident: Resident)=>void;onError?: (error: Error)=>void;onHover?: HoverCallback;parent?: string | HTMLElement;onProgress?: (progress: number)=>void;onFirstFrame?: ()=>void;onBuilderAnchor?: (anchor: {x: number; y: number} | null)=>void;onWorldBackdrop?: (backdrop: WorldBackdrop | null)=>void}
 const P=Phaser;
 const URBAN='/survival/assets/urban-ruins';
 const PHOSPHOR='/survival/assets/phosphor-objects-v11';
@@ -29,13 +29,14 @@ const SHIP_BOARDING_ART='ship-boarding';
 const SHIP_BOARDING_ASCII_ART='ship-boarding-ascii';
 const REMOTE_ART=[...Object.values(CITY_ART),CITY_FALLBACK_ART,SHIP_BOARDING_ASCII_ART,SHIP_BOARDING_ART];
 
-export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=console.error,onHover,parent='port-scene',onProgress,onFirstFrame,onBuilderAnchor}: CampOptions): Phaser.Game{
+export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=console.error,onHover,parent='port-scene',onProgress,onFirstFrame,onBuilderAnchor,onWorldBackdrop}: CampOptions): Phaser.Game{
  class Camp extends P.Scene{
   elapsed: number;lastSignature: string;lastAmbient: number;smokeAge: number;lastHeat: number;
   lastRemote?: string;lastDevice?: string;artKey='urban-ruins';referenceMode=false;
   builderAnchor: {x: number; y: number} | null=null;
   environment!: Phaser.GameObjects.Container;camp!: Phaser.GameObjects.Container;remote!: Phaser.GameObjects.Container;
   remoteArtwork!: Phaser.GameObjects.Image;
+  worldBackdrop: WorldBackdrop|null=null;
   requestedRemoteArtwork=new Set<string>();
   litWorld!: Phaser.GameObjects.Container;fireField: RadialFireController|null=null;
   canvasFireLight: ReturnType<typeof installCanvasFireLight>=null;
@@ -54,6 +55,7 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
   constructor(){super('District17Shelter');this.elapsed=0;this.lastSignature='';this.lastAmbient=-1;this.smokeAge=Infinity;this.lastHeat=0;}
   preload(): void{
    this.requestedRemoteArtwork.clear();
+   this.worldBackdrop=null;
    if(onProgress){
     this.load.on('progress',onProgress);
     this.load.once('complete',()=>this.load.off('progress',onProgress));
@@ -181,16 +183,28 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    this.elapsed=advanceSceneClock(this.elapsed,delta,view.motion&&!globalThis.document?.hidden);const seconds=this.elapsed,dt=seconds-previous;
    const campVisible=view.mode==='camp';this.referenceMode=campVisible&&view.ascii&&this.reference.ready;
    const cityVisible=view.mode==='map';
-   const cityArt=state.worldEvent&&state.worldQuadrant?CITY_ART[state.worldQuadrant]:undefined;
+   const cityEvent=cityVisible&&state.worldEvent;
+   const cityArt=state.worldQuadrant?CITY_ART[state.worldQuadrant]:CITY_FALLBACK_ART;
+   // Warm the current quadrant while the player is still on the map.
+   if(cityVisible&&!this.textures.exists(cityArt))this.requestRemoteArtwork(cityArt);
    const remoteTexture=state.launchConfirmation
     ?this.remoteTexture(view.ascii?SHIP_BOARDING_ASCII_ART:SHIP_BOARDING_ART,SHIP_BOARDING_ART)
-    :cityVisible?this.remoteTexture(cityArt??CITY_FALLBACK_ART,CITY_FALLBACK_ART):null;
+    :cityEvent&&this.textures.exists(cityArt)?cityArt:null;
    const artworkVisible=remoteTexture!==null;
+   const remoteScreenVisible=!campVisible&&!cityEvent&&!artworkVisible;
    const bypassAscii=cityVisible||remoteTexture===SHIP_BOARDING_ASCII_ART;
    this.remoteArtwork.setVisible(artworkVisible);
-   this.remoteScreen.setVisible(!artworkVisible);
+   this.remoteScreen.setVisible(remoteScreenVisible);
    if(remoteTexture&&this.remoteArtwork.texture.key!==remoteTexture){
     this.remoteArtwork.setTexture(remoteTexture).setDisplaySize(CAMP_FRAME.width,CAMP_FRAME.height);
+   }else if(!remoteTexture&&this.remoteArtwork.texture.key!=='__MISSING'){
+    this.remoteArtwork.setTexture('__MISSING');
+   }
+   const worldBackdrop=cityEvent&&remoteTexture===cityArt?state.worldQuadrant??'default':null;
+   if(worldBackdrop!==this.worldBackdrop){
+    this.worldBackdrop=worldBackdrop;
+    // Unmask the canvas only after Phaser has replaced the previous frame.
+    if(onWorldBackdrop)this.game.events.once(P.Core.Events.POST_RENDER,()=>onWorldBackdrop(worldBackdrop));
    }
    const reveal=this.ignition.update(state.ignition,campVisible?dt:0,view.heat>0,view.motion),emission=Math.sqrt(reveal);
    const heat=this.fireHeat.update(view.heat,campVisible?dt:0,view.motion,reveal===0);
@@ -205,7 +219,7 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    this.reference.update({active:this.referenceMode,heat,burning:view.heat>0,background:view.background,reveal,motion:view.motion},seconds);
    const element=typeof parent==='string'?globalThis.document?.getElementById(parent):parent;if(element?.dataset)element.dataset.art=this.referenceMode?'reference':'generated';
    const frame=ambientFrame(seconds);
-   if(!campVisible&&!artworkVisible&&(this.lastAmbient!==frame.tick||this.lastRemote!==[view.mode,view.location?.x,view.location?.y].join('|'))){this.drawRemote(state,view,seconds);this.lastRemote=[view.mode,view.location?.x,view.location?.y].join('|');}
+   if(remoteScreenVisible&&(this.lastAmbient!==frame.tick||this.lastRemote!==[view.mode,view.location?.x,view.location?.y].join('|'))){this.drawRemote(state,view,seconds);this.lastRemote=[view.mode,view.location?.x,view.location?.y].join('|');}
    this.homes.forEach((home,i)=>home.setVisible(i<view.homes));
    this.generator.setVisible(view.workshop||view.industry);this.filter.setVisible(view.workshop);this.radio.setVisible(view.trading);this.supply.setVisible(view.builderLevel>=3||view.population>0);this.medical.setVisible(view.population>0);this.cot.setVisible(view.builderLevel>=0);
    const pulse=1+Math.sin(seconds*7.3)*.035;

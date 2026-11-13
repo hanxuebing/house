@@ -92,7 +92,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
   const globals = {
     window, document: window.document, Element: window.Element, HTMLElement: window.HTMLElement,
     SVGElement: window.SVGElement, Node: window.Node, MutationObserver: window.MutationObserver,
-    navigator: window.navigator,
+    navigator: window.navigator, cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   };
   for (const [name, value] of Object.entries(globals)) {
     previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
@@ -1434,11 +1434,18 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         }
         nativeButton.click();
         assert.equal(nativeClicks, 1, 'native handlers survive repeated cross-host moves exactly once');
-        state.workspaceModule = 'world'; state.workspaceRequired = true; state.eventActive = true;
+        state.workspaceModule = 'world'; state.workspaceRequired = true; state.eventActive = true; state.combatIntro = true;
         await settle();
         assert.equal(get<HTMLElement>('field-expedition-slot').contains(panel), true);
         assert.equal(panel.hasAttribute('inert'), true, 'native events temporarily gate the expedition controls');
-        assert.equal(sceneSurface.hasAttribute('inert'), false, 'events can reveal the camp background');
+        assert.equal(sceneSurface.parentElement!.dataset.workspaceOpen, 'false', 'the encounter starts over the scene background');
+        assert.ok(sceneSurface.parentElement!.querySelector(':scope > .encounter-intro'));
+        const eventDialog = get<HTMLDialogElement>('native-event-dialog');
+        assert.equal(eventDialog.open, false);
+        state.combatIntro = false; await settle();
+        assert.equal(eventDialog.open, true);
+        assert.equal(sceneSurface.parentElement!.querySelector('.encounter-intro'), null);
+        assert.equal(sceneSurface.parentElement!.dataset.workspaceOpen, 'false', 'combat keeps the same background');
         state.eventActive = false; state.workspaceModule = 'room'; state.workspaceRequired = false;
         await settle();
         assert.equal(get<HTMLElement>('camp-task-room').contains(panel), true);
@@ -1447,7 +1454,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         assert.equal(nativeClicks, 2);
       } finally {
         nativeButton.removeEventListener('click', countClick);
-        state.eventActive = false; state.workspaceRequired = false; state.workspaceModule = 'room'; state.workspaceOpen = false;
+        state.eventActive = false; state.combatIntro = false; state.workspaceRequired = false; state.workspaceModule = 'room'; state.workspaceOpen = false;
         await settle();
       }
     });

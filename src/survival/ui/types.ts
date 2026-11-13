@@ -83,6 +83,7 @@ export interface SurvivalUiState {
   workspaceOpen: boolean;
   eventActive: boolean;
   combatIntro: boolean;
+  worldBackdropPending: boolean;
   eventIllustration: EventIllustrationKind | null;
   workspaceRequired: boolean;
   workspaceTitle: string;
@@ -165,7 +166,7 @@ export function createInitialUiState(jevAvailable = false, locale: Locale = 'zh-
     },
     buildDisabled: true, workersDisabled: true,
     saveAvailable: false, saveMessage: '', saveFailed: false,
-    workspaceOpen: false, eventActive: false, combatIntro: false, eventIllustration: null, workspaceRequired: false, workspaceTitle: message(locale, 'ui.workspace.title.room'), workspaceStatus: message(locale, 'ui.workspace.expand'),
+    workspaceOpen: false, eventActive: false, combatIntro: false, worldBackdropPending: false, eventIllustration: null, workspaceRequired: false, workspaceTitle: message(locale, 'ui.workspace.title.room'), workspaceStatus: message(locale, 'ui.workspace.expand'),
     workspaceModule: 'room', workspaceTasks: [
       { id: 'room', label: message(locale, 'ui.workspace.title.room'), available: false },
       { id: 'outside', label: message(locale, 'ui.workspace.title.outside'), available: false },

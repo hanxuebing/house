@@ -127,6 +127,8 @@ export interface DisplaySettings {
   reduced: boolean;
 }
 export type NativeModuleName = 'room' | 'outside' | 'path' | 'world' | 'ship' | 'space' | 'fabricator';
+export type WorldQuadrant = 'northwest' | 'northeast' | 'southwest' | 'southeast';
+export type WorldBackdrop = WorldQuadrant | 'default';
 export interface SceneSnapshot {
   /** Cumulative residents lost, derived from persisted society IDs. */
   deaths?: number;
@@ -140,7 +142,7 @@ export interface SceneSnapshot {
   roster?: Resident[];
   away?: boolean;
   module?: NativeModuleName;
-  worldQuadrant?: 'northwest' | 'northeast' | 'southwest' | 'southeast';
+  worldQuadrant?: WorldQuadrant;
   worldEvent?: boolean;
   launchConfirmation?: boolean;
   location?: Point | null;

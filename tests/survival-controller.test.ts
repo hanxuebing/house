@@ -693,6 +693,33 @@ test('manual workspace opening and active expeditions retain all native panels',
   } finally { await f.dispose(); }
 });
 
+test('city events reveal the scene only after the current quadrant has rendered', async () => {
+  const f = fixture();
+  try {
+    const state = f.controller.state;
+    const event = { title: 'test', scenes: { start: { text: [] } } };
+    f.core.Engine.activeModule = f.core.World;
+    f.core.World.curPos = [29, 31];
+    f.core.Events.startEvent(event); f.tick();
+    assert.equal(state.worldBackdropPending, true);
+    f.controller.setRenderedWorldBackdrop('southwest');
+    assert.equal(state.worldBackdropPending, false);
+
+    f.core.Events.endEvent(); f.tick();
+    assert.equal(state.worldBackdropPending, true, 'the last frame is hidden as soon as the event ends');
+    f.core.World.curPos = [31, 31];
+    f.core.Events.startEvent(event); f.tick();
+    f.controller.setRenderedWorldBackdrop('southwest');
+    assert.equal(state.worldBackdropPending, true, 'an old frame cannot unmask a new quadrant');
+    f.controller.setRenderedWorldBackdrop('southeast');
+    assert.equal(state.worldBackdropPending, false);
+
+    f.core.Events.endEvent(); f.tick();
+    f.controller.setRenderedWorldBackdrop(null);
+    assert.equal(state.worldBackdropPending, false);
+  } finally { await f.dispose(); }
+});
+
 test('safe return and death close the expedition workspace and keep camp task launchers usable', async () => {
   const f = fixture();
   try {

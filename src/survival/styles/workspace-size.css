@@ -2,6 +2,7 @@
 .game-stage .scene-surface { display: contents; }
 .game-stage #field-expedition-slot { display: contents; }
 .game-stage .study-viewport[data-workspace-open="true"] .scene-surface { visibility: hidden; }
+.game-stage .study-viewport[data-world-backdrop-pending="true"] #port-scene canvas { visibility: hidden; }
 .game-stage #native-workspace-body {
   --task-accent: #e8c68e;
   --task-muted: #91aa82;
