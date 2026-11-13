@@ -52,8 +52,5 @@ export default {
   "ui.flight.native.liveHull": "船身:",
   "ui.flight.native.wait": "等待",
   "ui.flight.native.score": "游戏得分: {0}",
-  "ui.flight.native.totalScore": "总分: {0}",
-  "ui.flight.native.storeDescription": "尾声 游戏结束 评论 应用商店",
-  "ui.flight.native.ios": "iOS",
-  "ui.flight.native.android": "android"
+  "ui.flight.native.totalScore": "总分: {0}"
 };

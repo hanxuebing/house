@@ -182,7 +182,6 @@ export default {
   "hint.recipe.build": "Spend the listed materials to build {0}, which supports further district development.",
   "hint.restart.title": "Restart",
   "hint.restart.description": "Start a new game and clear this run. Inherited progress follows the usual ending and restart rules.",
-  "hint.store.description": "Open the app store for this platform.",
   "hint.recipe.limit": "The current limit has been reached ({0}/{1}).",
   "hint.terrain.controls": "Map zoom",
   "hint.terrain.overview": "View the whole map",

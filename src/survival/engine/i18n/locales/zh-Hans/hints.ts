@@ -182,7 +182,6 @@ export default {
   "hint.recipe.build": "消耗所列材料建设{0}，完成后用于街区发展与后续行动。",
   "hint.restart.title": "重新开始",
   "hint.restart.description": "重新开始一局，清除当前本局进度；继承数据按原来的结局与重开规则处理。",
-  "hint.store.description": "打开对应平台的应用商店页面。",
   "hint.recipe.limit": "已达到当前数量上限（{0}/{1}）。",
   "hint.terrain.controls": "地图缩放",
   "hint.terrain.overview": "查看全图",

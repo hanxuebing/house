@@ -52,8 +52,5 @@ export default {
   "ui.flight.native.liveHull": "Hull:",
   "ui.flight.native.wait": "Wait",
   "ui.flight.native.score": "Run score: {0}",
-  "ui.flight.native.totalScore": "Total score: {0}",
-  "ui.flight.native.storeDescription": "Expanded story, alternate ending, and behind-the-scenes commentary. Get the app.",
-  "ui.flight.native.ios": "iOS",
-  "ui.flight.native.android": "Android"
+  "ui.flight.native.totalScore": "Total score: {0}"
 };

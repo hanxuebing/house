@@ -127,6 +127,17 @@ for (const locale of ['zh-Hans', 'en'] as const) test(`the actual beacon epilogu
     assert.equal(doc.querySelector('.outroContainer'), null);
     button.click();
     assert.equal(controller.state.dialog, null, 'detached epilogue actions no longer respond');
+    core.$SM.set('game.spaceShip.hull', 1);
+    core.$SM.set('previous.score', 550);
+    core.Space.showEndingOptions();
+    const scores = doc.querySelector('.centerCont')!;
+    const restart = scores.querySelector<HTMLElement>('[data-ending-action="restart"]')!;
+    assert.equal(scores.querySelectorAll('.endGame').length, 3);
+    assert.match(scores.textContent!, locale === 'zh-Hans' ? /游戏得分: \d+总分: \d+/ : /Run score: \d+Total score: \d+/);
+    assert.equal(scores.lastElementChild, restart, 'restart ends the score screen');
+    restart.click();
+    assert.equal(controller.state.dialog, 'restart');
+    controller.closeDialog('restart');
     tasks.length = 0;
     core.State.linCen = { affinity: 5 };
     const ordinaryEnding = core.Space.showExpansionEnding();

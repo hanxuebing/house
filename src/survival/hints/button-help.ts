@@ -265,9 +265,8 @@ function nativeHelp(target: HTMLElement, context: ButtonHelpContext, label: stri
     if (target.closest('#buyBtns')) return { title: label || native?.translate(item) || item, description: descriptions[item] || t('hint.recipe.trade', label || native?.translate(item) || item) };
     return { title: label || native?.translate(item) || item, description: descriptions[item] || (target.closest('#craftBtns') ? t('hint.recipe.craft', label || item) : t('hint.recipe.build', label || item)) };
   }
-  if (target.classList.contains('endGameOption')) {
-    if (target.dataset.endingAction === 'restart') return { title: label || t('hint.restart.title'), description: t('hint.restart.description') };
-    if (target.dataset.endingAction === 'store') return { title: label, description: t('hint.store.description') };
+  if (target.classList.contains('endGameOption') && target.dataset.endingAction === 'restart') {
+    return { title: label || t('hint.restart.title'), description: t('hint.restart.description') };
   }
   return eventHelp(target, context, label);
 }
