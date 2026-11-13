@@ -65,12 +65,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', placeDialog));
       <div class="lin-cen-content">
         <header>
           <h2 id="lin-cen-name">{{ speaker }}</h2>
-          <div class="lin-cen-controls">
-            <button type="button" role="switch" :aria-label="t('ui.menu.gameSound')" :aria-checked="bridge.state.sound.enabled" @click="bridge.setSoundEnabled(!bridge.state.sound.enabled)">
-              {{ t(bridge.state.sound.enabled ? 'ui.menu.soundOn' : 'ui.menu.soundOff') }}
-            </button>
-            <button type="button" class="lin-cen-close" :aria-label="t('ui.common.close')" @click="close">×</button>
-          </div>
+          <button type="button" class="lin-cen-close" :aria-label="t('ui.common.close')" @click="close">×</button>
         </header>
         <template v-if="view.response === undefined">
           <p :key="view.id" ref="focusTarget" tabindex="-1">{{ t(`linCen.${view.id}.opening`) }}</p>
@@ -142,8 +137,7 @@ body#survival-terminal #lin-cen-dialog[data-anchored="true"] { margin: 0; right:
   background: radial-gradient(ellipse at 55% 70%, #556658, #283f3c 74%);
 }
 .lin-cen-portrait img { display: block; width: 100%; height: auto; }
-.lin-cen-content header, .lin-cen-controls { display: flex; align-items: center; gap: 8px; }
-.lin-cen-content header { justify-content: space-between; }
+.lin-cen-content header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 #lin-cen-dialog h2 { margin: 0; color: #b9ffe3; font-size: 19px; }
 #lin-cen-dialog p { margin: 8px 0 12px; font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
 #lin-cen-dialog p:focus { outline: none; }

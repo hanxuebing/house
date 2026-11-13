@@ -213,19 +213,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       const question = conversation.querySelector('.lin-cen-content p');
       assert.ok(question);
       assert.equal(conversation.open, true);
-      const sound = conversation.querySelector<HTMLButtonElement>('[role="switch"]');
-      assert.ok(sound);
-      const originalSound = { ...state.sound };
-      try {
-        for (const enabled of [!originalSound.enabled, originalSound.enabled]) {
-          sound.click(); await settle();
-          assert.equal(state.sound.enabled, enabled);
-          assert.equal(sound.getAttribute('aria-checked'), String(enabled));
-          assert.equal(get('port-sound').getAttribute('aria-checked'), String(enabled));
-          assert.equal(conversation.open, true);
-          assert.equal(conversation.querySelector('.lin-cen-content p'), question);
-        }
-      } finally { Object.assign(state.sound, originalSound); await settle(); }
+      assert.equal(conversation.querySelector('[role="switch"]'), null);
       state.eventActive = true;
       await settle();
       assert.equal(event.open, true);
@@ -236,7 +224,13 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(event.open, false);
       assert.equal(conversation.open, true);
       assert.equal(conversation.querySelector('.lin-cen-content p'), question);
-      state.dialog = null;
+      const close = conversation.querySelector<HTMLButtonElement>('.lin-cen-close');
+      assert.ok(close);
+      const closed = calls.closed.length;
+      close.click(); await settle();
+      assert.equal(state.dialog, null);
+      assert.equal(conversation.open, false);
+      assert.deepEqual(calls.closed.slice(closed), ['linCen']);
       state.linCen.view = null;
       await settle();
     });
@@ -812,15 +806,17 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     });
 
     await t.test('native modal close events synchronize typed state exactly once', async () => {
+      const closed = calls.closed.length;
       bridge.openDialog('intel'); await settle();
       const dialog = get<HTMLDialogElement>('intel-dialog');
       assert.equal(dialog.open, true);
       dialog.close(); await settle();
       assert.equal(state.dialog, null);
-      assert.deepEqual(calls.closed, ['intel']);
+      assert.deepEqual(calls.closed.slice(closed), ['intel']);
     });
 
     await t.test('Key draft and apply/clear/cancel flow use Vue state without storing credentials', async () => {
+      const closed = calls.closed.length;
       state.key.available = false; await settle();
       assert.equal(window.document.getElementById('port-key'), null);
       assert.equal(window.document.getElementById('key-dialog'), null);
@@ -862,7 +858,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(input.value, '');
       assert.equal(window.localStorage.length, 0);
       assert.equal(window.sessionStorage.length, 0);
-      assert.deepEqual(calls.closed, ['intel', 'key']);
+      assert.deepEqual(calls.closed.slice(closed), ['key']);
     });
 
     await t.test('resident proposal/actions/busy state and reports render as text with working dialogs', async () => {
