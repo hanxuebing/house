@@ -20,26 +20,64 @@ const close = (event: Event) => {
 };
 
 function placeDialog() {
-  if (!props.marker || !view.value) return;
-  const bounds = props.marker.getBoundingClientRect();
-  const x = bounds.left + bounds.width / 2;
-  const y = bounds.bottom;
+  if (!view.value) return;
+  const marker = props.marker;
+  const stage = marker?.closest('.game-stage')?.getBoundingClientRect();
+  if (!marker || !stage) {
+    placement.value = undefined;
+    return;
+  }
+
+  const bounds = marker.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const viewportLeft = viewport?.offsetLeft ?? 0;
+  const viewportTop = viewport?.offsetTop ?? 0;
+  const viewportWidth = viewport?.width ?? window.innerWidth;
+  const viewportHeight = viewport?.height ?? window.innerHeight;
+  const viewportRight = viewportLeft + viewportWidth;
+  const viewportBottom = viewportTop + viewportHeight;
   const scale = props.scale;
-  const stageLeft = (window.innerWidth - 1600 * scale) / 2;
-  const stageTop = (window.innerHeight - 900 * scale) / 2;
-  const margin = 12 * scale, gap = 15 * scale, width = 610;
-  const left = Math.max(stageLeft + margin, Math.min(x - 80 * scale, stageLeft + (1600 - width) * scale - margin));
-  const above = y - stageTop >= 280 * scale;
+  const preferredWidth = 610, preferredHeight = 280 * scale;
+  const margin = 12 * scale, gap = 15 * scale;
+
+  // Keep the bubble in the visible stage when there's room for it.
+  const stageLeft = Math.max(stage.left, viewportLeft);
+  const stageRight = Math.min(stage.right, viewportRight);
+  const stageTop = Math.max(stage.top, viewportTop);
+  const stageBottom = Math.min(stage.bottom, viewportBottom);
+  const fitsStageWidth = stageRight - stageLeft >= Math.min(preferredWidth * scale + 2 * margin, viewportWidth);
+  const fitsStageHeight = stageBottom - stageTop >= Math.min(preferredHeight, viewportHeight);
+  const leftEdge = fitsStageWidth ? stageLeft : viewportLeft;
+  const rightEdge = fitsStageWidth ? stageRight : viewportRight;
+  const topEdge = fitsStageHeight ? stageTop : viewportTop;
+  const bottomEdge = fitsStageHeight ? stageBottom : viewportBottom;
+
+  const x = bounds.left + bounds.width / 2;
+  const y = Math.max(topEdge, Math.min(bounds.bottom, bottomEdge));
+  const width = Math.min(preferredWidth, (rightEdge - leftEdge - 2 * margin) / scale);
+  const left = Math.max(leftEdge + margin, Math.min(x - 80 * scale, rightEdge - width * scale - margin));
+  const above = y - topEdge >= Math.min(preferredHeight, bottomEdge - y);
+  const height = ((above ? y - topEdge : bottomEdge - y) - gap - margin) / scale - 2;
+  if (width <= 0 || height <= 0) return;
   placement.value = {
-    left: left + 'px', width: width + 'px',
-    top: above ? 'auto' : y + gap + 'px', bottom: above ? window.innerHeight - y + gap + 'px' : 'auto',
-    transformOrigin: above ? 'left bottom' : 'left top',
-    '--lin-cen-height': ((above ? y - stageTop : stageTop + 900 * scale - y) - gap - margin) / scale + 'px',
-    '--lin-cen-tail': (x - left) / scale + 'px',
+    left: left + 'px', width: width + 'px', top: (above ? y - gap : y + gap) + 'px',
+    transform: above ? 'translateY(-100%)' : 'none',
+    '--lin-cen-height': height + 'px',
+    '--lin-cen-tail': Math.max(10, Math.min((x - left) / scale, width - 10)) + 'px',
     '--lin-cen-tail-top': above ? 'auto' : '-7px',
     '--lin-cen-tail-bottom': above ? '-7px' : 'auto',
     '--lin-cen-tail-turn': above ? '45deg' : '225deg',
   };
+}
+
+let placementFrame: number | undefined;
+function schedulePlacement() {
+  if (!view.value || placementFrame !== undefined) return;
+  // Rotation can notify before the stage's new scale and marker position are rendered.
+  placementFrame = window.requestAnimationFrame(() => {
+    placementFrame = undefined;
+    placeDialog();
+  });
 }
 
 watch([() => props.scale, () => props.marker, () => props.bridge.state.linCen.anchor, view], placeDialog, { flush: 'post' });
@@ -51,8 +89,27 @@ watch([() => view.value?.id, () => view.value?.response, () => props.bridge.stat
     focusTarget.value?.focus({ preventScroll: true });
   }
 });
-onMounted(() => window.addEventListener('resize', placeDialog));
-onBeforeUnmount(() => window.removeEventListener('resize', placeDialog));
+let stopTrackingViewport: (() => void) | undefined;
+onMounted(() => {
+  const viewport = window.visualViewport;
+  const orientation = window.screen.orientation;
+  const orientationTarget: EventTarget = orientation ?? window;
+  const orientationEvent = orientation ? 'change' : 'orientationchange';
+  window.addEventListener('resize', schedulePlacement);
+  orientationTarget.addEventListener(orientationEvent, schedulePlacement);
+  viewport?.addEventListener('resize', schedulePlacement);
+  viewport?.addEventListener('scroll', schedulePlacement);
+  stopTrackingViewport = () => {
+    window.removeEventListener('resize', schedulePlacement);
+    orientationTarget.removeEventListener(orientationEvent, schedulePlacement);
+    viewport?.removeEventListener('resize', schedulePlacement);
+    viewport?.removeEventListener('scroll', schedulePlacement);
+  };
+});
+onBeforeUnmount(() => {
+  stopTrackingViewport?.();
+  if (placementFrame !== undefined) window.cancelAnimationFrame(placementFrame);
+});
 </script>
 
 <template>
@@ -104,7 +161,7 @@ body#survival-terminal #lin-cen-dialog {
   color: #edf9f1;
   color-scheme: dark;
 }
-body#survival-terminal #lin-cen-dialog[data-anchored="true"] { margin: 0; right: auto; }
+body#survival-terminal #lin-cen-dialog[data-anchored="true"] { margin: 0; right: auto; transform-origin: left top; }
 #survival-terminal #lin-cen-dialog::backdrop { background: #010a0b4d; }
 #lin-cen-dialog[data-anchored="true"]::after {
   content: '';

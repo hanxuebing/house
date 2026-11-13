@@ -88,6 +88,10 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     url: 'http://localhost:5173/',
     settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true, disableIframePageLoading: true },
   });
+  const visualViewport = Object.assign(new window.EventTarget(), {
+    offsetLeft: 0, offsetTop: 0, width: window.innerWidth, height: window.innerHeight,
+  });
+  Object.defineProperty(window, 'visualViewport', { value: visualViewport });
   const previous = new Map<string, PropertyDescriptor | undefined>();
   const globals = {
     window, document: window.document, Element: window.Element, HTMLElement: window.HTMLElement,
@@ -233,6 +237,44 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.deepEqual(calls.closed.slice(closed), ['linCen']);
       state.linCen.view = null;
       await settle();
+    });
+
+    await t.test('Lin Cen repositions when the visible viewport changes without a window resize', async () => {
+      const stage = window.document.querySelector<HTMLElement>('.game-stage')!;
+      const conversation = get<HTMLDialogElement>('lin-cen-dialog');
+      state.linCen.anchor = { x: 0.2, y: 0.5 };
+      state.linCen.view = { id: 'cup', portrait: 'cup', speaker: 'person.firesideWoman' };
+      state.dialog = 'linCen';
+      await settle();
+      const marker = window.document.querySelector<HTMLButtonElement>('.lin-cen-marker')!;
+      const stageBounds = stage.getBoundingClientRect;
+      const fullViewport = { ...visualViewport };
+      stage.getBoundingClientRect = () => window.DOMRect.fromRect({ x: 0, y: 96, width: 1024, height: 576 });
+      marker.getBoundingClientRect = () => window.DOMRect.fromRect({ x: 150, y: 350, width: 40, height: 30 });
+      const resizeViewport = async () => {
+        visualViewport.dispatchEvent(new window.Event('resize'));
+        await new Promise(resolve => window.requestAnimationFrame(resolve));
+        await Vue.nextTick();
+      };
+      try {
+        await resizeViewport();
+        assert.equal(conversation.style.transform, 'translateY(-100%)');
+        const line = conversation.querySelector('.lin-cen-content p');
+        Object.assign(visualViewport, { offsetLeft: 100, offsetTop: 350, width: 400, height: 200 });
+        await resizeViewport();
+        assert.equal(conversation.style.transform, 'none');
+        assert.ok(parseFloat(conversation.style.top) > 380);
+        assert.ok(parseFloat(conversation.style.left) >= 100);
+        assert.equal(conversation.open, true);
+        assert.equal(conversation.querySelector('.lin-cen-content p'), line);
+      } finally {
+        Object.assign(visualViewport, fullViewport);
+        stage.getBoundingClientRect = stageBounds;
+        state.dialog = null;
+        state.linCen.anchor = null;
+        state.linCen.view = null;
+        await settle();
+      }
     });
 
     await t.test('gameplay entry points survive the requested removal of display settings and the generic workspace launcher', async () => {
