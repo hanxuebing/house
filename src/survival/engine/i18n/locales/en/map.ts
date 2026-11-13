@@ -25,7 +25,6 @@ export default {
   'ui.map.legend.woods': 'Woodland / forest',
   'ui.map.legend.open': 'Barren / plains',
   'ui.map.legend.wetlands': 'Lowland / wetlands',
-  'ui.map.returnNote': 'Return safely to camp to save discoveries.',
   'ui.map.terrain.road': 'Road',
   'ui.map.terrain.mountain': 'Mountains',
   'ui.map.terrain.forest': 'Woodland',

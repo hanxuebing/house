@@ -62,7 +62,6 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
     legendItems.append(item);
   }
   legend.append(legendItems);
-  inspector.append(create('p', 'terrain-caveat', t('ui.map.returnNote')));
   map.append(canvas, location, tooltip); body.append(map, inspector);
   const navigation = section(''); navigation.classList.add('terrain-navigation');
   navigation.append(zooms, help); view.append(body);
