@@ -6,7 +6,7 @@
  * TypeScript in this factory. The separate package isolates legacy null/arity
  * compatibility options from the strict Vue application. No DOM-ready side effect.
  */
-import type { NativeRuntime, NativeState, ButtonOptions, EventScene, EngineOptions, ResourceMap } from './types.js';
+import type { NativeRuntime, NativeState, ButtonOptions, CombatDefeat, EventScene, EngineOptions, ResourceMap } from './types.js';
 import { createTranslator } from './translation.js';
 import { message } from './i18n/messages.js';
 import type { LocaleInput } from './i18n/locale.js';
@@ -2351,6 +2351,7 @@ var Events = {
         } else startAttacks();
     },
     startEnemyAttacks: (delay?) => {
+        if (!Events.activeEvent() || State.district17CombatDefeat) return;
         clearInterval(Events._enemyAttackTimer);
         const scene = Events.activeEvent().scenes[Events.activeScene];
         Events._enemyAttackTimer = Engine.setInterval(Events.enemyAttack, (delay ?? scene.attackDelay) * 1000);
@@ -2360,6 +2361,7 @@ var Events = {
         if (status === 'enraged' && fighter.attr('id') === 'enemy') {
             Events.startEnemyAttacks(0.5);
             setTimeout(() => {
+                if (!fighter[0]?.isConnected) return;
                 fighter.data('status', 'none');
                 if (fighter.is('[data-boss]')) {
                     if (!fighter[0].isConnected || fighter.data('hp') <= 0) return;
@@ -2706,6 +2708,7 @@ var Events = {
             setCombatSprite(wanderer.find('.combat-sprite'), wandererSprite(weaponName));
             attackFn(wanderer, dmg, function () {
                 const enemy = $('#enemy');
+                if (!enemy.length) return;
                 const enemyHp = enemy.data('hp');
                 const scene = Events.activeEvent().scenes[Events.activeScene];
                 const atHealth: Record<string, (fighter: JQuery) => unknown> = scene.atHealth ?? {};
@@ -2735,6 +2738,7 @@ var Events = {
         Events.clearTimeouts();
         enemy.addClass('exploding');
         setTimeout(() => {
+            if (!enemy[0]?.isConnected || !player[0]?.isConnected) return;
             enemy.removeClass('exploding');
             $('.label', enemy).removeClass('combat-sprite').text(blastPortrait.slice(1, -1));
             Events.damage(enemy, player, dmg, 'ranged', () => {
@@ -2750,7 +2754,7 @@ var Events = {
         if (target.attr('id') == 'wanderer') {
             World.setHp(hp);
             Events.setHeal();
-            Events.checkPlayerDeath();
+            if (Events.checkPlayerDeath()) return;
         }
         else if (hp <= 0 && !Events.won) {
             Events.won = true;
@@ -2760,6 +2764,7 @@ var Events = {
         Events.drawFloatText(`-${dmg}`, $('.fighter-effects', target), undefined, dmg > 0 ? 'hit' : undefined);
     },
     damage: function (fighter?, enemy?, dmg?, type?, cb?) {
+        if (!fighter.length || !enemy.length || State.district17CombatDefeat) return;
         if (fighter.is('[data-boss]') && fighter.data('hp') <= 0) return;
         var enemyHp = enemy.data('hp');
         if (enemy.is('[data-boss]') && enemyHp <= 0) return;
@@ -2829,6 +2834,7 @@ var Events = {
             fighter.data('status', 'none');
             Events.updateFighterDiv(fighter);
         }
+        if (enemy.attr('id') === 'wanderer' && Events.checkPlayerDeath()) return;
         const impact = typeof dmg === 'number' && dmg > 0 && !shielded && !meditating;
         Events.drawFloatText(msg, $('.fighter-effects', enemy), cb, impact ? 'hit' : undefined);
     },
@@ -2838,6 +2844,7 @@ var Events = {
         const enemy = $(fromWanderer ? '#enemy' : '#wanderer');
         $('.fighter-art', fighter).stop(true, true).attr('data-attacking', 'melee').animate(slot.lunge, Events._FIGHT_SPEED, function () {
             Events.damage(fighter, enemy, dmg, 'melee');
+            if (!this.isConnected) return;
             $(this).animate(slot.home, Events._FIGHT_SPEED, function () {
                 $(this).removeAttr('data-attacking');
                 callback?.call(this);
@@ -2881,17 +2888,14 @@ var Events = {
         }
     },
     checkPlayerDeath: () => {
-        if ($('#wanderer').data('hp') <= 0) {
-            Events.clearTimeouts();
-            Events.endEvent();
-            World.die();
-            return true;
-        }
-        return false;
+        if (State.district17CombatDefeat) return true;
+        if (!($('#fight #wanderer').data('hp') <= 0)) return false;
+        Events.loseFight();
+        return true;
     },
     clearTimeouts: () => {
         clearInterval(Events._enemyAttackTimer);
-        Events._specialTimers.forEach(clearInterval);
+        Events._specialTimers?.forEach(clearInterval);
         clearInterval(Events._dotTimer);
     },
     endFight: function () {
@@ -2973,10 +2977,81 @@ var Events = {
             }
         }, Events._FIGHT_SPEED);
     },
-    loseFight: function () {
+    loseFight: function (gained: ResourceMap = {}) {
+        if (State.district17CombatDefeat) return;
+        const lost = Object.fromEntries(Object.entries((Path.outfit ?? {}) as ResourceMap)
+            .filter(([, amount]) => Number.isFinite(amount) && amount > 0));
+        if (Engine.activeModule === World && World.water > 0) lost.water = World.water;
+        const defeat: CombatDefeat = {
+            gained, lost,
+            maxHealth: World.getMaxHealth(),
+            freeCapacity: Math.floor(Path.getFreeSpace()),
+            capacity: Path.getCapacity(),
+        };
         Events.endFight();
-        Events.endEvent();
-        World.die();
+        Events.cancelCombatIntro();
+        Events.stopTitleBlink();
+        World.setHp(0);
+        State.district17CombatDefeat = defeat;
+        World.die(true);
+        Events.drawCombatDefeat(defeat);
+    },
+    restoreCombatDefeat: function () {
+        const defeat = State.district17CombatDefeat;
+        if (!defeat) return false;
+        const amounts = (items: ResourceMap) => items && typeof items === 'object' && !Array.isArray(items)
+            && Object.values(items).every(amount => Number.isFinite(amount) && amount > 0);
+        if (!amounts(defeat.gained) || !amounts(defeat.lost) ||
+            ![defeat.maxHealth, defeat.freeCapacity, defeat.capacity].every(Number.isFinite)) {
+            delete State.district17CombatDefeat;
+            return false;
+        }
+        World.dead = true;
+        World.setHp(0);
+        Events.drawCombatDefeat(defeat);
+        return true;
+    },
+    drawCombatDefeat: function (defeat: CombatDefeat) {
+        const title = _('ui.native.defeat.title');
+        if (!Events.activeEvent()) Events.startEvent({ title, scenes: { start: {} } });
+        const panel = Events.eventPanel().attr('data-combat-defeat', '');
+        panel.find('.eventTitle').text(title);
+        const desc = panel.find('#description');
+        desc.find('.fighter-art, .bullet, .damageText').stop(true, false);
+        desc.empty();
+        const stage = $('<div>').addClass('defeat-stage').attr('aria-hidden', 'true').appendTo(desc);
+        $('<div>').addClass('defeat-sprite').appendTo(stage);
+        const status = $('<div>').attr('id', 'event-expedition-status').appendTo(desc);
+        $('<span>').text(_('scene.hover.player')).appendTo(status);
+        $('<span>').addClass('expedition-status-health').text(_('event.status.health', 0, defeat.maxHealth)).appendTo(status);
+        $('<span>').text(_('ui.map.capacity', defeat.freeCapacity, defeat.capacity)).appendTo(status);
+        const summary = $('<div>').addClass('defeat-summary').appendTo(desc);
+        for (const kind of ['gained', 'lost'] as const) {
+            const section = $('<section>').addClass('defeat-' + kind).appendTo(summary);
+            $('<h3>').text(_('ui.native.defeat.' + kind)).appendTo(section);
+            const items = Object.entries(defeat[kind]);
+            if (!items.length) $('<p>').text(_('ui.native.defeat.empty')).appendTo(section);
+            else {
+                const list = $('<ul>').appendTo(section);
+                for (const [item, amount] of items) {
+                    $('<li>').text(_('fieldLog.event.resource', _(item), Number(amount.toFixed(6)))).appendTo(list);
+                }
+            }
+        }
+        $('<p>').addClass('defeat-note').text(_('ui.native.defeat.note')).appendTo(desc);
+        const buttons = panel.find('#buttons').empty();
+        new Button.Button({
+            id: 'confirm-defeat',
+            text: _('ui.native.defeat.confirm'),
+            click: () => {
+                if (State.district17CombatDefeat !== defeat) return false;
+                delete State.district17CombatDefeat;
+                Events.endEvent();
+                World.returnAfterDeath(true);
+                return true;
+            },
+        }).appendTo(buttons).trigger('focus');
+        options.onCombatIntroChange?.();
     },
     drawDrop: function (btn?) {
         var name = btn.attr('id').substring(5).replace(/-/g, ' ');
@@ -3093,7 +3168,7 @@ var Events = {
         return takeET || false;
     },
     updateExpeditionStatus: function (status = $('#event-expedition-status')) {
-        if (!status.length) return;
+        if (!status.length || State.district17CombatDefeat) return;
 
         const readouts = {
             health: _('event.status.health', World.health, World.getMaxHealth()),
@@ -3353,6 +3428,7 @@ var Events = {
         return isNaN(num) || num < 0 ? 0 : num;
     },
     updateButtons: function () {
+        if (State.district17CombatDefeat) return;
         var btns = Events.activeEvent().scenes[Events.activeScene].buttons;
         for (var bId in btns) {
             var b = btns[bId];
@@ -6448,8 +6524,8 @@ var World = {
         }
         map.html(mapString);
     },
-    die: function () {
-        if (!World.dead) {
+    die: function (waitForConfirmation = false) {
+        if (!World.dead || waitForConfirmation) {
             World.dead = true;
             Engine.log('player death');
             Engine.event('game event', 'death');
@@ -6460,22 +6536,34 @@ var World = {
             Path.outfit = {};
             $SM.remove('outfit');
             AudioEngine.playSound(AudioLibrary.DEATH);
-            $('#outerSlider').animate({ opacity: '0' }, 600, 'linear', function () {
-                $('#outerSlider').css('left', '0px');
-                $('#locationSlider').css('left', '0px');
-                $('#storesContainer').css({ 'top': '0px', 'right': '0px' });
-                Engine.activeModule = Room;
-                $('div.headerButton').removeClass('selected');
-                Room.tab.addClass('selected');
-                Engine.setTimeout(function () {
-                    Room.onArrival();
-                    $('#outerSlider').animate({ opacity: '1' }, 600, 'linear');
-                    Button.cooldown($('#embarkButton'));
-                    Engine.keyLock = false;
-                    Engine.tabNavigation = true;
-                }, 2000, true);
-            });
+            if (!waitForConfirmation) World.returnAfterDeath();
         }
+    },
+    returnAfterDeath: function (confirmed = false) {
+        Engine.keyLock = true;
+        Engine.tabNavigation = false;
+        const arrive = () => {
+            Room.onArrival();
+            $('#outerSlider').animate({ opacity: '1' }, confirmed ? 220 : 600, 'linear');
+            const embark = $('#embarkButton');
+            if (embark.length) Button.cooldown(embark);
+            Engine.keyLock = false;
+            Engine.tabNavigation = true;
+        };
+        const moveToRoom = () => {
+            $('#outerSlider, #locationSlider').css('left', '0px');
+            $('#storesContainer').css({ 'top': '0px', 'right': '0px' });
+            Engine.activeModule = Room;
+            $('div.headerButton').removeClass('selected');
+            Room.tab.addClass('selected');
+            if (confirmed) arrive();
+            else Engine.setTimeout(arrive, 2000, true);
+        };
+        const slider = $('#outerSlider');
+        if (confirmed) {
+            slider.stop(true, false).css('opacity', 0);
+            moveToRoom();
+        } else slider.animate({ opacity: '0' }, 600, 'linear', moveToRoom);
     },
     goHome: function () {
         // Home safe! Commit the changes.

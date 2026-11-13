@@ -179,22 +179,45 @@ test('restored expedition victory offers healing and saves the consumed loot and
   } finally { await third?.close(); await second?.close(); await first.close(); }
 });
 
-test('whole-session save during lethal hit cleanup resumes the native death outcome instead of an orphan fight', async () => {
+test('combat defeat lists event gains and carried losses and waits for confirmation across reloads', async () => {
   const first = fixture(); let second: ReturnType<typeof fixture> | undefined;
   try {
     embark(first); first.core.Path.outfit!.steel = 6;
-    first.core.Events.startEvent(first.event); first.core.Events.loadScene('fight');
-    // Native damage writes zero hp before the animation callback calls die().
-    first.$('#wanderer').data('hp', 0); first.core.World.health = 0;
+    first.core.Events.startEvent(first.event); first.core.Events.loadScene('cache');
+    first.$('#take_meat').click();
+    first.core.Events.loadScene('fight');
+    const events = first.core.Events as typeof first.core.Events & {
+      damage(fighter: JQuery, target: JQuery, amount: number, type: string): void;
+    };
+    events.damage(first.$('#enemy'), first.$('#wanderer'), 7, 'melee');
+    assert.equal(first.core.Engine.activeModule, first.core.World);
+    assert.equal(first.core.World.dead, true);
+    assert.equal(first.core.Engine.keyLock, true);
+    assert.equal(first.$('#fight, #healButtons, #lootButtons').length, 0);
+    assert.equal(first.$('.defeat-sprite').length, 1);
+    assert.match(first.$('.expedition-status-health').text(), /0\/10/);
+    assert.match(first.$('#event-expedition-status').text(), /背包余量/);
+    assert.match(first.$('.defeat-gained').text(), /×1/);
+    assert.match(first.$('.defeat-lost').text(), /×6/);
     const saved = first.snapshot();
-    assert.ok(saved.district17Event);
+    assert.equal(saved.district17Event, undefined);
+    assert.equal(saved.district17Expedition, undefined);
+    assert.deepEqual(saved.district17CombatDefeat?.gained, { meat: 1 });
+    assert.equal(saved.district17CombatDefeat?.lost.meat, 1);
+    assert.equal(saved.district17CombatDefeat?.lost.steel, 6);
+    assert.equal(saved.district17CombatDefeat?.lost.water, 4);
     second = fixture(saved);
     assert.equal(second.core.World.dead, true);
+    assert.equal(second.core.Engine.keyLock, true);
+    assert.equal(second.$('.defeat-summary').text(), first.$('.defeat-summary').text());
+    second.$('#confirm-defeat').trigger('click');
+    assert.equal(second.core.Engine.activeModule, second.core.Room);
     assert.equal(second.core.Events.activeEvent(), null);
-    assert.deepEqual(second.core.Path.outfit, {});
     const dead = second.snapshot();
     assert.equal(dead.district17Event, undefined); assert.equal(dead.district17Expedition, undefined);
+    assert.equal(dead.district17CombatDefeat, undefined);
     assert.equal(dead.stores!.steel, 0);
+    assert.equal(dead.stores!.meat, 0);
     assert.notEqual(dead.game!.world!.mask![0][0], true);
   } finally { await second?.close(); await first.close(); }
 });

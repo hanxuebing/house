@@ -158,11 +158,14 @@ export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Docu
   wrap(events, 'startEvent', args => { resetButtons(); if (args[0]) invalidatedEvents.delete(args[0]); });
   wrap(events, 'endEvent', () => { closedEvent = events.activeEvent() ?? closedEvent; });
   const nativeDie = core.World.die;
-  core.World.die = function () {
+  core.World.die = function (waitForConfirmation) {
     const active = events.activeEvent(); if (active) invalidatedEvents.add(active);
-    delete core.State[KEY]; return nativeDie.call(core.World);
+    delete core.State[KEY]; return nativeDie.call(core.World, waitForConfirmation);
   };
   cleanup.push(() => { core.World.die = nativeDie; });
+  const nativeLoseFight = events.loseFight;
+  events.loseFight = () => nativeLoseFight.call(events, outcome.snapshot()?.gained);
+  cleanup.push(() => { events.loseFight = nativeLoseFight; });
   wrap(events, 'loadScene', () => { resetButtons(); attacks = []; pendingLoot = undefined; explosionDue = 0; dot = undefined; statusExpiry.clear(); stunExpiry.clear(); cooldownExpiry.clear(); });
   wrap(events, 'setStatus', args => {
     const [target, status] = args as [JQuery, string];
@@ -256,8 +259,11 @@ export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Docu
       const snapshot = validated(core.State[KEY]);
       restoring = true;
       try {
+        if (!engine.GAME_OVER && events.restoreCombatDefeat()) return;
         if (snapshot?.fighters.wanderer?.hp === 0) {
-          delete core.State[KEY]; core.World.die(); return;
+          outcome.restore(snapshot.outcome);
+          events.loseFight();
+          return;
         }
         if (snapshot && !engine.GAME_OVER) {
           outcome.restore(snapshot.outcome);
@@ -303,7 +309,7 @@ export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Docu
             const resumeInterval = (id: number, left: number | undefined, assign: (id: number) => void) => {
               const record = timers.get(id); if (!record || !finite(left)) return;
               view.clearInterval(id);
-              delay(() => { if (!panel[0]?.isConnected) return; assign(engine.setInterval(record.callback, record.interval, record.skipDouble)); record.callback(); safeSave(); }, left);
+              delay(() => { if (!panel.find('#fight').length) return; assign(engine.setInterval(record.callback, record.interval, record.skipDouble)); record.callback(); safeSave(); }, left);
             };
             if ((snapshot.fighters.enemy?.hp ?? 1) <= 0) events.clearTimeouts();
             else resumeInterval(events._enemyAttackTimer, snapshot.enemyAttackLeft, id => { events._enemyAttackTimer = id; });
@@ -319,7 +325,7 @@ export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Docu
             for (const attack of snapshot.phase === 'explosion' && snapshot.explosionLeft ? [] : snapshot.attacks ?? []) {
               const record = { ...attack, due: now() + Math.max(0, attack.left) }; attacks.push(record);
               delay(() => {
-                if (!panel[0]?.isConnected) return;
+                if (!panel.find('#fight').length) return;
                 depth++;
                 try { if (attack.phase === 'pending') events.damage(panel.find('#' + attack.source), panel.find('#' + attack.target), attack.damage, attack.type); finishAttack(attack); }
                 finally { attacks = attacks.filter(value => value !== record); depth--; safeSave(); }
@@ -329,7 +335,7 @@ export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Docu
               events.clearTimeouts();
               // Already lethal enemy attacks must still pay the original blast damage.
               explosionDue = now() + (snapshot.explosionLeft || events.EXPLOSION_DURATION);
-              delay(() => { if (!panel[0]?.isConnected) return; events.damage(panel.find('#enemy'), panel.find('#wanderer'), Number(scene.explosion), 'ranged', () => { if (!events.checkPlayerDeath()) events.winFight(); }); safeSave(); }, snapshot.explosionLeft || events.EXPLOSION_DURATION);
+              delay(() => { if (!panel.find('#fight').length) return; events.damage(panel.find('#enemy'), panel.find('#wanderer'), Number(scene.explosion), 'ranged', () => { if (!events.checkPlayerDeath()) events.winFight(); }); safeSave(); }, snapshot.explosionLeft || events.EXPLOSION_DURATION);
             }
           } else {
             // Draw only. loadScene() would repeat onLoad, notifications and rewards.

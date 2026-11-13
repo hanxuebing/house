@@ -310,17 +310,21 @@ test('a saved dying enemy still explodes and cannot become free victory loot', a
   } finally { await first.close(); await second?.close(); }
 });
 
-test('zero player hp at a saved animation boundary follows death instead of reviving the fight', async () => {
+test('an older combat save with zero player hp opens the defeat panel', async () => {
   const first = await fixture(); let second: Awaited<ReturnType<typeof fixture>> | undefined;
   try {
     first.core.Path.outfit = { 'cured meat': 10 }; first.core.World.health = 8;
     first.core.Events.startEvent(first.event); first.core.Events.loadScene('fight');
     first.$('#wanderer').data('hp', 0); first.core.World.health = 0;
     second = await fixture(first.snapshot());
-    assert.equal(second.core.Events.activeEvent(), null);
+    assert.equal(second.$('.eventPanel[data-combat-defeat]').length, 1);
+    assert.equal(second.$('#fight, #lootButtons').length, 0);
     assert.equal(second.core.World.dead, true);
     assert.equal(second.core.State.district17Event, undefined);
     assert.deepEqual(second.core.Path.outfit, {});
+    second.$('#confirm-defeat').trigger('click');
+    assert.equal(second.core.Events.activeEvent(), null);
+    assert.equal(second.core.State.district17CombatDefeat, undefined);
   } finally { await first.close(); await second?.close(); }
 });
 
