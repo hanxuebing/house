@@ -904,6 +904,15 @@ body.noMask #description {
 
 #native-event-dialog:has([data-combat-defeat]) > .event-illustration { display: none; }
 
+@media (max-width: 760px) {
+	#survival-terminal #native-event-dialog:has([data-combat-defeat]) {
+		top: 50%;
+		width: min(480px, calc(100vw - 24px));
+		max-height: calc(100dvh - 24px);
+		scale: 1;
+	}
+}
+
 #survival-terminal .eventPanel[data-combat-defeat] .eventTitle {
 	color: #ff9b85;
 	border-bottom-color: #8d453a;
@@ -911,12 +920,13 @@ body.noMask #description {
 	font-weight: 700;
 }
 
-.defeat-stage {
+#description > .defeat-stage {
 	position: relative;
 	display: grid;
 	place-items: center;
 	height: clamp(128px, 24vh, 194px);
 	margin-bottom: 10px;
+	padding: 0;
 	overflow: hidden;
 	isolation: isolate;
 	border: 1px solid #6c3730;
@@ -942,16 +952,17 @@ body.noMask #description {
 }
 
 .defeat-sprite {
+	width: min(100%, clamp(128px, 24vh, 194px));
 	height: 100%;
-	aspect-ratio: 1;
-	background: #ffd5bc;
-	mask: url('/survival/assets/combat-v1/wanderer-defeat.png') 100% 0 / 600% 100% no-repeat;
+	background: url('/survival/assets/combat-v1/wanderer-defeat.png') 100% 0 / 600% 100% no-repeat;
+	filter: drop-shadow(0 0 3px #ff372c69);
 }
 
-.defeat-summary {
+#description > .defeat-summary {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 8px;
+	padding: 0;
 }
 
 .defeat-summary > section {
@@ -990,6 +1001,11 @@ body.noMask #description {
 	line-height: 1.5;
 }
 
+[data-combat-defeat] #buttons {
+	display: flex;
+	justify-content: flex-end;
+}
+
 @media (prefers-reduced-motion: no-preference) {
 	#native-event-dialog[data-motion="true"] .defeat-stage::after {
 		animation: defeat-impact 1.2s ease-out both;
@@ -1000,17 +1016,17 @@ body.noMask #description {
 }
 
 @keyframes defeat-kneel {
-	0% { mask-position: 0 0; }
-	10% { mask-position: 20% 0; }
-	22% { mask-position: 40% 0; }
-	36% { mask-position: 60% 0; }
-	45% { mask-position: 80% 0; }
-	67%, 100% { mask-position: 100% 0; }
+	0% { background-position: 0 0; }
+	10% { background-position: 20% 0; }
+	22% { background-position: 40% 0; }
+	36% { background-position: 60% 0; }
+	45% { background-position: 80% 0; }
+	67%, 100% { background-position: 100% 0; }
 }
 
 @keyframes defeat-stagger {
-	0% { translate: -5px 0; filter: brightness(1.55); }
-	12% { translate: 2px 0; filter: brightness(1); }
+	0% { translate: -5px 0; filter: brightness(1.55) drop-shadow(0 0 6px #ff372c9c); }
+	12% { translate: 2px 0; filter: brightness(1) drop-shadow(0 0 3px #ff372c69); }
 	42% { translate: 0 0; }
 	48% { translate: 0 3px; }
 	57%, 100% { translate: 0 0; }

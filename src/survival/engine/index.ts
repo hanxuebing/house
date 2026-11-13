@@ -6530,8 +6530,8 @@ var World = {
             Engine.log('player death');
             Engine.event('game event', 'death');
             Engine.keyLock = true;
-            // Dead! Discard any world changes and go home
-            Notifications.warn(World, _('the world fades', World.DEATH_COOLDOWN));
+            // Discard any world changes as soon as defeat is settled.
+            if (!waitForConfirmation) Notifications.warn(World, _('the world fades', World.DEATH_COOLDOWN));
             World.state = null;
             Path.outfit = {};
             $SM.remove('outfit');
@@ -6544,6 +6544,7 @@ var World = {
         Engine.tabNavigation = false;
         const arrive = () => {
             Room.onArrival();
+            if (confirmed) Notifications.warn(Room, _('the world fades', World.DEATH_COOLDOWN));
             $('#outerSlider').animate({ opacity: '1' }, confirmed ? 220 : 600, 'linear');
             const embark = $('#embarkButton');
             if (embark.length) Button.cooldown(embark);
