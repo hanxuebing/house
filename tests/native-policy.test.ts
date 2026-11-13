@@ -70,7 +70,7 @@ for (const locale of ['zh-Hans', 'en'] as const) test(`the actual beacon epilogu
   window.setTimeout = ((run: () => void, delay: number) => { tasks.push({ delay, run }); return tasks.length; }) as typeof window.setTimeout;
   let resets = 0;
   try {
-    core.Engine.init({ state: { stores: { 'fleet beacon': 1 } } });
+    core.Engine.init({ state: { stores: { 'fleet beacon': 1 }, linCen: { affinity: 8 } } });
     controller.connect(core, jquery);
     core.Engine.GAME_OVER = true;
     core.Engine.deleteSave = () => { resets++; };
@@ -96,13 +96,13 @@ for (const locale of ['zh-Hans', 'en'] as const) test(`the actual beacon epilogu
       ? /小时候.*林岑.*晚归的人.*这只救生舱很冷。.*舷窗边缘慢慢暗下去.*我睁开眼.*太空国土防卫军.*轨道避难信标/
       : /When I was a child.*Lin Cen.*came home late.*This capsule is cold\..*The edges of the window go dark.*I open my eyes.*Space Homeland Defense Force.*orbital refuge beacon/i);
     assert.match(finalProse, locale === 'zh-Hans'
-      ? /ASI接管了中央军.*朝彼此开火.*检修.*断开了连接.*把人从ASI手里救出来.*有人还在等我回信。”$/
-      : /the ASI took over the Central Military.*firing on each other.*maintenance.*disconnected.*get people out from under the ASI.*Someone’s waiting to hear from me\.”$/);
+      ? /ASI接管了中央军.*朝彼此开火.*检修.*断开了连接.*把人从ASI手里救出来.*有人还在等我回信。”.*我给你留着照片上那个位置/
+      : /the ASI took over the Central Military.*firing on each other.*maintenance.*disconnected.*get people out from under the ASI.*Someone’s waiting to hear from me\.”.*saving you that spot in the picture/);
     assert.doesNotMatch(doc.querySelector('.outroContainer')!.textContent!, /虫洞|另一个地球|星光弯成|wormhole|another Earth|starlight bends/i);
     assert.equal(button.textContent, locale === 'zh-Hans' ? '重燃炉火' : 'Rekindle the fire');
     assert.equal(doc.querySelectorAll('.outroContainer .outro').length, 4, 'expanded prose keeps the four timed native scenes');
     const art = [...doc.querySelectorAll<HTMLImageElement>('.orbital-epilogue-art')];
-    assert.deepEqual(art.map(image => image.src.split('/').at(-1)), ['approach.webp', 'fleet.webp', 'air.webp', 'blackout.webp', 'rescue.webp', 'resolve.webp']);
+    assert.deepEqual(art.map(image => image.src.split('/').at(-1)), ['approach.webp', 'fleet.webp', 'air.webp', 'blackout.webp', 'rescue.webp', 'resolve.webp', 'radio-reply.webp']);
     assert.ok(art.every(image => image.alt && !image.alt.includes('{term:')));
     art[0].dispatchEvent(new window.Event('error') as unknown as Event);
     assert.match(doc.querySelector('.orbital-epilogue-captions')!.textContent!, locale === 'zh-Hans' ? /合影/ : /photo/);
@@ -123,5 +123,74 @@ for (const locale of ['zh-Hans', 'en'] as const) test(`the actual beacon epilogu
     assert.equal(doc.querySelector('.outroContainer'), null);
     button.click();
     assert.equal(controller.state.dialog, null, 'detached epilogue actions no longer respond');
+    tasks.length = 0;
+    core.State.linCen = { affinity: 7 };
+    const ordinaryEnding = core.Space.showExpansionEnding();
+    await runAt(2000);
+    await runAt(7000);
+    await runAt(14000);
+    await runAt(17000);
+    assert.equal(doc.querySelectorAll('.outroContainer .outro').length, 4);
+    assert.equal(doc.querySelectorAll('.orbital-epilogue-art').length, 0);
+    await runAt(19500);
+    jquery('#wait-btn').trigger('click');
+    await runAt(3000);
+    await ordinaryEnding;
+  } finally { controller.dispose(); restore(); core.dispose(); await window.happyDOM.close(); }
+});
+
+test('native camp events take precedence and Lin Cen resumes the exact question or reply', async () => {
+  const window = new Window({ url: 'http://127.0.0.1:5173/' });
+  const doc = window.document as unknown as Document;
+  doc.body.innerHTML = '<div id="wrapper"><div id="saveNotify"></div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>';
+  for (const name of ['jquery.min.js', 'jquery.color-2.1.2.min.js']) window.eval(readFileSync(new URL('../public/survival/lib/' + name, import.meta.url), 'utf8'));
+  const jquery = (window as unknown as { jQuery: JQueryStatic }).jQuery;
+  jquery.fx.off = true;
+  const controller = createSurvivalController({ document: doc, autoTick: false, clock: () => 0 });
+  const core = initializeNativeCore({ jquery, window: window as unknown as globalThis.Window, document: doc, onEventEnd: controller.synchronize });
+  const restore = installNativePolicy(core, doc, () => controller.openDialog('restart'));
+  const event: EventDefinition = {
+    title: 'Camp event', isAvailable: () => true,
+    scenes: { start: { text: ['A visitor arrives.'], buttons: { leave: { text: 'Leave', nextScene: 'end' } } } },
+  };
+  try {
+    core.Engine.init({ state: { features: { location: { room: true } }, game: { builder: { level: 4 }, population: 3 }, linCen: {
+      affinity: 3, answers: { cup: 0, hinge: 0, window: 1, workbench: 0, name: 2, lamp: 0 },
+    } } });
+    controller.connect(core, jquery);
+    controller.openLinCen();
+    assert.equal(controller.state.linCen.view?.id, 'shifts');
+    assert.equal(controller.state.dialog, 'linCen');
+    assert.equal(!!core.Engine.keyLock, false, 'Lin Cen leaves the native lock to the game');
+    const question = controller.state.linCen.view;
+    core.Events.startEvent(event);
+    assert.equal(controller.answerLinCen(1), false);
+    controller.synchronize();
+    assert.equal(controller.state.dialog, 'linCen');
+    assert.equal(controller.state.linCen.view, question);
+    assert.equal(controller.state.eventActive, true);
+    assert.equal(core.Engine.keyLock, true);
+    assert.equal(doc.querySelector('#event .eventTitle')?.textContent, 'Camp event');
+    assert.equal(controller.openLinCen(), false);
+    jquery('#event #leave').trigger('click');
+    assert.equal(controller.state.eventActive, false);
+    assert.equal(core.Engine.keyLock, false);
+    controller.answerLinCen(1);
+    assert.equal(controller.answerLinCen(1), false);
+    assert.equal(core.State.stores?.['cured meat'], 1);
+    const saved = JSON.parse(window.localStorage.getItem('district17-survival-state-v1')!);
+    assert.equal(saved.stores['cured meat'], 1);
+    assert.equal(saved.linCen.affinity, 4);
+    assert.equal(saved.linCen.answers.shifts, 1);
+    const reply = controller.state.linCen.view;
+    core.Events.startEvent(event);
+    controller.synchronize();
+    assert.equal(controller.continueLinCen(), false);
+    jquery('#event #leave').trigger('click');
+    assert.equal(controller.state.linCen.view, reply);
+    assert.equal(controller.state.linCen.view?.response, 1);
+    assert.equal(controller.state.linCen.view?.gift?.item, 'cured meat');
+    controller.continueLinCen();
+    assert.equal(controller.state.linCen.view?.id, 'static');
   } finally { controller.dispose(); restore(); core.dispose(); await window.happyDOM.close(); }
 });

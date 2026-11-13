@@ -45,6 +45,7 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
       snapshot: controller.snapshot, locale: controller.state.locale,
       onSelect: controller.selectResident, onError: controller.reportError,
       onProgress: onArtworkProgress, onFirstFrame: resolveCamp,
+      onBuilderAnchor: controller.setLinCenAnchor,
     });
     const scene = game;
     lifecycle.registerCleanup(() => scene.destroy(true));

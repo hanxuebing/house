@@ -23,7 +23,7 @@
   background: transparent;
   backdrop-filter: none;
 }
-#survival-terminal :is(dialog, .eventPanel, .scene-card, .legacy-card, .study-console,
+#survival-terminal :is(dialog:not(#lin-cen-dialog), .eventPanel, .scene-card, .legacy-card, .study-console,
   .chapter-reading, .tooltip, .game-button-hint) { box-shadow: none !important; }
 #port-scene::after { box-shadow: none; }
 

@@ -13,6 +13,7 @@ import { storyArchive, storyChapter } from './domain/story';
 import { eventIllustration } from './ui/event-illustration';
 import { openingGuidance } from './opening-guidance';
 import { broadcastBulletin } from './ui/broadcast-bulletin';
+import { answerLinCen, nextLinCenConversation, type LinCenChoice } from './domain/lin-cen';
 
 const TEMPERATURE_LABELS = ['freezing', 'cold', 'mild', 'warm', 'hot'] as const;
 const FIRE_LABELS = ['dead', 'smoldering', 'flickering', 'burning', 'roaring'] as const;
@@ -40,6 +41,7 @@ export interface SurvivalController extends SurvivalUiController {
   synchronize(): void;
   snapshot(): SceneSnapshot;
   selectResident(resident: Resident): void;
+  setLinCenAnchor(anchor: SurvivalUiController['state']['linCen']['anchor']): void;
   reportError(error: unknown): void;
   dispose(): void;
 }
@@ -152,6 +154,10 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     if (state.dialog !== kind) return false;
     if (kind === 'sound' && state.sound.promptPending) commitSoundPreference(false);
     state.dialog = null;
+    if (kind === 'linCen') {
+      state.linCen.view = null;
+      return;
+    }
     if (core) core.Engine.keyLock = priorKeyLock || !!core.Events.activeEvent();
     priorKeyLock = false;
     if (kind === 'resident') { cancelPending(); selected = null; state.resident.proposal = ''; }
@@ -171,12 +177,58 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   function openDialog(kind: TerminalDialog): void | false {
     if (!core || disposed || state.dialog || core.Events.activeEvent()) return false;
     if (kind === 'key' && !jevAvailable) return false;
+    if (kind === 'linCen') {
+      if (!canTalkToLinCen() || !state.linCen.view) return false;
+      state.dialog = kind;
+      return;
+    }
     priorKeyLock = !!core.Engine.keyLock;
     core.Engine.keyLock = true; core.Engine.keyPressed = false; state.dialog = kind;
     if (kind === 'key') {
       state.key.draft = key;
       updateKeyStatus();
     }
+  }
+
+  function isLinCenAtCamp(): boolean {
+    if (!core || disposed || core.Engine.GAME_OVER || state.workspaceOpen) return false;
+    const module = moduleName();
+    return module !== 'world' && module !== 'space' && module !== 'ship';
+  }
+
+  function canTalkToLinCen(): boolean {
+    return isLinCenAtCamp() && !core?.Events.activeEvent();
+  }
+
+  function loadLinCenConversation(): boolean {
+    const beat = core && nextLinCenConversation(core.State);
+    if (!beat) return false;
+    state.linCen.view = { id: beat.id, portrait: beat.portrait, speaker: state.linCen.speaker };
+    return true;
+  }
+
+  function openLinCen(): void | false {
+    if (!canTalkToLinCen() || state.dialog || !loadLinCenConversation()) return false;
+    return openDialog('linCen');
+  }
+
+  function replyToLinCen(choice: LinCenChoice): void | false {
+    const current = state.linCen.view;
+    if (!core || !canTalkToLinCen() || state.dialog !== 'linCen' || !current || current.response !== undefined) return false;
+    const result = answerLinCen(core.State, current.id, choice);
+    if (!result) return false;
+    const item = result.gift?.item;
+    let received = 0;
+    if (item && result.gift) {
+      const before = Number(core.State.stores?.[item]) || 0;
+      core.$SM.add('stores["' + item + '"]', result.gift.amount, true);
+      received = Math.max(0, (Number(core.State.stores?.[item]) || 0) - before);
+    }
+    state.linCen.view = { ...current, response: choice, portrait: result.portrait, gift: item && received ? { item, amount: received } : undefined };
+    // Persist the answer and its reward in the same native save.
+    core.Engine.saveGame();
+    if (received) core.$SM.fireUpdate('stores');
+    synchronize();
   }
 
   function snapshot(): SceneSnapshot {
@@ -251,6 +303,10 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     lastModule = module;
     const blocked = state.eventActive || nativeAway(core);
     state.workspaceModule = moduleName();
+    if (state.dialog === 'linCen' && !isLinCenAtCamp()) closeDialog('linCen');
+    state.linCen.available = canTalkToLinCen() && !!nextLinCenConversation(core.State);
+    state.linCen.speaker = Number(core.State.game?.buildings?.hut) > 0 || Number(core.State.game?.population) > 0
+      ? 'person.linCen' : 'person.firesideWoman';
     state.workspaceTasks = (['room', 'outside', 'path', 'fabricator', 'ship'] as const).map(id => ({
       id, label: id === 'ship' ? term('vehicle.shuttle', locale) : message(locale, id === 'path' ? 'ui.workspace.pathLauncher' : `ui.workspace.title.${id}`),
       available: hasLocation(taskLocation(id)!),
@@ -338,7 +394,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     }
     if (firstFireArmed && Number(core.State.game?.fire?.value) > 0) { firstFireArmed = false; ignition++; }
     if (isSettingsDialog(state.dialog)) core.Engine.keyLock = true;
-    else if (core.Events.activeEvent() && state.dialog) closeDialog(state.dialog);
+    else if (core.Events.activeEvent() && state.dialog && state.dialog !== 'linCen') closeDialog(state.dialog);
     syncActions();
     const now = clock();
     const districtFrozen = state.departurePhase === 'cruising' || state.departurePhase === 'finishing';
@@ -372,6 +428,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   }
 
   function selectResident(resident: Resident): void {
+    if (resident.id === 0) { openLinCen(); return; }
     if (!core || disposed || core.Events.activeEvent() || nativeAway(core) || state.dialog || resident.id <= 0) return;
     selected = resident;
     state.resident = {
@@ -427,6 +484,14 @@ export function createSurvivalController({ document: doc = globalThis.document, 
 
   return {
     state, snapshot, synchronize, selectResident, openDialog, closeDialog, interact,
+    openLinCen, answerLinCen: replyToLinCen,
+    continueLinCen() {
+      if (state.dialog !== 'linCen' || state.linCen.view?.response === undefined || !canTalkToLinCen()) return false;
+      if (!loadLinCenConversation()) closeDialog('linCen');
+    },
+    setLinCenAnchor(anchor) {
+      if (!disposed) state.linCen.anchor = anchor;
+    },
     reportCasualties(count) { if (!disposed) showPopulationChange(-count); },
     requestSoundChoice() { soundPromptRequested = true; synchronize(); },
     setDeparturePhase(phase) {
@@ -470,8 +535,9 @@ export function createSurvivalController({ document: doc = globalThis.document, 
         const update = (event: MediaQueryListEvent) => { state.display.reduced = event.matches; };
         reduced.addEventListener('change', update); cleanups.push(() => reduced.removeEventListener('change', update));
       }
-      const keyDown = (event: KeyboardEvent) => { if (state.dialog && event.key !== 'Escape') event.stopPropagation(); };
-      const keyUp = (event: KeyboardEvent) => { if (state.dialog) event.stopPropagation(); };
+      const dialogOwnsKeys = () => state.dialog && (state.dialog !== 'linCen' || !core?.Events.activeEvent());
+      const keyDown = (event: KeyboardEvent) => { if (dialogOwnsKeys() && event.key !== 'Escape') event.stopPropagation(); };
+      const keyUp = (event: KeyboardEvent) => { if (dialogOwnsKeys()) event.stopPropagation(); };
       doc.addEventListener('keydown', keyDown, true); doc.addEventListener('keyup', keyUp, true);
       cleanups.push(() => { doc.removeEventListener('keydown', keyDown, true); doc.removeEventListener('keyup', keyUp, true); });
       const view = doc.defaultView;

@@ -28,10 +28,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', fitViewport));
 </script>
 
 <template>
-  <main class="port-shell field-shell game-stage min-w-0" :style="{ transform: `translate(-50%, -50%) scale(${scale})` }">
+  <main class="port-shell field-shell game-stage min-w-0" :style="{ transform: `translate(-50%, -50%) scale(${scale})`, '--stage-scale': scale }">
     <TerminalHeader :bridge="bridge" />
     <div class="play-layout study-layout">
-      <SceneViewport :bridge="bridge" />
+      <SceneViewport :bridge="bridge" :scale="scale" />
       <TerminalPanel :bridge="bridge" />
     </div>
     <FieldReadout :bridge="bridge" />

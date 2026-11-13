@@ -1,5 +1,6 @@
 import { CAMP_ARRIVAL_NOTICE, message, type Locale, type NativeRuntime } from '@district17/survival-engine';
 import { storyArchive } from './domain/story';
+import { hasLinCenEnding, LIN_CEN_ART } from './domain/lin-cen';
 
 /** Preserve the established silent/local policy and the adapted optional ending. */
 export function installNativePolicy(core: NativeRuntime, doc: Document, requestRestart: () => void, locale: Locale = 'zh-Hans'): () => void {
@@ -25,6 +26,7 @@ export function installNativePolicy(core: NativeRuntime, doc: Document, requestR
   const endingButtons = new Map<HTMLButtonElement, () => void>();
   const nativeEnding = core.Space.showExpansionEnding;
   core.Space.showExpansionEnding = function () {
+    const showComic = hasLinCenEnding(core.State);
     const before = new Set(doc.querySelectorAll('.outroContainer'));
     const result = nativeEnding.call(this), active: MutationObserver[] = [];
     for (const container of doc.querySelectorAll('.outroContainer')) if (!before.has(container)) {
@@ -33,17 +35,30 @@ export function installNativePolicy(core: NativeRuntime, doc: Document, requestR
         for (const node of container.querySelectorAll('.outro:not(.orbital-epilogue-scene)')) {
           const scene = copy.get(node.innerHTML); if (!scene) continue;
           node.classList.add('orbital-epilogue-scene');
-          node.replaceChildren(...scene.panels.map(panel => {
+          const panels: Array<{ art: string; src: string; alt: string; paragraphs: string[] }> = scene.panels.map(panel => ({
+            ...panel, src: `/survival/assets/orbital-epilogue/${panel.art}.webp`,
+          }));
+          if (scene.restart && showComic) panels.push({
+            art: 'radio-reply', src: LIN_CEN_ART + 'radio-reply.webp',
+            alt: message(locale, 'linCen.ending.alt'),
+            paragraphs: [
+              message(locale, 'linCen.ending.call'), message(locale, 'linCen.ending.reply'), message(locale, 'linCen.ending.lamp'),
+            ],
+          });
+          node.replaceChildren(...panels.map(panel => {
             const frame = doc.createElement('div');
             frame.className = 'orbital-epilogue-panel';
-            frame.dataset.art = panel.art;
-            const image = doc.createElement('img');
-            image.className = 'orbital-epilogue-art';
-            image.alt = panel.alt;
-            image.decoding = 'async';
-            image.loading = 'lazy';
-            image.addEventListener('error', () => image.remove(), { once: true });
-            image.src = `/survival/assets/orbital-epilogue/${panel.art}.webp`;
+            if (showComic) {
+              frame.dataset.art = panel.art;
+              const image = doc.createElement('img');
+              image.className = 'orbital-epilogue-art';
+              image.alt = panel.alt;
+              image.decoding = 'async';
+              image.loading = 'lazy';
+              image.addEventListener('error', () => image.remove(), { once: true });
+              image.src = panel.src;
+              frame.append(image);
+            }
             const captions = doc.createElement('div');
             captions.className = 'orbital-epilogue-captions';
             for (const text of panel.paragraphs) {
@@ -51,7 +66,7 @@ export function installNativePolicy(core: NativeRuntime, doc: Document, requestR
               paragraph.textContent = text;
               captions.append(paragraph);
             }
-            frame.append(image, captions);
+            frame.append(captions);
             return frame;
           }));
           if (scene.restart && !container.querySelector('#outro-restart')) {

@@ -12,7 +12,7 @@ import{installCanvasFireLight,installRadialFireLight,type RadialFireController}f
 import{FirstFireTransition}from'../domain/first-fire';
 import{FireHeatTransition}from'../domain/fire-heat';
 import type {Resident,SceneSnapshot,CampVisualState} from '../domain/types';
-export interface CampOptions {snapshot: ()=>SceneSnapshot;locale?: Locale;onSelect?: (resident: Resident)=>void;onError?: (error: Error)=>void;onHover?: HoverCallback;parent?: string | HTMLElement;onProgress?: (progress: number)=>void;onFirstFrame?: ()=>void}
+export interface CampOptions {snapshot: ()=>SceneSnapshot;locale?: Locale;onSelect?: (resident: Resident)=>void;onError?: (error: Error)=>void;onHover?: HoverCallback;parent?: string | HTMLElement;onProgress?: (progress: number)=>void;onFirstFrame?: ()=>void;onBuilderAnchor?: (anchor: {x: number; y: number} | null)=>void}
 const P=Phaser;
 const URBAN='/survival/assets/urban-ruins';
 const PHOSPHOR='/survival/assets/phosphor-objects-v11';
@@ -29,10 +29,11 @@ const SHIP_BOARDING_ART='ship-boarding';
 const SHIP_BOARDING_ASCII_ART='ship-boarding-ascii';
 const REMOTE_ART=[...Object.values(CITY_ART),CITY_FALLBACK_ART,SHIP_BOARDING_ASCII_ART,SHIP_BOARDING_ART];
 
-export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=console.error,onHover,parent='port-scene',onProgress,onFirstFrame}: CampOptions): Phaser.Game{
+export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=console.error,onHover,parent='port-scene',onProgress,onFirstFrame,onBuilderAnchor}: CampOptions): Phaser.Game{
  class Camp extends P.Scene{
   elapsed: number;lastSignature: string;lastAmbient: number;smokeAge: number;lastHeat: number;
   lastRemote?: string;lastDevice?: string;artKey='urban-ruins';referenceMode=false;
+  builderAnchor: {x: number; y: number} | null=null;
   environment!: Phaser.GameObjects.Container;camp!: Phaser.GameObjects.Container;remote!: Phaser.GameObjects.Container;
   remoteArtwork!: Phaser.GameObjects.Image;
   requestedRemoteArtwork=new Set<string>();
@@ -238,6 +239,13 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
     this.crowd.sync(residents);this.lastSignature=signature;
    }
    this.crowd.reduced=!!state.options?.reduced;this.crowd.update(delta,view.motion,{builderLevel:view.builderLevel,referenceMode:this.referenceMode});
+   if(onBuilderAnchor){
+    const head=this.crowd.builderHead;
+    const anchor=head&&{x:(head.x-CAMP_FRAME.scrollX)/CAMP_FRAME.width,y:head.y/CAMP_FRAME.height};
+    if(anchor?.x!==this.builderAnchor?.x||anchor?.y!==this.builderAnchor?.y){
+     this.builderAnchor=anchor;onBuilderAnchor(anchor);
+    }
+   }
   }
  }
  return new P.Game({type:P.AUTO,parent,width:CAMP_FRAME.width,height:CAMP_FRAME.height,backgroundColor:'#01040c',pixelArt:true,antialias:false,roundPixels:true,transparent:false,fps:{target:30},scale:{mode:P.Scale.FIT,autoCenter:P.Scale.CENTER_BOTH},scene:Camp,audio:{noAudio:true}});

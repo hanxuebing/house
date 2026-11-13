@@ -4,8 +4,9 @@ import { storyArchive, type StoryChapter } from '../domain/story';
 import type { NativeModuleName, RoutePayment } from '../domain/types';
 import type { ProductionResource } from '../production';
 import type { EventIllustrationKind } from './event-illustration';
+import type { LinCenChoice, LinCenView } from '../domain/lin-cen';
 export type WorkspaceTask = Exclude<NativeModuleName, 'world' | 'space'>;
-export type TerminalDialog = 'display' | 'key' | 'resident' | 'intel' | 'restart' | 'sound';
+export type TerminalDialog = 'display' | 'key' | 'resident' | 'intel' | 'restart' | 'sound' | 'linCen';
 
 export function isSettingsDialog(dialog: TerminalDialog | null): boolean {
   return dialog === 'display' || dialog === 'key' || dialog === 'restart';
@@ -98,6 +99,7 @@ export interface SurvivalUiState {
   departurePhase: DeparturePhase;
   /** Key draft is page-memory UI state, never part of the game save. */
   key: { available: boolean; draft: string; canApply: boolean; configured: boolean; connected: boolean; checking: boolean; status: string };
+  linCen: { available: boolean; speaker: LinCenView['speaker']; view: LinCenView | null; anchor: { x: number; y: number } | null };
   resident: {
     title: string;
     description: string;
@@ -129,6 +131,9 @@ export interface SurvivalUiController {
   checkKey(): Promise<void | boolean> | void;
   clearKey(): void | boolean;
   setProposal(value: string): void;
+  openLinCen(): void | false;
+  answerLinCen(choice: LinCenChoice): void | false;
+  continueLinCen(): void | false;
   interact(action: ResidentAction, payment?: RoutePayment): void | Promise<void | false>;
   performAction(id: SurvivalActionId, activation?: Event): void | boolean;
   setWorkspaceOpen(open: boolean): void | boolean;
@@ -171,6 +176,7 @@ export function createInitialUiState(jevAvailable = false, locale: Locale = 'zh-
     sound: { enabled: false, promptPending: true },
     musicCue: 'silent', departurePhase: 'idle',
     key: { available: jevAvailable, draft: '', canApply: false, configured: false, connected: false, checking: false, status: message(locale, 'ui.dialog.key.status.local') },
+    linCen: { available: false, speaker: 'person.firesideWoman', view: null, anchor: null },
     resident: { title: message(locale, 'ui.resident.initialTitle'), description: '', memory: '', proposal: '', result: '', busy: false },
     intel: { visible: false, status: message(locale, 'ui.dialog.intel.status.initial'), reports: [] },
     dialog: null,

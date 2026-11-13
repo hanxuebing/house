@@ -144,7 +144,7 @@ test('selection prevention allows editable controls and text nodes without relea
 test('split language packs contain matching IDs, resolvable terms and equivalent placeholders', async () => {
   const { formatTermReferences } = await import('./dist/index.js');
   const placeholders = text => [...text.matchAll(/\{\d+\}/g)].map(match => match[0]).sort();
-  for (const group of ['terms', 'ui', 'events', 'swamp', 'item-help', 'engine', 'actions', 'shell', 'dialogs', 'hints', 'map', 'story', 'flight', 'camp-events', 'native-log', 'field-log', 'resident', 'camp-scene', 'resident-dialog', 'expedition-districts', 'expedition-sites', 'expedition-encounters', 'camp-extra-events', 'native-ui', 'native-menu']) {
+  for (const group of ['terms', 'ui', 'events', 'swamp', 'item-help', 'engine', 'actions', 'shell', 'dialogs', 'hints', 'map', 'story', 'flight', 'camp-events', 'native-log', 'field-log', 'resident', 'camp-scene', 'resident-dialog', 'lin-cen', 'expedition-districts', 'expedition-sites', 'expedition-encounters', 'camp-extra-events', 'native-ui', 'native-menu']) {
     const { default: zh } = await import('./dist/i18n/locales/zh-Hans/' + group + '.js');
     const { default: en } = await import('./dist/i18n/locales/en/' + group + '.js');
     assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), group);

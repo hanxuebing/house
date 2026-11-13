@@ -139,6 +139,9 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       checkKey() { calls.checked++; },
       clearKey() { calls.cleared++; state.key.draft = ''; state.key.canApply = false; state.key.configured = false; state.key.status = 'Key已清除，当前使用本地判断。'; },
       setProposal(value) { calls.proposals.push(value); state.resident.proposal = value; },
+      openLinCen() {},
+      answerLinCen() {},
+      continueLinCen() {},
       interact(action, payment) { calls.interactions.push(action); if (payment) calls.routePayments.push(payment); },
       performAction(id) { calls.actions.push(id); if (id === 'workspace') state.workspaceOpen = true; },
       setWorkspaceOpen(open) { calls.toggles.push(open); state.workspaceOpen = requiredWorkspace || open; },
@@ -199,6 +202,30 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       state.eventActive = false; state.eventIllustration = null; state.display.reduced = false; await settle();
       assert.equal(window.document.querySelector('.event-illustration'), null, 'closed events leave no running artwork');
       choice.remove();
+    });
+
+    await t.test('the event modal opens over Lin Cen without replacing the active dialogue or the native choices', async () => {
+      const conversation = get<HTMLDialogElement>('lin-cen-dialog');
+      const event = get<HTMLDialogElement>('native-event-dialog');
+      state.linCen.view = { id: 'cup', portrait: 'cup', speaker: 'person.firesideWoman' };
+      state.dialog = 'linCen';
+      await settle();
+      const question = conversation.querySelector('.lin-cen-content p');
+      assert.ok(question);
+      assert.equal(conversation.open, true);
+      state.eventActive = true;
+      await settle();
+      assert.equal(event.open, true);
+      assert.equal(conversation.open, true);
+      assert.equal(conversation.querySelector('.lin-cen-content p'), question);
+      state.eventActive = false;
+      await settle();
+      assert.equal(event.open, false);
+      assert.equal(conversation.open, true);
+      assert.equal(conversation.querySelector('.lin-cen-content p'), question);
+      state.dialog = null;
+      state.linCen.view = null;
+      await settle();
     });
 
     await t.test('gameplay entry points survive the requested removal of display settings and the generic workspace launcher', async () => {

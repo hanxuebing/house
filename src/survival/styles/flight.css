@@ -83,6 +83,7 @@ body#survival-terminal > .orbital-epilogue {
 .orbital-epilogue-panel:is([data-art="fleet"], [data-art="air"], [data-art="rescue"]) { padding: 0; }
 .orbital-epilogue-panel:is([data-art="fleet"], [data-art="air"], [data-art="rescue"]) .orbital-epilogue-art { border: 0; }
 .orbital-epilogue-panel[data-art="rescue"] { background: #f8f7f3; }
+.orbital-epilogue-panel[data-art="radio-reply"] .orbital-epilogue-art { aspect-ratio: 3 / 1; }
 .orbital-epilogue-captions {
   max-width: 42rem;
   margin: 0 auto;

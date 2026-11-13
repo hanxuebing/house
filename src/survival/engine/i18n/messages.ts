@@ -48,12 +48,14 @@ import enEngine from './locales/en/engine.js';
 import zhEngine from './locales/zh-Hans/engine.js';
 import enNativeMenu from './locales/en/native-menu.js';
 import zhNativeMenu from './locales/zh-Hans/native-menu.js';
+import enLinCen from './locales/en/lin-cen.js';
+import zhLinCen from './locales/zh-Hans/lin-cen.js';
 
 const chineseMessages = {
   ...zhEvents, ...zhEngine, ...zhNativeMenu,
   ...zhUi, ...zhSwamp, ...zhActions, ...zhShell, ...zhDialogs,
   ...zhHints, ...zhMap, ...zhStory, ...zhFlight, ...zhCampEvents,
-  ...zhResident, ...zhFieldLog, ...zhNativeLog, ...zhCampScene, ...zhResidentDialog,
+  ...zhResident, ...zhFieldLog, ...zhNativeLog, ...zhCampScene, ...zhResidentDialog, ...zhLinCen,
   ...zhExpeditionDistricts, ...zhExpeditionSites, ...zhExpeditionEncounters, ...zhCampExtraEvents, ...zhNativeUi,
 };
 export type MessageId = keyof typeof chineseMessages;
@@ -63,7 +65,7 @@ export const localizedMessages: Record<Locale, Record<MessageId, string>> = {
     ...enEvents, ...enEngine, ...enNativeMenu,
     ...enUi, ...enSwamp, ...enActions, ...enShell, ...enDialogs,
     ...enHints, ...enMap, ...enStory, ...enFlight, ...enCampEvents,
-    ...enResident, ...enFieldLog, ...enNativeLog, ...enCampScene, ...enResidentDialog,
+    ...enResident, ...enFieldLog, ...enNativeLog, ...enCampScene, ...enResidentDialog, ...enLinCen,
     ...enExpeditionDistricts, ...enExpeditionSites, ...enExpeditionEncounters, ...enCampExtraEvents, ...enNativeUi,
   },
 };
