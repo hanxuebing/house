@@ -1573,7 +1573,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       } finally { original[0]!.quantity = quantity; state.supplies = original; await settle(); }
     });
 
-    await t.test('startup stays interactive while artwork loads and holds the save lock through pagehide cleanup', async () => {
+    await t.test('startup allows tuning and early entry while artwork loads and holds the save lock through pagehide cleanup', async () => {
       app?.unmount();
       const access = Promise.withResolvers<void>();
       const released = Promise.withResolvers<void>();
@@ -1629,11 +1629,34 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.ok(window.document.getElementById('field-fire'));
       const loader = window.document.querySelector('.startup-screen')!;
       assert.ok(loader);
+      assert.equal(loader.querySelector('#startup-title')?.textContent, '数据接入中');
       assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), true);
-      const frequency = loader.querySelector('output')!.textContent;
-      loader.querySelector('button')!.click();
+      const [first, second, third, tune] = loader.querySelectorAll('button');
+      assert.equal(loader.querySelectorAll('button').length, 5);
+      const spectrum = loader.querySelector('.receiver-signal')!.textContent;
+      assert.equal(spectrum?.split('\n').length, 32);
+      assert.equal(loader.querySelector('.receiver-lock'), null);
+      assert.equal(first!.getAttribute('aria-pressed'), 'true');
+      third!.click();
       await settle();
-      assert.notEqual(loader.querySelector('output')!.textContent, frequency);
+      assert.equal(loader.querySelector('output')!.textContent, '103.7 MHz');
+      assert.notEqual(loader.querySelector('.receiver-signal')!.textContent, spectrum);
+      assert.equal(third!.getAttribute('aria-pressed'), 'true');
+      assert.equal(first!.getAttribute('aria-pressed'), 'false');
+      const firstSweep = loader.querySelector('.receiver-lock');
+      assert.ok(firstSweep);
+      third!.click();
+      await settle();
+      assert.equal(loader.querySelector('output')!.textContent, '103.7 MHz');
+      assert.equal(firstSweep.isConnected, false);
+      assert.ok(loader.querySelector('.receiver-lock'));
+      tune!.click();
+      await settle();
+      assert.equal(loader.querySelector('output')!.textContent, '87.6 MHz');
+      tune!.click();
+      await settle();
+      assert.equal(second!.getAttribute('aria-pressed'), 'true');
+      assert.equal(window.document.querySelector('.startup-screen'), loader);
       loader.querySelector<HTMLButtonElement>('.receiver-enter')!.click();
       await settle();
       assert.equal(window.document.querySelector('.startup-screen'), null);

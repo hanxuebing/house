@@ -5,7 +5,7 @@ export default {
   "ui.scene.cctv.remote": "REMOTE OBSERVATION",
   "ui.scene.cctv.live": "CH 01 · LIVE",
   "ui.startup.starting": "Starting terminal…",
-  "ui.startup.loadingArtwork": "Loading the first scene…",
+  "ui.startup.loadingArtwork": "Receiving data",
   "ui.startup.tune": "Tune receiver",
   "ui.startup.frequency": "Receiver frequency",
   "ui.startup.enterEarly": "Enter game now",
