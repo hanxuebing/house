@@ -18,7 +18,7 @@ import type { SurvivalController } from '../survival/controller';
 
 export interface SurvivalRuntime {
   ready: Promise<void>;
-  start(): void;
+  start(gameplayMusic?: ArrayBuffer): void;
   getGame(): Phaser.Game | undefined;
   getNative(): NativeRuntime | undefined;
   dispose(): void;
@@ -63,7 +63,7 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
     onArtworkProgress?.(1);
   });
 
-  const start = () => {
+  const start = (gameplayMusic?: ArrayBuffer) => {
     if (lifecycle.isDisposed() || running) return;
     if (!jquery) throw new Error('Game assets are still loading.');
     lifecycle.registerCleanup(installButtonAudio(document, () => controller.state.sound.enabled));
@@ -113,7 +113,7 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
         if (musicCue === 'departure') return 'departure';
         return musicCue === 'gameplay' && dialog === 'linCen' && !eventActive ? 'linCen' : 'gameplay';
       },
-      cue => { if (cue === 'departure') departure.musicEnded(); }));
+      cue => { if (cue === 'departure') departure.musicEnded(); }, gameplayMusic));
     lifecycle.registerCleanup(installAutosave(core, document, () => {
       controller.state.saveMessage = message(locale, 'ui.menu.autosaveFailed'); controller.state.saveFailed = true;
     }));

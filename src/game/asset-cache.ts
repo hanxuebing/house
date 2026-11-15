@@ -1,3 +1,5 @@
+import { GAMEPLAY_MUSIC } from '../survival/background-music-track';
+
 async function startAssetCache(release: string, signal: AbortSignal): Promise<boolean> {
   if (!window.isSecureContext || !navigator.serviceWorker || !window.indexedDB) return false;
   const workers = navigator.serviceWorker;
@@ -58,13 +60,15 @@ export async function prepareAssetLoading(signal: AbortSignal): Promise<StartupA
 }
 
 export async function preloadGameAssets({ files, options }: StartupAssets,
-  signal: AbortSignal, onProgress: (progress: number) => void): Promise<void> {
+  signal: AbortSignal, onProgress: (progress: number) => void): Promise<ArrayBuffer | undefined> {
   let next = 0;
   let loaded = 0;
+  let gameplayMusic: ArrayBuffer | undefined;
   const download = async (path: string) => {
     const response = await fetch(path, { ...options, signal });
     if (!response.ok) throw new Error(`Asset failed to load (${response.status}): ${path}`);
-    await response.arrayBuffer();
+    const data = await response.arrayBuffer();
+    if (path === GAMEPLAY_MUSIC.src) gameplayMusic = data;
     if (path.startsWith('/survival/assets/combat-v1/')) {
       const image = new Image();
       image.src = path;
@@ -86,4 +90,5 @@ export async function preloadGameAssets({ files, options }: StartupAssets,
   };
   await Promise.all(Array.from({ length: Math.min(6, files.length) }, load));
   onProgress(1);
+  return gameplayMusic;
 }

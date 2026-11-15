@@ -97,11 +97,11 @@ export function installBackgroundMusic(
   playing: () => boolean = () => true,
   cue: () => MusicCue = () => 'gameplay',
   onEnded: (cue: MusicCue) => void = () => {},
+  preloadedGameplay?: ArrayBuffer,
 ): () => void {
   const view = doc.defaultView as AudioWindow | null;
   if (!view) return () => {};
   let disposed = false;
-  let gesture = view.navigator.userActivation?.hasBeenActive ?? false;
   let context: AudioContext | undefined;
   let output: GainNode | undefined;
   let outputFade: GainFade | undefined;
@@ -143,7 +143,7 @@ export function installBackgroundMusic(
     } catch { /* Optional audio session controls must not block playback. */ }
   };
 
-  const canPlay = () => !disposed && gesture && enabled() && playing() && !doc.hidden && !playback[activeCue].finished;
+  const canPlay = () => !disposed && enabled() && playing() && !doc.hidden && !playback[activeCue].finished;
   const rememberPosition = (preserveGameplay: boolean, time = context?.currentTime) => {
     if (!source || !sourceCue) return;
     const stoppedCue = sourceCue;
@@ -233,9 +233,15 @@ export function installBackgroundMusic(
     if (state.buffer) return Promise.resolve(state.buffer);
     if (state.loading) return state.loading;
     state.loading = (async () => {
-      const response = await view.fetch(tracks[selected].src, { signal: cancellation.signal });
-      if (!response.ok) throw new Error('Background music unavailable');
-      const data = await response.arrayBuffer();
+      let data = selected === 'gameplay' ? preloadedGameplay : undefined;
+      if (data) {
+        // decodeAudioData takes ownership. A failed decode can retry via fetch.
+        preloadedGameplay = undefined;
+      } else {
+        const response = await view.fetch(tracks[selected].src, { signal: cancellation.signal });
+        if (!response.ok) throw new Error('Background music unavailable');
+        data = await response.arrayBuffer();
+      }
       const decoded = await audio.decodeAudioData(data);
       state.region = selected === 'departure' ? { start: 0, end: decoded.duration, duration: decoded.duration }
         : loopRegion(decoded, tracks[selected]);
@@ -372,7 +378,7 @@ export function installBackgroundMusic(
     void attempt.finally(() => { if (starting === attempt) starting = undefined; });
   };
 
-  const onGesture = () => { gesture = true; synchronize(true); };
+  const onGesture = () => synchronize(true);
   const onVisibility = () => synchronize();
   const stopWatching = watch([enabled, playing, cue], () => synchronize(), { flush: 'sync' });
   doc.addEventListener('click', onGesture, true);
@@ -389,6 +395,7 @@ export function installBackgroundMusic(
     doc.removeEventListener('keydown', onGesture, true);
     doc.removeEventListener('visibilitychange', onVisibility);
     cancellation.abort();
+    preloadedGameplay = undefined;
     pause();
     try { gain?.disconnect(); output?.disconnect(); } catch { /* The device may have already closed. */ }
     if (context && context.state !== 'closed') void context.close().catch(() => {});

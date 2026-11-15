@@ -44,6 +44,7 @@ interface HostOptions {
   prefixed?: boolean;
   unsupported?: boolean;
   suspended?: boolean;
+  autoplayAllowed?: boolean;
   previouslyActive?: boolean;
   restrictResumeToGesture?: boolean;
   audioSession?: { type: string };
@@ -53,6 +54,7 @@ interface HostOptions {
   resumeFailures?: number;
   buffer?: ReturnType<typeof audioBuffer>;
   departureBuffer?: ReturnType<typeof audioBuffer>;
+  preloadedGameplay?: ArrayBuffer;
 }
 
 function host(options: HostOptions = {}) {
@@ -62,6 +64,7 @@ function host(options: HostOptions = {}) {
   window.localStorage.setItem('district17-survival-state-v1', '{"stores":{"wood":42}}');
   const activation = { hasBeenActive: options.previouslyActive ?? false, isActive: false };
   Reflect.set(window.navigator, 'userActivation', activation);
+  const autoplayBlocked = () => !options.autoplayAllowed && !activation.hasBeenActive;
   if (options.audioSession) Reflect.set(window.navigator, 'audioSession', options.audioSession);
   let hidden = false;
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
@@ -117,7 +120,7 @@ function host(options: HostOptions = {}) {
     disconnect() { this.disconnects++; }
   }
   class FakeAudioContext {
-    state = options.suspended ? 'suspended' : 'running';
+    state = options.suspended || autoplayBlocked() ? 'suspended' : 'running';
     sampleRate = SOURCE_RATE;
     currentTime = 0;
     destination = {};
@@ -151,10 +154,10 @@ function host(options: HostOptions = {}) {
     }
     resume(): Promise<void> {
       this.resumes++;
-      if (resumeFailures-- > 0) return Promise.reject(Error('Resume denied'));
-      if (options.restrictResumeToGesture && !activation.isActive) {
+      if (autoplayBlocked() || (options.restrictResumeToGesture && !activation.isActive)) {
         return new Promise(resolve => { blockedResumes.push(resolve); });
       }
+      if (resumeFailures-- > 0) return Promise.reject(Error('Resume denied'));
       if (delayResume) return new Promise(resolve => {
         pendingResume = () => { this.state = 'running'; resolve(); };
       });
@@ -177,7 +180,7 @@ function host(options: HostOptions = {}) {
   }) as typeof window.fetch;
   Reflect.set(window, 'AudioContext', options.unsupported || options.prefixed ? undefined : FakeAudioContext);
   Reflect.set(window, 'webkitAudioContext', options.unsupported || !options.prefixed ? undefined : FakeAudioContext);
-  const dispose = installBackgroundMusic(document, options.enabled, options.playing, options.cue, options.onEnded);
+  const dispose = installBackgroundMusic(document, options.enabled, options.playing, options.cue, options.onEnded, options.preloadedGameplay);
   const dispatchGesture = (event: Event, selector: string) => {
     const target = document.querySelector(selector);
     assert.ok(target);
@@ -190,7 +193,7 @@ function host(options: HostOptions = {}) {
     click(selector = '#action') { dispatchGesture(new window.MouseEvent('click', { bubbles: true }), selector); },
     touch() { dispatchGesture(new window.Event('touchend', { bubbles: true }), '#action'); },
     get attempts() { return constructorAttempts; },
-    key() { document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); },
+    key() { dispatchGesture(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }), '#action'); },
     setHidden(value: boolean) { hidden = value; document.dispatchEvent(new window.Event('visibilitychange')); },
     deferFetch() { delayFetch = true; },
     finishFetch(index = 0) {
@@ -209,6 +212,16 @@ function host(options: HostOptions = {}) {
 }
 
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+
+test('saved enabled music starts without an interaction when the browser allows autoplay', async () => {
+  const game = host({ autoplayAllowed: true, preloadedGameplay: new ArrayBuffer(8) });
+  try {
+    await flush();
+    assert.equal(game.contexts[0]?.sources[0]?.starts.length, 1);
+    assert.equal(game.contexts[0]?.resumes, 0);
+    assert.equal(game.requests.length, 0);
+  } finally { await game.close(); }
+});
 
 test('a tap starts music when the browser kept a resume request pending outside a gesture', async () => {
   const game = host({ suspended: true, previouslyActive: true, restrictResumeToGesture: true });
@@ -259,7 +272,7 @@ test('music uses media playback on browsers where default Web Audio follows the 
 
 test('background music waits for consent, and the enabling click starts it without another gesture', async () => {
   const enabled = ref(false);
-  const game = host({ enabled: () => enabled.value });
+  const game = host({ enabled: () => enabled.value, preloadedGameplay: new ArrayBuffer(8) });
   try {
     let actions = 0;
     game.document.querySelector('#action')!.addEventListener('click', () => actions++);
@@ -271,15 +284,32 @@ test('background music waits for consent, and the enabling click starts it witho
     game.click('#enable'); await flush();
     assert.equal(game.contexts.length, 1);
     assert.equal(game.contexts[0]!.sources.length, 1);
+    assert.equal(game.requests.length, 0, 'the enabling click plays the startup download without another request');
     assert.equal(game.window.localStorage.getItem('district17-survival-state-v1'), '{"stores":{"wood":42}}');
+  } finally { await game.close(); }
+});
+
+test('a failed decode of preloaded music can retry with a fresh download', async () => {
+  const game = host({ preloadedGameplay: new ArrayBuffer(8), decodeFailures: 1 });
+  try {
+    game.click(); await flush();
+    assert.equal(game.contexts[0]!.sources.length, 0);
+    assert.equal(game.requests.length, 0);
+    game.click(); await flush();
+    assert.equal(game.contexts[0]!.sources.length, 1);
+    assert.equal(String(game.requests[0]?.input), GAMEPLAY_MUSIC.src);
   } finally { await game.close(); }
 });
 
 test('repeated pointer and keyboard gestures reuse one loaded looping source at the background gain', async () => {
   const game = host();
   try {
-    assert.equal(game.contexts.length, 0, 'mounting does not open an audio device');
-    game.click(); game.click(); game.key(); await flush();
+    await flush();
+    assert.equal(game.contexts[0]?.state, 'suspended');
+    assert.equal(game.contexts[0]?.sources.length, 0);
+    assert.equal(game.requests.length, 0);
+    game.key(); await flush();
+    assert.equal(game.contexts[0]?.sources[0]?.starts.length, 1);
     game.click(); game.key(); await flush();
     assert.equal(game.contexts.length, 1);
     assert.equal(game.requests.length, 1);
@@ -372,8 +402,10 @@ test('disposing during fetch aborts loading and late work cannot create a player
 });
 
 test('disposing while resume is pending prevents playback after the device eventually resumes', async () => {
-  const game = host({ suspended: true });
+  const enabled = ref(false);
+  const game = host({ suspended: true, enabled: () => enabled.value });
   try {
+    game.document.querySelector('#action')!.addEventListener('click', () => { enabled.value = true; });
     game.deferResume(); game.click(); await flush();
     const context = game.contexts[0]!;
     assert.equal(context.resumes, 1);

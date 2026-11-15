@@ -58,9 +58,11 @@ const play = async () => {
     await nextTick();
     if (lifetime.signal.aborted) return;
     runtime = game.mountSurvival(bridge, value => updateProgress('scene', value));
-    await Promise.all([runtime.ready, preloadGameAssets(assets, lifetime.signal, value => updateProgress('files', value))]);
+    const [, gameplayMusic] = await Promise.all([
+      runtime.ready, preloadGameAssets(assets, lifetime.signal, value => updateProgress('files', value)),
+    ]);
     if (lifetime.signal.aborted) return;
-    runtime.start();
+    runtime.start(gameplayMusic);
     startup.value = 'playing';
     bridge.requestSoundChoice();
     await sessionEnded;
