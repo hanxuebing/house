@@ -12,6 +12,15 @@ export interface CrowdOptions { reduced?: boolean;locale?: Locale;onSelect?: (re
 const STRONG_WORKER = 'adult-male-strong';
 export const STRONG_WORKER_ATLAS = 'crowd-' + STRONG_WORKER;
 const STRONG_WORKER_FILE = '/survival/assets/crowd/strong-worker/' + STRONG_WORKER;
+const LIN_CEN_OBSERVATIONS = [
+ 'scene.hover.linCen.thinking',
+ 'scene.hover.linCen.reading',
+ 'scene.hover.linCen.inspecting',
+ 'scene.hover.linCen.sorting',
+ 'scene.hover.linCen.notes',
+ 'scene.hover.linCen.listening',
+] as const;
+const LIN_CEN_OBSERVATION_MS = 3 * 60 * 1000;
 const EXTRA_WORKER_LANES = [
  {x:555,y:539,width:74,depth:78},
  {x:805,y:493,width:105,depth:80},
@@ -63,6 +72,8 @@ export class ShadowCrowd{
  private readonly ownedAnimations=new Set<string>();
  private readonly locale: Locale;
  private workerTexture?: string;
+ private linCenKnown = false;
+ private linCenObservation?: { index: number; expiresAt: number };
  constructor(scene: Phaser.Scene,{reduced=false,locale='zh-Hans',onSelect=()=>{},onHover=defaultHover}: CrowdOptions={}){this.onHover=onHover;this.scene=scene;this.reduced=reduced;this.locale=locale;this.onSelect=onSelect;this.root=scene.add.container();this.records=new Map();this.seconds=0;}
  static preload(scene: Phaser.Scene): void{
   BuilderFigure.preload(scene);
@@ -126,13 +137,28 @@ export class ShadowCrowd{
    if(underlay)sprite.setBlendMode('ADD');
    const record: CrowdRecord={resident,group,sprite,underlay,referenceUnderlay,ground,state:null,height,animationPrefix};this.records.set(resident.id,record);
    const hover=this.onHover;
+   const hoverLinCen: HoverCallback = text => {
+    if (!text || !this.linCenKnown) {
+     hover(text);
+     return;
+    }
+    const now = performance.now();
+    let observation = this.linCenObservation;
+    if (!observation || now >= observation.expiresAt) {
+     const index = observation ? (observation.index + 1) % LIN_CEN_OBSERVATIONS.length : 0;
+     observation = { index, expiresAt: now + LIN_CEN_OBSERVATION_MS };
+     this.linCenObservation = observation;
+    }
+    hover(message(this.locale, LIN_CEN_OBSERVATIONS[observation.index]!));
+   };
    if(resident.id===0){
-    const figure=BuilderFigure.create(this.scene,group,hover,this.locale,()=>this.onSelect(resident));
+    const figure=BuilderFigure.create(this.scene,group,hoverLinCen,this.locale,()=>this.onSelect(resident));
     if(figure){record.builderFigure=figure;record.height=BUILDER_FIGURE_HEIGHT;sprite.setVisible(false);if(sprite.input)sprite.input.enabled=false;underlay?.setVisible(false);}
    }
    sprite.setInteractive({useHandCursor:resident.id>0,...(workerTexture?{pixelPerfect:true,alphaTolerance:32}:{})}).on('pointerover',()=>{
     if(resident.id===-1){hover(message(this.locale,'scene.hover.player'));return;}
-    const appearance=resident.id===0?resident.appearance:residentAppearance(resident,this.locale);
+    if(resident.id===0){hoverLinCen(message(this.locale,'scene.hover.builder',message(this.locale,'scene.activity.builderSeated')));return;}
+    const appearance=residentAppearance(resident,this.locale);
     const activity=record.activity??activityText(resident,record.state||'idle',this.locale);
     hover(message(this.locale,'scene.hover.resident',appearance,activity));
    }).on('pointerout',()=>hover('')).on('pointerdown',()=>{if(resident.id>0)this.onSelect(resident);})
@@ -150,7 +176,8 @@ export class ShadowCrowd{
    record.group.setVisible(focal||record.stageSlot!==undefined).setAlpha(focal?1:(record.stageSlot??0)%3===2?.42:.34);
   }
  }
- update(delta: number,motion=true,{builderLevel=4,referenceMode=false}: {builderLevel?: number;referenceMode?: boolean}={}): void{
+ update(delta: number,motion=true,{builderLevel=4,referenceMode=false,linCenKnown=false}: {builderLevel?: number;referenceMode?: boolean;linCenKnown?: boolean}={}): void{
+  this.linCenKnown=linCenKnown;
   const moving=motion&&!this.reduced&&this.root.visible;if(moving)this.seconds+=Math.min(100,Math.max(0,Number(delta)||0))/1000;
   const slots=new Set([...this.records.values()].filter(record=>record.resident.id>0&&record.stageSlot!==undefined).map(record=>record.stageSlot!));
   for(const record of this.records.values()){

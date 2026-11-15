@@ -138,6 +138,7 @@ export interface SceneSnapshot {
   /** Page-local first-ignition signal; not serialized into game saves. */
   ignition?: number;
   builder?: unknown;
+  linCenKnown?: boolean;
   buildings?: Record<string, unknown>;
   roster?: Resident[];
   away?: boolean;

@@ -247,7 +247,9 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
     if(view.builderPresent)residents.push({id:0,category:'adult-female',variant:'a',appearance:message(locale,'scene.hover.builderAppearance')});
     this.crowd.sync(residents);this.lastSignature=signature;
    }
-   this.crowd.reduced=!!state.options?.reduced;this.crowd.update(delta,view.motion,{builderLevel:view.builderLevel,referenceMode:this.referenceMode});
+   this.crowd.reduced=!!state.options?.reduced;this.crowd.update(delta,view.motion,{
+    builderLevel:view.builderLevel,referenceMode:this.referenceMode,linCenKnown:state.linCenKnown,
+   });
    if(onBuilderAnchor){
     const head=this.crowd.builderHead;
     const anchor=head&&{x:(head.x-CAMP_FRAME.scrollX)/CAMP_FRAME.width,y:head.y/CAMP_FRAME.height};
