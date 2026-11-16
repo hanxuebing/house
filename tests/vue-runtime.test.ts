@@ -1342,6 +1342,21 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       state.workspaceModule = 'room'; await settle();
     });
 
+    await t.test('returning from an expedition puts focus on camp instead of the closed construction launcher', async () => {
+      const launcher = get<HTMLButtonElement>('field-build');
+      launcher.focus();
+      state.workspaceModule = 'world'; state.workspaceRequired = true; state.workspaceOpen = true;
+      await settle();
+      get<HTMLElement>('native-workspace-body').focus();
+      state.workspaceModule = 'room'; state.workspaceRequired = false; state.workspaceOpen = false;
+      await settle();
+
+      assert.equal(window.document.activeElement, get<HTMLElement>('field-console'));
+      assert.equal(launcher.getAttribute('aria-current'), null);
+      assert.equal(launcher.disabled, false);
+      assert.equal(get<HTMLDialogElement>('camp-task-room').open, false);
+    });
+
     await t.test('task navigation retains native controls, resets scrolling and exposes production and advanced tasks', async () => {
       calls.tasks.length = 0;
       state.workspaceTasks = [
