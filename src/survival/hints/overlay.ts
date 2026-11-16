@@ -90,6 +90,7 @@ export function installButtonHints({
     const input = source.closest('input, textarea');
     if (input && !input.matches('input[type="checkbox"], input[type="range"]')) return null;
     const element = source.closest(HELP_TARGET_SELECTOR);
+    if (source.closest('#dropMenu') && !element?.matches('[data-inventory-hint]')) return null;
     return element && element instanceof win.HTMLElement ? element : null;
   };
   const restoreDescription = (managed: ManagedTarget): void => {
@@ -119,7 +120,7 @@ export function installButtonHints({
   };
   const combatDock = (target: HTMLElement): HTMLElement | null => {
     const dialog = target.closest('#native-event-dialog[open]');
-    return dialog?.querySelector('.eventPanel :is(#fight, #healButtons)')
+    return dialog?.querySelector('.eventPanel #fight')
       ? dialog.querySelector<HTMLElement>('#native-event-hint') : null;
   };
   const createView = (target: HTMLElement, help: ButtonHelp, size: Size): ButtonHintView => {
@@ -141,7 +142,7 @@ export function installButtonHints({
       }
     }
     return dock ? { id, help, portal: dock, mode: 'combat', left: 0, top: 0, maxWidth: 0, maxHeight: 0, placement: 'below' }
-      : { id, help, portal: target.closest<HTMLElement>('dialog[open]') ?? doc.body, mode: 'floating', ...placeButtonHint(target.getBoundingClientRect(), size, viewport()) };
+      : { id, help, portal: target.closest<HTMLElement>('#dropMenu') ?? dialog ?? doc.body, mode: 'floating', ...placeButtonHint(target.getBoundingClientRect(), size, viewport()) };
   };
   const insideDock = (source: EventTarget | null): boolean =>
     !!source && source instanceof win.Node && view?.mode === 'combat' && view.portal.contains(source);

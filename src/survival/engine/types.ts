@@ -135,6 +135,7 @@ export interface WorldSystem extends NativeLocation {
   isTerrain(tile: string): boolean;
   setHp(value: number): void;
   setWater(value: number): void;
+  getSupplyStepInterval(supply: 'water' | 'rations'): number;
   useSupplies(): boolean;
   goHome(): void;
   die(waitForConfirmation?: boolean): void;

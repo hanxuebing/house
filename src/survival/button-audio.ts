@@ -1,7 +1,7 @@
 import { watch } from 'vue';
 import { buttonResult } from '@district17/survival-engine';
 
-const BUTTON_SELECTOR = 'button, .button, .menuBtn, .headerButton, .upBtn, .dnBtn, .upManyBtn, .dnManyBtn, .take-all-button, summary, [role="button"], .endGameOption, #dropMenu > div[id^="drop_"], #no_drop, input[type="button"], input[type="submit"], input[type="reset"]';
+const BUTTON_SELECTOR = 'button, .button, .menuBtn, .headerButton, .upBtn, .dnBtn, .upManyBtn, .dnManyBtn, .take-all-button, summary, [role="button"], .endGameOption, input[type="button"], input[type="submit"], input[type="reset"]';
 const INACTIVE_SELECTOR = '[hidden], [inert], [aria-hidden="true"], dialog:not([open])';
 type AudioWindow = Window & {
   AudioContext?: typeof AudioContext;

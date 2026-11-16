@@ -1,4 +1,11 @@
 export default {
+  "wood": "可作炉火燃料，也用于建设、制作和交易。",
+  "fur": "可供{term:job.tanner}加工成{term:item.leather}，也可用于交易。",
+  "bait": "用于布置{term:building.trap}，提高检查时获得物资的机会。",
+  "leather": "用于制作护具和探索装备。",
+  "cloth": "用于制作{term:item.torch}和其他装备。",
+  "sulphur": "用于生产{term:item.bullets}和制作部分装备。",
+  "charm": "探索{term:place.wastewater}时，可用来开启交谈。",
   "meat": "未经加工的{term:item.meat}，用于配餐和部分建设。{term:job.charcutier}每10秒消耗5份{term:item.meat}与5份{term:item.wood}，制成1份{term:item.cured meat}。出行时只能食用加工后的{term:item.cured meat}。",
   "cured meat": "加工好的{term:item.cured meat}，需装入行囊。探索途中会消耗它，也可在战斗中食用，基础恢复8点生命。{term:job.charcutier}用{term:item.meat}与{term:item.wood}制作。",
   "trap": "布置{term:building.trap}，检查时可获得随机物资。{term:item.bait}会增加检查时的收获机会。",

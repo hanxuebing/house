@@ -332,8 +332,23 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
       heal.remove(); await settle();
       assert.equal(dock.children.length, 0, 'native fight redraw clears removed targets immediately');
       assert.equal(heal.hasAttribute('aria-describedby'), false);
-      over(attack); await settle(); dialog.close(); await settle();
+
+      over(attack); await settle(); assert.ok(dock.querySelector('[role="tooltip"]'));
+      dialog.querySelector('.eventPanel')!.innerHTML = '<div id="lootButtons"><div class="button" id="take_wood">拿取</div></div><div id="healButtons"><button id="meds">服药</button></div>';
+      await settle();
       assert.equal(dock.children.length, 0); assert.equal(attack.hasAttribute('aria-describedby'), false);
+      const loot = dialog.querySelector<HTMLElement>('#take_wood')!;
+      const victoryHeal = dialog.querySelector<HTMLElement>('#meds')!;
+      rect(loot); rect(victoryHeal, 130);
+      over(loot); await wait(270); await settle();
+      assert.equal(hint()!.parentElement, dialog);
+      assert.match(hint()!.textContent!, /take_wood/);
+      victoryHeal.focus(); victoryHeal.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true })); await settle();
+      assert.equal(hint()!.parentElement, dialog);
+      assert.match(hint()!.textContent!, /meds/);
+      assert.equal(dock.children.length, 0, 'victory healing and loot use floating help');
+      dialog.close(); await settle();
+      assert.equal(hint(), null);
       dialog.remove();
     });
 
@@ -418,15 +433,22 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
       button.remove(); locale.value = 'zh-Hans'; await settle();
     });
 
-    await t.test('endgame/drop rows and checkbox/range controls match, private inputs never become targets', async () => {
+    await t.test('endgame and settings controls get hints, discard choices and private inputs stay clear', async () => {
       const container = doc.createElement('div'); container.className = 'button';
-      container.innerHTML = '<div id="dropMenu"><div id="drop_wood">燃材</div><div id="no_drop">放弃</div></div><span class="endGameOption" id="ending">重开</span><input id="setting-check" type="checkbox"><input id="setting-range" type="range"><input id="secret" type="password">';
+      container.innerHTML = '<section id="dropMenu" popover="auto"><strong id="drop-item-name" data-inventory-hint="wood" tabindex="0">燃材</strong><button id="drop_wood">放下</button></section><span class="endGameOption" id="ending">重开</span><input id="setting-check" type="checkbox"><input id="setting-range" type="range"><input id="secret" type="password">';
       doc.body.append(container); rect(container);
-      for (const id of ['drop_wood', 'no_drop', 'ending', 'setting-check', 'setting-range']) {
+      for (const id of ['ending', 'setting-check', 'setting-range']) {
         const target = doc.getElementById(id)!; rect(target);
         target.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true })); await settle();
         assert.equal(hint()!.querySelector('.game-button-hint__title')!.textContent, id);
       }
+      const item = doc.getElementById('drop-item-name')!; rect(item);
+      item.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true })); await settle();
+      assert.equal(hint()!.parentElement?.id, 'dropMenu');
+      assert.equal(hint()!.querySelector('.game-button-hint__title')!.textContent, item.id);
+      const discard = doc.getElementById('drop_wood')!; rect(discard);
+      discard.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true })); await settle();
+      assert.equal(hint(), null);
       const secret = doc.getElementById('secret')!; rect(secret);
       (secret as HTMLInputElement).value = 'do-not-read-this-key';
       // Even a private field inside a native .button must not resolve its ancestor.

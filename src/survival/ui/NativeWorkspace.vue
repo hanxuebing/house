@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { message, recordButtonResult, type MessageId } from '@district17/survival-engine';
 import type { SurvivalUiController } from './types';
 const props = defineProps<{ bridge: SurvivalUiController }>();
@@ -15,12 +15,23 @@ watch(() => props.bridge.state.workspaceModule, () => {
 }, { flush: 'post' });
 let returnFocus: HTMLElement | null = null;
 const requestClose = (event?: MouseEvent) => recordButtonResult(event, props.bridge.setWorkspaceOpen(false));
-watch(() => props.bridge.state.workspaceOpen, (open, wasOpen) => {
+watch([() => props.bridge.state.workspaceOpen, () => props.bridge.state.workspaceRequired], ([open], [wasOpen, wasRequired]) => {
   const view = panel.value;
   if (!view) return;
   if (open && !wasOpen) {
     returnFocus = view.ownerDocument.activeElement as HTMLElement | null;
   } else if (!open && wasOpen) {
+    if (wasRequired) {
+      returnFocus = null;
+      // The return changes the native module without opening its camp task.
+      void nextTick(() => {
+        const state = props.bridge.state;
+        if (panel.value === view && !state.workspaceOpen && !state.eventActive && !state.dialog) {
+          view.ownerDocument.getElementById('field-console')?.focus({ preventScroll: true });
+        }
+      });
+      return;
+    }
     const task = props.bridge.state.workspaceModule;
     const fallback = task === 'outside' ? 'field-workers' : task === 'path' ? 'field-pack' : task === 'fabricator' || task === 'ship' ? `workspace-task-${task}` : 'field-build';
     const focused = view.ownerDocument.activeElement;
