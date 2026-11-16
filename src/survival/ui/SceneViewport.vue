@@ -62,9 +62,9 @@ onBeforeUnmount(() => sceneHover?.destroy());
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: max(5px, calc(3px / var(--stage-scale, 1)));
-  width: max(44px, calc(32px / var(--stage-scale, 1)));
-  height: max(28px, calc(21px / var(--stage-scale, 1)));
+  gap: 5px;
+  width: 44px;
+  height: 28px;
   padding: 0;
   transform: translate(-50%, calc(-100% - 5px));
   border: 1px solid #99ebd4a8;
@@ -74,7 +74,17 @@ onBeforeUnmount(() => sceneHover?.destroy());
   box-shadow: 0 0 14px #91ffc64d;
   cursor: pointer;
 }
+/* Keep the click target usable on a small stage while the bubble scales with the scene. */
+.lin-cen-marker::before {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 50%;
+  width: max(100%, calc(32px / var(--stage-scale, 1)));
+  height: max(100%, calc(21px / var(--stage-scale, 1)));
+  transform: translateX(-50%);
+}
 .lin-cen-marker:hover, .lin-cen-marker:focus-visible { border-color: currentColor; box-shadow: 0 0 18px #91ffc6a0; }
 .lin-cen-marker-behind-dialog { opacity: 0; }
-.lin-cen-marker span { width: max(4px, calc(3px / var(--stage-scale, 1))); aspect-ratio: 1; border-radius: 50%; background: currentColor; }
+.lin-cen-marker span { width: 4px; aspect-ratio: 1; border-radius: 50%; background: currentColor; }
 </style>
