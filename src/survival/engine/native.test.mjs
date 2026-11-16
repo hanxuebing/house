@@ -475,6 +475,47 @@ test('rejecting an invalid import keeps the saved run and allows a corrected cod
   } finally { await game.close(); }
 });
 
+test('copy all confirms the complete save briefly and selects it if clipboard access fails', async () => {
+  const game = host();
+  try {
+    const { runtime: rt, window, $ } = game;
+    const writes = [];
+    let clipboardDenied = false;
+    Object.defineProperty(window.navigator, 'clipboard', { value: {
+      async writeText(text) {
+        if (clipboardDenied) throw new Error('Clipboard denied');
+        writes.push(text);
+      },
+    } });
+    rt.Engine.init();
+    $('.menuBtn').filter((_, el) => $(el).text() === rt.translate('save.')).click();
+    $('#export').click();
+    const field = $('#event textarea')[0];
+    const copy = $('#copy-save-code');
+    assert.equal(copy.text(), '复制全部');
+    assert.ok(field.readOnly && field.value.length > 0);
+    field.setSelectionRange(0, 2);
+    copy.click();
+    await Promise.resolve();
+    assert.deepEqual(writes, [field.value]);
+    const status = $('#export-save-status');
+    assert.equal(status.attr('role'), 'status');
+    assert.equal(status.text(), '复制成功');
+    await new Promise(resolve => window.setTimeout(resolve, 2600));
+    assert.equal(status.text(), '');
+
+    clipboardDenied = true;
+    copy.click();
+    await Promise.resolve();
+    assert.equal(window.document.activeElement, field);
+    assert.equal(field.selectionStart, 0);
+    assert.equal(field.selectionEnd, field.value.length);
+    assert.match(status.text(), /请手动复制/);
+    $('#done').click();
+    assert.equal(rt.Events.activeEvent(), null);
+  } finally { await game.close(); }
+});
+
 test('English export and import use the same save format and preserve progress on invalid input', async () => {
   const game = host({ locale: 'en' });
   try {
