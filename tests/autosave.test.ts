@@ -4,13 +4,12 @@ import { Window } from 'happy-dom';
 import type { NativeRuntime } from '@district17/survival-engine';
 import { installAutosave } from '../src/survival/autosave';
 
-test('autosave flushes idle progress and pagehide before disposal, isolates storage failure and never recreates a completed run', async () => {
+test('autosave uses page lifecycle events rather than a periodic save and preserves native writes', async () => {
   const window = new Window();
   const doc = window.document as unknown as Document;
-  let interval: (() => void) | undefined, cleared = false, failed = 0;
-  window.setInterval = ((callback: () => void) => { interval = callback; return 1; }) as typeof window.setInterval;
-  window.clearInterval = (() => { cleared = true; }) as typeof window.clearInterval;
-  let broken = false, saves = 0, disposed = false;
+  let intervals = 0, broken = false, saves = 0, failed = 0, disposed = false, hidden = false;
+  window.setInterval = (() => ++intervals) as typeof window.setInterval;
+  Object.defineProperty(doc, 'hidden', { configurable: true, get: () => hidden });
   const state = { stores: { wood: 1 } };
   const original = () => {
     assert.equal(disposed, false, 'pagehide must save before host cleanup');
@@ -22,18 +21,29 @@ test('autosave flushes idle progress and pagehide before disposal, isolates stor
   window.addEventListener('pagehide', hostCleanup);
   const stop = installAutosave(core, doc, () => failed++);
   try {
-    state.stores.wood = 12; interval!();
+    state.stores.wood = 12;
+    assert.equal(intervals, 0);
+    doc.dispatchEvent(new window.Event('visibilitychange'));
+    assert.equal(saves, 0);
+    hidden = true; doc.dispatchEvent(new window.Event('visibilitychange'));
     assert.equal(JSON.parse(window.localStorage.getItem('save')!).stores.wood, 12);
     state.stores.wood = 25; window.dispatchEvent(new window.Event('pagehide'));
+    assert.equal(disposed, true);
     assert.equal(JSON.parse(window.localStorage.getItem('save')!).stores.wood, 25);
     disposed = false;
     broken = true; assert.doesNotThrow(() => core.Engine.saveGame()); assert.equal(failed, 1);
-    broken = false; core.Engine.GAME_OVER = true; interval!();
+    broken = false; core.Engine.GAME_OVER = true;
+    doc.dispatchEvent(new window.Event('visibilitychange'));
+    window.dispatchEvent(new window.Event('pagehide'));
     assert.equal(saves, 2);
+    assert.equal(failed, 1);
+    disposed = false;
     core.Engine.saveGame();
     assert.equal(saves, 3, 'native end-game score and prestige writes must still be saved');
-    core.Engine.GAME_OVER = false; stop(); interval!();
-    assert.equal(saves, 3); assert.equal(cleared, true); assert.equal(core.Engine.saveGame, original);
+    core.Engine.GAME_OVER = false; stop();
+    doc.dispatchEvent(new window.Event('visibilitychange'));
+    window.dispatchEvent(new window.Event('pagehide'));
+    assert.equal(saves, 3); assert.equal(core.Engine.saveGame, original);
   } finally { stop(); window.removeEventListener('pagehide', hostCleanup); await window.happyDOM.close(); }
 });
 
@@ -41,9 +51,7 @@ test('an import that writes storage before reload cannot be overwritten by the o
   const window = new Window();
   const doc = window.document as unknown as Document;
   const key = 'district17-survival-state-v1';
-  let interval: (() => void) | undefined, hidden = false, saves = 0, reloads = 0;
-  window.setInterval = ((callback: () => void) => { interval = callback; return 1; }) as typeof window.setInterval;
-  window.clearInterval = (() => {}) as typeof window.clearInterval;
+  let hidden = false, saves = 0, reloads = 0;
   Object.defineProperty(doc, 'hidden', { configurable: true, get: () => hidden });
   const oldState = { location: 'camp', stores: { wood: 0 } };
   const incomingState = { location: 'ship', stores: { wood: 100 } };
@@ -67,7 +75,6 @@ test('an import that writes storage before reload cannot be overwritten by the o
     core.Engine.import64(Buffer.from(JSON.stringify(incomingState)).toString('base64'));
     assert.equal(reloads, 1);
     window.dispatchEvent(new window.Event('pagehide'));
-    interval!();
     hidden = true; doc.dispatchEvent(new window.Event('visibilitychange'));
     core.Engine.saveGame();
     assert.deepEqual(JSON.parse(window.localStorage.getItem(key)!), incomingState);
@@ -81,9 +88,7 @@ test('an import that writes storage before reload cannot be overwritten by the o
 test('a rejected import preserves its error and restores normal saves for the current run', async () => {
   const window = new Window();
   const doc = window.document as unknown as Document;
-  let interval: (() => void) | undefined, saves = 0;
-  window.setInterval = ((callback: () => void) => { interval = callback; return 1; }) as typeof window.setInterval;
-  window.clearInterval = (() => {}) as typeof window.clearInterval;
+  let saves = 0;
   const state = { stores: { wood: 1 } };
   const failure = Error('Invalid imported save');
   const engine = {
@@ -100,7 +105,7 @@ test('a rejected import preserves its error and restores normal saves for the cu
   try {
     assert.equal(core.Engine.import64('invalid'), false);
     state.stores.wood = 27;
-    interval!();
+    core.Engine.saveGame();
     assert.equal(JSON.parse(window.localStorage.getItem('save')!).stores.wood, 27);
     assert.throws(() => core.Engine.import64('storage failure'), error => error === failure);
     state.stores.wood = 30;

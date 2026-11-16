@@ -1,6 +1,6 @@
 import type { NativeRuntime } from '@district17/survival-engine';
 
-/** Flush transient runtime snapshots as well as ordinary native state writes. */
+/** Protect native saves and flush the current state when leaving the page. */
 export function installAutosave(core: NativeRuntime, doc: Document, onFailure: () => void): () => void {
   const view = doc.defaultView;
   if (!view) return () => {};
@@ -31,18 +31,16 @@ export function installAutosave(core: NativeRuntime, doc: Document, onFailure: (
     };
     core.Engine.import64 = importSave;
   }
-  // End-game code still saves score and prestige after GAME_OVER. Only our
-  // periodic/lifecycle writes stop then, so native inheritance remains intact.
-  const automatic = () => { if (!core.Engine.GAME_OVER) save(); };
-  const interval = view.setInterval(automatic, 2000);
-  const hide = () => { if (doc.hidden) automatic(); };
+  // End-game code still saves score and prestige after GAME_OVER.
+  const flush = () => { if (!core.Engine.GAME_OVER) save(); };
+  const hide = () => { if (doc.hidden) flush(); };
   doc.addEventListener('visibilitychange', hide);
   // Capture runs before the host's pagehide listener disposes the engine.
-  view.addEventListener('pagehide', automatic, true);
+  view.addEventListener('pagehide', flush, true);
   return () => {
-    disposed = true; view.clearInterval(interval);
+    disposed = true;
     doc.removeEventListener('visibilitychange', hide);
-    view.removeEventListener('pagehide', automatic, true);
+    view.removeEventListener('pagehide', flush, true);
     if (core.Engine.saveGame === save) core.Engine.saveGame = original;
     if (importSave && core.Engine.import64 === importSave) core.Engine.import64 = originalImport;
   };
