@@ -921,7 +921,10 @@ var Engine = {
         $('<span>')
             .addClass('lightsOff menuBtn')
             .text(_("ui.native.menu.darkDisplay"))
-            .click(Engine.turnLightsOff)
+            .click(() => {
+                Engine.turnLightsOff();
+                Engine.saveGame();
+            })
             .appendTo(menu);
         $('<span>')
             .addClass('hyper menuBtn')
