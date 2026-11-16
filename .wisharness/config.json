@@ -1,0 +1,19 @@
+{
+  "enabled": true,
+  "gitlab": {
+    "requireIssueForMr": true
+  },
+  "capabilities": {
+    "selected": [
+      "team-collaboration",
+      "git-collaboration",
+      "cross-platform"
+    ],
+    "routes": {},
+    "settings": {}
+  },
+  "workflows": {
+    "backfill": true,
+    "gitlab": true
+  }
+}

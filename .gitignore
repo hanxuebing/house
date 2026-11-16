@@ -13,3 +13,4 @@ work/*.pid
 !.env.example
 work/
 .planning/
+.wiscode/
