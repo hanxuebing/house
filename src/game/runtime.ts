@@ -18,7 +18,7 @@ import type { SurvivalController } from '../survival/controller';
 
 export interface SurvivalRuntime {
   ready: Promise<void>;
-  start(gameplayMusic?: ArrayBuffer): void;
+  start(gameplayMusic?: ArrayBuffer, newGame?: boolean): void;
   getGame(): Phaser.Game | undefined;
   getNative(): NativeRuntime | undefined;
   dispose(): void;
@@ -63,7 +63,7 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
     onArtworkProgress?.(1);
   });
 
-  const start = (gameplayMusic?: ArrayBuffer) => {
+  const start = (gameplayMusic?: ArrayBuffer, newGame = false) => {
     if (lifecycle.isDisposed() || running) return;
     if (!jquery) throw new Error('Game assets are still loading.');
     lifecycle.registerCleanup(installButtonAudio(document, () => controller.state.sound.enabled));
@@ -77,6 +77,13 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
     });
     native = core;
     lifecycle.registerCleanup(core.dispose);
+    let preparingNewGame = newGame;
+    if (newGame) {
+      // Initialization writes several intermediate states. Keep the previous
+      // save on disk until the new run is ready to replace it in one write.
+      const save = core.Engine.saveGame;
+      core.Engine.saveGame = () => { if (!preparingNewGame) save.call(core.Engine); };
+    }
     lifecycle.registerCleanup(installNativePolicy(core, document, () => controller.openDialog('restart'), locale,
       () => controller.state.display.motion && !controller.state.display.reduced));
     const departure = installDepartureSequence(core, jquery, document, {
@@ -92,7 +99,7 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
     lifecycle.registerCleanup(flightSave.dispose);
     const eventSave = installEventSave(core, jquery, document, controller.reportCasualties);
     lifecycle.registerCleanup(eventSave.dispose);
-    core.Engine.init();
+    core.Engine.init({ newGame });
     expeditionSave.restore();
     flightSave.restore();
     eventSave.restore();
@@ -114,9 +121,6 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
         return musicCue === 'gameplay' && dialog === 'linCen' && !eventActive ? 'linCen' : 'gameplay';
       },
       cue => { if (cue === 'departure') departure.musicEnded(); }, gameplayMusic));
-    lifecycle.registerCleanup(installAutosave(core, document, () => {
-      controller.state.saveMessage = message(locale, 'ui.menu.autosaveFailed'); controller.state.saveFailed = true;
-    }));
     lifecycle.registerCleanup(installTerrainScreen(core, jquery, { ui: () => controller.state, onError: controller.reportError }));
     lifecycle.registerCleanup(installFlightScreen(core, jquery, {
       locale,
@@ -128,6 +132,13 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
     }));
     lifecycle.registerCleanup(installWorkspaceSize(core));
     lifecycle.registerCleanup(installActionFeedback(core, { locale, motion: () => controller.state.display.motion && !controller.state.display.reduced }));
+    if (newGame) {
+      preparingNewGame = false;
+      core.Engine.saveGame();
+    }
+    lifecycle.registerCleanup(installAutosave(core, document, () => {
+      controller.state.saveMessage = message(locale, 'ui.menu.autosaveFailed'); controller.state.saveFailed = true;
+    }));
     running = true;
     game?.resume();
   };
