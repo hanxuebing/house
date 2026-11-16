@@ -555,6 +555,24 @@ body.noMask .eventTitle:after {
 	height: 225px;
 }
 
+#export-save-status {
+	position: absolute;
+	z-index: 1;
+	inset-inline-end: 10px;
+	inset-block-end: 12px;
+	max-inline-size: calc(100% - 20px);
+	pointer-events: none;
+}
+
+#export-save-status:not(:empty) {
+	padding: 6px 10px;
+	border: 1px solid #648658;
+	background: #0d2114;
+	color: #def3cf;
+	font-size: 12px;
+	line-height: 1.5;
+}
+
 body.noMask #description {
 	color: white;
 }

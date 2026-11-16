@@ -1044,6 +1044,8 @@ var Engine = {
         Engine.event('progress', 'new game');
     },
     exportImport: function () {
+        let copying = false;
+        let copyStatusTimer: number | undefined;
         Events.startEvent({
             title: _('Export / Import'),
             scenes: {
@@ -1073,10 +1075,44 @@ var Engine = {
                     onLoad: function () { Engine.event('progress', 'export'); },
                     readonly: true,
                     buttons: {
+                        'copy-save-code': {
+                            text: _('ui.dialog.save.copyAll'),
+                            onClick: async () => {
+                                if (copying) return;
+                                const panel: JQuery = Events.eventPanel();
+                                const field = panel.find<HTMLTextAreaElement>('textarea')[0];
+                                if (!field) return;
+                                let status = panel.find('#export-save-status');
+                                if (!status.length) {
+                                    status = $('<span id="export-save-status" role="status">').insertAfter(field);
+                                }
+                                clearTimeout(copyStatusTimer);
+                                status.empty();
+                                copying = true;
+                                let copied = false;
+                                try {
+                                    if (navigator.clipboard) {
+                                        await navigator.clipboard.writeText(field.value);
+                                        copied = true;
+                                    }
+                                } catch { /* Leave the full code selected when clipboard access is denied. */ }
+                                finally { copying = false; }
+                                if (!field.isConnected) return;
+                                if (!copied) {
+                                    field.focus();
+                                    field.select();
+                                }
+                                status.text(_(copied ? 'ui.dialog.save.copied' : 'ui.dialog.save.copyFailed'));
+                                if (copied) copyStatusTimer = setTimeout(() => status.empty(), 2500);
+                            }
+                        },
                         'done': {
                             text: _('got it'),
                             nextScene: 'end',
-                            onChoose: Engine.disableSelection
+                            onChoose: () => {
+                                clearTimeout(copyStatusTimer);
+                                Engine.disableSelection();
+                            }
                         }
                     }
                 },
