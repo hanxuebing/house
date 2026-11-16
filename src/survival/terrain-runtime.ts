@@ -64,37 +64,52 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
   const body = create('div', 'terrain-body'), map = create('div', 'terrain-map');
   const mapSurface = create('div', 'terrain-map-surface'), mapStatus = create('div', 'terrain-map-status');
   const inspector = create('aside', 'terrain-inspector'); inspector.setAttribute('aria-label', t('ui.map.inspectorLabel'));
-  const section = (title: string) => {
-    const element = create('section', 'terrain-section'); if (title) element.append(create('h3', '', title)); inspector.append(element); return element;
-  };
   inspector.append(supplies);
-  const overview = section(''), coverage = create('strong', 'terrain-coverage'), coordinates = create('p', 'terrain-coordinates');
+  const overview = create('section', 'terrain-section');
+  const coverage = create('strong', 'terrain-coverage'), coordinates = create('p', 'terrain-coordinates');
   const progress = create('progress', 'terrain-progress'); progress.setAttribute('aria-label', t('ui.map.progressLabel'));
   overview.append(coverage, progress);
+  inspector.append(overview);
   const location = create('div', 'terrain-player-location'); location.setAttribute('aria-label', t('ui.map.positionLabel'));
   const locationName = create('strong', 'terrain-player-place');
   location.append(create('span', 'terrain-player-label', t('ui.map.playerCaption', player, position)), locationName, coordinates);
-  const legend = section(t('ui.map.legend.title')), legendItems = create('div', 'terrain-legend');
-  legend.classList.add('terrain-legend-section');
-  const legendLabels = [
-    ['@', 'ui.map.player'], ['A'], ['I C S', 'ui.map.legend.resources'], ['H V', 'ui.map.legend.structures'],
-    ['O Y', 'ui.map.legend.districts'], ['P #', 'ui.map.legend.supplies'], ['W'], ['M'],
-    ['/ \u005c\u005c ^', 'ui.map.legend.slopes'], ['; : %', 'ui.map.legend.woods'], ['. , _', 'ui.map.legend.open'], ['~', 'ui.map.legend.wetlands'],
+  const legendControl = create('div', 'terrain-legend-control');
+  const legendLabel = t('ui.map.legend.title');
+  const legendTitle = create('h3', '', legendLabel); legendTitle.id = 'terrain-legend-title';
+  const legendToggle = create('button', 'terrain-legend-toggle'); legendToggle.type = 'button';
+  legendToggle.title = legendLabel;
+  legendToggle.setAttribute('aria-label', legendLabel);
+  legendToggle.setAttribute('aria-controls', 'terrain-legend-panel');
+  legendToggle.setAttribute('aria-expanded', 'false');
+  const legendIcon = create('span', 'terrain-legend-icon'); legendIcon.setAttribute('aria-hidden', 'true');
+  legendToggle.append(legendIcon);
+  const legend = create('section', 'terrain-legend-panel'); legend.id = 'terrain-legend-panel'; legend.hidden = true;
+  legend.setAttribute('aria-labelledby', legendTitle.id);
+  const legendItems = create('dl', 'terrain-legend'); legendItems.tabIndex = 0;
+  const legendEntry = (glyph: string, label: string) => {
+    const item = create('div', 'terrain-legend-entry');
+    item.append(create('dt', '', glyph), create('dd', '', label));
+    return item;
+  };
+  const commonLandmarks = new Set('AICSHVOYPWM');
+  const terrainLegend = [
+    ['@', 'ui.map.player'], ['#', 'ui.map.terrain.road'], ['/ \\ ^', 'ui.map.legend.slopes'],
+    ['; %', 'ui.map.terrain.forest'], [',', 'ui.map.terrain.plain'], ['. +', 'ui.map.terrain.barren'],
   ] as const;
-  for (const [glyph, category] of legendLabels) {
-    const names = glyph.split(' ').map(marker => marker === '#' ? t('ui.map.terrain.road') : landmarkName(marker, locale)).filter(Boolean).join(' / ');
-    const label = category ? t(category) : names;
-    const item = create('span', '');
-    item.title = names || label;
-    item.append(create('b', '', glyph), create('span', 'terrain-legend-name', label));
-    legendItems.append(item);
-  }
-  legend.append(legendItems);
+  const fixedLegend = [
+    ...terrainLegend.map(([glyph, label]) => legendEntry(glyph, t(label))),
+    ...Array.from(commonLandmarks).flatMap(glyph => {
+      const name = landmarkName(glyph, locale);
+      return name ? [legendEntry(glyph, name)] : [];
+    }),
+  ];
+  legendItems.append(...fixedLegend);
+  legend.append(legendTitle, legendItems);
+  legendControl.append(legendToggle, legend);
   mapSurface.append(canvas, tooltip);
-  mapStatus.append(location, zooms);
+  mapStatus.append(legendControl, help, location, zooms);
   map.append(mapSurface, mapStatus); body.append(map, inspector);
-  const navigation = section(''); navigation.classList.add('terrain-navigation');
-  navigation.append(help); view.append(body);
+  view.append(body);
   view.inert = true; view.setAttribute('aria-hidden', 'true');
   let display: TerrainDisplay;
   try { display = new TerrainDisplay(canvas); }
@@ -114,6 +129,45 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
   listen(pack, 'keydown', event => { if (isMovementKey(event.key)) event.stopPropagation(); });
   const exploring = () => core.Engine.activeModule === core.World && !!core.World.state?.map && !!core.World.state.mask && !core.World.dead;
   const blocked = () => !exploring() || !!core.Engine.keyLock || !!core.Events.activeEvent() || !!options.ui().dialog;
+  const closeLegend = () => {
+    legend.hidden = true;
+    legendToggle.setAttribute('aria-expanded', 'false');
+  };
+  listen(legendToggle, 'click', () => {
+    if (!legend.hidden) { closeLegend(); return; }
+    if (blocked()) return;
+    const discovered = new Map<string, string>();
+    for (const column of frame?.cells ?? []) {
+      for (const cell of column) {
+        if (cell?.landmark && !commonLandmarks.has(cell.glyph)) discovered.set(cell.glyph, cell.label);
+      }
+    }
+    legendItems.replaceChildren(...fixedLegend, ...Array.from(discovered, ([glyph, label]) => legendEntry(glyph, label)));
+    legendItems.scrollTop = 0;
+    legend.hidden = false;
+    legendToggle.setAttribute('aria-expanded', 'true');
+    tooltip.hidden = true;
+  });
+  const dismissLegend = (event: MouseEvent) => {
+    if (!legend.hidden && !event.composedPath().includes(legendControl)) closeLegend();
+  };
+  const onLegendKeyDown = (event: KeyboardEvent) => {
+    if (legend.hidden) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeLegend();
+      legendToggle.focus({ preventScroll: true });
+    } else if (isMovementKey(event.key)) {
+      event.stopPropagation();
+    }
+  };
+  doc.addEventListener('click', dismissLegend);
+  doc.addEventListener('keydown', onLegendKeyDown, true);
+  cleanup.push(() => {
+    doc.removeEventListener('click', dismissLegend);
+    doc.removeEventListener('keydown', onLegendKeyDown, true);
+  });
   const step = (which: number) => {
     if (blocked()) return;
     // Engine/World keyDown own boundary checks and the full movement settlement.
@@ -130,7 +184,7 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
     zooms.append(button); zoomButtons.push(button);
   }
   function updateTooltip(): void {
-    if (!hover || !pointer || !frame || blocked()) { tooltip.hidden = true; return; }
+    if (!hover || !pointer || !frame || blocked() || !legend.hidden) { tooltip.hidden = true; return; }
     const cell = frame.cells[hover[0]]?.[hover[1]];
     const ours = hover[0] === frame.position[0] && hover[1] === frame.position[1];
     const name = ours ? t('ui.map.hover', player, cell?.label ?? position) : cell?.label ?? unexplored;
@@ -148,7 +202,7 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
   listen(canvas, 'pointerleave', () => { hover = null; pointer = null; tooltip.hidden = true; });
   listen(canvas, 'keydown', event => { if (event.key === 'Escape') { hover = null; tooltip.hidden = true; } });
   listen(canvas, 'click', event => {
-    const cell = display.hitTest(event.clientX, event.clientY); if (!cell || blocked()) return;
+    const cell = display.hitTest(event.clientX, event.clientY); if (!cell || blocked() || !legend.hidden) return;
     const [x, y] = core.World.curPos, dx = cell[0] - x, dy = cell[1] - y;
     if (!dx && !dy) return;
     step(Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 39 : 37 : dy > 0 ? 40 : 38);
@@ -211,6 +265,7 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
     view!.setAttribute('aria-hidden', String(!visible)); view!.inert = !visible;
     const { display: settings, dialog } = options.ui();
     const motion = settings.motion && !settings.reduced;
+    if (!legend.hidden && (!visible || doc.hidden || dialog)) closeLegend();
     view!.toggleAttribute('data-supply-pulse', visible && !doc.hidden && !dialog && motion);
     if (!visible) tooltip.hidden = true;
     if (!active) { frame = null; hover = null; expedition = null; lastSample = -Infinity; return; }

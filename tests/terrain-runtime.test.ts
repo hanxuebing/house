@@ -235,7 +235,7 @@ test('compact map inspector keeps gameplay information and omits cosmetic analys
     assert.equal(f.doc.querySelector('.terrain-title'), null);
     assert.equal(f.view.firstElementChild?.className, 'terrain-body');
     assert.equal(f.doc.querySelector('.terrain-footer'), null);
-    for (const selector of ['.terrain-health', '.terrain-pack', '.terrain-capacity', '.terrain-help']) {
+    for (const selector of ['.terrain-health', '.terrain-pack', '.terrain-capacity']) {
       assert.ok(f.doc.querySelector('.terrain-inspector')!.contains(f.doc.querySelector(selector)));
     }
     assert.ok(f.doc.querySelector('.terrain-supplies')!.firstElementChild!.matches('.terrain-health'));
@@ -248,6 +248,7 @@ test('compact map inspector keeps gameplay information and omits cosmetic analys
     const zoomControls = f.doc.querySelector('.terrain-controls')!;
     const mapStatus = f.doc.querySelector('.terrain-map-status')!;
     assert.ok(mapStatus.contains(zoomControls) && mapStatus.contains(f.doc.querySelector('.terrain-player-location')));
+    assert.equal(mapStatus.querySelector('.terrain-legend-control')!.nextElementSibling, mapStatus.querySelector('.terrain-help'));
     assert.equal(f.canvas.parentElement!.nextElementSibling, mapStatus);
     assert.equal(f.canvas.parentElement!.contains(zoomControls), false);
     const position = [...f.core.World.curPos], water = f.core.World.water;
@@ -260,7 +261,7 @@ test('compact map inspector keeps gameplay information and omits cosmetic analys
     for (const selector of ['.terrain-stats', '.terrain-distribution', '.terrain-profile', '.terrain-sample']) {
       assert.equal(f.doc.querySelector(selector), null, selector + ' is display-only and removed');
     }
-    assert.equal(f.doc.querySelectorAll('.terrain-legend > span').length, 12);
+    assert.equal(f.doc.querySelector('.terrain-inspector .terrain-legend'), null);
     assert.equal(f.doc.querySelector('.terrain-caveat'), null);
     const inspectorContent = f.doc.querySelector('.terrain-inspector')!.innerHTML;
     f.setHit([0, 0]); f.canvas.dispatchEvent(new f.window.MouseEvent('pointermove', { bubbles: true })); f.tick();
@@ -314,6 +315,38 @@ test('map hover names identify us, respect fog and dismiss without moving', asyn
   } finally { await f.close(); }
 });
 
+test('the left map legend opens without moving and adds special landmarks only once seen', async () => {
+  const f = fixture();
+  try {
+    const button = f.doc.querySelector<HTMLButtonElement>('.terrain-legend-toggle')!;
+    const panel = f.doc.getElementById(button.getAttribute('aria-controls')!)!;
+    const symbol = (glyph: string) => [...panel.querySelectorAll('dt')].find(entry => entry.textContent === glyph)?.nextElementSibling?.textContent;
+    const position = [...f.core.World.curPos];
+    f.core.World.state!.map![31][30] = 'R';
+    f.core.World.state!.mask![31][30] = false;
+    f.tick();
+    assert.equal(button.closest('.terrain-map-status')?.firstElementChild, button.parentElement);
+    assert.equal(panel.hidden, true);
+    button.click();
+    assert.equal(panel.hidden, false);
+    assert.equal(button.getAttribute('aria-expanded'), 'true');
+    assert.equal(symbol('#'), '道路');
+    assert.equal(symbol('R'), undefined);
+    f.canvas.click();
+    assert.equal(panel.hidden, true);
+    assert.deepEqual(f.core.World.curPos, position);
+
+    f.core.World.state!.mask![31][30] = true;
+    f.tick();
+    button.click();
+    assert.equal(symbol('R'), landmarkName('R'));
+    button.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal(panel.hidden, true);
+    assert.equal(f.doc.activeElement, button);
+    assert.deepEqual(f.core.World.curPos, position);
+  } finally { await f.close(); }
+});
+
 test('terrain hover, legend, route intel and native map use the same landmark name', async () => {
   const f = fixture();
   try {
@@ -328,9 +361,8 @@ test('terrain hover, legend, route intel and native map use the same landmark na
     assert.equal(intel.landmark, landmarkName('I'));
     assert.equal(f.frames.at(-1)!.frame.cells[x][y]?.label, intel.landmark);
     assert.equal(f.doc.querySelector('.terrain-hover-name')!.textContent, `${intel.landmark} · X 31 / Y 30`);
-    const resourceLegend = [...f.doc.querySelectorAll<HTMLElement>('.terrain-legend > span')]
-      .find(item => item.querySelector('b')?.textContent === 'I C S');
-    assert.equal(resourceLegend?.title, ['I', 'C', 'S'].map(tile => landmarkName(tile)).join(' / '));
+    const resourceLegend = [...f.doc.querySelectorAll('.terrain-legend dt')].find(item => item.textContent === 'I');
+    assert.equal(resourceLegend?.nextElementSibling?.textContent, intel.landmark);
     const nativeWorld = f.core.World as typeof f.core.World & { drawMap(): void };
     nativeWorld.drawMap();
     const nativeLandmark = [...f.doc.querySelectorAll('#map .landmark')]
@@ -366,9 +398,8 @@ test('English terrain localizes supplies, landmarks and zoom without altering ex
     assert.ok(label);
     assert.equal(f.frames.at(-1)!.frame.cells[31][30]?.label, label);
     assert.equal(f.doc.querySelector('.terrain-hover-name')!.textContent, `${label} · X 31 / Y 30`);
-    const resourceLegend = [...f.doc.querySelectorAll<HTMLElement>('.terrain-legend > span')]
-      .find(item => item.querySelector('b')?.textContent === 'I C S');
-    assert.equal(resourceLegend?.title, ['I', 'C', 'S'].map(tile => landmarkName(tile, 'en')).join(' / '));
+    const resourceLegend = [...f.doc.querySelectorAll('.terrain-legend dt')].find(item => item.textContent === 'I');
+    assert.equal(resourceLegend?.nextElementSibling?.textContent, label);
     f.setHit([0, 0]);
     f.canvas.dispatchEvent(new f.window.MouseEvent('pointermove'));
     assert.equal(f.doc.querySelector('.terrain-hover-name')!.textContent, 'Unexplored · X 0 / Y 0');
