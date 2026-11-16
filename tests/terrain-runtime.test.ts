@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInContext, runInNewContext, type Context } from 'node:vm';
 import ts from 'typescript';
 import { Window } from 'happy-dom';
-import { initializeNativeCore, landmarkName, message, type Locale, type NativeState } from '@district17/survival-engine';
+import { initializeNativeCore, landmarkName, LOW_EXPEDITION_SUPPLY, message, type Locale, type NativeState } from '@district17/survival-engine';
 import { createInitialUiState } from '../src/survival/ui/types';
 import { reportDetails } from '../src/survival/domain/decisions';
 import { createTerrainModel, type TerrainFrame } from '../src/survival/domain/terrain';
@@ -55,7 +55,7 @@ function fixture(savedState?: NativeState, locale: Locale = 'zh-Hans') {
     requestAnimationFrame(callback: (now: number) => void) { pending.set(++nextId, callback); return nextId; },
     cancelAnimationFrame(id: number) { pending.delete(id); },
     require(name: string) {
-      if (name === '@district17/survival-engine') return { landmarkName, message };
+      if (name === '@district17/survival-engine') return { landmarkName, LOW_EXPEDITION_SUPPLY, message };
       if (name === './domain/terrain') return { createTerrainModel };
       if (name === './render/terrain-display') return { TerrainDisplay: Display, TERRAIN_WIDTH: 1144, TERRAIN_HEIGHT: 580 };
       throw new Error('Unexpected runtime dependency: ' + name);
@@ -113,6 +113,39 @@ test('terrain inputs respect native locks, UI dialogs and death before the next 
     f.core.World.dead = false; f.canvas.click();
     assert.deepEqual(f.core.World.curPos, [30, 29]);
     assert.deepEqual(f.errors, []);
+  } finally { await f.close(); }
+});
+
+test('expedition supply warnings appear independently and clear after resupply', async () => {
+  const f = fixture();
+  try {
+    const water = f.doc.querySelector('.terrain-water')!;
+    const rations = () => Array.from(f.doc.querySelectorAll('.terrain-pack-item'))
+      .find(item => item.querySelector('.terrain-item-name')?.textContent === f.core.translate('cured meat'))!;
+    f.core.World.setWater(1); f.tick();
+    assert.equal(water.hasAttribute('data-low-supply'), true);
+    assert.equal(rations().hasAttribute('data-low-supply'), false);
+
+    f.core.Path.outfit!['cured meat'] = 0;
+    f.core.World.setWater(0); f.tick();
+    assert.equal(water.querySelector('strong')!.textContent, '0');
+    assert.equal(rations().querySelector('b')!.textContent, '0');
+    assert.equal(rations().hasAttribute('data-low-supply'), true);
+    assert.ok(f.doc.querySelector('#supply_water[data-low-supply]'));
+    assert.ok(f.doc.querySelector('#supply_cured-meat[data-low-supply]'));
+
+    f.core.Path.outfit!['cured meat'] = 2;
+    f.core.World.setWater(2); f.tick();
+    assert.equal(water.hasAttribute('data-low-supply'), false);
+    assert.equal(rations().hasAttribute('data-low-supply'), false);
+    assert.equal(f.doc.querySelector('#bagspace-world [data-low-supply]'), null);
+
+    f.core.$SM.addPerk('desert rat');
+    const world = f.core.World as typeof f.core.World & { foodMove: number; waterMove: number };
+    world.foodMove = 1; world.waterMove = 0;
+    assert.equal(world.useSupplies(), true);
+    assert.equal(world.water, 2);
+    assert.ok(f.doc.querySelector('#supply_cured-meat[data-low-supply]'), 'native readout updates on a food-only move');
   } finally { await f.close(); }
 });
 

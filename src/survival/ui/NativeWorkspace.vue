@@ -43,7 +43,7 @@ onBeforeUnmount(() => panel.value?.ownerDocument.removeEventListener('keydown', 
 
 <template>
   <div id="native-workspace" class="native-workspace">
-  <section id="native-workspace-body" ref="panel" class="native-workspace-body" :data-open="bridge.state.workspaceOpen" :data-task="bridge.state.workspaceModule" :data-required="bridge.state.workspaceRequired" :data-event-active="bridge.state.eventActive" tabindex="-1" aria-labelledby="workspace-title" :aria-hidden="!bridge.state.workspaceOpen || bridge.state.eventActive" :inert="!bridge.state.workspaceOpen || bridge.state.eventActive">
+  <section id="native-workspace-body" ref="panel" class="native-workspace-body" :data-open="bridge.state.workspaceOpen" :data-task="bridge.state.workspaceModule" :data-required="bridge.state.workspaceRequired" :data-event-active="bridge.state.eventActive" :data-motion="bridge.state.display.motion && !bridge.state.display.reduced" tabindex="-1" aria-labelledby="workspace-title" :aria-hidden="!bridge.state.workspaceOpen || bridge.state.eventActive" :inert="!bridge.state.workspaceOpen || bridge.state.eventActive">
     <div class="workspace-heading">
       <div class="workspace-note"><h2 id="workspace-title">{{ bridge.state.workspaceTitle }}</h2><span id="workspace-state" class="workspace-state">{{ bridge.state.workspaceRequired ? t('ui.workspace.active') : taskCopy.label }}</span></div>
       <div id="flight-mode-slot" v-once></div>

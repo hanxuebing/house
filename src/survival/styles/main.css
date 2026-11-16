@@ -902,6 +902,21 @@ body.noMask #description {
 #event-expedition-status > span { white-space: nowrap; }
 #event-expedition-status > .expedition-status-health { color: #f3c378; }
 
+#event-expedition-status > [data-low-supply], #bagspace-world [data-low-supply] {
+	color: #ff9389;
+	border-color: #8b433c;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	:is(#native-event-dialog, #native-workspace-body)[data-motion="true"] [data-low-supply] {
+		animation: low-supply-pulse 1.6s ease-in-out infinite;
+	}
+}
+
+@keyframes low-supply-pulse {
+	50% { color: #ffc1b4; text-shadow: 0 0 7px #ff554dbb; background-color: #aa413536; }
+}
+
 #native-event-dialog:has([data-combat-defeat]) > .event-illustration { display: none; }
 
 #survival-terminal #native-event-dialog[open]:has([data-combat-defeat]) {

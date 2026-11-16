@@ -28,6 +28,7 @@ export { indoorProductionSpeed, isIndoorProduction, productionCycleSeconds } fro
 
 export const CAMP_ARRIVAL_NOTICE = '__EMBER_ARRIVAL__';
 export const COMBAT_INTRO_MS = 1500;
+export const LOW_EXPEDITION_SUPPLY = 1;
 
 export interface InitializeNativeOptions { jquery: JQueryStatic; window?: Window; document?: Document; eventHost?: HTMLElement; onEventEnd?: () => void; onCombatIntroChange?: () => void; locale?: LocaleInput; }
 interface DispatchTopic { publish(value: unknown): void; subscribe(callback: (value: unknown) => void): void; unsubscribe(callback: (value: unknown) => void): void; }
@@ -3184,16 +3185,19 @@ var Events = {
     updateExpeditionStatus: function (status = $('#event-expedition-status')) {
         if (!status.length || State.district17CombatDefeat) return;
 
+        const rations = Path.outfit?.['cured meat'] || 0;
         const readouts = {
             health: _('event.status.health', World.health, World.getMaxHealth()),
-            rations: _('ui.native.world.readout', _('cured meat'), Path.outfit?.['cured meat'] ?? 0),
+            rations: _('ui.native.world.readout', _('cured meat'), rations),
             water: _('ui.native.outfit.waterAmount', World.water),
             capacity: _('ui.map.capacity', Math.floor(Path.getFreeSpace()), Path.getCapacity()),
         };
+        const lowSupplies = { rations: rations <= LOW_EXPEDITION_SUPPLY, water: World.water <= LOW_EXPEDITION_SUPPLY };
         for (const [key, value] of Object.entries(readouts)) {
             let field = status.children('.expedition-status-' + key);
             if (!field.length) field = $('<span>').addClass('expedition-status-' + key).appendTo(status);
             if (field.text() !== value) field.text(value);
+            field[0].toggleAttribute('data-low-supply', !!lowSupplies[key]);
         }
     },
     setTakeAll: function (lootButtons?) {
@@ -5916,34 +5920,24 @@ var World = {
         if (!Path.outfit) {
             Path.outfit = {};
         }
-        // Add water
-        var water = $('div#supply_water');
-        if (World.water > 0 && water.length === 0) {
-            water = World.createItemDiv('water', World.water);
-            water.prependTo(supplies);
-        }
-        else if (World.water > 0) {
-            $('div#supply_water', supplies).text(_("ui.native.outfit.waterAmount", World.water));
-        }
-        else {
-            water.remove();
-        }
+        // Essential supplies remain visible at zero in the native map as well.
+        const rations = Path.outfit['cured meat'] || 0;
+        let water = supplies.children('#supply_water');
+        if (!water.length) water = World.createItemDiv('water', World.water).prependTo(supplies);
+        water.text(_('ui.native.outfit.waterAmount', World.water));
+        water[0]?.toggleAttribute('data-low-supply', World.water <= LOW_EXPEDITION_SUPPLY);
+        let food = supplies.children('#supply_cured-meat');
+        if (!food.length) food = World.createItemDiv('cured meat', rations).insertAfter(water);
+        food.text(_('ui.native.world.readout', _('cured meat'), rations));
+        food[0]?.toggleAttribute('data-low-supply', rations <= LOW_EXPEDITION_SUPPLY);
         var total = 0;
         for (var k in Path.outfit) {
-            var item = $('div#supply_' + k.replace(' ', '-'), supplies);
             var num = Path.outfit[k];
             total += num * Path.getWeight(k);
+            if (k === 'cured meat') continue;
+            var item = $('div#supply_' + k.replace(' ', '-'), supplies);
             if (num > 0 && item.length === 0) {
-                item = World.createItemDiv(k, num);
-                if (k == 'cured meat' && World.water > 0) {
-                    item.insertAfter(water);
-                }
-                else if (k == 'cured meat') {
-                    item.prependTo(supplies);
-                }
-                else {
-                    item.appendTo(supplies);
-                }
+                World.createItemDiv(k, num).appendTo(supplies);
             }
             else if (num > 0) {
                 $('div#' + item.attr('id'), supplies).text(_(k) + ':' + num);
@@ -6109,7 +6103,8 @@ var World = {
         // Food
         var movesPerFood = World.MOVES_PER_FOOD;
         movesPerFood *= $SM.hasPerk('slow metabolism') ? 2 : 1;
-        if (World.foodMove >= movesPerFood) {
+        const usedRations = World.foodMove >= movesPerFood;
+        if (usedRations) {
             World.foodMove = 0;
             var num = Path.outfit['cured meat'];
             num--;
@@ -6169,6 +6164,8 @@ var World = {
                 World.thirst = false;
             }
             World.setWater(water);
+        }
+        else if (usedRations) {
             World.updateSupplies();
         }
         return true;

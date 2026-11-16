@@ -687,17 +687,25 @@ test('victory with a story choice allows healing from newly looted supplies', as
 
     const status = $('#event-expedition-status');
     const readout = key => status.find('.expedition-status-' + key).text();
+    const low = key => status.find('.expedition-status-' + key).is('[data-low-supply]');
     const capacity = rt.Path.getCapacity();
     assert.equal($('#fight').length, 0);
     assert.equal(readout('health'), rt.translate('event.status.health', injuredHealth, rt.World.getMaxHealth()));
     assert.equal(readout('rations'), '口粮:0');
     assert.equal(readout('water'), '水:3');
+    assert.equal(low('rations'), true);
+    assert.equal(low('water'), false);
+    rt.World.setWater(1);
+    assert.equal(low('water'), true);
+    rt.World.setWater(2);
+    assert.equal(low('water'), false);
     assert.equal(readout('capacity'), rt.translate('ui.map.capacity', freeSpace, capacity));
     assert.equal($('#eat').hasClass('disabled'), true);
     assert.equal($('#advance').hasClass('disabled'), true);
 
     $('#take_cured-meat').trigger('click');
     assert.equal(readout('rations'), '口粮:1');
+    assert.equal(low('rations'), true);
     assert.equal(readout('capacity'), rt.translate('ui.map.capacity', freeSpace - 1, capacity));
     assert.equal($('#lootButtons').length, 0);
 

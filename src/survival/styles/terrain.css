@@ -15,6 +15,8 @@
 .terrain-pack-item { display: flex; align-items: center; justify-content: space-between; gap: 5px; min-width: 0; padding: 5px 7px; border: 1px solid #2c4934; background: #91ba9108; }
 .terrain-item-name { color: #adc5a7; overflow-wrap: anywhere; font-size: 11px; }
 .terrain-item-amount { flex-shrink: 0; color: #e1d6ac; font: 500 14px/1.4 Consolas, monospace; font-variant-numeric: tabular-nums; }
+.terrain-supplies [data-low-supply] { color: #ff9389; border-color: #8b433c; background: #281616; }
+.terrain-pack-item[data-low-supply] > :is(.terrain-item-name, .terrain-item-amount) { color: inherit; }
 .terrain-capacity { grid-column: 1 / -1; color: #9dbc9c; font-size: 11px; letter-spacing: .5px; }
 /* Large inventories retain every item, using compact rows instead of scrolling. */
 .terrain-supplies-dense.terrain-section { gap: 3px; padding: 5px 0; }

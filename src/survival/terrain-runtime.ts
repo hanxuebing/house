@@ -1,4 +1,4 @@
-import { landmarkName, message, type MessageId, type NativeRuntime } from '@district17/survival-engine';
+import { landmarkName, LOW_EXPEDITION_SUPPLY, message, type MessageId, type NativeRuntime } from '@district17/survival-engine';
 import type { SurvivalUiState } from './ui/types';
 import { createTerrainModel, type TerrainFrame } from './domain/terrain';
 import { TerrainDisplay, TERRAIN_WIDTH, TERRAIN_HEIGHT } from './render/terrain-display';
@@ -74,7 +74,7 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
   let pointer: [number, number] | null = null;
   let hover: [number, number] | null = null, model: ReturnType<typeof createTerrainModel> | undefined;
   let mapRef: string[][] | undefined, expedition: object | null = null;
-  let elapsed = 0, lastTime = 0, lastPaint = -Infinity, lastSample = -Infinity, lastSupplies = '';
+  let elapsed = 0, lastTime = 0, lastPaint = -Infinity, lastSample = -Infinity, lastSupplies = '', lastPack = '';
   let animation = 0, disposed = false, failed = false;
   const cleanup: Array<() => void> = [];
   const listen = <K extends keyof HTMLElementEventMap>(element: HTMLElement, event: K, fn: (event: HTMLElementEventMap[K]) => void) => {
@@ -127,17 +127,24 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
   doc.addEventListener('keydown', preventScroll); cleanup.push(() => doc.removeEventListener('keydown', preventScroll));
 
   function updateSupplies(): void {
-    const items = core.Path.outfit ?? {}, contents = Object.entries(items).filter(([, amount]) => amount > 0);
+    const items = core.Path.outfit ?? {};
+    const contents = Object.entries({ ...items, 'cured meat': items['cured meat'] || 0 })
+      .filter(([key, amount]) => key === 'cured meat' || amount > 0);
     const free = Math.floor(core.Path.getFreeSpace()), total = core.Path.getCapacity();
     const maxHealth = core.World.getMaxHealth();
-    const signature = JSON.stringify([core.World.health, maxHealth, core.World.water, free, total, contents]);
+    const packSignature = JSON.stringify(contents);
+    const signature = JSON.stringify([core.World.health, maxHealth, core.World.water, free, total, packSignature]);
     if (signature === lastSupplies) return; lastSupplies = signature;
     healthValue.textContent = `${core.World.health}/${maxHealth}`;
     waterValue.textContent = String(core.World.water);
-    supplies.classList.toggle('terrain-supplies-dense', contents.length > 12);
+    water.toggleAttribute('data-low-supply', core.World.water <= LOW_EXPEDITION_SUPPLY);
     capacity.textContent = t('ui.map.capacity', free, total);
+    if (packSignature === lastPack) return;
+    lastPack = packSignature;
+    supplies.classList.toggle('terrain-supplies-dense', contents.length > 12);
     pack.replaceChildren(...contents.map(([key, amount]) => {
       const item = create('span', 'terrain-pack-item');
+      item.toggleAttribute('data-low-supply', key === 'cured meat' && amount <= LOW_EXPEDITION_SUPPLY);
       item.append(create('span', 'terrain-item-name', core.translate(key)), create('b', 'terrain-item-amount', String(amount)));
       return item;
     }));
