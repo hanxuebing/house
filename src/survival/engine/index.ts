@@ -1011,11 +1011,13 @@ var Engine = {
             if (Engine._saveTimer != null) {
                 clearTimeout(Engine._saveTimer);
             }
+            const snapshot = JSON.stringify(State);
+            if (localStorage.getItem(SAVE_STORAGE_KEY) === snapshot) return;
+            localStorage.setItem(SAVE_STORAGE_KEY, snapshot);
             if (typeof Engine._lastNotify == 'undefined' || Date.now() - Engine._lastNotify > Engine.SAVE_DISPLAY) {
                 $('#saveNotify').css('opacity', 1).animate({ opacity: 0 }, 1000, 'linear');
                 Engine._lastNotify = Date.now();
             }
-            localStorage[SAVE_STORAGE_KEY] = JSON.stringify(State);
         }
     },
     loadGame: function (newGame = false) {

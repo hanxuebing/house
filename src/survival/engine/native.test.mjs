@@ -407,6 +407,36 @@ test('live State replacement, dynamic bracket paths, clamping and exports preser
   } finally { await game.close(); }
 });
 
+test('save requests write only when the stored snapshot differs', async () => {
+  const game = host();
+  try {
+    const { runtime: rt, window } = game;
+    rt.Engine.init();
+    const storage = window.localStorage;
+    const key = 'district17-survival-state-v1';
+    const setItem = storage.setItem.bind(storage);
+    let writes = 0;
+    Object.defineProperty(storage, 'setItem', { configurable: true, value(name, value) {
+      if (name === key) writes++;
+      setItem(name, value);
+    } });
+
+    rt.$SM.set('stores.wood', 23);
+    assert.equal(JSON.parse(storage.getItem(key)).stores.wood, 23);
+    assert.equal(writes, 1);
+
+    rt.Notifications.notify(null, 'A notification with unchanged state');
+    rt.$SM.set('stores.wood', 23);
+    rt.Engine.saveGame();
+    assert.equal(writes, 1);
+
+    storage.removeItem(key);
+    rt.Engine.saveGame();
+    assert.equal(writes, 2);
+    assert.equal(JSON.parse(storage.getItem(key)).stores.wood, 23);
+  } finally { await game.close(); }
+});
+
 test('rejecting an invalid import keeps the saved run and allows a corrected code in the same dialog', async () => {
   const game = host();
   try {
