@@ -1,4 +1,11 @@
 export default {
+  "wood": "Fuel for the stove and a material for construction, crafting and trade.",
+  "fur": "Can be traded or turned into {term:item.leather} by a {term:job.tanner}.",
+  "bait": "Use it to bait a {term:building.trap} and improve the chances of a catch.",
+  "leather": "Used to make armour and expedition gear.",
+  "cloth": "Used to make a {term:item.torch} and other equipment.",
+  "sulphur": "Used to produce {term:item.bullets} and make certain equipment.",
+  "charm": "Can be used to open a conversation at the {term:place.wastewater}.",
   "meat": "Use {term:item.meat} to prepare meals or build certain facilities. Every 10 seconds a {term:job.charcutier} uses 5 {term:item.meat} and 5 {term:item.wood} to make 1 unit of {term:item.cured meat}. On expeditions, only prepared {term:item.cured meat} can be eaten.",
   "cured meat": "Pack {term:item.cured meat} for the expedition. You use some as you explore, and eating a unit in combat restores 8 base health. A {term:job.charcutier} makes more from {term:item.meat} and {term:item.wood}.",
   "trap": "Set a {term:building.trap} and check it for random supplies. {term:item.bait} increases your chances of a catch.",

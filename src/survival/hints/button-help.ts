@@ -24,7 +24,7 @@ const RESOURCE_KEYS = ['wood', 'fur', 'meat', 'cured meat', 'bait', 'scales', 't
 function labelOf(target: HTMLElement): string {
   const source = target.querySelector('.field-action-label') ?? target;
   const clone = source.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll('.tooltip, .cooldown, .purchase-feedback, .field-action-state, .field-progress, .workspace-state, #dropMenu, .damageText, input, textarea, svg, [aria-hidden="true"]').forEach(node => node.remove());
+  clone.querySelectorAll('.tooltip, .cooldown, .purchase-feedback, .field-action-state, .field-progress, .workspace-state, .damageText, input, textarea, svg, [aria-hidden="true"]').forEach(node => node.remove());
   return clean(clone.textContent) || clean(target.getAttribute('aria-label'));
 }
 
@@ -217,9 +217,6 @@ function nativeHelp(target: HTMLElement, context: ButtonHelpContext, label: stri
   const native = context.native, id = target.id;
   const temperatureHelp = t('hint.fire.temperature');
   const descriptions = itemDescriptions(context);
-  // A nested drop-menu option belongs to its own action, not its enclosing loot button.
-  if (id === 'no_drop') return { title: t('hint.loot.cancel.title'), description: t('hint.loot.cancel.description') };
-  if (target.closest('#dropMenu') && id.startsWith('drop_')) return { title: label || t('hint.loot.drop.title'), description: t('hint.loot.drop.description') };
   const row = outfitHelp(target, context);
   if (row) return row;
   if (id === 'lightButton' || id === 'field-fire' && !isStoking(context)) return { title: t('ui.action.fire.lightNative'), description: t('hint.fire.light.description'), details: [t('hint.fire.light.fuel'), temperatureHelp, t('hint.fire.warmth')] };
@@ -253,6 +250,7 @@ function nativeHelp(target: HTMLElement, context: ButtonHelpContext, label: stri
     return { title: label || t('hint.loot.takeAll.title'), description: followUp
       ? t('hint.loot.takeAll.withAction', followUp) : t('hint.loot.takeAll.description') };
   }
+  if (target.matches('.lootTake[data-needs-space]')) return { title: label || t('ui.native.loot.makeRoom'), description: t('hint.loot.makeRoom.description') };
   if (id.startsWith('all_take_')) return { title: label || t('hint.loot.takeStack.title'), description: t('hint.loot.takeStack.description') };
   if (id.startsWith('take_')) return { title: label || t('hint.loot.take.title'), description: t('hint.loot.take.description') };
   if (id.startsWith('location_') || target.classList.contains('headerButton')) return { title: label || t('hint.location.title'), description: t('hint.location.description', label || t('hint.location.current')) };
@@ -299,7 +297,7 @@ function hasNoMaterialCost(target: HTMLElement): boolean {
 /** The resolver only observes DOM/state. It never normalizes saves or prepares an interaction. */
 export function createButtonHelpResolver(readContext: () => ButtonHelpContext): ButtonHelpResolver {
   return (target, originalTitle): ButtonHelp | null => {
-    if (target.closest('#terminal-system, #terminal-system-toggle, .menuBtn, .chapter-record, .resident-proposal-options > summary, #sound-dialog, #lin-cen-dialog .lin-cen-choices button')) return null;
+    if (target.closest('#terminal-system, #terminal-system-toggle, .menuBtn, .chapter-record, .resident-proposal-options > summary, #sound-dialog, #lin-cen-dialog .lin-cen-choices button, .lootMakeRoom')) return null;
     const context = readContext(), t = hintText(context);
     const workerRow = target.closest<HTMLElement>('.workerRow');
     if (workerRow) return target === workerRow ? workerHelp(workerRow, context) : null;
@@ -313,14 +311,15 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
       const key = target.dataset.inventoryHint || '';
       const locale = context.ui?.locale ?? 'zh-Hans';
       const descriptions = itemDescriptions(context);
-      const quantity = target.dataset.inventoryQuantity || '0';
+      const title = target.dataset.inventoryLabel || key;
+      const description = target.dataset.inventoryDescription || descriptions[key] || message(locale, 'ui.inventory.hintDescription');
+      const quantity = target.dataset.inventoryQuantity;
+      if (quantity === undefined) return { title, description };
       const maximum = target.dataset.inventoryMaximum;
       const quantityDetail = target.hasAttribute('data-building')
         ? maximum ? t('ui.inventory.hintBuiltWithLimit', quantity, maximum) : t('ui.inventory.hintBuilt', quantity)
         : t('ui.inventory.hintStock', quantity);
-      return { title: target.dataset.inventoryLabel || key,
-        description: target.dataset.inventoryDescription || descriptions[key] || message(locale, 'ui.inventory.hintDescription'),
-        details: [quantityDetail] };
+      return { title, description, details: [quantityDetail] };
     }
     if ((target.id === 'buyCompass' || real.getAttribute('buildThing') === 'compass') && Number(context.native?.State.stores?.compass) >= 1) {
       return { title: eventReasons?.length ? term('item.compass', hintLocale(context)) : t('hint.compass.owned.title'), description: eventReasons?.length ? t('hint.compass.owned.description') : t('hint.compass.owned.limit'), details: [t('hint.compass.owned.pack', t('ui.workspace.pathLauncher'))], ...(eventReasons ? { unavailableReasons: eventReasons } : {}) };
@@ -331,6 +330,7 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
       const section = clean(target.closest('[data-legend]')?.getAttribute('data-legend'));
       help = { title: label || target.id, description: section ? t('hint.generic.section', section, label || target.id) : t('hint.generic.action', label || target.id) };
     }
+    if (target.id === 'eat' && eventReasons) return { ...help, unavailableReasons: eventReasons };
     const details = [...(help.details ?? [])];
     const detailKinds = new Map<string, ButtonHelpDetailKind>();
     const addDetail = (text: string, kind: ButtonHelpDetailKind) => {

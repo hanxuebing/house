@@ -8,8 +8,8 @@
  */
 import type { NativeRuntime, NativeState, ButtonOptions, CombatDefeat, EventScene, EngineOptions, ResourceMap } from './types.js';
 import { createTranslator } from './translation.js';
-import { message } from './i18n/messages.js';
-import type { LocaleInput } from './i18n/locale.js';
+import { message, renderItemHelpDescriptions } from './i18n/messages.js';
+import { normalizeLocale, type LocaleInput } from './i18n/locale.js';
 import { indoorProductionSpeed, isIndoorProduction, productionCycleSeconds } from './production-temperature.js';
 import {readStatePath,writeStatePath,removeStatePath} from './state-path.js';
 import { recordButtonResult } from './button-result.js';
@@ -71,6 +71,7 @@ export function initializeNativeCore(options: InitializeNativeOptions): NativeRu
  let disposed=false;
  const requestedLocale = options.locale;
  const _ = createTranslator(requestedLocale);
+ const itemHelp = renderItemHelpDescriptions(normalizeLocale(requestedLocale));
  const oldIE = false;
  const langs = undefined;
  let State: NativeState = {};
@@ -3068,61 +3069,100 @@ var Events = {
             }).appendTo(buttons).trigger('focus');
         options.onCombatIntroChange?.();
     },
-    drawDrop: function (btn?) {
-        var name = btn.attr('id').substring(5).replace(/-/g, ' ');
-        var needsAppend = false;
-        var weight = Path.getWeight(name);
-        var freeSpace = Path.getFreeSpace();
-        if (weight > freeSpace) {
-            // Draw the drop menu
-            Engine.log('drop menu');
-            var dropMenu;
-            if ($('#dropMenu').length) {
-                dropMenu = $('#dropMenu');
-                $('#dropMenu').empty();
-            }
-            else {
-                dropMenu = $('<div>').attr({ 'id': 'dropMenu', 'data-legend': _("ui.native.loot.drop") });
-                needsAppend = true;
-            }
-            for (var k in Path.outfit) {
-                if (name == k)
-                    continue;
-                var itemWeight = Path.getWeight(k);
-                if (itemWeight > 0) {
-                    var numToDrop = Math.ceil((weight - freeSpace) / itemWeight);
-                    if (numToDrop > Path.outfit[k]) {
-                        numToDrop = Path.outfit[k];
-                    }
-                    if (numToDrop > 0) {
-                        var dropRow = $('<div>').attr('id', 'drop_' + k.replace(/ /g, '-'))
-                            .text(_(k) + ' x' + numToDrop)
-                            .data('thing', k)
-                            .data('num', numToDrop)
-                            .click(Events.dropStuff)
-                            .mouseenter(function (e?) {
-                            e.stopPropagation();
-                        });
-                        dropRow.appendTo(dropMenu);
-                    }
-                }
-            }
-            $('<div>').attr('id', 'no_drop')
-                .text(_('event.loot.keepInventory'))
-                .mouseenter(function (e?) {
-                e.stopPropagation();
-            })
-                .click(function (e?) {
-                e.stopPropagation();
-                dropMenu.remove();
-            })
-                .appendTo(dropMenu);
-            if (needsAppend) {
-                dropMenu.appendTo(btn);
-            }
-            btn.one("mouseleave", function () {
-                $('#dropMenu').remove();
+    pickLoot: function (take: JQuery) {
+        const name = take.parent().data('item');
+        if (take.data('numLeft') <= 0) return false;
+        if (Path.getWeight(name) <= Path.getFreeSpace()) return Events.getLoot(take);
+
+        const lootButtons = take.closest('#lootButtons');
+        const menu = lootButtons.find('#dropMenu');
+        if (!menu.length) return false;
+        const trigger = lootButtons.find<HTMLButtonElement>('.lootMakeRoom');
+        menu.data('take', take);
+        if (trigger.attr('aria-expanded') === 'true') Events.updateLootDropMenu(lootButtons);
+        else {
+            trigger[0].focus({ preventScroll: true });
+            if (typeof menu[0].showPopover === 'function') menu[0].showPopover();
+            else trigger.triggerHandler('click');
+        }
+        return true;
+    },
+    drawLootDropMenu: function (lootButtons: JQuery, controls: JQuery) {
+        const trigger = $('<button>').attr({ type: 'button', 'aria-controls': 'dropMenu', 'aria-expanded': 'false' })
+            .addClass('button lootMakeRoom').text(_('ui.native.loot.makeRoom')).appendTo(controls);
+        $('<span>').addClass('loot-drop-chevron').attr('aria-hidden', 'true').appendTo(trigger);
+        const menu = $('<section>').attr({ id: 'dropMenu', 'aria-label': _('ui.native.loot.makeRoom') });
+        $('<p>').attr('id', 'drop-description').appendTo(menu);
+        $('<ul>').addClass('loot-drop-choices').appendTo(menu);
+        const setOpen = (opening: boolean) => {
+            trigger.attr('aria-expanded', String(opening));
+            if (opening) Events.updateLootDropMenu(lootButtons);
+            else menu.removeData('take');
+        };
+        if (typeof menu[0].showPopover === 'function') {
+            trigger.attr('popovertarget', 'dropMenu');
+            menu.attr('popover', 'auto').appendTo(controls);
+            menu[0].addEventListener('beforetoggle', (event: ToggleEvent) => setOpen(event.newState === 'open'));
+        } else {
+            menu.attr('data-inline', '').prop('hidden', true).appendTo(lootButtons);
+            const setInlineOpen = (opening: boolean) => {
+                menu.prop('hidden', !opening);
+                setOpen(opening);
+            };
+            trigger.on('click', () => setInlineOpen(menu.prop('hidden')));
+            lootButtons.on('keydown', event => {
+                if (event.key !== 'Escape' || menu.prop('hidden')) return;
+                event.preventDefault();
+                event.stopPropagation();
+                setInlineOpen(false);
+                trigger[0].focus({ preventScroll: true });
             });
+        }
+    },
+    updateLootDropMenu: function (lootButtons: JQuery) {
+        const trigger = lootButtons.find('.lootMakeRoom');
+        if (trigger.attr('aria-expanded') !== 'true') return;
+        const menu = lootButtons.find('#dropMenu');
+        const take = menu.data('take') as JQuery | undefined;
+        const name = take?.parent().data('item');
+        const shortfall = name ? Path.getWeight(name) - Path.getFreeSpace() : 0;
+        const target = shortfall > 0 && take?.data('numLeft') > 0 ? take : undefined;
+        if (!target) menu.removeData('take');
+        menu.children('#drop-description').text(target ? _('ui.native.loot.dropFor', _(name)) : _('ui.native.loot.dropManual'));
+
+        const choices = menu.children('.loot-drop-choices');
+        const scrollTop = menu[0].scrollTop;
+        const focused = choices[0].contains(document.activeElement) ? document.activeElement.id : '';
+        choices.empty();
+        for (const [item, amount] of Object.entries<number>(Path.outfit ?? {})) {
+            if (!(amount > 0)) continue;
+            const weight = Path.getWeight(item);
+            const label = _(item);
+            const row = $('<li>').appendTo(choices);
+            const title = $('<div>').addClass('loot-drop-item').appendTo(row);
+            const blueprintItem = item.endsWith(' blueprint') ? item.slice(0, -' blueprint'.length) : '';
+            const description = Object.hasOwn(itemHelp, item) ? itemHelp[item]
+                : blueprintItem && Object.hasOwn(itemHelp, blueprintItem) ? _('ui.native.loot.dropBlueprintHelp', _(blueprintItem))
+                    : item === 'fleet beacon' ? _('ui.native.loot.dropBeaconHelp') : _('ui.native.loot.dropItemHelp');
+            $('<strong>').addClass('loot-drop-name').attr({
+                tabindex: 0,
+                'data-inventory-hint': item,
+                'data-inventory-label': label,
+                'data-inventory-description': description,
+            }).text(_('ui.native.loot.dropItem', label, amount))
+                .on('click', function () { this.focus({ preventScroll: true }); }).appendTo(title);
+            $('<span>').addClass('loot-drop-weight').text(_('ui.native.loot.unitWeight', weight)).appendTo(title);
+            if ((target && item === name) || weight <= 0) continue;
+            const count = Math.min(target ? Math.ceil(shortfall / weight) : 1, amount);
+            $('<button>').attr({ type: 'button', id: 'drop_' + item.replace(/ /g, '-'), 'aria-label': _('ui.native.loot.dropNamedCount', label, count) })
+                .text(_('ui.native.loot.dropCount', count))
+                .on('click', event => recordButtonResult(event.originalEvent, Events.dropStuff(lootButtons, item, count, target))).appendTo(row);
+        }
+        if (!choices.children().length) $('<li>').text(_('ui.native.loot.dropEmpty')).appendTo(choices);
+        menu[0].scrollTop = scrollTop;
+        if (focused) {
+            const buttons = choices.find('button').toArray();
+            (buttons.find(button => button.id === focused) ?? buttons[0] ?? trigger[0]).focus({ preventScroll: true });
         }
     },
     drawLootRow: function (name?, num?) {
@@ -3131,11 +3171,8 @@ var Events = {
         var take = new Button.Button({
             id: 'take_' + id,
             text: _(name) + ' [' + num + ']',
-            click: Events.getLoot
+            click: Events.pickLoot
         }).addClass('lootTake').data('numLeft', num).appendTo(lootRow);
-        take.mouseenter(function () {
-            Events.drawDrop(take);
-        });
         var takeall = new Button.Button({
             id: 'all_take_' + id,
             text: '',
@@ -3153,17 +3190,19 @@ var Events = {
             Events.updateExpeditionStatus(status);
         }
         var lootButtons = $('<div>').attr({ 'id': 'lootButtons', 'data-legend': _("ui.native.loot.take") });
+        const lootRows = $('<div>').addClass('loot-list').attr({ tabindex: 0, role: 'region', 'aria-label': _('ui.native.loot.list') });
         for (var k in lootList) {
             var loot = lootList[k];
             if (Math.random() < loot.chance) {
                 var num = Math.floor(Math.random() * (loot.max - loot.min)) + loot.min;
                 var lootRow = Events.drawLootRow(k, num);
-                lootRow.appendTo(lootButtons);
+                lootRow.appendTo(lootRows);
             }
         }
         lootButtons.appendTo(desc);
         var takeET = null;
-        if (lootButtons.children().length > 0) {
+        if (lootRows.children().length > 0) {
+            lootRows.appendTo(lootButtons);
             var takeETrow = $('<div>').addClass('takeETrow');
             takeET = new Button.Button({
                 id: 'loot_takeEverything',
@@ -3172,6 +3211,7 @@ var Events = {
                 click: Events.takeEverything
             }).appendTo(takeETrow);
             $('<span>').insertBefore(takeET.children('.cooldown'));
+            Events.drawLootDropMenu(lootButtons, takeETrow);
             $('<div>').addClass('clear').appendTo(takeETrow);
             takeETrow.appendTo(lootButtons);
             Events.setTakeAll(lootButtons);
@@ -3205,16 +3245,21 @@ var Events = {
             lootButtons = $('#lootButtons');
         }
         var canTakeSomething = false;
-        var free = Path.getFreeSpace();
+        const freeSpace = Path.getFreeSpace();
+        var free = freeSpace;
         var takeETbutton = lootButtons.find('#loot_takeEverything');
-        lootButtons.children('.lootRow').each(function (i?) {
+        lootButtons.children('.loot-list').children('.lootRow').each(function (i?) {
             var name = $(this).data('item');
             var take = $(this).children('.lootTake').first();
             var takeAll = $(this).children('.lootTakeAll').first();
             var numLeft = take.data('numLeft');
-            var num = Math.min(Math.floor(Path.getFreeSpace() / Path.getWeight(name)), numLeft);
+            const weight = Path.getWeight(name);
+            var num = Math.min(Math.floor(freeSpace / weight), numLeft);
+            const needsSpace = numLeft > 0 && weight > freeSpace;
+            take[0].toggleAttribute('data-needs-space', needsSpace);
+            takeAll.prop('hidden', needsSpace);
             takeAll.data('numLeft', num);
-            free -= numLeft * Path.getWeight(name);
+            free -= numLeft * weight;
             if (num > 0) {
                 takeAll.removeClass('disabled');
                 canTakeSomething = true;
@@ -3228,6 +3273,7 @@ var Events = {
         });
         Button.setDisabled(takeETbutton, !canTakeSomething);
         takeETbutton.data('canTakeEverything', (free >= 0) ? true : false);
+        Events.updateLootDropMenu(lootButtons);
         return takeETbutton;
     },
     allowLeave: function (takeETbtn?, leaveBtn?) {
@@ -3250,28 +3296,32 @@ var Events = {
         textbox.text(text);
         btn.data('canLeave', takeAndLeave);
     },
-    dropStuff: function (e?) {
-        e.stopPropagation();
-        var btn = $(this);
-        var target = btn.closest('.button');
-        var thing = btn.data('thing');
-        var id = 'take_' + thing.replace(/ /g, '-');
-        var num = btn.data('num');
-        var lootButtons = $('#lootButtons');
+    dropStuff: function (lootButtons: JQuery, thing: string, num: number, target?: JQuery) {
+        if (!(num > 0 && Path.outfit[thing] >= num)) return false;
+        const id = 'take_' + thing.replace(/ /g, '-');
         Engine.log('dropping ' + num + ' ' + thing);
-        var lootBtn = $('#' + id, lootButtons);
+        const lootBtn = $('#' + id, lootButtons);
         if (lootBtn.length > 0) {
             var curNum = lootBtn.data('numLeft');
+            if (curNum === 0) {
+                lootBtn.stop(true).css('opacity', '');
+                Button.setDisabled(lootBtn, false);
+            }
             curNum += num;
             lootBtn.text(_(thing) + ' [' + curNum + ']').data('numLeft', curNum);
         }
         else {
             var lootRow = Events.drawLootRow(thing, num);
-            lootRow.insertBefore($('.takeETrow', lootButtons));
+            lootRow.appendTo(lootButtons.children('.loot-list'));
         }
         Path.outfit[thing] -= num;
-        Events.getLoot(target);
+        if (target && Path.getWeight(target.parent().data('item')) <= Path.getFreeSpace()) {
+            lootButtons.find('#dropMenu').removeData('take');
+            if (Events.getLoot(target)) return true;
+        }
         World.updateSupplies();
+        Events.setTakeAll(lootButtons);
+        return true;
     },
     getLoot: function (btn?, stateSkipButtonSet?) {
         var name = btn.attr('id').substring(5).replace(/-/g, ' ');
@@ -3283,7 +3333,6 @@ var Events = {
                 var num = btn.data('numLeft');
                 num--;
                 btn.data('numLeft', num);
-                // #dropMenu gets removed by this.
                 btn.text(_(name) + ' [' + num + ']');
                 var curNum = Path.outfit[name];
                 curNum = typeof curNum == 'number' ? curNum : 0;
@@ -3296,19 +3345,17 @@ var Events = {
                 if (num === 0) {
                     Button.setDisabled(btn);
                     btn.animate({ 'opacity': 0 }, 300, 'linear', function () {
-                        $(this).parent().remove();
-                        if ($('#lootButtons').children().length == 1) {
-                            $('#lootButtons').remove();
-                        }
+                        const row = $(this).parent();
+                        const lootRows = row.parent();
+                        const lootButtons = lootRows.parent();
+                        row.remove();
+                        if (!lootRows.children().length) lootButtons.remove();
                     });
                 }
                 World.updateSupplies();
                 if (!skipButtonSet) {
                     Events.setTakeAll();
                 }
-            }
-            if (!skipButtonSet) {
-                Events.drawDrop(btn);
             }
             return weight <= freeSpace;
         }
@@ -3325,7 +3372,7 @@ var Events = {
     },
     takeEverything: function (btn?) {
         let taken = false;
-        $('#lootButtons').children('.lootRow').each(function (i?) {
+        $('#lootButtons > .loot-list').children('.lootRow').each(function (i?) {
             var target = $(this).children('.lootTakeAll').first();
             if (!target.hasClass('disabled')) {
                 taken = Events.takeAll(target) || taken;
