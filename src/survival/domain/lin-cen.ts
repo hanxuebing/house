@@ -64,6 +64,17 @@ function readProgress(state: NativeState): LinCenProgress {
   };
 }
 
+export function knowsLinCenName(state: NativeState): boolean {
+  const saved = state.linCen;
+  return (isRecord(saved) && saved.nameRevealed === true) || Object.hasOwn(readProgress(state).answers, 'name');
+}
+
+export function revealLinCenName(state: NativeState): boolean {
+  if (knowsLinCenName(state)) return false;
+  state.linCen = { ...(isRecord(state.linCen) ? state.linCen : {}), nameRevealed: true };
+  return true;
+}
+
 function hasBeacon(state: NativeState): boolean {
   return Number(state.stores?.['fleet beacon']) > 0;
 }

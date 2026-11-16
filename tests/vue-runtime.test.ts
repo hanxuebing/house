@@ -1651,35 +1651,38 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       } finally { original[0]!.quantity = quantity; state.supplies = original; await settle(); }
     });
 
-    await t.test('startup waits for files and the scene before starting gameplay and holds the save lock through cleanup', async () => {
+    await t.test('startup holds the save lock while loading, awaiting a decision and playing', async () => {
       app?.unmount();
       const access = Promise.withResolvers<void>();
-      const released = Promise.withResolvers<void>();
+      let released = Promise.withResolvers<void>();
       const artwork = Promise.withResolvers<void>();
       const files = Promise.withResolvers<void>();
       let lockHeld = false;
       const phases: string[] = [];
       const storageKey = 'district17-survival-state-v1';
+      let expectedSave = '{"version":1.3,"stores":{"wood":42}}';
+      const launchState = Vue.reactive(createInitialUiState(false));
       Object.defineProperty(window.navigator, 'locks', { configurable: true, value: {
         async request(name: string, options: { signal: AbortSignal }, play: () => Promise<void>) {
           assert.equal(name, storageKey);
+          const requestReleased = released;
           await access.promise;
           assert.equal(options.signal.aborted, false);
           lockHeld = true;
           await play();
           lockHeld = false;
-          released.resolve();
+          requestReleased.resolve();
         },
       } });
       const runtime = {
         mountSurvival() {
           assert.equal(lockHeld, true);
-          assert.equal(window.localStorage.getItem(storageKey), 'latest');
+          assert.equal(window.localStorage.getItem(storageKey), expectedSave);
           assert.ok(window.document.getElementById('native-event-host'));
           phases.push('prepare');
           return { ready: artwork.promise, getNative: () => undefined,
-            start() {
-              phases.push('start');
+            start(_music?: ArrayBuffer, newGame?: boolean) {
+              phases.push(newGame ? 'new game' : 'continue');
               window.addEventListener('pagehide', () => {
                 assert.equal(lockHeld, true);
                 phases.push('save');
@@ -1694,7 +1697,11 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       };
       const App = componentLoader(Vue, new Map([[path.join(root, 'src/game/session.ts'), {
         ...runtime, GameShell, ButtonHintLayer: Vue.defineComponent({ render: () => null }),
-        createSurvivalController: () => ({ state, requestSoundChoice() {} }),
+        createSurvivalController: () => ({ state: launchState, requestSoundChoice() {}, setSoundEnabled(enabled: boolean) {
+          launchState.sound.enabled = enabled;
+          launchState.sound.promptPending = false;
+          phases.push(enabled ? 'sound enabled' : 'sound disabled');
+        } }),
         createButtonHelpResolver: () => () => undefined,
       }], [path.join(root, 'src/game/asset-cache.ts'), {
         prepareAssetLoading: async () => ({}), preloadGameAssets: () => files.promise,
@@ -1708,7 +1715,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(window.document.getElementById('field-fire'), null);
       assert.deepEqual(phases, []);
 
-      window.localStorage.setItem(storageKey, 'latest');
+      window.localStorage.setItem(storageKey, expectedSave);
       access.resolve();
       await settle();
       assert.deepEqual(phases, ['prepare']);
@@ -1749,13 +1756,52 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(window.document.querySelector('.startup-screen'), loader);
       files.resolve();
       await settle();
-      assert.deepEqual(phases, ['prepare', 'start']);
+      assert.deepEqual(phases, ['prepare']);
+      assert.equal(loader.getAttribute('data-phase'), 'menu');
+      assert.equal(window.document.activeElement?.id, 'startup-continue');
+      assert.equal(get<HTMLInputElement>('startup-continue').disabled, false);
+      assert.ok(loader.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked);
+      click('startup-new-game'); await settle();
+      assert.equal(loader.getAttribute('data-phase'), 'confirm');
+      assert.equal(window.document.activeElement?.id, 'startup-cancel-new-game');
+      assert.match(loader.querySelector('#startup-confirm-warning')!.textContent!, /放弃当前进度/);
+      assert.equal(window.localStorage.getItem(storageKey), expectedSave);
+      click('startup-cancel-new-game'); await settle();
+      assert.equal(loader.getAttribute('data-phase'), 'menu');
+      assert.equal(window.document.activeElement?.id, 'startup-new-game');
+      assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), true);
+      assert.deepEqual(phases, ['prepare']);
+      click('startup-continue');
+      assert.deepEqual(phases, ['prepare', 'continue', 'sound enabled'], 'the entry click starts the runtime and sound without deferring');
+      await settle();
       assert.equal(window.document.querySelector('.startup-screen'), null);
       assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), false);
       assert.equal(lockHeld, true);
       window.dispatchEvent(new window.Event('pagehide'));
       await released.promise;
-      assert.deepEqual(phases, ['prepare', 'start', 'save', 'dispose']);
+      assert.deepEqual(phases, ['prepare', 'continue', 'sound enabled', 'save', 'dispose']);
+
+      for (const saved of [expectedSave, '{"previous":{"score":17}}']) {
+        app?.unmount(); phases.length = 0;
+        expectedSave = saved;
+        window.localStorage.setItem(storageKey, saved);
+        released = Promise.withResolvers<void>();
+        app = Vue.createApp(App); (app as ReturnType<typeof Vue.createApp>).mount('#app');
+        await settle();
+        assert.deepEqual(phases, ['prepare']);
+        const hasProgress = saved.includes('stores');
+        assert.equal(get<HTMLButtonElement>('startup-continue').disabled, !hasProgress);
+        click('startup-new-game'); await settle();
+        if (hasProgress) {
+          assert.deepEqual(phases, ['prepare']);
+          assert.equal(window.localStorage.getItem(storageKey), saved);
+          click('startup-confirm-new-game');
+        }
+        assert.deepEqual(phases, ['prepare', 'new game']);
+        window.dispatchEvent(new window.Event('pagehide'));
+        await released.promise;
+        assert.deepEqual(phases, ['prepare', 'new game', 'save', 'dispose']);
+      }
     });
 
     assert.deepEqual(networkAttempts, []);

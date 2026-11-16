@@ -220,6 +220,44 @@ test('epilogue records after a minute in view or when restarting, and removes th
   } finally { dispose(); await window.happyDOM.close(); }
 });
 
+test('camp hover learns Lin Cen’s name when her introduction is shown and keeps it without a reply', async () => {
+  const window = new Window({ url: 'http://127.0.0.1:5173/' });
+  const doc = window.document as unknown as Document;
+  doc.body.innerHTML = '<div id="wrapper"><div id="saveNotify"></div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>';
+  for (const name of ['jquery.min.js', 'jquery.color-2.1.2.min.js']) window.eval(readFileSync(new URL('../public/survival/lib/' + name, import.meta.url), 'utf8'));
+  const jquery = (window as unknown as { jQuery: JQueryStatic }).jQuery;
+  jquery.fx.off = true;
+  const controller = createSurvivalController({ document: doc, autoTick: false, clock: () => 0 });
+  const core = initializeNativeCore({ jquery, window: window as unknown as globalThis.Window, document: doc });
+  const restore = installNativePolicy(core, doc, () => controller.openDialog('restart'));
+  try {
+    core.Engine.init({ state: { features: { location: { room: true } }, game: { builder: { level: 4 }, population: 3 }, linCen: {
+      affinity: 3, answers: { cup: 0, hinge: 0, window: 1 },
+    } } });
+    controller.connect(core, jquery);
+    assert.equal(controller.snapshot().linCenKnown, false);
+    controller.openLinCen();
+    assert.equal(controller.state.linCen.view?.id, 'workbench');
+    assert.equal(controller.state.linCen.view?.speaker, 'person.firesideWoman');
+    controller.answerLinCen(2);
+    assert.equal(controller.snapshot().linCenKnown, false);
+    controller.continueLinCen();
+    assert.equal(controller.state.linCen.view?.id, 'name');
+    assert.equal(controller.state.linCen.view?.speaker, 'person.linCen');
+    assert.equal(controller.snapshot().linCenKnown, true);
+    controller.closeDialog('linCen');
+    const saved = JSON.parse(window.localStorage.getItem('district17-survival-state-v1')!);
+    assert.deepEqual(saved.linCen, {
+      affinity: 4, answers: { cup: 0, hinge: 0, window: 1, workbench: 2 }, scoreByAnswers: true, nameRevealed: true,
+    });
+    controller.synchronize();
+    assert.equal(controller.snapshot().linCenKnown, true);
+    controller.openLinCen();
+    assert.equal(controller.state.linCen.view?.id, 'name');
+    assert.equal(controller.state.linCen.view?.response, undefined);
+  } finally { controller.dispose(); restore(); core.dispose(); await window.happyDOM.close(); }
+});
+
 test('native camp events take precedence and Lin Cen resumes the exact question or reply', async () => {
   const window = new Window({ url: 'http://127.0.0.1:5173/' });
   const doc = window.document as unknown as Document;
@@ -239,6 +277,7 @@ test('native camp events take precedence and Lin Cen resumes the exact question 
       affinity: 3, answers: { cup: 0, hinge: 0, window: 1, workbench: 0, name: 2, lamp: 0 },
     } } });
     controller.connect(core, jquery);
+    assert.equal(controller.snapshot().linCenKnown, true, 'legacy saves use the saved introduction answer');
     controller.openLinCen();
     assert.equal(controller.state.linCen.view?.id, 'shifts');
     assert.equal(controller.state.dialog, 'linCen');

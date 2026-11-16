@@ -13,7 +13,7 @@ import { researchAppendix, storyArchive, storyChapter } from './domain/story';
 import { eventIllustration } from './ui/event-illustration';
 import { openingGuidance } from './opening-guidance';
 import { broadcastBulletin } from './ui/broadcast-bulletin';
-import { answerLinCen, nextLinCenConversation, type LinCenChoice } from './domain/lin-cen';
+import { answerLinCen, knowsLinCenName, nextLinCenConversation, revealLinCenName, type LinCenChoice } from './domain/lin-cen';
 
 const TEMPERATURE_LABELS = ['freezing', 'cold', 'mild', 'warm', 'hot'] as const;
 const FIRE_LABELS = ['dead', 'smoldering', 'flickering', 'burning', 'roaring'] as const;
@@ -203,9 +203,19 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   }
 
   function loadLinCenConversation(): boolean {
-    const beat = core && nextLinCenConversation(core.State);
+    if (!core) return false;
+    const beat = nextLinCenConversation(core.State);
     if (!beat) return false;
+    const revealedName = beat.id === 'name' && revealLinCenName(core.State);
+    if (revealedName) state.linCen.speaker = 'person.linCen';
     state.linCen.view = { id: beat.id, portrait: beat.portrait, speaker: state.linCen.speaker };
+    if (revealedName) {
+      try { core.Engine.saveGame(); }
+      catch {
+        state.saveMessage = message(locale, 'ui.menu.autosaveFailed');
+        state.saveFailed = true;
+      }
+    }
     return true;
   }
 
@@ -261,6 +271,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       population: core.State.game?.population || 0, fire: core.State.game?.fire?.value || 0,
       ignition,
       builder: core.State.game?.builder?.level ?? -1, buildings: core.State.game?.buildings || {},
+      linCenKnown: state.linCen.speaker === 'person.linCen',
       deaths: memorialCount(core.State.emberSociety),
       memorialSeed: isRecord(core.State.emberSociety) ? Number(core.State.emberSociety.seed) || 0 : 0,
       roster, away: module === 'world', module,
@@ -317,7 +328,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     state.workspaceModule = moduleName();
     if (state.dialog === 'linCen' && !isLinCenAtCamp()) closeDialog('linCen');
     state.linCen.available = canTalkToLinCen() && !!nextLinCenConversation(core.State);
-    state.linCen.speaker = Number(core.State.game?.buildings?.hut) > 0 || Number(core.State.game?.population) > 0
+    state.linCen.speaker = knowsLinCenName(core.State)
       ? 'person.linCen' : 'person.firesideWoman';
     state.workspaceTasks = (['room', 'outside', 'path', 'fabricator', 'ship'] as const).map(id => ({
       id, label: id === 'ship' ? term('vehicle.petrel', locale) : message(locale, id === 'path' ? 'ui.workspace.pathLauncher' : `ui.workspace.title.${id}`),

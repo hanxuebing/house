@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import { readLocale } from '@district17/survival-engine/startup';
+import { readLocale, readSavedGame, SAVE_STORAGE_KEY } from '@district17/survival-engine/startup';
 import StartupScreen from './components/StartupScreen.vue';
 import { prepareAssetLoading, preloadGameAssets } from './game/asset-cache';
 import type { SurvivalRuntime } from './game/runtime';
@@ -11,17 +11,20 @@ const controller = shallowRef<SurvivalController>();
 const session = shallowRef<typeof import('./game/session')>();
 const resolveButtonHelp = shallowRef<ReturnType<typeof createButtonHelpResolver>>();
 const startupLocale = readLocale(window);
-const startup = ref<'starting' | 'waiting' | 'artwork' | 'failed' | 'playing'>('starting');
+const startup = ref<'starting' | 'waiting' | 'artwork' | 'failed' | 'menu' | 'confirm' | 'playing'>('starting');
 const progress = ref<number>();
+const hasSave = ref(false);
 const lifetime = new AbortController();
 let waitNotice: number | undefined;
 let runtime: SurvivalRuntime | undefined;
+let gameplayMusic: ArrayBuffer | undefined;
 let releaseSession!: () => void;
 const sessionEnded = new Promise<void>(resolve => { releaseSession = resolve; });
 const stop = () => {
   if (lifetime.signal.aborted) return;
   window.clearTimeout(waitNotice);
   lifetime.abort();
+  gameplayMusic = undefined;
   // The autosave pagehide listener runs in the capture phase. Keep the lock
   // until it has flushed the save and the old simulation has been disposed.
   try { runtime?.dispose(); }
@@ -33,7 +36,36 @@ const fail = () => {
   controller.value = undefined;
   startup.value = 'failed';
 };
-const play = async () => {
+const enterGame = (newGame: boolean, sound?: boolean) => {
+  const bridge = controller.value;
+  if (!runtime || !bridge || lifetime.signal.aborted) return;
+  try {
+    // Start synchronously inside the entry click that authorizes Web Audio.
+    runtime.start(gameplayMusic, newGame);
+    gameplayMusic = undefined;
+    if (sound !== undefined && bridge.state.sound.promptPending) bridge.setSoundEnabled(sound);
+    startup.value = 'playing';
+    bridge.requestSoundChoice();
+  } catch (error) {
+    console.error('Survival startup:', error);
+    fail();
+  }
+};
+const continueGame = (sound?: boolean) => {
+  if (startup.value === 'menu' && hasSave.value) enterGame(false, sound);
+};
+const requestNewGame = () => {
+  if (startup.value !== 'menu') return;
+  if (hasSave.value) startup.value = 'confirm';
+  else enterGame(true);
+};
+const confirmNewGame = () => {
+  if (startup.value === 'confirm') enterGame(true);
+};
+const cancelNewGame = () => {
+  if (startup.value === 'confirm') startup.value = 'menu';
+};
+const prepare = async () => {
   if (lifetime.signal.aborted) return;
   window.clearTimeout(waitNotice);
   startup.value = 'starting';
@@ -58,11 +90,15 @@ const play = async () => {
     await nextTick();
     if (lifetime.signal.aborted) return;
     runtime = game.mountSurvival(bridge, value => updateProgress('scene', value));
-    await Promise.all([runtime.ready, preloadGameAssets(assets, lifetime.signal, value => updateProgress('files', value))]);
+    const [, preloadedMusic] = await Promise.all([
+      runtime.ready, preloadGameAssets(assets, lifetime.signal, value => updateProgress('files', value)),
+    ]);
     if (lifetime.signal.aborted) return;
-    runtime.start();
-    startup.value = 'playing';
-    bridge.requestSoundChoice();
+    gameplayMusic = preloadedMusic;
+    const saved = readSavedGame(window);
+    // The existing restart can leave a prestige-only record for the next run.
+    hasSave.value = !!saved && Object.keys(saved).some(key => key !== 'previous');
+    startup.value = 'menu';
     await sessionEnded;
   } catch (error) {
     if (!lifetime.signal.aborted) console.error('Survival startup:', error);
@@ -80,11 +116,11 @@ onMounted(() => {
   const locks = window.navigator.locks;
   if (!locks) {
     // Preserve startup on browsers or origins without the Web Locks API.
-    void play();
+    void prepare();
     return;
   }
   waitNotice = window.setTimeout(() => { startup.value = 'waiting'; }, 200);
-  void locks.request('district17-survival-state-v1', { signal: lifetime.signal }, play).catch(fail);
+  void locks.request(SAVE_STORAGE_KEY, { signal: lifetime.signal }, prepare).catch(fail);
 });
 onBeforeUnmount(() => {
   window.removeEventListener('pagehide', stop);
@@ -98,5 +134,7 @@ onBeforeUnmount(() => {
     <component :is="session.GameShell" :bridge="controller" :starting="startup !== 'playing'" />
     <component :is="session.ButtonHintLayer" v-if="startup === 'playing' && resolveButtonHelp" :resolve="resolveButtonHelp" :locale="controller.state.locale" />
   </div>
-  <StartupScreen v-if="startup !== 'playing'" :locale="startupLocale" :phase="startup" :progress="progress" />
+  <StartupScreen v-if="startup !== 'playing'" :locale="startupLocale" :phase="startup" :progress="progress"
+    :has-save="hasSave" :choose-sound="hasSave && controller?.state.sound.promptPending"
+    @continue-game="continueGame" @new-game="requestNewGame" @confirm-new-game="confirmNewGame" @cancel-new-game="cancelNewGame" />
 </template>

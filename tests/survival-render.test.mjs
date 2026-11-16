@@ -13,7 +13,7 @@ const clone=value=>JSON.parse(JSON.stringify(value));
 function loadRenderer(globals={}){
  const uploaded=new Map();
  const Phaser={Scene:class{},Game:class{constructor(config){this.config=config;}},AUTO:1,Scale:{FIT:1,CENTER_BOTH:1},BlendModes:{ADD:1,NORMAL:0},TintModes:{MULTIPLY:0,FILL:1},Renderer:{WebGL:{RenderNodes:{BaseFilterShader:class{constructor(name,manager,key,fragment){this.name=name;this.fragment=fragment;this.programManager={setUniform:(key,value)=>uploaded.set(key,value)};}}}}},Filters:{Controller:class{constructor(camera,name){this.camera=camera;this.nodeName=name;}}}};
- const context=vm.createContext({console,Uint8ClampedArray,AbortController,document:{getElementById:()=>null},...globals});
+ const context=vm.createContext({console,performance,Uint8ClampedArray,AbortController,document:{getElementById:()=>null},...globals});
  const cache=new Map();
  const load=file=>{
   if(cache.has(file))return cache.get(file).exports;
@@ -647,7 +647,8 @@ test('background representatives follow varied daily routines without spawning p
 
 
 test('the woman keeps the same seated texture through every story stage and view while preserving breathing, hover and identity',()=>{
- const runtime=loadRenderer(),{ShadowCrowd}=runtime.load('crowd'),{BUILDER_FIGURES}=runtime.load('builder-figure');
+ let now=0;
+ const runtime=loadRenderer({performance:{now:()=>now}}),{ShadowCrowd}=runtime.load('crowd'),{BUILDER_FIGURES}=runtime.load('builder-figure');
  const env=rendererStub(),hover=[],crowd=new ShadowCrowd(env,{onHover:text=>hover.push(text)});ShadowCrowd.preload(env);crowd.installAnimations();
  const builder={id:0,category:'adult-female',variant:'a',appearance:'袖口磨损、留着低马尾的女人'},before=clone(builder);
  crowd.sync([builder]);const record=crowd.records.get(0),image=record.builderFigure.image,count=env.nodes.length;
@@ -669,6 +670,23 @@ test('the woman keeps the same seated texture through every story stage and view
  }
  assert.equal(image.interactiveConfig.pixelPerfect,true);assert.equal(image.interactiveConfig.alphaTolerance,32);
  image.handlers.get('pointerover')();assert.equal(hover.at(-1),'火边的女人 · 坐着望向远处，好像在思索什么...');
+ crowd.update(0,false,{linCenKnown:true});
+ const observe=()=>{
+  image.handlers.get('pointerout')();assert.equal(hover.at(-1),'');
+  image.handlers.get('pointerover')();assert.match(hover.at(-1),/^林岑/);
+  return hover.at(-1);
+ };
+ const observations=new Set();
+ for(let index=0;index<6;index++){
+  const current=observe();observations.add(current);
+  now+=179999;
+  assert.equal(observe(),current,'re-entering before three minutes repeats the same line');
+  now++;
+  crowd.update(0,false,{linCenKnown:true});
+  assert.equal(hover.at(-1),current,'expiration does not replace an open tooltip');
+ }
+ assert.equal(observations.size,6);
+ assert.equal(observe(),[...observations][0]);
  assert.equal(env.nodes.length,count);assert.deepEqual(builder,before);crowd.destroy();assert.equal(crowd.root.destroyed,true);
 });
 
@@ -691,14 +709,16 @@ test('standing and seated builder motion shares a slow six-second rhythm and bec
 
 test('missing seated art keeps the same woman resting in the crowd fallback at every stage',()=>{
  const runtime=loadRenderer(),{ShadowCrowd}=runtime.load('crowd'),{BUILDER_FIGURES}=runtime.load('builder-figure');
- const env=rendererStub({missingAtlases:BUILDER_FIGURES.filter(asset=>asset.ready).map(asset=>asset.key)}),crowd=new ShadowCrowd(env);ShadowCrowd.preload(env);crowd.installAnimations();
+ const hover=[],env=rendererStub({missingAtlases:BUILDER_FIGURES.filter(asset=>asset.ready).map(asset=>asset.key)}),crowd=new ShadowCrowd(env,{onHover:text=>hover.push(text)});ShadowCrowd.preload(env);crowd.installAnimations();
  crowd.sync([{id:0,category:'adult-female',variant:'a',appearance:'同一位女人'}]);
  for(const referenceMode of [true,false])for(const level of [0,1,2,3,4]){
   crowd.update(100,false,{builderLevel:level,referenceMode});const record=crowd.records.get(0);
   assert.equal(record.builderFigure,undefined);assert.equal(record.sprite.visible,true);assert.equal(record.state,'rest');
   assert.match(record.sprite.animation,/-rest$/);assert.equal(record.resident.appearance,'同一位女人');
-  record.sprite.handlers.get('pointerover')();assert.equal(record.activity,'坐着望向远处，好像在思索什么...');
+  record.sprite.handlers.get('pointerover')();assert.equal(hover.at(-1),'火边的女人 · 坐着望向远处，好像在思索什么...');
  }
+ crowd.update(0,false,{linCenKnown:true});
+ crowd.records.get(0).sprite.handlers.get('pointerover')();assert.match(hover.at(-1),/^林岑/);
  crowd.destroy();
 });
 

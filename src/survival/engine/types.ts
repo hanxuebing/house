@@ -54,6 +54,7 @@ export interface NativeLocation {
 }
 export interface EngineOptions {
   state?: NativeState;
+  newGame?: boolean;
   debug?: boolean;
   log?: boolean;
   dropbox?: boolean;
@@ -70,7 +71,7 @@ export interface EngineSystem {
   keyPressed?: boolean;
   init(options?: EngineOptions): void;
   saveGame(): void;
-  loadGame(): void;
+  loadGame(newGame?: boolean): void;
   deleteSave(noReload?: boolean): void;
   import64(code: string): boolean;
   export64(): string;

@@ -13,6 +13,7 @@ import type { LocaleInput } from './i18n/locale.js';
 import { indoorProductionSpeed, isIndoorProduction, productionCycleSeconds } from './production-temperature.js';
 import {readStatePath,writeStatePath,removeStatePath} from './state-path.js';
 import { recordButtonResult } from './button-result.js';
+import { readSavedGame, SAVE_STORAGE_KEY } from './startup.js';
 import { addSouthRidgeLandmark, createSouthRidgeEvent, southRidgeEntry, SOUTH_RIDGE_GUARD, SOUTH_RIDGE_SITE, SOUTH_RIDGE_TILE } from './south-ridge-research.js';
 import { blastPortrait, combatSpriteRows, enemyAppearance, wandererSprite, type CombatSprite } from './combat-portraits.js';
 export type * from './types.js';
@@ -873,7 +874,7 @@ var Engine = {
             State = this.options.state;
         }
         else {
-            Engine.loadGame();
+            Engine.loadGame(this.options.newGame);
         }
         // start loading music and events early
         for (var key in AudioLibrary) {
@@ -1014,23 +1015,27 @@ var Engine = {
                 $('#saveNotify').css('opacity', 1).animate({ opacity: 0 }, 1000, 'linear');
                 Engine._lastNotify = Date.now();
             }
-            localStorage['district17-survival-state-v1'] = JSON.stringify(State);
+            localStorage[SAVE_STORAGE_KEY] = JSON.stringify(State);
         }
     },
-    loadGame: function () {
-        try {
-            var savedState = JSON.parse(localStorage['district17-survival-state-v1']);
-            if (savedState) {
+    loadGame: function (newGame = false) {
+        const savedState = readSavedGame(window);
+        if (savedState && !newGame) {
+            try {
                 State = savedState;
                 $SM.updateOldState();
                 Engine.log("loaded save!");
-            }
+                return;
+            } catch { /* A damaged save may fail to migrate. */ }
         }
-        catch (e) {
+        if (savedState && newGame) {
+            State = savedState;
+            Engine.resetProgress();
+        } else {
             State = {};
-            $SM.set('version', Engine.VERSION);
-            Engine.event('progress', 'new game');
         }
+        $SM.set('version', Engine.VERSION);
+        Engine.event('progress', 'new game');
     },
     exportImport: function () {
         Events.startEvent({
@@ -1124,7 +1129,7 @@ var Engine = {
         });
     },
     generateExport64: function () {
-        var string64 = Base64.encode(localStorage['district17-survival-state-v1']);
+        var string64 = Base64.encode(localStorage[SAVE_STORAGE_KEY]);
         string64 = string64.replace(/\s/g, '');
         string64 = string64.replace(/\./g, '');
         string64 = string64.replace(/\n/g, '');
@@ -1144,7 +1149,7 @@ var Engine = {
         catch { return false; }
         if (!isImportableSave(save)) return false;
         Engine.event('progress', 'import');
-        localStorage.setItem('district17-survival-state-v1', decodedSave);
+        localStorage.setItem(SAVE_STORAGE_KEY, decodedSave);
         Engine.disableSelection();
         location.reload();
         return true;
@@ -1175,12 +1180,15 @@ var Engine = {
             }
         });
     },
+    resetProgress: function () {
+        var prestige = Prestige.get();
+        State = {};
+        Prestige.set(prestige);
+    },
     deleteSave: function (noReload?) {
         if (typeof Storage != 'undefined' && localStorage) {
-            var prestige = Prestige.get();
-            State = {};
-            localStorage.removeItem('district17-survival-state-v1');
-            Prestige.set(prestige);
+            localStorage.removeItem(SAVE_STORAGE_KEY);
+            Engine.resetProgress();
         }
         if (!noReload) {
             location.reload();
