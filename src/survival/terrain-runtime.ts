@@ -1,4 +1,4 @@
-import { landmarkName, LOW_EXPEDITION_SUPPLY, message, type MessageId, type NativeRuntime } from '@district17/survival-engine';
+import { landmarkName, message, type MessageId, type NativeRuntime } from '@district17/survival-engine';
 import type { SurvivalUiState } from './ui/types';
 import { createTerrainModel, type TerrainFrame } from './domain/terrain';
 import { TerrainDisplay, TERRAIN_WIDTH, TERRAIN_HEIGHT } from './render/terrain-display';
@@ -20,14 +20,57 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
   const create = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = '') => {
     const element = doc.createElement(tag); element.className = className; element.textContent = text; return element;
   };
-  const supplies = create('div', 'terrain-supplies'), health = create('div', 'terrain-health');
-  const healthValue = create('strong', 'terrain-status-value'), waterValue = create('strong', 'terrain-status-value');
-  const water = create('div', 'terrain-water');
-  health.append(create('small', '', t('ui.map.health')), healthValue);
-  water.append(create('small', '', t('ui.map.water')), waterValue);
-  const pack = create('div', 'terrain-pack'), capacity = create('span', 'terrain-capacity');
+  const supplies = create('section', 'terrain-supplies terrain-section');
+  const essentials = create('div', 'terrain-essentials');
+  const essential = (className: string, label: string) => {
+    const cell = create('div', `terrain-essential ${className}`);
+    const caption = create('small', 'terrain-supply-label', label);
+    const icon = create('span', 'terrain-supply-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    caption.append(icon);
+    const value = create('strong', 'terrain-status-value');
+    const rate = create('span', 'terrain-supply-rate');
+    cell.append(caption, rate, value);
+    essentials.append(cell);
+    return { value, rate };
+  };
+  const water = essential('terrain-water', t('ui.map.water'));
+  const rations = essential('terrain-rations', core.translate('cured meat'));
+  const health = create('div', 'terrain-health'), healthValue = create('strong', 'terrain-status-value');
+  const healthLabel = create('small', '', t('ui.map.health'));
+  const heart = create('span', 'terrain-health-heart');
+  heart.setAttribute('aria-hidden', 'true');
+  healthLabel.append(heart);
+  health.append(healthLabel, healthValue);
+  const packControl = create('div', 'terrain-pack-control');
+  const capacity = create('button', 'terrain-capacity'), capacityValue = create('strong', 'terrain-status-value');
+  capacity.type = 'button';
+  capacity.setAttribute('aria-expanded', 'false');
+  capacity.setAttribute('aria-controls', 'terrain-pack-menu');
+  const capacityLabel = create('small', '', t('ui.map.capacityLabel'));
+  const backpack = create('span', 'terrain-capacity-pack');
+  backpack.setAttribute('aria-hidden', 'true');
+  capacityLabel.append(backpack);
+  capacity.append(capacityLabel, capacityValue);
+  const packMenu = create('section', 'terrain-pack-menu'); packMenu.id = 'terrain-pack-menu'; packMenu.hidden = true;
+  packMenu.setAttribute('aria-label', t('ui.native.outfit.backpack'));
+  const packClose = create('button', 'terrain-pack-close', '×'); packClose.type = 'button';
+  packClose.setAttribute('aria-label', t('ui.common.close'));
+  const packScroll = create('div', 'terrain-pack-scroll'); packScroll.tabIndex = 0;
+  const packTable = create('table', 'terrain-pack-table');
+  const packColumns = packTable.createTHead().insertRow();
+  for (const id of ['ui.map.packItem', 'ui.map.packQuantity', 'ui.native.outfit.weight'] as const) {
+    const column = create('th', '', t(id)); column.scope = 'col'; packColumns.append(column);
+  }
+  const packRows = packTable.createTBody();
+  const packEmpty = create('p', 'terrain-pack-empty', t('ui.map.packEmpty'));
+  packScroll.append(packTable, packEmpty);
+  packMenu.append(packClose, packScroll);
+  packControl.append(capacity, packMenu);
+  const pack = create('div', 'terrain-pack');
+  pack.setAttribute('role', 'group');
   pack.setAttribute('aria-label', t('ui.map.packLabel'));
-  supplies.append(health, water, capacity, pack);
+  supplies.append(essentials, health, packControl, pack);
   const canvas = create('canvas', 'terrain-canvas'); canvas.width = TERRAIN_WIDTH; canvas.height = TERRAIN_HEIGHT;
   canvas.tabIndex = 0; canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', t('ui.map.canvasLabel'));
@@ -40,7 +83,7 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
   const section = (title: string) => {
     const element = create('section', 'terrain-section'); if (title) element.append(create('h3', '', title)); inspector.append(element); return element;
   };
-  supplies.classList.add('terrain-section'); inspector.append(supplies);
+  inspector.append(supplies);
   const overview = section(''), coverage = create('strong', 'terrain-coverage'), coordinates = create('p', 'terrain-coordinates');
   const progress = create('progress', 'terrain-progress'); progress.setAttribute('aria-label', t('ui.map.progressLabel'));
   overview.append(coverage, progress);
@@ -85,8 +128,43 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
   };
   const exploring = () => core.Engine.activeModule === core.World && !!core.World.state?.map && !!core.World.state.mask && !core.World.dead;
   const blocked = () => !exploring() || !!core.Engine.keyLock || !!core.Events.activeEvent() || !!options.ui().dialog;
-  const step = (which: number) => {
+  const setPackOpen = (open: boolean) => {
+    packMenu.hidden = !open;
+    capacity.setAttribute('aria-expanded', String(open));
+    if (open) tooltip.hidden = true;
+  };
+  const closePack = () => {
+    setPackOpen(false);
+    capacity.focus({ preventScroll: true });
+  };
+  listen(capacity, 'click', () => {
     if (blocked()) return;
+    const open = packMenu.hidden;
+    if (open) updateSupplies();
+    setPackOpen(open);
+  });
+  listen(packClose, 'click', closePack);
+  const dismissPack = (event: MouseEvent) => {
+    if (!packMenu.hidden && !event.composedPath().includes(packControl)) setPackOpen(false);
+  };
+  const onPackKeyDown = (event: KeyboardEvent) => {
+    if (packMenu.hidden) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closePack();
+    } else if (/^(Arrow(Up|Down|Left|Right)|[wasd])$/i.test(event.key)) {
+      event.stopPropagation();
+    }
+  };
+  doc.addEventListener('click', dismissPack);
+  doc.addEventListener('keydown', onPackKeyDown, true);
+  cleanup.push(() => {
+    doc.removeEventListener('click', dismissPack);
+    doc.removeEventListener('keydown', onPackKeyDown, true);
+  });
+  const step = (which: number) => {
+    if (blocked() || !packMenu.hidden) return;
     // Engine/World keyDown own boundary checks and the full movement settlement.
     core.Engine.keyDown(jquery.Event('keydown', { which, keyCode: which }) as JQuery.KeyDownEvent);
     lastSample = -Infinity;
@@ -101,7 +179,7 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
     zooms.append(button); zoomButtons.push(button);
   }
   function updateTooltip(): void {
-    if (!hover || !pointer || !frame || blocked()) { tooltip.hidden = true; return; }
+    if (!hover || !pointer || !frame || blocked() || !packMenu.hidden) { tooltip.hidden = true; return; }
     const cell = frame.cells[hover[0]]?.[hover[1]];
     const ours = hover[0] === frame.position[0] && hover[1] === frame.position[1];
     const name = ours ? t('ui.map.hover', player, cell?.label ?? position) : cell?.label ?? unexplored;
@@ -119,7 +197,7 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
   listen(canvas, 'pointerleave', () => { hover = null; pointer = null; tooltip.hidden = true; });
   listen(canvas, 'keydown', event => { if (event.key === 'Escape') { hover = null; tooltip.hidden = true; } });
   listen(canvas, 'click', event => {
-    const cell = display.hitTest(event.clientX, event.clientY); if (!cell || blocked()) return;
+    const cell = display.hitTest(event.clientX, event.clientY); if (!cell || blocked() || !packMenu.hidden) return;
     const [x, y] = core.World.curPos, dx = cell[0] - x, dy = cell[1] - y;
     if (!dx && !dy) return;
     step(Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 39 : 37 : dy > 0 ? 40 : 38);
@@ -131,23 +209,37 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
 
   function updateSupplies(): void {
     const items = core.Path.outfit ?? {};
-    const contents = Object.entries({ ...items, 'cured meat': items['cured meat'] || 0 })
-      .filter(([key, amount]) => key === 'cured meat' || amount > 0);
+    const carried = Object.entries(items).filter(([, amount]) => amount > 0);
     const free = Math.floor(core.Path.getFreeSpace()), total = core.Path.getCapacity();
     const maxHealth = core.World.getMaxHealth();
-    const packSignature = JSON.stringify(contents);
-    const signature = JSON.stringify([core.World.health, maxHealth, core.World.water, free, total, packSignature]);
+    const rationCount = items['cured meat'] || 0;
+    const waterSteps = core.World.getSupplyStepInterval('water');
+    const rationSteps = core.World.getSupplyStepInterval('rations');
+    const packSignature = JSON.stringify(carried);
+    const signature = JSON.stringify([core.World.health, maxHealth, core.World.water, rationCount,
+      waterSteps, rationSteps, free, total, packSignature]);
     if (signature === lastSupplies) return; lastSupplies = signature;
     healthValue.textContent = `${core.World.health}/${maxHealth}`;
-    waterValue.textContent = String(core.World.water);
-    water.toggleAttribute('data-low-supply', core.World.water <= LOW_EXPEDITION_SUPPLY);
-    capacity.textContent = t('ui.map.capacity', free, total);
+    water.value.textContent = String(core.World.water);
+    rations.value.textContent = String(rationCount);
+    water.rate.textContent = waterSteps === 1 ? t('ui.map.supplyUse.one') : t('ui.map.supplyUse.many', waterSteps);
+    rations.rate.textContent = rationSteps === 1 ? t('ui.map.supplyUse.one') : t('ui.map.supplyUse.many', rationSteps);
+    capacityValue.textContent = `${free}/${total}`;
     if (packSignature === lastPack) return;
     lastPack = packSignature;
+    packTable.hidden = !carried.length;
+    packEmpty.hidden = !!carried.length;
+    packRows.replaceChildren(...carried.map(([key, amount]) => {
+      const row = create('tr', '');
+      const name = create('th', '', core.translate(key)); name.scope = 'row';
+      const weight = (amount * core.Path.getWeight(key)).toLocaleString(locale, { maximumFractionDigits: 2 });
+      row.append(name, create('td', '', amount.toLocaleString(locale)), create('td', '', weight));
+      return row;
+    }));
+    const contents = carried.filter(([key]) => key !== 'cured meat');
     supplies.classList.toggle('terrain-supplies-dense', contents.length > 12);
     pack.replaceChildren(...contents.map(([key, amount]) => {
       const item = create('span', 'terrain-pack-item');
-      item.toggleAttribute('data-low-supply', key === 'cured meat' && amount <= LOW_EXPEDITION_SUPPLY);
       item.append(create('span', 'terrain-item-name', core.translate(key)), create('b', 'terrain-item-amount', String(amount)));
       return item;
     }));
@@ -172,10 +264,13 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
     const visible = active && !core.Events.activeEvent() && !failed;
     workspace!.dataset.terrain = visible ? 'active' : 'native';
     view!.setAttribute('aria-hidden', String(!visible)); view!.inert = !visible;
+    const { display: settings, dialog } = options.ui();
+    const motion = settings.motion && !settings.reduced;
+    if (!packMenu.hidden && (!visible || doc.hidden || dialog)) setPackOpen(false);
+    view!.toggleAttribute('data-supply-pulse', visible && !doc.hidden && !dialog && motion);
     if (!visible) tooltip.hidden = true;
     if (!active) { frame = null; hover = null; expedition = null; lastSample = -Infinity; return; }
     if (!visible || doc.hidden) return;
-    const settings = options.ui().display, motion = settings.motion && !settings.reduced;
     if (motion) elapsed += delta / 1000;
     if (now - lastPaint < 1000 / 24) return; lastPaint = now;
     try {
@@ -189,12 +284,12 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
       display.draw(frame, elapsed, { motion, zoom, hover }); updateSupplies(); updateAnalysis(frame); updateTooltip();
     } catch (error) {
       failed = true; tooltip.hidden = true; workspace!.dataset.terrain = 'native'; view!.inert = true;
-      view!.setAttribute('aria-hidden', 'true'); options.onError?.(error);
+      view!.removeAttribute('data-supply-pulse'); view!.setAttribute('aria-hidden', 'true'); options.onError?.(error);
     }
   }
   animation = requestAnimationFrame(tick);
   return () => {
     disposed = true; cancelAnimationFrame(animation); for (const fn of cleanup) fn();
-    display.destroy(); view.replaceChildren(); delete workspace.dataset.terrain;
+    display.destroy(); view.replaceChildren(); view.removeAttribute('data-supply-pulse'); delete workspace.dataset.terrain;
   };
 }

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInContext, runInNewContext, type Context } from 'node:vm';
 import ts from 'typescript';
 import { Window } from 'happy-dom';
-import { initializeNativeCore, landmarkName, LOW_EXPEDITION_SUPPLY, message, type Locale, type NativeState } from '@district17/survival-engine';
+import { initializeNativeCore, landmarkName, message, type Locale, type NativeState } from '@district17/survival-engine';
 import { createInitialUiState } from '../src/survival/ui/types';
 import { reportDetails } from '../src/survival/domain/decisions';
 import { createTerrainModel, type TerrainFrame } from '../src/survival/domain/terrain';
@@ -55,7 +55,7 @@ function fixture(savedState?: NativeState, locale: Locale = 'zh-Hans') {
     requestAnimationFrame(callback: (now: number) => void) { pending.set(++nextId, callback); return nextId; },
     cancelAnimationFrame(id: number) { pending.delete(id); },
     require(name: string) {
-      if (name === '@district17/survival-engine') return { landmarkName, LOW_EXPEDITION_SUPPLY, message };
+      if (name === '@district17/survival-engine') return { landmarkName, message };
       if (name === './domain/terrain') return { createTerrainModel };
       if (name === './render/terrain-display') return { TerrainDisplay: Display, TERRAIN_WIDTH: 1144, TERRAIN_HEIGHT: 580 };
       throw new Error('Unexpected runtime dependency: ' + name);
@@ -116,36 +116,74 @@ test('terrain inputs respect native locks, UI dialogs and death before the next 
   } finally { await f.close(); }
 });
 
-test('expedition supply warnings appear independently and clear after resupply', async () => {
+test('water and rations share a readout with live counts and native step rates', async () => {
   const f = fixture();
   try {
-    const water = f.doc.querySelector('.terrain-water')!;
-    const rations = () => Array.from(f.doc.querySelectorAll('.terrain-pack-item'))
-      .find(item => item.querySelector('.terrain-item-name')?.textContent === f.core.translate('cured meat'))!;
-    f.core.World.setWater(1); f.tick();
-    assert.equal(water.hasAttribute('data-low-supply'), true);
-    assert.equal(rations().hasAttribute('data-low-supply'), false);
+    const essentials = f.doc.querySelector('.terrain-essentials')!;
+    const water = essentials.querySelector('.terrain-water')!;
+    const rations = essentials.querySelector('.terrain-rations')!;
+    assert.equal(water.querySelector('.terrain-supply-rate')!.textContent, '每走 1 步 −1');
+    assert.equal(rations.querySelector('.terrain-supply-rate')!.textContent, '每走 2 步 −1');
+    assert.equal(f.view.hasAttribute('data-supply-pulse'), true);
+    assert.ok(!Array.from(f.doc.querySelectorAll('.terrain-item-name')).some(item => item.textContent === f.core.translate('cured meat')));
 
     f.core.Path.outfit!['cured meat'] = 0;
     f.core.World.setWater(0); f.tick();
     assert.equal(water.querySelector('strong')!.textContent, '0');
-    assert.equal(rations().querySelector('b')!.textContent, '0');
-    assert.equal(rations().hasAttribute('data-low-supply'), true);
-    assert.ok(f.doc.querySelector('#supply_water[data-low-supply]'));
-    assert.ok(f.doc.querySelector('#supply_cured-meat[data-low-supply]'));
+    assert.equal(rations.querySelector('strong')!.textContent, '0');
+    assert.equal(f.doc.querySelector('#supply_water')!.textContent, '水:0');
+    assert.equal(f.doc.querySelector('#supply_cured-meat')!.textContent, '口粮:0');
 
     f.core.Path.outfit!['cured meat'] = 2;
     f.core.World.setWater(2); f.tick();
-    assert.equal(water.hasAttribute('data-low-supply'), false);
-    assert.equal(rations().hasAttribute('data-low-supply'), false);
-    assert.equal(f.doc.querySelector('#bagspace-world [data-low-supply]'), null);
+    assert.equal(water.querySelector('strong')!.textContent, '2');
+    assert.equal(rations.querySelector('strong')!.textContent, '2');
 
     f.core.$SM.addPerk('desert rat');
     const world = f.core.World as typeof f.core.World & { foodMove: number; waterMove: number };
     world.foodMove = 1; world.waterMove = 0;
     assert.equal(world.useSupplies(), true);
     assert.equal(world.water, 2);
-    assert.ok(f.doc.querySelector('#supply_cured-meat[data-low-supply]'), 'native readout updates on a food-only move');
+    assert.equal(f.doc.querySelector('#supply_cured-meat')!.textContent, '口粮:1', 'native readout updates on a food-only move');
+    f.core.$SM.addPerk('slow metabolism');
+    f.tick();
+    assert.equal(water.querySelector('.terrain-supply-rate')!.textContent, '每走 2 步 −1');
+    assert.equal(rations.querySelector('.terrain-supply-rate')!.textContent, '每走 4 步 −1');
+  } finally { await f.close(); }
+});
+
+test('the pack readout opens an anchored item list and guards against accidental movement', async () => {
+  const f = fixture();
+  try {
+    const capacity = f.doc.querySelector<HTMLButtonElement>('.terrain-capacity')!;
+    const menu = f.doc.getElementById(capacity.getAttribute('aria-controls')!)!;
+    const position = [...f.core.World.curPos];
+    const savedOutfit = { ...f.core.Path.outfit };
+    assert.equal(menu.hidden, true);
+    capacity.click();
+    assert.equal(menu.hidden, false);
+    assert.equal(capacity.getAttribute('aria-expanded'), 'true');
+    assert.equal(menu.parentElement, capacity.parentElement);
+    assert.deepEqual([...menu.querySelectorAll('tbody tr')].map(row => [...row.children].map(cell => cell.textContent)),
+      Object.entries(savedOutfit).map(([key, amount]) => [f.core.translate(key), String(amount),
+        (f.core.Path.getWeight(key) * amount).toLocaleString('zh-Hans', { maximumFractionDigits: 2 })]));
+    const close = menu.querySelector('button')!;
+    assert.equal(close.textContent, '×');
+    assert.equal(close.getAttribute('aria-label'), '关闭');
+    close.dispatchEvent(Object.assign(new f.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }), { which: 39 }));
+    assert.deepEqual(f.core.World.curPos, position);
+    close.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal(menu.hidden, true);
+    assert.equal(f.doc.activeElement, capacity);
+    capacity.click(); f.canvas.click();
+    assert.equal(menu.hidden, true);
+    assert.deepEqual(f.core.World.curPos, position);
+    assert.deepEqual(f.core.Path.outfit, savedOutfit);
+    f.core.Path.outfit = {};
+    capacity.click();
+    assert.equal(menu.querySelector('table')!.hidden, true);
+    assert.equal(menu.querySelector<HTMLElement>('.terrain-pack-empty')!.hidden, false);
+    assert.equal(capacity.querySelector('strong')!.textContent, '10/10');
   } finally { await f.close(); }
 });
 
@@ -162,6 +200,7 @@ test('native encounter panels remain reachable and the same expedition resumes a
     assert.equal(f.workspace.dataset.terrain, 'native');
     assert.equal(f.doc.querySelector('.terrain-mode'), null);
     assert.equal(f.view.getAttribute('aria-hidden'), 'true');
+    assert.equal(f.view.hasAttribute('data-supply-pulse'), false);
     assert.ok(f.doc.querySelector('#wrapper #event #buttons .button'), 'original event actions stay in their DOM island');
     const original = f.doc.querySelector('#event');
     f.core.Events.endEvent(); f.tick();
@@ -201,10 +240,13 @@ test('motion preferences freeze time and cleanup removes the loop and all input 
     f.ui.display.motion = false; f.tick(); f.tick();
     assert.equal(f.frames.at(-1)!.seconds, moving);
     assert.equal(f.frames.at(-1)!.motion, false);
+    assert.equal(f.view.hasAttribute('data-supply-pulse'), false);
     f.ui.display.motion = true; f.ui.display.reduced = true; f.tick();
     assert.equal(f.frames.at(-1)!.seconds, moving);
+    assert.equal(f.view.hasAttribute('data-supply-pulse'), false);
     f.ui.display.reduced = false; f.tick();
     assert.ok(f.frames.at(-1)!.seconds > moving);
+    assert.equal(f.view.hasAttribute('data-supply-pulse'), true);
     const canvas = f.canvas;
     f.stop();
     assert.equal(f.destroyed, 1);
@@ -337,10 +379,14 @@ test('English terrain localizes supplies, landmarks and zoom without altering ex
     assert.match(f.canvas.getAttribute('aria-label')!, /^Live city terrain map/);
     assert.equal(f.doc.querySelector('.terrain-health small')!.textContent, 'Health');
     assert.equal(f.doc.querySelector('.terrain-water small')!.textContent, 'Water');
-    assert.match(f.doc.querySelector('.terrain-capacity')!.textContent!, /^Pack space /);
+    assert.equal(f.doc.querySelector('.terrain-capacity small')!.textContent, 'Pack space');
+    assert.equal(f.doc.querySelector('.terrain-capacity strong')!.textContent!,
+      `${Math.floor(f.core.Path.getFreeSpace())}/${f.core.Path.getCapacity()}`);
     assert.match(f.doc.querySelector('.terrain-coverage')!.textContent!, /^Explored \d+\.\d% · \d+ \/ \d+ tiles$/);
     assert.equal(f.doc.querySelector('.terrain-controls')!.getAttribute('aria-label'), 'Map zoom');
-    assert.ok(Array.from(f.doc.querySelectorAll('.terrain-item-name')).some(item => item.textContent === f.core.translate('cured meat')));
+    assert.equal(f.doc.querySelector('.terrain-rations .terrain-supply-label')!.textContent, f.core.translate('cured meat'));
+    assert.equal(f.doc.querySelector('.terrain-water .terrain-supply-rate')!.textContent, '−1 per step');
+    assert.equal(f.doc.querySelector('.terrain-rations .terrain-supply-rate')!.textContent, '−1 every 2 steps');
 
     f.setHit([31, 30]);
     f.canvas.dispatchEvent(new f.window.MouseEvent('pointermove'));

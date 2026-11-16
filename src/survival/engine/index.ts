@@ -28,7 +28,6 @@ export { indoorProductionSpeed, isIndoorProduction, productionCycleSeconds } fro
 
 export const CAMP_ARRIVAL_NOTICE = '__EMBER_ARRIVAL__';
 export const COMBAT_INTRO_MS = 1500;
-export const LOW_EXPEDITION_SUPPLY = 1;
 
 export interface InitializeNativeOptions { jquery: JQueryStatic; window?: Window; document?: Document; eventHost?: HTMLElement; onEventEnd?: () => void; onCombatIntroChange?: () => void; locale?: LocaleInput; }
 interface DispatchTopic { publish(value: unknown): void; subscribe(callback: (value: unknown) => void): void; unsubscribe(callback: (value: unknown) => void): void; }
@@ -3232,12 +3231,10 @@ var Events = {
             water: _('ui.native.outfit.waterAmount', World.water),
             capacity: _('ui.map.capacity', Math.floor(Path.getFreeSpace()), Path.getCapacity()),
         };
-        const lowSupplies = { rations: rations <= LOW_EXPEDITION_SUPPLY, water: World.water <= LOW_EXPEDITION_SUPPLY };
         for (const [key, value] of Object.entries(readouts)) {
             let field = status.children('.expedition-status-' + key);
             if (!field.length) field = $('<span>').addClass('expedition-status-' + key).appendTo(status);
             if (field.text() !== value) field.text(value);
-            field[0].toggleAttribute('data-low-supply', !!lowSupplies[key]);
         }
     },
     setTakeAll: function (lootButtons?) {
@@ -5972,11 +5969,9 @@ var World = {
         let water = supplies.children('#supply_water');
         if (!water.length) water = World.createItemDiv('water', World.water).prependTo(supplies);
         water.text(_('ui.native.outfit.waterAmount', World.water));
-        water[0]?.toggleAttribute('data-low-supply', World.water <= LOW_EXPEDITION_SUPPLY);
         let food = supplies.children('#supply_cured-meat');
         if (!food.length) food = World.createItemDiv('cured meat', rations).insertAfter(water);
         food.text(_('ui.native.world.readout', _('cured meat'), rations));
-        food[0]?.toggleAttribute('data-low-supply', rations <= LOW_EXPEDITION_SUPPLY);
         var total = 0;
         for (var k in Path.outfit) {
             var num = Path.outfit[k];
@@ -6144,13 +6139,16 @@ var World = {
         }
         return false;
     },
+    getSupplyStepInterval: function (supply: 'water' | 'rations'): number {
+        return supply === 'water'
+            ? World.MOVES_PER_WATER * ($SM.hasPerk('desert rat') ? 2 : 1)
+            : World.MOVES_PER_FOOD * ($SM.hasPerk('slow metabolism') ? 2 : 1);
+    },
     useSupplies: function () {
         World.foodMove++;
         World.waterMove++;
         // Food
-        var movesPerFood = World.MOVES_PER_FOOD;
-        movesPerFood *= $SM.hasPerk('slow metabolism') ? 2 : 1;
-        const usedRations = World.foodMove >= movesPerFood;
+        const usedRations = World.foodMove >= World.getSupplyStepInterval('rations');
         if (usedRations) {
             World.foodMove = 0;
             var num = Path.outfit['cured meat'];
@@ -6182,9 +6180,7 @@ var World = {
             Path.outfit['cured meat'] = num;
         }
         // Water
-        var movesPerWater = World.MOVES_PER_WATER;
-        movesPerWater *= $SM.hasPerk('desert rat') ? 2 : 1;
-        if (World.waterMove >= movesPerWater) {
+        if (World.waterMove >= World.getSupplyStepInterval('water')) {
             World.waterMove = 0;
             var water = World.water;
             water--;
