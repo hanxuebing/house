@@ -228,9 +228,14 @@ test('compact map inspector keeps gameplay information and omits cosmetic analys
     assert.equal(f.doc.querySelector('.terrain-title'), null);
     assert.equal(f.view.firstElementChild?.className, 'terrain-body');
     assert.equal(f.doc.querySelector('.terrain-footer'), null);
-    for (const selector of ['.terrain-health', '.terrain-pack', '.terrain-capacity', '.terrain-controls', '.terrain-help']) {
+    for (const selector of ['.terrain-health', '.terrain-pack', '.terrain-capacity', '.terrain-help']) {
       assert.ok(f.doc.querySelector('.terrain-inspector')!.contains(f.doc.querySelector(selector)));
     }
+    const zoomControls = f.doc.querySelector('.terrain-controls')!;
+    const mapStatus = f.doc.querySelector('.terrain-map-status')!;
+    assert.ok(mapStatus.contains(zoomControls) && mapStatus.contains(f.doc.querySelector('.terrain-player-location')));
+    assert.equal(f.canvas.parentElement!.nextElementSibling, mapStatus);
+    assert.equal(f.canvas.parentElement!.contains(zoomControls), false);
     const position = [...f.core.World.curPos], water = f.core.World.water;
     const full = Array.from(f.doc.querySelectorAll('button')).find(button => button.textContent === '1×')!;
     full.click(); f.tick();

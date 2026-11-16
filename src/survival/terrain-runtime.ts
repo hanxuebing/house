@@ -35,6 +35,7 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
   const help = create('span', 'terrain-help', t('ui.map.controlsHelp'));
   const zooms = create('div', 'terrain-controls'); zooms.setAttribute('role', 'group'); zooms.setAttribute('aria-label', t('hint.terrain.controls'));
   const body = create('div', 'terrain-body'), map = create('div', 'terrain-map');
+  const mapSurface = create('div', 'terrain-map-surface'), mapStatus = create('div', 'terrain-map-status');
   const inspector = create('aside', 'terrain-inspector'); inspector.setAttribute('aria-label', t('ui.map.inspectorLabel'));
   const section = (title: string) => {
     const element = create('section', 'terrain-section'); if (title) element.append(create('h3', '', title)); inspector.append(element); return element;
@@ -62,9 +63,11 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
     legendItems.append(item);
   }
   legend.append(legendItems);
-  map.append(canvas, location, tooltip); body.append(map, inspector);
+  mapSurface.append(canvas, tooltip);
+  mapStatus.append(location, zooms);
+  map.append(mapSurface, mapStatus); body.append(map, inspector);
   const navigation = section(''); navigation.classList.add('terrain-navigation');
-  navigation.append(zooms, help); view.append(body);
+  navigation.append(help); view.append(body);
   view.inert = true; view.setAttribute('aria-hidden', 'true');
   let display: TerrainDisplay;
   try { display = new TerrainDisplay(canvas); }
@@ -104,11 +107,11 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
     const name = ours ? t('ui.map.hover', player, cell?.label ?? position) : cell?.label ?? unexplored;
     tooltip.textContent = t('ui.map.hover', name, t('ui.map.coordinates', hover[0], hover[1]));
     tooltip.hidden = false;
-    const rect = map.getBoundingClientRect();
-    const x = (pointer[0] - rect.left) * map.clientWidth / Math.max(1, rect.width);
-    const y = (pointer[1] - rect.top) * map.clientHeight / Math.max(1, rect.height);
-    tooltip.style.left = `${Math.max(4, Math.min(x + 12, map.clientWidth - tooltip.offsetWidth - 4))}px`;
-    tooltip.style.top = `${Math.max(4, Math.min(y + 16, map.clientHeight - tooltip.offsetHeight - 4))}px`;
+    const rect = mapSurface.getBoundingClientRect();
+    const x = (pointer[0] - rect.left) * mapSurface.clientWidth / Math.max(1, rect.width);
+    const y = (pointer[1] - rect.top) * mapSurface.clientHeight / Math.max(1, rect.height);
+    tooltip.style.left = `${Math.max(4, Math.min(x + 12, mapSurface.clientWidth - tooltip.offsetWidth - 4))}px`;
+    tooltip.style.top = `${Math.max(4, Math.min(y + 16, mapSurface.clientHeight - tooltip.offsetHeight - 4))}px`;
   }
   listen(canvas, 'pointermove', event => {
     pointer = [event.clientX, event.clientY]; hover = display.hitTest(...pointer); updateTooltip();
