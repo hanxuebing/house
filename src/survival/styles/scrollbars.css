@@ -4,7 +4,7 @@ body#survival-terminal * {
   scrollbar-color: transparent transparent !important;
 }
 body#survival-terminal *:hover,
-body#survival-terminal .loot-list {
+body#survival-terminal :is(.loot-list, .terrain-pack) {
   scrollbar-color: #627b53 transparent !important;
 }
 body#survival-terminal *::-webkit-scrollbar {
@@ -20,9 +20,9 @@ body#survival-terminal *::-webkit-scrollbar-thumb {
   transition: background-color 120ms ease;
 }
 body#survival-terminal *:hover::-webkit-scrollbar-thumb,
-body#survival-terminal .loot-list::-webkit-scrollbar-thumb { background: #627b53; }
+body#survival-terminal :is(.loot-list, .terrain-pack)::-webkit-scrollbar-thumb { background: #627b53; }
 body#survival-terminal *:hover::-webkit-scrollbar-thumb:hover { background: #91ab79; }
-body#survival-terminal :where(#scene-log-slot, .workspace-scroll, #workers, .workspace-production, .terrain-inspector, .header-system-panel, .chapter-reading) {
+body#survival-terminal :where(#scene-log-slot, .workspace-scroll, #workers, .workspace-production, .terrain-pack, .header-system-panel, .chapter-reading) {
   scrollbar-gutter: stable;
 }
 @media (prefers-reduced-motion: reduce) {

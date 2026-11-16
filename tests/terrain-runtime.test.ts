@@ -152,41 +152,6 @@ test('water and rations share a readout with live counts and native step rates',
   } finally { await f.close(); }
 });
 
-test('the pack readout opens an anchored item list and guards against accidental movement', async () => {
-  const f = fixture();
-  try {
-    const capacity = f.doc.querySelector<HTMLButtonElement>('.terrain-capacity')!;
-    const menu = f.doc.getElementById(capacity.getAttribute('aria-controls')!)!;
-    const position = [...f.core.World.curPos];
-    const savedOutfit = { ...f.core.Path.outfit };
-    assert.equal(menu.hidden, true);
-    capacity.click();
-    assert.equal(menu.hidden, false);
-    assert.equal(capacity.getAttribute('aria-expanded'), 'true');
-    assert.equal(menu.parentElement, capacity.parentElement);
-    assert.deepEqual([...menu.querySelectorAll('tbody tr')].map(row => [...row.children].map(cell => cell.textContent)),
-      Object.entries(savedOutfit).map(([key, amount]) => [f.core.translate(key), String(amount),
-        (f.core.Path.getWeight(key) * amount).toLocaleString('zh-Hans', { maximumFractionDigits: 2 })]));
-    const close = menu.querySelector('button')!;
-    assert.equal(close.textContent, '×');
-    assert.equal(close.getAttribute('aria-label'), '关闭');
-    close.dispatchEvent(Object.assign(new f.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }), { which: 39 }));
-    assert.deepEqual(f.core.World.curPos, position);
-    close.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    assert.equal(menu.hidden, true);
-    assert.equal(f.doc.activeElement, capacity);
-    capacity.click(); f.canvas.click();
-    assert.equal(menu.hidden, true);
-    assert.deepEqual(f.core.World.curPos, position);
-    assert.deepEqual(f.core.Path.outfit, savedOutfit);
-    f.core.Path.outfit = {};
-    capacity.click();
-    assert.equal(menu.querySelector('table')!.hidden, true);
-    assert.equal(menu.querySelector<HTMLElement>('.terrain-pack-empty')!.hidden, false);
-    assert.equal(capacity.querySelector('strong')!.textContent, '10/10');
-  } finally { await f.close(); }
-});
-
 test('native encounter panels remain reachable and the same expedition resumes afterward', async () => {
   const f = fixture();
   try {
@@ -273,6 +238,13 @@ test('compact map inspector keeps gameplay information and omits cosmetic analys
     for (const selector of ['.terrain-health', '.terrain-pack', '.terrain-capacity', '.terrain-help']) {
       assert.ok(f.doc.querySelector('.terrain-inspector')!.contains(f.doc.querySelector(selector)));
     }
+    assert.ok(f.doc.querySelector('.terrain-supplies')!.firstElementChild!.matches('.terrain-health'));
+    assert.equal(f.doc.querySelector('.terrain-capacity')!.tagName, 'DIV');
+    const pack = f.doc.querySelector<HTMLElement>('.terrain-pack')!;
+    assert.equal(pack.tabIndex, 0, 'the item list can be scrolled with the keyboard');
+    const scrollKey = Object.assign(new f.window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }), { which: 40 });
+    pack.dispatchEvent(scrollKey);
+    assert.deepEqual(f.core.World.curPos, [30, 30], 'scrolling the list does not move the player');
     const zoomControls = f.doc.querySelector('.terrain-controls')!;
     const mapStatus = f.doc.querySelector('.terrain-map-status')!;
     assert.ok(mapStatus.contains(zoomControls) && mapStatus.contains(f.doc.querySelector('.terrain-player-location')));

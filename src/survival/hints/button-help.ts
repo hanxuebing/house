@@ -297,7 +297,6 @@ function hasNoMaterialCost(target: HTMLElement): boolean {
 /** The resolver only observes DOM/state. It never normalizes saves or prepares an interaction. */
 export function createButtonHelpResolver(readContext: () => ButtonHelpContext): ButtonHelpResolver {
   return (target, originalTitle): ButtonHelp | null => {
-    if (target.matches('.terrain-capacity')) return null;
     if (target.closest('#terminal-system, #terminal-system-toggle, .menuBtn, .chapter-record, .resident-proposal-options > summary, #sound-dialog, #lin-cen-dialog .lin-cen-choices button, .lootMakeRoom')) return null;
     const context = readContext(), t = hintText(context);
     const workerRow = target.closest<HTMLElement>('.workerRow');
