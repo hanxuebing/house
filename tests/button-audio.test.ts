@@ -160,11 +160,11 @@ test('click audio lazily covers dynamic native, nested SVG, summary and keyboard
       '<div class="button"></div>', '<span class="menuBtn"></span>', '<div class="headerButton"></div>',
       '<div class="upBtn"></div>', '<div class="dnBtn"></div>', '<div class="upManyBtn"></div>', '<div class="dnManyBtn"></div>',
       '<div class="take-all-button"></div>', '<details><summary>菜单</summary></details>', '<span role="button"></span>',
-      '<div class="endGameOption"></div>', '<div id="dropMenu"><div id="drop_wood"></div></div>', '<div id="no_drop"></div>',
+      '<div class="endGameOption"></div>', '<section id="dropMenu" popover="auto"><button id="drop_wood"></button></section>',
       '<input type="button">', '<input type="submit">', '<input type="reset">',
     ];
     const selectors = ['.button', '.menuBtn', '.headerButton', '.upBtn', '.dnBtn', '.upManyBtn', '.dnManyBtn',
-      '.take-all-button', 'summary', '[role="button"]', '.endGameOption', '#drop_wood', '#no_drop',
+      '.take-all-button', 'summary', '[role="button"]', '.endGameOption', '#drop_wood',
       'input[type="button"]', 'input[type="submit"]', 'input[type="reset"]'];
     for (let index = 0; index < controls.length; index++) {
       game.document.body.innerHTML = controls[index];

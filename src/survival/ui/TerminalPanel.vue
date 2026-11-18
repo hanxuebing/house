@@ -37,7 +37,7 @@ const taskUnlocks = computed(() => ({
 </script>
 
 <template>
-  <aside id="field-console" class="study-console min-w-0" :aria-label="t('ui.camp.console')">
+  <aside id="field-console" class="study-console min-w-0" tabindex="-1" :aria-label="t('ui.camp.console')">
     <div class="console-title">
       <h2>{{ t('ui.camp.title') }}</h2>
       <div class="console-subline">

@@ -229,6 +229,27 @@ test('real native costs use the expedition outfit in the world, and cooldown sta
   } finally { await game.close(); }
 });
 
+test('eating rations uses a short hint while retaining unavailable reasons', async () => {
+  const game = host();
+  try {
+    game.native.Path.outfit = { 'cured meat': 1 };
+    game.native.World.health = 5;
+    const target = game.element('<div class="eventPanel"><button id="eat">吃口粮<div class="tooltip"><div class="row_key" data-resource-key="cured meat">口粮</div><div class="row_val">1</div></div></button></div>');
+    const available = game.resolve(target);
+    assert.match(available?.description ?? '', /1份口粮.*恢复生命/);
+    assert.equal(available?.costs, undefined);
+    assert.equal(available?.details, undefined);
+    assert.deepEqual(available?.unavailableReasons, []);
+
+    target.setAttribute('disabled', '');
+    game.native.Path.outfit['cured meat'] = 0;
+    const unavailable = game.resolve(target);
+    assert.match(unavailable?.unavailableReasons?.join('') ?? '', /口粮还缺1/);
+    assert.equal(unavailable?.costs, undefined);
+    assert.equal(unavailable?.details, undefined);
+  } finally { await game.close(); }
+});
+
 test('task panels and production summaries explain their actual purpose and material-free controls', async () => {
   const game = host();
   try {
@@ -398,14 +419,15 @@ test('settings, menus, ending and import confirmation distinguish consequences w
   } finally { await game.close(); }
 });
 
-test('nested discard options take precedence over their enclosing loot button', async () => {
+test('full-pack pickup explains the shortcut and the make-room button opens its own help', async () => {
   const game = host();
   try {
-    const target = game.element('<div id="take_meat" class="button">拾取<div id="dropMenu"><div id="drop_cured-meat">口粮 x2</div><div id="no_drop">不丢</div></div></div>', '#drop_cured-meat');
-    assert.match(words(game.resolve(target)), /从本次行囊丢掉/);
-    assert.doesNotMatch(game.resolve(target)?.description ?? '', /尝试把这一项物资装入/);
-    const cancel = game.document.getElementById('no_drop')!;
-    assert.match(words(game.resolve(cancel)), /保留当前行囊/);
+    const take = game.element('<div id="take_meat" class="button lootTake" data-needs-space>生肉 [1]</div><button class="button lootMakeRoom">腾出空间</button>', '#take_meat');
+    const makeRoom = game.document.querySelector<HTMLElement>('.lootMakeRoom')!;
+    assert.equal(game.resolve(makeRoom), null);
+    assert.match(game.resolve(take)?.description ?? '', /点击选择要放下的物资/);
+    take.removeAttribute('data-needs-space');
+    assert.equal(game.resolve(take)?.description, '每次拾取 1 件。');
   } finally { await game.close(); }
 });
 

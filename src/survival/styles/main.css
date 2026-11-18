@@ -555,6 +555,24 @@ body.noMask .eventTitle:after {
 	height: 225px;
 }
 
+#export-save-status {
+	position: absolute;
+	z-index: 1;
+	inset-inline-end: 10px;
+	inset-block-end: 12px;
+	max-inline-size: calc(100% - 20px);
+	pointer-events: none;
+}
+
+#export-save-status:not(:empty) {
+	padding: 6px 10px;
+	border: 1px solid #648658;
+	background: #0d2114;
+	color: #def3cf;
+	font-size: 12px;
+	line-height: 1.5;
+}
+
 body.noMask #description {
 	color: white;
 }
@@ -1158,30 +1176,135 @@ body.noMask #description {
 	font-size: .85em;
 }
 
-#dropMenu {
-	background: none repeat scroll 0 0 white;
-	border: 1px solid black;
-	position: absolute;
-	z-index: 100;
-	padding-top: 5px;
-	text-align: left;
-	box-shadow: -1px 3px 2px #666;
-	cursor: default;
+.loot-list {
+	max-height: clamp(88px, 28dvh, 208px);
+	overflow: auto;
+	overscroll-behavior: contain;
+	scrollbar-gutter: stable;
+	scrollbar-width: thin;
+	scrollbar-color: #567349 transparent;
 }
 
-#dropMenu:before {
-	content: attr(data-legend);
-	border-bottom: 1px solid black;
-	display: block;
-	margin-bottom: 5px;
-	padding: 0px 0px 5px 5px;
-}
+.loot-list:focus { outline: none; }
 
-#dropMenu > div {
-	padding: 0px 5px 5px 5px;
+.takeETrow .lootMakeRoom {
+	anchor-name: --loot-make-room;
+	border-color: #876a3d !important;
+	color: var(--amber) !important;
 	cursor: pointer;
 }
 
-#dropMenu > div:hover {
-	text-decoration: underline;
+.takeETrow .lootMakeRoom:is(:hover, :focus-visible, [aria-expanded="true"]) {
+	background: #2a2113 !important;
+	border-color: var(--amber) !important;
 }
+
+.loot-drop-chevron {
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	margin-inline-start: 8px;
+	border: solid currentColor;
+	border-width: 0 1px 1px 0;
+	transform: translateY(-2px) rotate(45deg);
+}
+
+.lootMakeRoom[aria-expanded="true"] .loot-drop-chevron { transform: translateY(1px) rotate(225deg); }
+.lootRow .lootTakeAll[hidden] { display: none; }
+
+/* The popover doesn't contribute to the loot list's scroll height. */
+#dropMenu {
+	--loot-menu-width: min(392px, calc(100vw - 24px));
+	position: fixed;
+	box-sizing: border-box;
+	inset: auto auto 12px 50%;
+	translate: -50% 0;
+	width: var(--loot-menu-width);
+	max-height: min(392px, calc(50dvh - 34px));
+	margin: 0;
+	padding: 10px;
+	border: 1px solid #748e59;
+	background: #08130c;
+	color: var(--paper);
+	font: inherit;
+	font-size: 13px;
+	line-height: 1.55;
+	text-align: start;
+	overflow: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	scrollbar-color: #567349 transparent;
+}
+
+@supports (top: anchor(bottom)) {
+	#dropMenu {
+		position-anchor: --loot-make-room;
+		inset: auto;
+		inset-block-start: calc(anchor(end) + 6px);
+		inset-inline-start: clamp(12px, anchor(start), calc(100% - var(--loot-menu-width) - 12px));
+		position-try-fallbacks: flip-block;
+		translate: none;
+	}
+}
+
+#dropMenu[data-inline] {
+	position: static;
+	width: 100%;
+	margin-top: 8px;
+	translate: none;
+}
+
+#dropMenu p { margin: 0; overflow-wrap: anywhere; }
+#drop-description { padding: 0 3px 6px; border-bottom: 1px solid #354c30; }
+
+.loot-drop-choices {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.loot-drop-choices > li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 8px;
+	min-height: 37px;
+	padding: 4px 3px;
+}
+.loot-drop-choices > li + li { border-top: 1px solid #354c30; }
+.loot-drop-item {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 2px 8px;
+	align-items: baseline;
+	color: #dbe7d5;
+}
+.loot-drop-name {
+	cursor: help;
+	overflow-wrap: anywhere;
+	text-decoration: underline dotted #718968;
+	text-underline-offset: 3px;
+}
+.loot-drop-name:is(:hover, :focus-visible) { color: var(--amber); }
+.loot-drop-weight {
+	color: var(--amber);
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.eventPanel #dropMenu button {
+	min-width: 0;
+	min-height: 29px;
+	padding: 3px 8px;
+	border: 1px solid #455d3d;
+	background: #122017;
+	color: var(--paper);
+	text-align: start;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.eventPanel #dropMenu button:is(:hover, :focus-visible) { background: #1c3020; border-color: #96bd7c; }
+.eventPanel #dropMenu button:focus-visible { outline: 1px solid var(--amber); outline-offset: 1px; }

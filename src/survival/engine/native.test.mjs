@@ -475,6 +475,47 @@ test('rejecting an invalid import keeps the saved run and allows a corrected cod
   } finally { await game.close(); }
 });
 
+test('copy all confirms the complete save briefly and selects it if clipboard access fails', async () => {
+  const game = host();
+  try {
+    const { runtime: rt, window, $ } = game;
+    const writes = [];
+    let clipboardDenied = false;
+    Object.defineProperty(window.navigator, 'clipboard', { value: {
+      async writeText(text) {
+        if (clipboardDenied) throw new Error('Clipboard denied');
+        writes.push(text);
+      },
+    } });
+    rt.Engine.init();
+    $('.menuBtn').filter((_, el) => $(el).text() === rt.translate('save.')).click();
+    $('#export').click();
+    const field = $('#event textarea')[0];
+    const copy = $('#copy-save-code');
+    assert.equal(copy.text(), '复制全部');
+    assert.ok(field.readOnly && field.value.length > 0);
+    field.setSelectionRange(0, 2);
+    copy.click();
+    await Promise.resolve();
+    assert.deepEqual(writes, [field.value]);
+    const status = $('#export-save-status');
+    assert.equal(status.attr('role'), 'status');
+    assert.equal(status.text(), '复制成功');
+    await new Promise(resolve => window.setTimeout(resolve, 2600));
+    assert.equal(status.text(), '');
+
+    clipboardDenied = true;
+    copy.click();
+    await Promise.resolve();
+    assert.equal(window.document.activeElement, field);
+    assert.equal(field.selectionStart, 0);
+    assert.equal(field.selectionEnd, field.value.length);
+    assert.match(status.text(), /请手动复制/);
+    $('#done').click();
+    assert.equal(rt.Events.activeEvent(), null);
+  } finally { await game.close(); }
+});
+
 test('English export and import use the same save format and preserve progress on invalid input', async () => {
   const game = host({ locale: 'en' });
   try {
@@ -692,14 +733,18 @@ test('victory with a story choice allows healing from newly looted supplies', as
     assert.equal(readout('health'), rt.translate('event.status.health', injuredHealth, rt.World.getMaxHealth()));
     assert.equal(readout('rations'), '口粮:0');
     assert.equal(readout('water'), '水:3');
+    rt.World.setWater(1);
+    assert.equal(readout('water'), '水:1');
     assert.equal(readout('capacity'), rt.translate('ui.map.capacity', freeSpace, capacity));
     assert.equal($('#eat').hasClass('disabled'), true);
     assert.equal($('#advance').hasClass('disabled'), true);
+    assert.equal($('#loot_takeEverything').next('.lootMakeRoom').length, 1);
 
     $('#take_cured-meat').trigger('click');
     assert.equal(readout('rations'), '口粮:1');
     assert.equal(readout('capacity'), rt.translate('ui.map.capacity', freeSpace - 1, capacity));
     assert.equal($('#lootButtons').length, 0);
+    assert.equal($('.lootMakeRoom, #dropMenu').length, 0);
 
     $('#eat').trigger('click');
     assert.equal(rt.World.health, rt.World.getMaxHealth());
@@ -710,6 +755,95 @@ test('victory with a story choice allows healing from newly looted supplies', as
     $('#advance').trigger('click');
     assert.equal(rt.Events.activeScene, 'next');
   } finally { await game.close(); }
+});
+
+for (const popover of [true, false]) test(`loot uses one ${popover ? 'popover' : 'inline'} pack menu for manual discards and targeted swaps`, async () => {
+  const game = host();
+  const prototype = game.window.HTMLElement.prototype;
+  const originalShowPopover = Object.getOwnPropertyDescriptor(prototype, 'showPopover');
+  try {
+    const { runtime: rt, $, window } = game;
+    const toggle = (menu, newState) => menu.dispatchEvent(Object.assign(new window.Event('beforetoggle'), { newState }));
+    Object.defineProperty(prototype, 'showPopover', {
+      configurable: true,
+      value: popover ? function () { toggle(this, 'open'); } : undefined,
+    });
+    rt.Engine.init();
+    rt.Path.init();
+    rt.Path.outfit = { wood: 8, medicine: 1, 'cured meat': 1 };
+    rt.Events.startEvent({
+      title: 'Loot fixture',
+      scenes: { start: {
+        loot: { 'iron sword': { chance: 1, min: 2, max: 2 }, leather: { chance: 1, min: 2, max: 2 } },
+        buttons: { leave: { text: '离开', nextScene: 'end' } },
+      } },
+    });
+    const take = $('#take_iron-sword');
+    const makeRoom = $('.lootMakeRoom');
+    const menu = $('#dropMenu')[0];
+    const open = () => makeRoom.attr('aria-expanded') === 'true';
+    // Happy DOM lacks the native Popover API. Drive its toggle event at the same boundary.
+    if (popover) makeRoom[0].addEventListener('click', () => toggle(menu, open() ? 'closed' : 'open'));
+    assert.equal(makeRoom.length, 1);
+    assert.equal($('#loot_takeEverything').next()[0], makeRoom[0]);
+    assert.equal($('.lootRow .lootMakeRoom').length, 0);
+    assert.equal(makeRoom.attr('popovertarget'), popover ? menu.id : undefined);
+    if (!popover) assert.equal(menu.hidden, true);
+    assert.equal($('.loot-list > .lootRow').length, 2);
+    take.trigger('mouseenter');
+    assert.equal(open(), false);
+
+    makeRoom[0].click();
+    assert.equal(open(), true);
+    if (!popover) assert.equal(menu.hidden, false);
+    assert.equal($('#drop_wood').text(), '放下 1 件');
+    const wood = $('#drop_wood').parent();
+    assert.match(wood.text(), /废木材 × 8.*单件负重 1/);
+    assert.doesNotMatch(wood.text(), /炉火燃料/);
+    assert.match(wood.find('.loot-drop-name').attr('data-inventory-description'), /炉火燃料/);
+    $('#drop_wood').trigger('click');
+    assert.equal(open(), true);
+    assert.equal(rt.Path.outfit.wood, 7);
+    assert.equal(rt.Path.outfit['iron sword'], undefined);
+    makeRoom[0].click();
+    assert.equal(open(), false);
+    $('#all_take_wood').trigger('click');
+    assert.equal(rt.Path.outfit.wood, 8);
+
+    take.trigger('click');
+    assert.equal(open(), true);
+    assert.match($('#drop-description').text(), /铁剑/);
+    assert.equal($('#drop_wood').text(), '放下 3 件');
+    $('#drop_medicine').trigger('click');
+    assert.equal(rt.Path.outfit.medicine, 0);
+    assert.equal($('#take_medicine').data('numLeft'), 1);
+    assert.equal($('#drop_medicine').length, 0);
+    assert.equal($('#drop_wood').text(), '放下 2 件');
+    assert.equal($('#all_take_medicine').prop('hidden'), false);
+    assert.equal($('#all_take_leather .loot-stack-label').text(), '本项拿 1 件');
+
+    $('#drop_wood').trigger('click');
+    assert.equal(open(), true);
+    assert.equal(rt.Path.getFreeSpace(), 0);
+    assert.equal(rt.Path.outfit['iron sword'], 1);
+    assert.equal(take.data('numLeft'), 1);
+    assert.equal($('#take_wood').data('numLeft'), 2);
+    makeRoom[0].click();
+    assert.equal(open(), false);
+    makeRoom[0].click();
+    assert.doesNotMatch($('#drop-description').text(), /铁剑/);
+    assert.equal($('#drop_iron-sword').text(), '放下 1 件');
+    if (!popover) {
+      menu.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      assert.equal(menu.hidden, true);
+      assert.equal(open(), false);
+      assert.equal(window.document.activeElement, makeRoom[0]);
+    }
+  } finally {
+    if (originalShowPopover) Object.defineProperty(prototype, 'showPopover', originalShowPopover);
+    else delete prototype.showPopover;
+    await game.close();
+  }
 });
 
 // SHA-256 of normalized catalogs from the pre-migration JS listed in source-receipt.json.

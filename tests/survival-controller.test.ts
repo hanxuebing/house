@@ -56,7 +56,8 @@ function fixture({ jevAvailable = true, savedJevKey, reload, locale }: { jevAvai
   const outside = { ...location('outside'), _HUT_ROOM: 4, _INCOME: native.Outside._INCOME, gatherWood: unused, checkTraps: unused, increasePopulation: unused,
     getMaxPopulation: unused, updateWorkersView: unused, increaseWorker: unused, decreaseWorker: unused };
   const world = { ...location('world'), RADIUS: 30, TILE: {}, health: 10, water: 10, curPos: [30, 30] as [number, number],
-    state: null, getMaxHealth: unused, getDistance: unused, setHp: unused, setWater: unused, useSupplies: unused,
+    state: null, getMaxHealth: unused, getDistance: unused, setHp: unused, setWater: unused,
+    getSupplyStepInterval: unused, useSupplies: unused,
     goHome: unused, die: unused, move: unused, mapSearch: unused, lightMap: unused };
   const path = { ...location('path'), getCapacity: unused, getFreeSpace: unused, getWeight: unused, embark: unused, openPath: unused };
   const ship = { ...location('ship'), reinforceHull: unused, upgradeEngine: unused };
