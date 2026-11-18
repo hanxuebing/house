@@ -8,6 +8,7 @@ import { parse, compileScript } from 'vue/compiler-sfc';
 import ts from 'typescript';
 import type { Component } from 'vue';
 import * as engine from '@district17/survival-engine';
+import { createButtonHelpResolver } from '../src/survival/hints/button-help';
 import type { ButtonHelpResolver } from '../src/survival/hints/types';
 import { placeButtonHint } from '../src/survival/hints/overlay';
 
@@ -71,8 +72,10 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
     doc.body.innerHTML = '<div id="app"></div><div id="controls"><button id="first" title="燃材 1" aria-describedby="existing  help">添柴<span class="inner">+</span><span class="tooltip">燃材 1</span></button></div>';
     const Vue = await import('vue');
     const locale = Vue.ref<engine.Locale>('zh-Hans');
+    const resolveGameHelp = createButtonHelpResolver(() => ({}));
     const resolve: ButtonHelpResolver = (target, originalTitle) => {
       resolved.push({ id: target.id, title: originalTitle });
+      if (target.id === 'field-pack') return resolveGameHelp(target, originalTitle);
       if (target.id === 'english-recipe') return {
         title: 'Temporary shelter', description: 'Expand your living space.',
         costs: [{ key: 'wood', label: 'scrap wood', required: 10, available: 3, missing: 7 }],
@@ -403,6 +406,23 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
       assert.equal(hint(), null);
       assert.equal(button.textContent, '临时住所', 'the action and panel keep their compact original content');
       dialog.close(); dialog.remove();
+    });
+
+    await t.test('locked pack hover shows the compass unlock instructions once', async () => {
+      const button = doc.createElement('button');
+      button.id = 'field-pack';
+      button.textContent = engine.message('zh-Hans', 'ui.workspace.pathLauncher');
+      button.title = engine.message('zh-Hans', 'ui.opening.exploration.detail');
+      button.disabled = true;
+      doc.body.append(button); rect(button);
+      try {
+        over(button); await wait(270); await settle();
+        const text = hint()?.textContent ?? '';
+        assert.match(text, /出发准备尚未解锁.*手持导航仪.*交换站/);
+        assert.doesNotMatch(text, /原提示/);
+      } finally {
+        leave(button); button.remove(); await settle();
+      }
     });
 
     await t.test('English hint headings and shortages read the current locale without repeating semantic details', async () => {

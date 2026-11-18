@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Window as TestWindow } from 'happy-dom';
-import { initializeNativeCore, type Locale, type NativeState } from '../src/survival/engine/dist/index.js';
+import { initializeNativeCore, message, type Locale, type NativeState } from '../src/survival/engine/dist/index.js';
 import { createButtonHelpResolver } from '../src/survival/hints/button-help';
 import { itemHelpDescriptions } from '../src/survival/hints/item-help';
 import type { ButtonHelp } from '../src/survival/hints/types';
@@ -496,11 +496,14 @@ test('compass purchase explains the owned limit using the same name as inventory
     const help = game.resolve(game.element('<div class="eventPanel"><button id="buyCompass">购买手持导航仪</button></div>'));
     assert.match(words(help), /获得后开放行囊与出发/);
     assert.doesNotMatch(words(help), /已拥有/);
-    const locked = game.resolve(game.element('<button id="field-pack" disabled>行囊与出发</button>'));
+    const launcher = game.element('<button id="field-pack" disabled>行囊与出发</button>');
+    launcher.title = message('zh-Hans', 'ui.opening.exploration.detail');
+    const locked = game.resolve(launcher);
+    assert.equal(locked?.details?.filter(line => line.includes(launcher.title)).length, 1);
     assert.match(words(locked), /手持导航仪/);
     assert.match(words(locked), /B\.W\.O 安保/);
     assert.match(words(locked), /交换站/);
-    assert.doesNotMatch(words(locked), /定位器|贸易站/);
+    assert.doesNotMatch(words(locked), /定位器|贸易站|原提示/);
   } finally { await game.close(); }
 });
 
