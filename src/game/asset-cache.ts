@@ -80,10 +80,15 @@ export async function preloadGameAssets({ files, options }: StartupAssets,
     while (next < files.length) {
       signal.throwIfAborted();
       const path = files[next++]!;
-      try { await download(path); }
-      catch {
-        signal.throwIfAborted();
-        await download(path);
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          await download(path);
+          break;
+        } catch (error) {
+          signal.throwIfAborted();
+          // Music can load on demand during play if both preload attempts fail.
+          if (attempt === 2 && !path.startsWith('/survival/assets/audio/')) throw error;
+        }
       }
       onProgress(++loaded / files.length);
     }

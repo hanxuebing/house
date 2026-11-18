@@ -1,0 +1,60 @@
+# 第17街区（district17-house）GitLab CI/CD
+#
+# build：用 WisHarness k8s-build 把根目录 Dockerfile 构建成镜像并推送到 Harbor。
+#        dev 推送只构建验证，master 推送构建正式版本。
+# deploy：用 WisHarness k8s-deploy 把该镜像发布到智汇云指定 Deployment。
+#         只在 dev / master 推送后生成手动任务，核对镜像地址后再点运行。
+#         想改成推送即自动上线，删掉 when: manual。
+#
+# 需要在项目「设置 → CI/CD → 变量」配置并勾选 Protected：
+#   HARBOR_USERNAME / HARBOR_PASSWORD            Harbor 推送账号
+#   ZYUN_ACCESS_KEY_ID / ZYUN_ACCESS_KEY_SECRET  智汇云「密钥管理」AccessKey
+# 凭据一律不进仓库；下方 REPLACE_* 为智汇云侧真实资源 ID，需按实际填写。
+
+stages: [build, deploy]
+
+include:
+  # k8s-build 在 Job 内执行 docker login，读取下面两个变量：
+  #   HARBOR_USERNAME  Harbor 用户名或机器人账号名
+  #   HARBOR_PASSWORD  对应密码或机器人账号 Token
+  # 两者由「设置 → CI/CD → 变量」注入，不写进本文件、也不放进 inputs。
+  # 注意：若勾了 Protected，跑构建的分支必须是受保护分支（当前 dev），否则变量不可见、
+  # docker login 会失败；不确定时先取消 Protected 跑通，再收紧。
+  - component: $CI_SERVER_FQDN/wisharness/pipeline-components/k8s-build@v0.1.5
+    inputs:
+      job-name: k8s-build
+      # 执行机标签，以项目 Settings → CI/CD → Runners 中实际可用的为准。
+      tags: [linux-ci]
+      image-name: harbor.qihoo.net/hxaqqvmaptz-aptzsk-house/house
+      # 留空时依次取 CI_COMMIT_TAG、CI_COMMIT_SHORT_SHA；不使用 latest。
+      image-tag: ""
+      dockerfile: Dockerfile
+      context: "."
+      # 默认分支（当前为 dev）先验证构建；master 作为正式发布分支也构建。
+      rules:
+        - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+        - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "master"'
+
+  - component: $CI_SERVER_FQDN/wisharness/pipeline-components/k8s-deploy@v0.1.5
+    inputs:
+      job-name: k8s-deploy
+      tags: [linux-ci]
+      # 接收 k8s-build 输出的 IMAGE_FULL_NAME，无需再写 image-ref 和 tag。
+      dependencies: [k8s-build]
+      # 智汇云部署坐标，全部为真实资源 ID，不可留占位符运行。
+      clusters: '["REPLACE_ZYUN_CLUSTER"]'
+      namespace-id: "REPLACE_ZYUN_NAMESPACE_ID"
+      app-id: "REPLACE_ZYUN_APP_ID"
+      deployment-id: "REPLACE_ZYUN_DEPLOYMENT_ID"
+      # 留空表示以各集群当前在线模板为升级基础。
+      template-id: ""
+      container: REPLACE_CONTAINER_NAME
+      environment: production
+      # 手动放行：构建产物核对无误后再点运行。仓库当前只有 dev，故 dev 也开放入口。
+      rules:
+        - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+          when: manual
+          allow_failure: false
+        - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "master"'
+          when: manual
+          allow_failure: false

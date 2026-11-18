@@ -339,7 +339,7 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
       detailKinds.set(clean(text), kind);
     };
     const warn = (id: MessageId, ...values: Array<string | number>) => addDetail(t(id, ...values), 'warning');
-    const preservedTitle = clean(originalTitle ?? target.getAttribute('title'));
+    const preservedTitle = target.id === 'field-pack' ? '' : clean(originalTitle ?? target.getAttribute('title'));
     const isFire = ['lightButton', 'stokeButton', 'field-fire'].includes(target.id);
     const initialFire = isFire && !!context.native && usesStarterFuel(context.native);
     const costs = initialFire ? [] : costsOf(real, context.native);

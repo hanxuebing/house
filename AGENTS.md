@@ -42,3 +42,18 @@
 - 每次重新发布前，先同步远程分支，将最新的 `dev` 合并到 `master`，保留 `master` 上的部署配置。
 - 合并后完成与改动范围相称的验证，推送到 `origin/master`，再从远程 `master` 触发生产部署，并核对实际构建的提交 SHA。
 - 遇到冲突或已有未完成合并时，先核实并保留现场，妥善处理后再继续发布；不得强制推送或重写历史。
+
+<!-- wisharness:start -->
+
+## WisHarness
+
+`.wisharness/config.json` 中 `enabled` 为 `true` 时：开发前先读基础规范，再读全部匹配专项（可多项）。链接相对项目根目录；必读规范缺失须报告并修复路径，不得跳过。
+
+- 所有开发任务：[基础研发规范](.wisharness/rules/core.md)
+- 行为变更、并行协作或跨会话交接：[团队协作](.wisharness/rules/team-collaboration.md)
+- 分支、提交、评审、合并或热修复：[Git 分支协作](.wisharness/rules/git-collaboration.md)
+- 影响路径、进程、权限、原生模块或平台能力：[跨平台兼容](.wisharness/rules/cross-platform.md)
+
+填写、修改或使用配置前读[配置说明](.wisharness/rules/config-reference.md)。
+
+<!-- wisharness:end -->
