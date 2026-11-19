@@ -118,4 +118,6 @@ pnpm build
 
 ## 内容与运营后台
 
+第一次了解这个后台，可以从[开发、测试与部署学习指南](docs/content-admin-guide.md)开始。跟着一个物品改名的例子运行本机服务、验证存档和权限，再了解内部联调、ASI 发布与回退。
+
 物品、技能、对话及界面文案的多语言配置、匿名玩家记录与只读权限见[开发设计](docs/content-admin.md)。本地启动、ASI 接入、管理员口令轮换及回滚见[部署说明](deploy/self-hosted/README.md)。
