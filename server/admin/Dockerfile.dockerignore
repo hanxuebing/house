@@ -1,0 +1,14 @@
+**
+!server/
+server/*
+!server/admin/
+server/admin/*
+!server/admin/*.go
+!server/admin/go.mod
+!server/admin/go.sum
+!server/admin/schema.sql
+!server/admin/style.css
+!server/admin/templates/
+!server/admin/templates/*.html
+!scripts/
+!scripts/export-content.mjs

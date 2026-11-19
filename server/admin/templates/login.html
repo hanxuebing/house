@@ -1,0 +1,12 @@
+{{define "login"}}
+{{template "head"}}
+<main class="login">
+  <h1>17 区管理登录</h1>
+  <form method="post" action="/admin/login" class="stack">
+    <label>用户名<input name="name" autocomplete="username" required autofocus></label>
+    <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
+    {{if .}}<p role="alert">{{.}}</p>{{end}}
+    <button>登录</button>
+  </form>
+{{template "foot"}}
+{{end}}

@@ -1,0 +1,32 @@
+{{define "head"}}
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>17 区 · 游戏管理</title>
+  <link rel="stylesheet" href="/admin/style.css">
+</head>
+<body>
+{{end}}
+
+{{define "nav"}}
+<header>
+  <strong>17 区 · 游戏管理</strong>
+  <nav aria-label="主导航">
+    <a href="/admin/">内容目录</a>
+    <a href="/admin/players">玩家记录</a>
+    <a href="/admin/users">用户管理</a>
+  </nav>
+  <form method="post" action="/admin/logout"><button>退出</button></form>
+</header>
+{{end}}
+
+{{define "pages"}}
+<nav aria-label="分页">
+  {{if .Prev}}<a href="{{.Prev}}">上一页</a>{{end}}
+  {{if .Next}}<a href="{{.Next}}">下一页</a>{{end}}
+</nav>
+{{end}}
+
+{{define "foot"}}</main></body></html>{{end}}
