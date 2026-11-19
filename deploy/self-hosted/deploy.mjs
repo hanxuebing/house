@@ -102,6 +102,7 @@ async function deploy(preview) {
       if (process.platform === 'win32') run(`pnpm ${command}`, [], { cwd: worktree, shell: true });
       else run('pnpm', command.split(' '), { cwd: worktree });
     }
+    run('go', ['test', '-tags=nomsgpack', './...'], { cwd: join(worktree, 'server', 'admin') });
     run('git', ['archive', '--format=tar.gz', `--output=${archive}`, release], { cwd: worktree });
     const hash = createHash('sha256');
     for await (const chunk of createReadStream(archive)) hash.update(chunk);
@@ -121,6 +122,8 @@ async function deploy(preview) {
 
     const deployed = run('ssh', [...sshOptions, server, `docker inspect --format '${revisionLabel}' district17-house-app-1`], { capture: true });
     if (deployed !== release) throw new Error(`Expected production revision ${release}, found ${deployed}.`);
+    const admin = run('ssh', [...sshOptions, server, `docker inspect --format '${revisionLabel}' district17-content-admin-1`], { capture: true });
+    if (admin !== release) throw new Error(`Expected admin revision ${release}, found ${admin}.`);
     try {
       await checkPublicSite();
     } catch (error) {

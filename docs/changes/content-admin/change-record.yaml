@@ -1,0 +1,66 @@
+id: CHG-content-admin
+owner: Codex
+baseline: c0f5048
+branch: codex/content-admin
+status: internal_verified
+architecture_revision:
+  status: designed
+  target: Vue 3 管理界面、独立 Go 游戏服务、Go/Gin 管理 API 与运行概况。服务配置参数待定义
+  current_runtime: 已部署的内部版本使用 Node 游戏服务与 Gin 模板后台
+  workspace: 后台源码已归入 server/admin，构建脚本与部署手册已同步
+  verification: 迁目录后 pnpm test、pnpm run build、Go 单测与 vet 通过，导出 2108 个内容条目。在内部主机构建迁移后的后台镜像通过，未切换运行容器
+scope: 多语言内容、用户权限、匿名玩家记录、前端 API、ASI 内部环境
+reuse: 复用内置语言包、术语、原生游戏、存档及 Jev 接口
+acceptance: spec.md
+plan: plan.md
+design: ../../content-admin.md
+runbook: ../../../deploy/self-hosted/README.md
+baseline_checks:
+  - 原生引擎测试 27 项通过
+red:
+  - 第三语言启动原本回到 zh-Hans，不能读取新语言
+  - 译文校验原本接受缺少参数及含标记的值
+  - 尚无成功进入上报，测试未收到请求
+  - 中文居民展示直接读取已存外貌，改译文后仍显示旧文本
+checks:
+  - platform: Windows / Node 24
+    command: pnpm test
+    result: 462 项通过；共享文案、游戏进入入口及 Jev 传输影响多个模块，运行全量回归
+  - platform: Windows / Vite
+    command: pnpm run build
+    result: 引擎、Vue 和 Node 类型检查及生产构建通过，Vite 提示既有大型游戏分块
+  - platform: Windows / Go 1.27.4 / MySQL 8.4.13
+    command: go test -count=1 -tags="nomsgpack integration" -v ./... && go vet -tags=nomsgpack ./...
+    result: 实库建表、登录、翻译冲突、恢复默认、只读越权、跨源拒绝、停用、管理员口令轮换、会话失效、玩家汇总通过
+  - platform: Windows / Chrome / 真实 MySQL
+    result: 管理员通过表单添加法语、葡萄牙语并编辑文案。启动、继续、断网回退和匿名记录通过；旧存档中的 17 份木材在葡萄牙语界面显示 Madeira，数量保持 17
+  - platform: ASI / Linux
+    result: 公网候选配置在现有 nginx 1.30.6 容器中用临时文件通过 nginx -t；没有重载生产 Nginx
+  - platform: 211.101.246.225 / Linux amd64 / Docker Compose 5.4.0
+    result: 从源码构建游戏与 Go 1.27.4 后台。专用 MySQL 8.4.13、后台、游戏健康，网关仅发布 127.0.0.1:14179。运行镜像的源码树标识一致
+  - platform: Chrome / SSH 隧道 / ASI 内部环境
+    result: 登录后台，编辑英文启动按钮，新开游戏显示修改；恢复默认后公开目录与测试前一致，退出管理会话。未写入测试玩家记录
+deployment:
+  compose_project: district17-internal
+  source_tree: ffd5c0e9762da62eeb40b9153c3770db42ba0fc2
+  volume: district17-internal_content_data
+  production_revision_after_check: 9e843d335a20bc1865bc07255405c3a1f18825b9
+  production_health: ok
+  pending: 公网双镜像发布与实际生产回滚未执行。生产发布单独走 master 流程
+security:
+  - 服务端会话及角色校验、同源 POST、参数化 SQL、HTML 模板转义和译文占位符校验
+  - 数据库口令、管理员口令由受限主机目录中的 secret 注入，玩家表仅保存随机令牌摘要及汇总
+  - MySQL 只连项目数据库网络，内部网关仅映射回环端口；不读其他业务数据库凭据
+recovery: 游戏后台离线使用内置文本；内部环境以独立镜像和持久卷恢复；公网双镜像回滚见部署说明
+document_exit: 开发设计及运行手册为长期入口，spec 和 plan 保留本次验收依据
+commit_validation:
+  date: 2026-11-19
+  baseline: c0f5048
+  scope: 按依赖拆分 API 请求、内容发布、Go 后台、匿名进入记录与部署文档的本地提交
+  checks:
+    - pnpm test，462 项通过。共享文案与 Jev 请求影响多个模块，执行全量回归
+    - pnpm build，类型检查及生产构建通过；Vite 提示大型游戏分块
+    - pnpm admin:catalog，导出 2108 个条目
+    - Windows Go 1.26.4，go test -count=1 -tags=nomsgpack ./...、go vet -tags=nomsgpack ./... 与 go build -tags=nomsgpack -trimpath 通过
+    - Bash -n 检查两个部署脚本，node --check 检查部署及导出脚本，均通过
+  not_evaluated: 本轮未重跑 MySQL 实库、浏览器联调及 Linux 容器验证，既有执行证据见 checks；生产发布与远端写入另行执行

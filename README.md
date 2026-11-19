@@ -42,7 +42,8 @@ pnpm start
 | `src/survival/styles/` | 已迁入构建流程的原生布局与终端皮肤 |
 | `src/styles/tailwind.css` | Tailwind CSS 4.3.4、终端色彩主题及工具类 |
 | `src/game/runtime.ts` | 唯一组合入口：构造核心、显式初始化、连接 Vue 与 Phaser |
-| `server/` | 本地 / 生产静态服务与可选 Jev API |
+| `server/index.ts` | Node 游戏服务入口，提供静态资源与可选 Jev API |
+| `server/admin/` | Go + Gin 管理后台，含 HTML 模板、MySQL 表结构与后台镜像构建文件 |
 | `public/survival/assets/` | 保持原始字节的素材与方向稿分层 |
 | `public/survival/lib/` | 游戏运行和开发预览共用的 jQuery 库 |
 
@@ -114,3 +115,7 @@ pnpm build
 ## 来源
 
 原生系统衍生自 A Dark Room，固定上游提交 `1fada4620b6c66bd07bf15a3f1eb8223df8bc1d7`。TypeScript 实现保留 MPL-2.0、原作者声明和源文件分段注释。Phaser、Vue、Tailwind 及其他依赖遵循各自许可证。见 [原作](https://github.com/doublespeakgames/adarkroom)、[许可证](src/survival/engine/LICENSE.md)、[迁移清单](src/survival/engine/source-receipt.json)、[方向稿切片](STUDY-CUTS.md)和[图层记录](STUDY-LAYERS.md)。完整的上游文件清单位于 Git 提交 `f259d9a` 的 `public/survival/UPSTREAM.json`。
+
+## 内容与运营后台
+
+物品、技能、对话及界面文案的多语言配置、匿名玩家记录与只读权限见[开发设计](docs/content-admin.md)。本地启动、ASI 接入、管理员口令轮换及回滚见[部署说明](deploy/self-hosted/README.md)。
