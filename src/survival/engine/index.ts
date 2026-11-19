@@ -8,7 +8,7 @@
  */
 import type { NativeRuntime, NativeState, ButtonOptions, CombatDefeat, EventScene, EngineOptions, ResourceMap } from './types.js';
 import { createTranslator } from './translation.js';
-import { message, renderItemHelpDescriptions } from './i18n/messages.js';
+import { bundledChineseTemplate, message, renderItemHelpDescriptions } from './i18n/messages.js';
 import { normalizeLocale, type LocaleInput } from './i18n/locale.js';
 import { indoorProductionSpeed, isIndoorProduction, productionCycleSeconds } from './production-temperature.js';
 import {readStatePath,writeStatePath,removeStatePath} from './state-path.js';
@@ -22,7 +22,7 @@ export { term, formatTermReferences, landmarkName } from './terminology.js';
 export { addSouthRidgeLandmark } from './south-ridge-research.js';
 export { LANGUAGE_STORAGE_KEY, normalizeLocale, readLocale } from './i18n/locale.js';
 export type { Locale } from './i18n/locale.js';
-export { message, renderItemHelpDescriptions } from './i18n/messages.js';
+export { bundledChineseTemplate, itemHelpDescription, message, renderItemHelpDescriptions } from './i18n/messages.js';
 export type { MessageId } from './i18n/messages.js';
 export { indoorProductionSpeed, isIndoorProduction, productionCycleSeconds } from './production-temperature.js';
 
@@ -4447,11 +4447,11 @@ var Room = {
             }
             return null;
         },
-        Freezing: { value: 0, text: message('zh-Hans', 'log.native.room.temperature.freezing') },
-        Cold: { value: 1, text: message('zh-Hans', 'log.native.room.temperature.cold') },
-        Mild: { value: 2, text: message('zh-Hans', 'log.native.room.temperature.mild') },
-        Warm: { value: 3, text: message('zh-Hans', 'log.native.room.temperature.warm') },
-        Hot: { value: 4, text: message('zh-Hans', 'log.native.room.temperature.hot') }
+        Freezing: { value: 0, text: bundledChineseTemplate('log.native.room.temperature.freezing') },
+        Cold: { value: 1, text: bundledChineseTemplate('log.native.room.temperature.cold') },
+        Mild: { value: 2, text: bundledChineseTemplate('log.native.room.temperature.mild') },
+        Warm: { value: 3, text: bundledChineseTemplate('log.native.room.temperature.warm') },
+        Hot: { value: 4, text: bundledChineseTemplate('log.native.room.temperature.hot') }
     },
     FireEnum: {
         fromInt: function (value?) {
@@ -4462,11 +4462,11 @@ var Room = {
             }
             return null;
         },
-        Dead: { value: 0, text: message('zh-Hans', 'log.native.room.fire.dead') },
-        Smoldering: { value: 1, text: message('zh-Hans', 'log.native.room.fire.smoldering') },
-        Flickering: { value: 2, text: message('zh-Hans', 'log.native.room.fire.flickering') },
-        Burning: { value: 3, text: message('zh-Hans', 'log.native.room.fire.burning') },
-        Roaring: { value: 4, text: message('zh-Hans', 'log.native.room.fire.roaring') }
+        Dead: { value: 0, text: bundledChineseTemplate('log.native.room.fire.dead') },
+        Smoldering: { value: 1, text: bundledChineseTemplate('log.native.room.fire.smoldering') },
+        Flickering: { value: 2, text: bundledChineseTemplate('log.native.room.fire.flickering') },
+        Burning: { value: 3, text: bundledChineseTemplate('log.native.room.fire.burning') },
+        Roaring: { value: 4, text: bundledChineseTemplate('log.native.room.fire.roaring') }
     },
     setTitle: function () {
         var title = $SM.get('game.fire.value') < 2 ? _("ui.native.title.darkRoom") : _("ui.native.title.firelitRoom");

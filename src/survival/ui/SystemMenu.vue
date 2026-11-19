@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { extraLanguages } from '@district17/survival-engine/startup';
 import { message, normalizeLocale, recordButtonResult, type MessageId } from '@district17/survival-engine';
 import type { SurvivalUiController, TerminalDialog } from './types';
 const props = defineProps<{ bridge: SurvivalUiController }>();
@@ -71,6 +72,7 @@ onBeforeUnmount(() => {
         <select id="port-language" :value="bridge.state.locale" :disabled="!bridge.state.saveAvailable" @change="changeLocale">
           <option value="zh-Hans" lang="zh-Hans">{{ t('ui.language.zhHans') }}</option>
           <option value="en" lang="en">{{ t('ui.language.en') }}</option>
+          <option v-for="[code, name] in extraLanguages" :key="code" :value="code" :lang="code">{{ name }}</option>
         </select>
         <small v-if="bridge.state.locale === 'en'">{{ t('ui.language.preview') }}</small>
         <small v-if="bridge.state.languageMessage" role="alert">{{ bridge.state.languageMessage }}</small>

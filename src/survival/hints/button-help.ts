@@ -1,5 +1,5 @@
 import { eventDisabledReasons } from './event-reasons';
-import { message, productionCycleSeconds, renderItemHelpDescriptions, term, type Locale, type MessageId, type NativeRuntime } from '@district17/survival-engine';
+import { message, productionCycleSeconds, itemHelpDescription, term, type Locale, type MessageId, type NativeRuntime } from '@district17/survival-engine';
 import { usesStarterFuel } from '../native-controls';
 import { explorationUnlock } from '../opening-guidance';
 import { ROUTE_COST } from '../domain/interactions';
@@ -13,10 +13,8 @@ const numeric = (value: unknown): number | undefined => {
 };
 const record = (value: unknown): Record<string, unknown> | undefined => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 const numberField = (value: unknown, key: string): number | undefined => numeric(record(value)?.[key]);
-const englishItemHelp = renderItemHelpDescriptions('en');
 const hintLocale = (context: ButtonHelpContext): Locale => context.ui?.locale ?? 'zh-Hans';
 const hintText = (context: ButtonHelpContext) => (id: MessageId, ...values: Array<string | number>) => message(hintLocale(context), id, ...values);
-const itemDescriptions = (context: ButtonHelpContext) => hintLocale(context) === 'en' ? englishItemHelp : itemHelpDescriptions;
 const isStoking = (context: ButtonHelpContext) => context.ui?.actions.fire.fireMode === 'stoke' || Number(context.native?.State.game?.fire?.value) > 0;
 const RESOURCE_KEYS = ['wood', 'fur', 'meat', 'cured meat', 'bait', 'scales', 'teeth', 'leather', 'cloth', 'iron', 'coal', 'sulphur', 'steel', 'bullets', 'energy cell', 'alien alloy', 'torch', 'medicine', 'hypo', 'stim', 'charm', 'water', 'hp', ...Object.keys(itemHelpDescriptions)];
 
@@ -216,7 +214,6 @@ function nativeHelp(target: HTMLElement, context: ButtonHelpContext, label: stri
   const t = hintText(context);
   const native = context.native, id = target.id;
   const temperatureHelp = t('hint.fire.temperature');
-  const descriptions = itemDescriptions(context);
   const row = outfitHelp(target, context);
   if (row) return row;
   if (id === 'lightButton' || id === 'field-fire' && !isStoking(context)) return { title: t('ui.action.fire.lightNative'), description: t('hint.fire.light.description'), details: [t('hint.fire.light.fuel'), temperatureHelp, t('hint.fire.warmth')] };
@@ -256,12 +253,12 @@ function nativeHelp(target: HTMLElement, context: ButtonHelpContext, label: stri
   if (id.startsWith('location_') || target.classList.contains('headerButton')) return { title: label || t('hint.location.title'), description: t('hint.location.description', label || t('hint.location.current')) };
   if (id.startsWith('fabricate_') || target.hasAttribute('fabricateThing')) {
     const item = target.getAttribute('fabricateThing') || id.slice(10).replace(/-/g, ' ');
-    return { title: label || native?.translate(item) || item, description: descriptions[item] || t('hint.recipe.fabricate', label || item) };
+    return { title: label || native?.translate(item) || item, description: itemHelpDescription(hintLocale(context), item) || t('hint.recipe.fabricate', label || item) };
   }
   if (id.startsWith('build_') || target.hasAttribute('buildThing')) {
     const item = target.getAttribute('buildThing') || id.slice(6).replace(/-/g, ' ');
-    if (target.closest('#buyBtns')) return { title: label || native?.translate(item) || item, description: descriptions[item] || t('hint.recipe.trade', label || native?.translate(item) || item) };
-    return { title: label || native?.translate(item) || item, description: descriptions[item] || (target.closest('#craftBtns') ? t('hint.recipe.craft', label || item) : t('hint.recipe.build', label || item)) };
+    if (target.closest('#buyBtns')) return { title: label || native?.translate(item) || item, description: itemHelpDescription(hintLocale(context), item) || t('hint.recipe.trade', label || native?.translate(item) || item) };
+    return { title: label || native?.translate(item) || item, description: itemHelpDescription(hintLocale(context), item) || (target.closest('#craftBtns') ? t('hint.recipe.craft', label || item) : t('hint.recipe.build', label || item)) };
   }
   if (target.classList.contains('endGameOption') && target.dataset.endingAction === 'restart') {
     return { title: label || t('hint.restart.title'), description: t('hint.restart.description') };
@@ -311,9 +308,8 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
     if (target.hasAttribute('data-inventory-hint')) {
       const key = target.dataset.inventoryHint || '';
       const locale = context.ui?.locale ?? 'zh-Hans';
-      const descriptions = itemDescriptions(context);
       const title = target.dataset.inventoryLabel || key;
-      const description = target.dataset.inventoryDescription || descriptions[key] || message(locale, 'ui.inventory.hintDescription');
+      const description = target.dataset.inventoryDescription || itemHelpDescription(locale, key) || message(locale, 'ui.inventory.hintDescription');
       const quantity = target.dataset.inventoryQuantity;
       if (quantity === undefined) return { title, description };
       const maximum = target.dataset.inventoryMaximum;
