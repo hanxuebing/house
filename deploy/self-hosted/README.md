@@ -1,6 +1,6 @@
 # 第17街区自建部署
 
-生产入口为 [https://asi.antnest.top](https://asi.antnest.top)，部署主机的 SSH 登录地址为 `root@211.101.246.225`。Vue 游戏与原有 API 由游戏镜像提供，内容与管理服务使用独立的 Go 镜像。服务器上现有的 `study-yii2` Nginx 根据域名把公网请求转到 `district17-ingress` 网络中的 `district17-house-app:8080`。从宿主机可用 `127.0.0.1:14177` 检查应用，`study-yii2` 的本机入口是 `127.0.0.1:18882`。
+生产入口为 [https://asi.antnest.top](https://asi.antnest.top)，部署主机的 SSH 登录地址为 `root@211.101.246.225`。宿主机的 `nginx-public` 管理 `80/443`，通过 `district17-ingress` 网络转发到游戏和 Go 后台。游戏发布后可从宿主机访问 `127.0.0.1:14177` 检查应用。网关配置和运维文档在 `/www/nginx`。
 
 ## 内部联调环境
 
@@ -12,7 +12,7 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14179:127.0.0.1:14179 root@211.1
 
 游戏入口为 `http://127.0.0.1:14179/`，后台入口为 `http://127.0.0.1:14179/admin/`。管理账号为 `admin`，初始口令位于服务器 `/www/district17-internal/secrets/admin_initial`。请在自己的 SSH 终端读取。该环境使用独立站点存储、`district17-internal_database` 网络及 `district17-internal_content_data` 数据卷。
 
-更新时将已验证版本的源码归档解包到服务器 `/www/district17-internal/releases/<版本>/`，从该目录运行 `bash deploy/self-hosted/internal-up.sh <完整提交或源码树 ID>`。脚本从该份源码构建游戏和后台，检查四个入口，成功后更新 `/www/district17-internal/current`。上次成功的版本可用其原目录和镜像恢复。初始化生成的秘密和数据卷跨版本保留。
+更新时将已验证版本的源码归档解包到服务器 `/www/district17-internal/releases/<版本>/`。先运行 `/www/nginx/internal/prepare-config.sh /www/district17-internal/releases/<版本>` 登记 Nginx 配置，再从该发布目录运行 `bash deploy/self-hosted/internal-up.sh <完整提交或源码树 ID>`。脚本从该份源码构建游戏和后台，检查四个入口，成功后更新 `/www/district17-internal/current`。上次成功的版本可用其原目录和镜像恢复。初始化生成的秘密和数据卷跨版本保留。
 
 服务器上从 `/www/district17-internal/current` 执行以下命令查看服务。可在相同 Compose 命令中把 `ps` 换为 `exec -T admin /admin rotate-admin`，通过标准输入轮换此环境管理员口令。
 
@@ -49,7 +49,7 @@ node deploy/self-hosted/deploy.mjs --bootstrap
 
 ## 内容后台首次接入
 
-后台和 MySQL 使用单独的 Compose 项目 `district17-content`。游戏容器继续使用当前的 `compose.yaml` 和宿主机 Dockerfile。部署前在服务器的 `/www/district17-house` 安装本版本的 `compose.admin.yaml`，将本版本的 `nginx/asi-https.conf` 安装到已启用的 HTTPS 配置位置。更新前备份当前配置，沿用现有挂载和证书。在 `/www/studyii2` 执行 `docker compose exec nginx nginx -t`，成功后执行 `docker compose exec nginx nginx -s reload`。
+后台和 MySQL 使用单独的 Compose 项目 `district17-content`。游戏容器使用宿主机的 `compose.yaml` 和 Dockerfile。首次发布需要在 `/www/district17-house` 准备 `compose.admin.yaml`。ASI 的生效路由在 `/www/nginx/public/conf.d/10-asi-https.conf`，宿主机首次发布前已配置后台路径。后续更改路由后，用 `/www/nginx/public/reload.sh` 检查配置并重载。
 
 在部署服务器首次生成以下秘密文件。命令保留已存在的值。父目录仅 root 可访问，文件通过 Compose secret 单独挂入需要它的非 root 容器。
 
@@ -135,15 +135,15 @@ unset new_admin_password
 ## 域名和证书
 
 - `asi.antnest.top` 的 A 记录指向 `211.101.246.225`。公网 `80` 和 `443` 分别映射到 Nginx 容器的 `18080` 和 `18443`。HTTP 验证路径由 Nginx 从 `acme-webroot/` 提供，其余 HTTP 请求跳转到 HTTPS。
-- `/www/studyii2/compose.override.yaml` 链接到 `/www/district17-house/nginx.override.yaml`。Nginx 使用 `nginx/asi-http.conf` 和 `nginx/enabled/asi-https.conf`。重建 Nginx 可能短暂中断 `18882`。
-- 宿主机的 root cron 每天北京时间 11:17 运行 `renew-cert.sh`。Certbot 在续期成功后平滑重载 Nginx。正式证书及其续期配置在 `letsencrypt/`，日志在 `certbot-logs/`。
+- 公网 Nginx 由 `/www/nginx/public/compose.yaml` 管理，加载 `public/conf.d/` 内的站点配置。联调网关配置按版本保存在 `/www/nginx/internal/releases/`。
+- 宿主机的 root cron 每天北京时间 11:17 运行 `/www/district17-house/renew-cert.sh`。Certbot 续期成功后调用 `/www/nginx/public/reload.sh`。正式证书及其续期配置在 `/www/district17-house/letsencrypt/`，日志在 `/www/district17-house/certbot-logs/`。
 
 ```bash
 cd /www/district17-house
 sh renew-cert.sh --dry-run --no-random-sleep-on-renew --run-deploy-hooks
 ```
 
-重新搭建服务器时，先准备 `district17-ingress` 网络和同名的应用服务别名，再恢复 Nginx 的覆盖配置、证书目录和续期任务。需要重新签发证书时，先让公网 HTTP 的验证路径可访问，再运行下面的命令。证书签发成功后启用 HTTPS 配置，并运行 `nginx -t` 再重载。
+重新搭建服务器时，先准备 `district17-ingress` 网络和应用服务别名，再恢复公网 Compose、站点配置、证书目录和续期任务。需要重新签发证书时，先让公网 HTTP 的验证路径可访问，再运行下面的命令。证书签发成功后启用 HTTPS 配置，并运行 `/www/nginx/public/reload.sh`。
 
 ```bash
 cd /www/district17-house
@@ -157,7 +157,8 @@ certbot certonly --webroot -w "$PWD/acme-webroot" --cert-name asi.antnest.top -d
 | --- | --- |
 | `Dockerfile`、`compose.yaml` | 构建并运行应用镜像 |
 | `release.env`、`release.previous.env` | 当前和上一版镜像记录 |
-| `nginx.override.yaml`、`nginx/` | 现有 Nginx 的域名配置、HTTPS 源文件和启用的配置 |
+| `/www/nginx/public/`、`/www/nginx/internal/` | 公网及联调网关的 Compose、路由和重载脚本 |
+| `/www/nginx/operations/gateways-only/` | 保留数据卷清理 Docker 的操作记录、首次发布说明和恢复材料 |
 | `renew-cert.sh`、`letsencrypt/`、`acme-webroot/`、`certbot-work/`、`certbot-logs/` | 证书续期、验证和排障 |
 | `build/` | 发布用临时目录。首版的 `build/984c87c/candidate.env` 仍由在运行的容器记录。下次发布后确认容器使用 `release.env`，再删除旧文件。 |
 
