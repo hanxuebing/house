@@ -19,9 +19,10 @@
     "dev:engine": "tsc -p src/survival/engine/tsconfig.json --watch --preserveWatchOutput"
   },
   "dependencies": {
+    "@district17/survival-engine": "workspace:*",
+    "axios": "1.21.1",
     "phaser": "4.2.1",
-    "vue": "3.5.44",
-    "@district17/survival-engine": "workspace:*"
+    "vue": "3.5.44"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.4",
