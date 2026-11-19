@@ -36,6 +36,15 @@ node deploy/self-hosted/deploy.mjs
 node deploy/self-hosted/deploy.mjs --dry-run
 ```
 
+如果宿主机只启动了两个 Nginx，首次发布使用以下命令。先将待发布版本推送到 `origin/dev`。公网网关及后台所需的 Compose 配置、秘密文件与路由由宿主机提前准备，运维记录在 `/www/nginx/operations/gateways-only/`。
+
+```sh
+node deploy/self-hosted/deploy.mjs --bootstrap --dry-run
+node deploy/self-hosted/deploy.mjs --bootstrap
+```
+
+首次发布需要线上游戏、后台和数据库容器均未创建。失败时移除本次新建的线上容器，保留数据卷。后续发布使用常规命令。
+
 脚本在独立工作树里把已推送的 `origin/dev` 合入 `master`，测试和构建通过后推送到 `origin/master`。服务器用已部署的 Dockerfile 构建镜像并更新游戏容器。服务端验证失败时，脚本会恢复上一个应用镜像。遇到合并冲突或 `master` 的部署配置有变动时，脚本会保留工作树供检查。
 
 ## 内容后台首次接入

@@ -64,3 +64,13 @@ commit_validation:
     - Windows Go 1.26.4，go test -count=1 -tags=nomsgpack ./...、go vet -tags=nomsgpack ./... 与 go build -tags=nomsgpack -trimpath 通过
     - Bash -n 检查两个部署脚本，node --check 检查部署及导出脚本，均通过
   not_evaluated: 本轮未重跑 MySQL 实库、浏览器联调及 Linux 容器验证，既有执行证据见 checks；生产发布与远端写入另行执行
+followup_commit_validation:
+  date: 2026-11-19
+  baseline: 16a4726
+  scope: 后台学习指南、首次发布预检及回收、独立 Nginx 网关运维说明
+  checks:
+    - node --check 与 bash -n 通过，真实 CLI 的帮助输出与重复参数拒绝通过
+    - 用受控 Git、SSH 和 HTTP 结果执行部署入口，7 个参数、预检及拒绝场景通过
+    - 在 Git Bash 临时目录执行部署脚本，受控外部命令下的首次发布成功、已有容器拒绝、启动失败回收通过；数据卷哨兵保留
+    - 校验 README、部署说明与学习指南中的 29 个仓库链接，均存在
+  not_evaluated: 本轮未执行真实远端预检、Linux Docker 发布与回滚；此次 diff 仅涉及部署脚本和文档，前端及 Go 源码沿用 commit_validation 的验证结果
