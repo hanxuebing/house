@@ -36,8 +36,12 @@ func (a *app) recordEntry(c *gin.Context) {
 }
 
 type playerRow struct {
-	ID, First, Last, Locale string
-	New, Continues          int64
+	ID        string `json:"id"`
+	First     string `json:"first"`
+	Last      string `json:"last"`
+	Locale    string `json:"locale"`
+	New       int64  `json:"new,string"`
+	Continues int64  `json:"continues,string"`
 }
 
 func (a *app) players(c *gin.Context) {
@@ -47,7 +51,7 @@ func (a *app) players(c *gin.Context) {
 		return
 	}
 	defer rows.Close()
-	var players []playerRow
+	players := []playerRow{}
 	for rows.Next() {
 		var p playerRow
 		if failed(c, rows.Scan(&p.ID, &p.First, &p.Last, &p.Locale, &p.New, &p.Continues)) {
@@ -59,12 +63,12 @@ func (a *app) players(c *gin.Context) {
 	if failed(c, rows.Err()) {
 		return
 	}
-	data := gin.H{"Players": players[:min(len(players), 50)]}
+	data := gin.H{"players": players[:min(len(players), 50)]}
 	if len(players) > 50 {
-		data["Next"] = pageLink(c, page+1)
+		data["next"] = pageLink(c, "/admin/players", page+1)
 	}
 	if page > 1 {
-		data["Prev"] = pageLink(c, page-1)
+		data["prev"] = pageLink(c, "/admin/players", page-1)
 	}
-	c.HTML(200, "players", data)
+	c.JSON(200, data)
 }

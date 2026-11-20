@@ -154,7 +154,14 @@ func (a *app) publish(c *gin.Context) {
 }
 
 func (a *app) addLanguage(c *gin.Context) {
-	code, label := strings.TrimSpace(c.PostForm("code")), strings.TrimSpace(c.PostForm("label"))
+	var input struct {
+		Code  string `form:"code" json:"code"`
+		Label string `form:"label" json:"label"`
+	}
+	if !bindAdminInput(c, &input) {
+		return
+	}
+	code, label := strings.TrimSpace(input.Code), strings.TrimSpace(input.Label)
 	tag, err := language.Parse(code)
 	if err != nil || len(code) > 35 || !localePattern.MatchString(code) || tag.String() != code || label == "" || utf8.RuneCountInString(label) > 64 || strings.ContainsAny(label, "<>") {
 		c.String(400, "请使用规范语言代码和 1–64 字名称，例如 fr 或 ja。")
@@ -166,7 +173,7 @@ func (a *app) addLanguage(c *gin.Context) {
 		return
 	}
 	if !failed(c, err) {
-		c.Redirect(303, "/admin/")
+		adminWriteResult(c, "/admin/")
 	}
 }
 
@@ -178,9 +185,19 @@ func duplicate(err error) bool {
 }
 
 func (a *app) save(c *gin.Context) {
-	id, locale, value := c.PostForm("id"), c.PostForm("locale"), c.PostForm("value")
+	var input struct {
+		ID       string `form:"id" json:"id"`
+		Locale   string `form:"locale" json:"locale"`
+		Revision string `form:"revision" json:"revision"`
+		Value    string `form:"value" json:"value"`
+		Reset    string `form:"reset" json:"reset"`
+	}
+	if !bindAdminInput(c, &input) {
+		return
+	}
+	id, locale, value := input.ID, input.Locale, input.Value
 	e, ok := a.catalog.ByID[id]
-	rev, err := strconv.ParseUint(c.PostForm("revision"), 10, 64)
+	rev, err := strconv.ParseUint(input.Revision, 10, 64)
 	if !ok || err != nil {
 		c.String(400, "条目或版本无效")
 		return
@@ -195,7 +212,7 @@ func (a *app) save(c *gin.Context) {
 		return
 	}
 	var next any
-	if c.PostForm("reset") != "1" {
+	if input.Reset != "1" {
 		if !validTranslation(source(e, locale), value) {
 			c.String(400, "请输入纯文本并保留原文中的参数和术语占位符。")
 			return
@@ -223,7 +240,7 @@ func (a *app) save(c *gin.Context) {
 		conflict(c)
 		return
 	}
-	c.Redirect(303, entryURL(id))
+	adminWriteResult(c, entryURL(id))
 }
 func conflict(c *gin.Context) {
 	c.String(409, "此译文已被更新。请重新打开条目，核对最新内容。")

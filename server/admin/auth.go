@@ -26,7 +26,7 @@ func (a *app) authenticate(c *gin.Context) {
 			return
 		}
 	}
-	if c.Request.Method == "GET" {
+	if c.Request.Method == "GET" && !isAdminAPI(c) {
 		c.Redirect(303, "/admin/login")
 		c.Abort()
 	} else {
@@ -34,8 +34,17 @@ func (a *app) authenticate(c *gin.Context) {
 	}
 }
 
+type credentials struct {
+	Name     string `form:"name" json:"name"`
+	Password string `form:"password" json:"password"`
+}
+
 func (a *app) login(c *gin.Context) {
-	name, password := c.PostForm("name"), c.PostForm("password")
+	var input credentials
+	if !bindAdminInput(c, &input) {
+		return
+	}
+	name, password := input.Name, input.Password
 	var id uint64
 	var hash []byte
 	err := a.db.QueryRowContext(c.Request.Context(), "SELECT id,password_hash FROM users WHERE name=? AND enabled", name).Scan(&id, &hash)
@@ -44,7 +53,7 @@ func (a *app) login(c *gin.Context) {
 		return
 	}
 	if err == sql.ErrNoRows || len(password) > 72 || bcrypt.CompareHashAndPassword(hash, []byte(password)) != nil {
-		c.HTML(401, "login", "用户名或密码错误")
+		c.String(http.StatusUnauthorized, "用户名或密码错误")
 		return
 	}
 	ctx := c.Request.Context()
@@ -66,7 +75,7 @@ func (a *app) login(c *gin.Context) {
 		return
 	}
 	a.cookie(c, "district17_session", raw, "/admin", int((8 * time.Hour).Seconds()))
-	c.Redirect(303, "/admin/")
+	adminWriteResult(c, "/admin/")
 }
 func (a *app) logout(c *gin.Context) {
 	raw, _ := c.Cookie("district17_session")
@@ -75,5 +84,5 @@ func (a *app) logout(c *gin.Context) {
 		return
 	}
 	a.cookie(c, "district17_session", "", "/admin", -1)
-	c.Redirect(303, "/admin/login")
+	adminWriteResult(c, "/admin/login")
 }

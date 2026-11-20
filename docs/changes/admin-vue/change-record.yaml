@@ -1,0 +1,47 @@
+id: CHG-admin-vue
+status: verifying
+owner: Codex
+baseline: 0e50ca9，包含已验证的后台侧栏改动
+goal: 将已存在的后台页面迁到 Vue 3、TypeScript、Tailwind CSS v4 与 Vite
+acceptance: spec.md
+plan: plan.md
+reuse_decision: extend
+impact:
+  direct: [后台前端, Gin 管理接口, 后台镜像]
+  transitive: [后台同源代理, 内容发布, 玩家进入记录]
+verification:
+  - acceptance_ids: [AC-2, AC-3]
+    status: passed
+    environment: Windows / Go 1.26.4 / MySQL 8.4.13
+    command_or_steps: Go 单元与实库集成测试、go vet、go build
+    evidence: API 鉴权用例先因 404 失败，实现后通过。覆盖静态资源、同源约束、公开发布、会话、只读权限和并发版本检查
+  - acceptance_ids: [AC-1, AC-2, AC-3]
+    status: passed
+    environment: Windows / Edge / MySQL 8.4.13
+    command_or_steps: pnpm run admin:build，随后用真实浏览器分别访问 Go 交付的产物和 Vite 开发入口
+    evidence: 1440×900 和 320×700 下通过登录、侧栏切换、分页、搜索、深链刷新、浏览器后退、翻译与冲突、账号启停及退出。移动端表格支持键盘横向滚动
+  - acceptance_ids: [AC-3]
+    status: passed
+    environment: Windows / Node / Vite
+    command_or_steps: pnpm run build，Node 目标回归测试
+    evidence: 游戏独立构建通过。服务、部署、语言发布、玩家上报、启动资源和 Vue 游戏界面共 59 项回归通过
+  - acceptance_ids: [AC-3]
+    status: passed
+    environment: Linux amd64 / WSL / Go 1.26.0 / Podman / MySQL 8.4.10
+    command_or_steps: CGO_ENABLED=0 go test 与 go build，从本次产物构建并启动后台 scratch 运行阶段
+    evidence: 非 root 容器可连接真实 MySQL，通过健康检查，提供 Vue 入口和正确 MIME 的 JS、CSS，登录后可查询内容
+  - acceptance_ids: [AC-3]
+    status: blocked
+    environment: Linux amd64 / WSL / Podman
+    command_or_steps: 从发布配置指定的镜像构建游戏及后台的完整多阶段镜像
+    reason: Public ECR 对生产 Node 基础镜像返回拉取限流，镜像替代源下载未完成
+    next_action: 镜像仓库恢复可用后，从发布分支重跑完整构建
+remaining: [完整生产镜像构建复验]
+local_commit_validation:
+  date: 2026-11-20
+  checks:
+    - 侧栏暂存快照在隔离工作树通过 Go 模板单测与 vet
+    - pnpm admin:build 与 pnpm build 通过，包含后台及游戏的独立类型检查和构建
+    - 服务、部署、内容发布、存档文案、玩家进入、启动资源与 Vue 游戏界面目标回归共 60 项通过
+    - Windows Go 1.26.4，go test -count=1 -tags=nomsgpack ./...、go vet -tags=nomsgpack ./... 与 go build -tags=nomsgpack -trimpath 通过
+  not_evaluated: 本轮未重复执行既有真实浏览器、MySQL 与 Linux 运行阶段验证；完整生产镜像构建仍待基础镜像仓库恢复后复验

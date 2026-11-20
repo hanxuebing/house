@@ -8,7 +8,6 @@ import { createServer as createLegacyApi, type LegacyApiOptions } from './legacy
 export interface HouseServerOptions extends LegacyApiOptions {
   apiOnly?: boolean;
   staticRoot?: string;
-  internalAdmin?: URL;
 }
 
 const mime: Record<string, string> = {
@@ -47,56 +46,9 @@ function status(res: http.ServerResponse, code: number, message: string): void {
   res.end(message);
 }
 
-function proxyHeaders(headers: http.IncomingHttpHeaders): http.OutgoingHttpHeaders {
-  const excluded = new Set([
-    'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'proxy-connection',
-    'te', 'trailer', 'transfer-encoding', 'upgrade', 'forwarded', 'expect',
-    ...(headers.connection?.toLowerCase().split(',').map(name => name.trim()) ?? []),
-  ]);
-  return Object.fromEntries(Object.entries(headers).filter(([name]) => !excluded.has(name) && !name.startsWith('x-forwarded-')));
-}
-
-async function forwardInternalAdmin(req: http.IncomingMessage, res: http.ServerResponse, target: URL): Promise<void> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  try {
-    for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-      size += chunk.length;
-      if (size > 32768) {
-        res.writeHead(413, { Connection: 'close' }).end();
-        return;
-      }
-      chunks.push(chunk);
-    }
-  } catch {
-    return;
-  }
-  if (res.destroyed) return;
-
-  const headers = proxyHeaders(req.headers);
-  headers['content-length'] = size;
-  const upstream = http.request(target, { path: req.url, method: req.method, headers }, response => {
-    if (res.destroyed) {
-      response.destroy();
-      return;
-    }
-    res.writeHead(response.statusCode ?? 502, proxyHeaders(response.headers));
-    response.on('error', () => res.destroy());
-    response.pipe(res);
-  });
-  upstream.setTimeout(60_000, () => upstream.destroy());
-  upstream.on('error', () => {
-    if (res.destroyed) return;
-    if (res.headersSent) res.destroy();
-    else res.writeHead(502).end();
-  });
-  res.on('close', () => { if (!res.writableFinished) upstream.destroy(); });
-  upstream.end(Buffer.concat(chunks, size));
-}
-
 /** The original rules and Jev request validation remain in the pinned legacy handler. */
 export function createHouseServer(options: HouseServerOptions = {}): http.Server {
-  const { apiOnly = false, staticRoot, internalAdmin, ...apiOptions } = options;
+  const { apiOnly = false, staticRoot, ...apiOptions } = options;
   const root = path.resolve(staticRoot ?? fileURLToPath(new URL('../dist/', import.meta.url)));
   const api = createLegacyApi(apiOptions);
 
@@ -122,16 +74,6 @@ export function createHouseServer(options: HouseServerOptions = {}): http.Server
     if (pathname === '/api/health' || pathname === '/api/decision') {
       api.emit('request', req, res);
       return;
-    }
-    if (!apiOnly && internalAdmin) {
-      if (pathname === '/admin') {
-        res.writeHead(308, { Location: '/admin/' }).end();
-        return;
-      }
-      if (pathname.startsWith('/admin/') || pathname === '/api/content' || pathname === '/api/player-entry') {
-        await forwardInternalAdmin(req, res, internalAdmin);
-        return;
-      }
     }
     if (pathname.startsWith('/api/') || pathname === '/api' || apiOnly) {
       status(res, 404, 'Not found');

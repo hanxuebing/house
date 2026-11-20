@@ -8,15 +8,15 @@
 
 ## 目标架构与迁移范围
 
-游戏与运营后台共用 ASI 域名，各有一个 Vue 3 前端和一个 Go 服务。游戏 Vue 继续在 `src/` 开发。管理 Vue 通过同源 Axios 访问 Gin，负责内容、玩家、用户、运行概况和服务配置页面。游戏服务对玩家开放，管理服务负责鉴权、内容发布、运行数据汇总和 MySQL 写入。两个 Go 进程可独立发布与回退，游戏启动不依赖管理数据库。
+游戏与运营后台共用 ASI 域名。游戏 Vue 在 `src/` 开发，当前由 Node 服务交付。后台 Vue 通过同源 Axios 访问 Gin，负责内容、玩家记录和用户管理。游戏服务对玩家开放，管理服务负责鉴权、内容发布和 MySQL 写入。游戏启动不依赖管理数据库。
 
-下表中的“目标”是后续开发方案。当前内部环境仍运行 Node 游戏服务和 Gin 模板后台。
+下表中的“目标”是后续开发方案。“当前实现”对应仓库代码。
 
 | 入口 | 当前实现 | 目标与服务边界 |
 | --- | --- | --- |
 | `/`、游戏静态资源、`/api/health`、`/api/decision` | `server/index.ts`、`app.ts` 与 `legacy-api.mjs` | `server/game/` 下的 Go 游戏服务交付游戏构建产物，处理健康检查和 Jev 决策。后续独立玩法接口按消费方加入游戏服务 |
-| `/admin/` 及其页面 | `server/admin/templates/` | `server/admin/web/` 下的 Vue 3 + TypeScript + Vite 应用，独立构建，由 Gin 在 `/admin/` 提供页面和资源 |
-| 管理读写 | Gin 页面和表单 | `server/admin/` 的 Gin 提供 `/admin/api/v1/` JSON 接口，覆盖登录、会话、内容、语言、玩家、用户与运行概况 |
+| `/admin/` 及其页面 | `server/admin/web/` 中的 Vue 3、TypeScript、Tailwind CSS v4 和 Vite 应用，由 Gin 提供页面和构建资源 | 在同一入口增加运行概况和服务配置页面 |
+| 管理读写 | Gin 提供 `/admin/api/v1/` 接口，覆盖登录、退出、内容、语言、玩家和用户 | 增加运行概况和已定义的服务配置接口 |
 | `GET /api/content`、`POST /api/player-entry` | Gin | 继续由 Gin 负责。新增公开配置或监控上报时，在网关和 Vite 逐条登记方法、路径和上游 |
 
 **后台页面与权限。** Vue 与游戏共用仓库锁文件，分别设置构建入口、输出目录和 TS 检查范围。管理资源基址为 `/admin/`，保留 `/admin/entry?id=…` 等可收藏地址。Gin 只对已登记的页面返回 Vue 入口，未知 API 和缺失资源返回 404。管理 JSON 放在现有会话 Cookie 的 `/admin` 路径内。未登录请求返回 401，Vue 导向登录页。只读账号可搜索及查看，所有运营写入由 Go 校验同源、会话和管理员角色。沿用管理员部署端轮换口令的流程。管理页面的 CSP 允许同源脚本与 API 请求，禁止内联脚本。游戏包及其离线资源清单只包含游戏依赖。
@@ -27,7 +27,7 @@
 
 **前端监控。** 玩家记录回答“多少个浏览器新开或继续”。运行概况另行回答“这个版本是否正常工作”。建议第一批展示游戏健康探测结果和最后探测时间、已上报的启动耗时分段、内容读取成功与回退次数。健康检查成功仅说明游戏服务可达，Jev 上游状态由实际决策请求的聚合结果反映。浏览器只异步发送版本、预定义事件及耗时分段。Go 校验字段、限流并按日期与版本聚合，只读用户可查报表。遵循现有 DNT/GPC 选择，错误与耗时统计只代表已收到的样本。面板区分“无样本”“最近探测失败”和“零次错误”。监控写入失败不阻塞游戏和存档。指标是设计建议，现版只实现了下文的匿名进入记录。
 
-**构建与切换。** 目前后台镜像依赖游戏运行镜像中的 Node 导出语言目录。迁 Go 前，将导出步骤移到游戏 Vue 的构建阶段，用同一提交产生游戏静态资源和语言目录，分别复制到游戏镜像和后台镜像。管理 Vue 单独构建，产物随 Gin 镜像交付。内部环境优先切换管理页面，再单独验证 Go 游戏服务。生产入口沿用 ASI 网关，按明确路由分发到两个上游。切换前保留原游戏镜像及模板后台镜像，通过镜像引用分别回退。MySQL 采用向后兼容的新增迁移。
+**构建与切换。** 后台镜像使用同一版本游戏镜像中的 Node 和依赖构建后台 Vue，并从已编译的游戏引擎导出语言目录。后台运行镜像包含 Go 二进制、目录和后台静态资源。生产入口沿用 ASI 网关，按路径分发到游戏与后台。未来迁移 Go 游戏服务时，语言目录的导出将移到游戏构建阶段。
 
 ## 当前实现的模块与职责
 
@@ -35,7 +35,7 @@
 | --- | --- |
 | 引擎语言包、术语词典 | 随游戏发布的默认值、稳定 ID、旧来源键和词条引用 |
 | `scripts/export-content.mjs` | 读取同一游戏镜像编译好的语言包，展开生成的对话，校验重复 ID 和缺少英文，输出后台目录 |
-| `server/admin/catalog.go`、`http.go` 和 HTML 模板 | 查找和展示条目，检查译文，保存差异，提供公开读取接口 |
+| `server/admin/catalog.go`、`http.go` 和 `web/` | 查找和展示条目，检查译文，保存差异，提供公开读取接口 |
 | `i18n/publication.ts`、`messages.ts`、`terminology.ts` | 在启动时读取发布结果，为启动页、Vue 和原生引擎解析当前语言 |
 | `server/admin/users.go`、`main.go` | 创建和停用只读用户、校验口令、初始化数据库、运维口令轮换 |
 | `src/game/player-entry.ts`、`server/admin/players.go` | 成功进入后的异步上报、浏览器计数、分页查看 |
@@ -48,7 +48,8 @@ flowchart LR
     Source[版本化语言包] --> Build[游戏构建]
     Build --> Game[内置文本]
     Build --> Catalog[后台默认目录]
-    Editor[管理员] --> Gin[Gin 模板与内容 API]
+    Editor[管理员] --> Admin[Vue 运营后台]
+    Admin --> Gin[Gin 管理与内容 API]
     Catalog --> Gin
     Gin <--> DB[(MySQL)]
     Gin -->|进入时读取语言和译文| Game
@@ -99,15 +100,15 @@ flowchart LR
 | --- | --- | --- |
 | GET `/api/content` | 游戏 | JSON 含 `languages[code]` 和 `translations[code][content_id]` |
 | POST `/api/player-entry` | 同源游戏 | JSON 含 `mode`（new/continue）及 `locale`；成功返回 204 |
-| GET / POST `/admin/login` | 未登录用户 | 登录表单、校验账号，成功后设置会话 Cookie |
-| POST `/admin/logout` | 已登录用户 | 删除本次会话 |
-| GET `/admin/`、`/admin/entry` | 已登录用户 | 按 q、group、page 查询，按 id 查看条目的各语言 |
-| POST `/admin/entry` | 管理员 | id、locale、revision、value；reset=1 恢复默认 |
-| POST `/admin/languages` | 管理员 | code、label；规范语言标签，例如 fr、ja、pt-BR |
-| GET `/admin/players`、`/admin/users` | 已登录用户 | 查看玩家分页和后台账号列表 |
-| POST `/admin/users`、`/admin/users/status` | 管理员 | 创建只读用户；停用或重新启用普通用户 |
+| GET `/admin/login` 及 `/admin/`、`/admin/entry`、`/admin/players`、`/admin/users` | 浏览器 | Vue 入口。登录页公开，其余页面需要会话 |
+| POST `/admin/api/v1/login`、`/admin/api/v1/logout` | 后台 | 创建或删除本次会话 |
+| GET `/admin/api/v1/catalog`、`/admin/api/v1/entry` | 已登录用户 | `q`、`group`、`page` 查询，按 `id` 查看条目的各语言 |
+| POST `/admin/api/v1/entry` | 管理员 | `id`、`locale`、`revision`、`value`。`reset="1"` 恢复默认 |
+| POST `/admin/api/v1/languages` | 管理员 | `code`、`label`，例如 `fr`、`ja`、`pt-BR` |
+| GET `/admin/api/v1/players`、`/admin/api/v1/users` | 已登录用户 | 查看玩家分页和后台账号列表 |
+| POST `/admin/api/v1/users`、`/admin/api/v1/users/status` | 管理员 | 创建只读用户，停用或重新启用普通用户 |
 
-表单写入成功后返回 303，刷新结果页可避免重复提交。400 表示输入不合约，401 表示凭据或会话无效，403 表示来源或权限不符，409 表示编辑冲突、重复或受保护记录，429 表示限流，503 表示服务暂时不可用。普通浏览器打开受保护页面时先转到登录页。
+后台 API 接受 JSON，写入成功返回 204。译文版本号和用户 ID 用字符串传递。原有表单 POST 地址继续接受表单并在成功时返回 303。400 表示输入不合约，401 表示凭据或会话无效，403 表示来源或权限不符，409 表示编辑冲突、重复或受保护记录，429 表示限流，503 表示服务暂时不可用。普通浏览器打开受保护页面时先转到登录页。
 
 ## 权限与高级管理员恢复
 
@@ -131,9 +132,9 @@ flowchart LR
 
 如果后续要回答「玩家卡在哪一步」，可在确认指标后增加首次点火、首次出发和首次通关的离散里程碑；如果要统计次日留存，需要按日记录匿名活跃。当前数据只能支持上表中的问题。
 
-## 内部环境和公网 ASI
+## 线上 ASI
 
-211.101.246.225 上的内部环境以 `district17-internal` 为 Compose 项目名。联调游戏服务在 `127.0.0.1:14179` 提供游戏和原 API，并将后台路径转给同项目的 Gin 服务。专用 MySQL 位于项目数据库网络中，保存独立的口令、会话、翻译和玩家数据。公网 ASI 由唯一的公网 Nginx 提供入口。内部环境的更新命令只操作联调 Compose 项目。公网发布走 dev 合并到 master 的流程，并按同提交生成后台镜像。
+公网 ASI 由一个 Nginx 提供入口，统一转发到线上游戏和 Gin 后台。MySQL 位于后台项目的数据库网络，保存口令摘要、会话、翻译和玩家数据。服务器发布统一走 `dev` 合入 `master` 的流程，游戏和后台镜像使用同一提交。
 
 ## 验证与发布
 

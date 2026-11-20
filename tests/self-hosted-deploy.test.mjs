@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('../deploy/self-hosted/deploy.mjs', import.meta.url));
 const revision = 'a'.repeat(40);
 const game = 'district17-house-app-1';
+
+test('self-hosted distribution contains the production deployer only', () => {
+  const folder = new URL('../deploy/self-hosted/', import.meta.url);
+  assert.ok(existsSync(new URL('deploy-app.sh', folder)));
+  assert.ok(!existsSync(new URL('internal-up.sh', folder)), 'internal deployment entry point is still shipped');
+  assert.ok(!existsSync(new URL('compose.internal.yaml', folder)), 'internal Compose overlay is still shipped');
+});
 
 function preview(containers, ...args) {
   const preload = `
