@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./startup": { "types": "./dist/startup.d.ts", "import": "./dist/startup.js" }
+    "./startup": { "types": "./dist/startup.d.ts", "import": "./dist/startup.js" },
+    "./admin-players": { "types": "./dist/i18n/admin-players.d.ts", "import": "./dist/i18n/admin-players.js" }
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

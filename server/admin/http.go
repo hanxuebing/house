@@ -113,6 +113,7 @@ func (a *app) routes() *gin.Engine {
 		a.webPage(c)
 	})
 	admin.GET("/players", a.webPage)
+	admin.GET("/player", a.webPage)
 	admin.GET("/users", a.webPage)
 	admin.POST("/logout", a.logout)
 
@@ -120,6 +121,7 @@ func (a *app) routes() *gin.Engine {
 	api.GET("/catalog", a.list)
 	api.GET("/entry", a.entry)
 	api.GET("/players", a.players)
+	api.GET("/player", a.playerDetail)
 	api.GET("/users", a.users)
 	api.POST("/logout", a.logout)
 
