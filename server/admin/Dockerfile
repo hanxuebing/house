@@ -7,7 +7,7 @@ WORKDIR /app
 COPY scripts/export-content.mjs scripts/export-content.mjs
 RUN node scripts/export-content.mjs /tmp/content.json
 COPY server/admin/web ./server/admin/web
-RUN node node_modules/vue-tsc/bin/vue-tsc.js --noEmit -p server/admin/web/tsconfig.json \
+RUN node node_modules/typescript/bin/tsc --noEmit -p server/admin/web/tsconfig.json \
  && node node_modules/vite/bin/vite.js build server/admin/web
 
 FROM ${GO_IMAGE} AS builder

@@ -33,3 +33,13 @@ CREATE TABLE IF NOT EXISTS players (
  locale VARCHAR(35) NOT NULL,
  INDEX(last_seen)
 );
+CREATE TABLE IF NOT EXISTS player_details (
+ browser_key BINARY(32) PRIMARY KEY,
+ observed_at BIGINT NOT NULL,
+ reported_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ stage VARCHAR(16) NOT NULL,
+ explored DECIMAL(4,1) NOT NULL,
+ exported BOOLEAN NOT NULL DEFAULT FALSE,
+ device JSON,
+ FOREIGN KEY (browser_key) REFERENCES players(browser_key) ON DELETE CASCADE
+);
