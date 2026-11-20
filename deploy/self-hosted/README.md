@@ -100,12 +100,12 @@ unset new_admin_password
 ## 本地联合开发
 
 1. 使用 MySQL 8 建立独立开发库及有该库建表、读写权限的账号。将 `MYSQL_ADDRESS` 设为 `127.0.0.1:3306` 或实际监听地址，设置 `MYSQL_DATABASE`、`MYSQL_USER`。通过 `MYSQL_PASSWORD_FILE`、`ADMIN_INITIAL_PASSWORD_FILE` 指向仓库外的凭据文件。初始管理员密码仅在创建账号时使用。
-2. 在仓库安装现有前端依赖，执行 `pnpm run admin:catalog`。将 `CONTENT_CATALOG` 设为刚生成的 `server/admin/catalog.json` 的绝对路径。
+2. 在仓库安装现有前端依赖，执行 `pnpm run admin:catalog` 和 `pnpm run admin:build`。将 `CONTENT_CATALOG` 设为刚生成的 `server/admin/catalog.json` 的绝对路径。Go 默认从 `server/admin` 下的 `web/dist` 提供 Vue 页面，也可用 `ADMIN_WEB_ROOT` 指定产物目录。
 3. 设置 `PUBLIC_ORIGIN=http://127.0.0.1:5173`，进入 `server/admin` 目录运行 `go run -tags=nomsgpack .`。默认监听 `127.0.0.1:4180`。
-4. 另开终端，在仓库根目录设 `DISTRICT17_ADMIN=1` 后运行 `pnpm dev`。在同一浏览器访问 `http://127.0.0.1:5173/admin/` 和游戏首页。开发代理保留同源表单与 Cookie 语义。
+4. 另开终端，在仓库根目录设 `DISTRICT17_ADMIN=1` 后运行 `pnpm dev`。在同一浏览器访问 `http://127.0.0.1:5173/admin/` 和游戏首页。开发代理保留同源请求与 Cookie 语义。单独开发后台前端时可改用 `pnpm run admin:dev`，并将 Go 服务的 `PUBLIC_ORIGIN` 设为 `http://127.0.0.1:5180`。
 5. 引擎默认语言包变化后重新导出目录并重启 Go 服务。数据库中的译文编辑直接在下一次打开游戏时读取。
 
-常规验证为 `pnpm test`、`pnpm run build` 和 `server/admin` 目录下的 `go test -tags=nomsgpack ./...`。运行真实数据库集成测试时，先准备名称以 `district17_test_` 开头的全新空库，设置上述数据库变量与目录路径，在 `server/admin` 目录执行 `go test -count=1 -tags="nomsgpack integration" ./...`。测试自行生成临时用户密码，保留测试库供核对。
+常规验证为 `pnpm test`、`pnpm run build`、`pnpm run admin:build` 和 `server/admin` 目录下的 `go test -tags=nomsgpack ./...`。运行真实数据库集成测试时，先准备名称以 `district17_test_` 开头的全新空库，设置上述数据库变量与目录路径，在 `server/admin` 目录执行 `go test -count=1 -tags="nomsgpack integration" ./...`。测试自行生成临时用户密码，保留测试库供核对。
 
 ## 域名和证书
 

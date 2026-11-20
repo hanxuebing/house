@@ -7,10 +7,10 @@
 | 浏览器访问哪个入口 | 当前由谁处理 | 去哪里读代码 |
 | --- | --- | --- |
 | 游戏首页、资源、`/api/health`、`/api/decision` | Vue 3 游戏 + Node 游戏服务。Jev 决策请求走游戏服务 | [游戏服务入口](../server/index.ts)、[静态资源处理](../server/app.ts)、[Jev 处理函数](../server/legacy-api.mjs) |
-| `/admin/`、内容编辑、玩家记录、用户管理 | Go/Gin 渲染 HTML 表单，验证会话及角色并访问 MySQL | [路由与权限](../server/admin/http.go)、[页面模板](../server/admin/templates/)、[数据库表](../server/admin/schema.sql) |
+| `/admin/`、内容编辑、玩家记录、用户管理 | Vue 渲染页面和表单，同源 Gin 接口验证会话及角色并访问 MySQL | [路由与权限](../server/admin/http.go)、[Vue 页面](../server/admin/web/src/)、[数据库表](../server/admin/schema.sql) |
 | `GET /api/content`、`POST /api/player-entry` | Gin 向游戏提供多语言配置，并接收匿名进入记录 | [内容读写](../server/admin/catalog.go)、[玩家记录](../server/admin/players.go) |
 
-后续设计会把管理页面改为独立的 Vue 3 应用，把现有 Node 游戏服务迁到 Go。读现在的代码先从上表进入。目标目录、配置下发与监控设计见[目标架构](content-admin.md#目标架构与迁移范围)。
+管理页面是独立构建的 Vue 3 应用。游戏服务迁 Go、配置下发和监控见[目标架构](content-admin.md#目标架构与迁移范围)。
 
 ## 在本机跑起来
 
@@ -21,6 +21,7 @@
 ```powershell
 pnpm install --frozen-lockfile
 pnpm run admin:catalog
+pnpm run admin:build
 $env:CONTENT_CATALOG = (Resolve-Path .\server\admin\catalog.json).Path
 ```
 
@@ -45,10 +46,12 @@ pnpm dev
 
 打开 [本机游戏](http://127.0.0.1:5173/) 和 [本机后台](http://127.0.0.1:5173/admin/)。访问 [游戏健康检查](http://127.0.0.1:5173/api/health) 应看到 `ok: true`，访问 [内容接口](http://127.0.0.1:5173/api/content) 应看到 `languages` 与 `translations`。前者可单独检查游戏服务，后者会经过 Gin 和 MySQL。
 
+单独修改后台界面时，将管理服务的 `PUBLIC_ORIGIN` 改为 `http://127.0.0.1:5180` 后重启，在另一终端运行 `pnpm run admin:dev`。打开 [Vite 后台](http://127.0.0.1:5180/admin/)，管理 API 会代理到本机 4180 端口，页面可热更新。
+
 ## 跟踪一次英文改名
 
 1. 在本机后台用 `admin` 登录。搜索 `term:item.wood`，打开条目，记下 English 当前的值，以及它来自默认值还是已有的运营修改。
-2. 把英文临时改成 `Wood (local test)` 并保存。查看浏览器开发者工具的 Network，可以看到表单提交到 `POST /admin/entry`。Go 根据内容 ID、语言和当前版本校验，再写入 MySQL 的 `translations` 表。同一物品的不同语言可以独立编辑。
+2. 把英文临时改成 `Wood (local test)` 并保存。浏览器开发者工具的 Network 会显示 `POST /admin/api/v1/entry`。Go 根据内容 ID、语言和当前版本校验，再写入 MySQL 的 `translations` 表。同一物品的不同语言可以独立编辑。
 3. 打开内容接口，查找 `translations.en["term:item.wood"]`。看到刚保存的值，就说明服务端已完成发布。游戏在页面启动时读取一次快照，已打开的游戏继续使用进入时的那一版。
 4. 在同一站点把游戏切到 English，重新进入已有存档，在显示木材的界面核对名称和数量。新名称应出现，原有数量与进度应保留。前端按照稳定 ID 取显示文本，存档仍用 `wood` 记录资源。[游戏启动时读取配置](../src/main.ts) · [语言快照](../src/survival/engine/i18n/publication.ts)
 5. 练习结束后，原先使用默认值的条目点“恢复默认”，原先已有运营修改的条目填回步骤 1 记录的值。重新打开游戏核对。日常翻译编辑保存后即可生效；开发者在源码新增条目时，才需要重新生成目录并重启本地后台。[语言包分类](../src/survival/engine/i18n/README.md)
