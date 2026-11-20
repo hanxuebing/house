@@ -1,6 +1,8 @@
 ARG GAME_IMAGE
 ARG GO_IMAGE=public.ecr.aws/docker/library/golang:1.27.4-alpine
 FROM ${GAME_IMAGE} AS catalog
+# Vite writes temporary files under the inherited, root-owned node_modules.
+USER root
 WORKDIR /app
 COPY scripts/export-content.mjs scripts/export-content.mjs
 RUN node scripts/export-content.mjs /tmp/content.json
