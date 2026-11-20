@@ -1,5 +1,5 @@
 id: CHG-player-activity
-status: verified
+status: released
 owner: Codex
 baseline: ee46303
 goal: 逐次记录游戏进入和关键操作，并按玩家查看分页时间线
@@ -10,7 +10,23 @@ impact:
   direct: [匿名游戏上报, 玩家详情, MySQL 活动表]
   transitive: [后台授权, 发布构建]
 verification:
-  - 逐次记录与分页回归先失败，再通过 Node 和 MySQL 8.4 集成测试
-  - Go 静态检查、后台构建、游戏构建和 33 项定向前端测试通过
-  - Edge 使用真实游戏完成新开、继续和导出，并在 360 像素宽的后台校验详情切换、日期和分页
-remaining: [ASI 发布及线上版本核对]
+  - acceptance_ids: [AC-1, AC-2]
+    environment: Windows，Node，MySQL 8.4.13 隔离测试库
+    command_or_steps: node --import tsx --test tests/player-entry.test.ts；go test -count=1 -tags 'nomsgpack integration' ./...
+    evidence: 在 ee46303 的变更工作树，断言因缺少动作请求和活动接口返回 404 而失败。实现后退出码均为 0，覆盖鉴权、逐次记录、分页和旧汇总。
+  - acceptance_ids: [AC-1, AC-2, AC-3]
+    environment: Windows，Edge，360 像素宽，Vite 同源代理和隔离 MySQL
+    command_or_steps: Playwright 从启动页新开、导出并继续游戏，在后台切换详情、检查日期、翻页、刷新并返回列表
+    exit_code: 0
+  - environment: Windows 发布工作树和 ASI Linux 镜像构建
+    revision: fab097221ddd77733fae975d5e0029e334f771b6
+    command_or_steps: pnpm test；pnpm run build；go test -tags=nomsgpack ./...；后台镜像构建
+    evidence: 470 项测试、游戏及后台构建和 Go 测试全部通过。
+remaining: []
+rollback: plan.md#恢复与收尾
+closure:
+  merge_commit: fab097221ddd77733fae975d5e0029e334f771b6
+  release_evidence:
+    - environment: ASI 生产
+      evidence: SSH 中断后重试同一提交。游戏和后台容器版本与 origin/master 一致，均通过健康检查。公网新版后台和接口鉴权通过，MySQL 已创建 player_activity 表。
+document_exit: 长期接口和数据库契约见 ../../content-admin.md，实施步骤留作历史记录。
