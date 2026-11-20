@@ -80,14 +80,7 @@ go -C server/admin test -count=1 -tags="nomsgpack integration" -run TestMySQLAdm
 | 环境 | 操作与观察点 |
 | --- | --- |
 | 本机开发 | Vite 在 5173 提供浏览器入口，Gin 在 4180，游戏开发 API 默认在 4178。修改源码、调试表单和测试新译文都可以在这里完成。 |
-| ASI 内部联调 | `district17-internal` 的游戏服务提供联调入口，后台和专用 MySQL 在同一个 Compose 项目。部署脚本从同一版本的源码构建两个镜像，检查首页、健康接口、内容接口和登录页，检查通过才更新 `current`。[内部环境操作](../deploy/self-hosted/README.md#内部联调环境) · [内部部署脚本](../deploy/self-hosted/internal-up.sh) |
 | ASI 公网 | 生产发布同步远程分支，将最新 `dev` 合入 `master`，保留生产配置并验证，再推送 `origin/master`。发布脚本核对游戏和后台运行容器的提交 SHA。发布前可先执行下方只读预检。[公网发布流程](../deploy/self-hosted/README.md#公网-asi-发布) |
-
-**查看内部环境**时，在有 SSH 权限的开发机打开隧道并保持窗口开启。在浏览器打开 [内部游戏](http://127.0.0.1:14179/) 或 [内部后台](http://127.0.0.1:14179/admin/)。不同端口对应不同浏览器存储，在 5173 创建的本机存档与 14179 的内部环境各自独立。
-
-```powershell
-ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14179:127.0.0.1:14179 root@211.101.246.225
-```
 
 **学习公网发布流程**时，可以先阅读脚本，或在具备 Git、SSH 和站点访问权限的开发机执行预检。带 `--dry-run` 的命令读取远程分支。已有线上游戏时，它核对生产容器版本并探测公网首页和健康接口。首次发布时，它检查公网网关和宿主机部署文件。去掉该参数会进入实际发布流程。[发布入口](../deploy/self-hosted/deploy.mjs)
 

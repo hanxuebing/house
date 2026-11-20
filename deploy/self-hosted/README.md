@@ -2,29 +2,9 @@
 
 生产入口为 [https://asi.antnest.top](https://asi.antnest.top)，部署主机的 SSH 登录地址为 `root@211.101.246.225`。宿主机的 `nginx-public` 管理 `80/443`，通过 `district17-ingress` 网络转发到游戏和 Go 后台。游戏发布后可从宿主机访问 `127.0.0.1:14177` 检查应用。网关配置和运维文档在 `/www/nginx`。
 
-## 内部联调环境
-
-服务器为 `root@211.101.246.225`。Compose 项目 `district17-internal` 包含游戏与原 API、Gin 后台和专用 MySQL。联调游戏服务绑定服务器的 `127.0.0.1:14179`，并把 `/admin/`、`/api/content` 和 `/api/player-entry` 转给联调后台。开发机打开 SSH 隧道后，用同一地址访问游戏和后台，地址与端口参与浏览器存档和后台同源校验。宿主机的 Nginx 专用于公网入口。
-
-```sh
-ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14179:127.0.0.1:14179 root@211.101.246.225
-```
-
-游戏入口为 `http://127.0.0.1:14179/`，后台入口为 `http://127.0.0.1:14179/admin/`。管理账号为 `admin`，初始口令位于服务器 `/www/district17-internal/secrets/admin_initial`。请在自己的 SSH 终端读取。该环境使用独立站点存储、`district17-internal_database` 网络及 `district17-internal_content_data` 数据卷。
-
-更新时将已验证版本的源码归档解包到服务器 `/www/district17-internal/releases/<版本>/`，从该发布目录运行 `bash deploy/self-hosted/internal-up.sh <完整提交或源码树 ID>`。脚本从该份源码构建游戏和后台，检查四个入口，成功后更新 `/www/district17-internal/current`。旧版联调网关会在验证通过后移除。上次成功的版本可用其原目录和镜像恢复。初始化生成的秘密和数据卷跨版本保留。
-
-服务器上从 `/www/district17-internal/current` 执行以下命令查看服务。可在相同 Compose 命令中把 `ps` 换为 `exec -T admin /admin rotate-admin`，通过标准输入轮换此环境管理员口令。
-
-```bash
-docker compose -p district17-internal --project-directory /www/district17-internal \
-  --env-file internal.env -f deploy/self-hosted/compose.admin.yaml \
-  -f deploy/self-hosted/compose.internal.yaml ps
-```
-
 ## 公网 ASI 发布
 
-在 Windows 或 macOS 上，提交并推送 `dev` 后，在仓库根目录运行以下命令。需要项目要求的 Node.js、pnpm，以及可访问 Git 远端和部署服务器的 Git、SSH 和 SCP。
+服务器发布统一走 ASI 线上流程。提交并推送 `dev` 后，在 Windows 或 macOS 的仓库根目录运行以下命令。需要项目要求的 Node.js、pnpm，以及能访问 Git 远端和部署服务器的 Git、SSH 和 SCP。
 
 ```sh
 node deploy/self-hosted/deploy.mjs
@@ -129,8 +109,8 @@ unset new_admin_password
 
 ## 域名和证书
 
-- `asi.antnest.top` 的 A 记录指向 `211.101.246.225`。公网 `80` 和 `443` 分别映射到 Nginx 容器的 `18080` 和 `18443`。HTTP 验证路径由 Nginx 从 `acme-webroot/` 提供，其余 HTTP 请求跳转到 HTTPS。
-- 公网 Nginx 由 `/www/nginx/public/compose.yaml` 管理，加载 `public/conf.d/` 内的站点配置。联调入口由联调游戏服务提供。
+- `asi.antnest.top` 的 A 记录指向 `211.101.246.225`。公网 `80` 和 `443` 由唯一的公网 Nginx 提供。HTTP 验证使用 `acme-webroot/`，其余 HTTP 请求跳转到 HTTPS。
+- 公网 Nginx 由 `/www/nginx/public/compose.yaml` 管理，加载 `public/conf.d/` 内的站点配置。
 - 宿主机的 root cron 每天北京时间 11:17 运行 `/www/district17-house/renew-cert.sh`。Certbot 续期成功后调用 `/www/nginx/public/reload.sh`。正式证书及其续期配置在 `/www/district17-house/letsencrypt/`，日志在 `/www/district17-house/certbot-logs/`。
 
 ```bash
@@ -155,6 +135,6 @@ certbot certonly --webroot -w "$PWD/acme-webroot" --cert-name asi.antnest.top -d
 | `/www/nginx/public/` | 公网 Nginx 的 Compose、路由和重载脚本 |
 | `/www/nginx/operations/gateways-only/` | 保留数据卷清理 Docker 的操作记录、首次发布说明和恢复材料 |
 | `renew-cert.sh`、`letsencrypt/`、`acme-webroot/`、`certbot-work/`、`certbot-logs/` | 证书续期、验证和排障 |
-| `build/` | 发布用临时目录。首版的 `build/984c87c/candidate.env` 仍由在运行的容器记录。下次发布后确认容器使用 `release.env`，再删除旧文件。 |
+| `build/` | 发布归档和构建使用的临时目录 |
 
 游戏存档保存在浏览器站点数据中。在同一个 HTTPS 地址更新应用时，玩家可以继续读取原来的存档。换域名或端口时，先从旧地址导出，再到新地址导入。
