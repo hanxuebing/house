@@ -33,13 +33,13 @@ test('player reporting sends only device and progress summaries and reports a sa
   const turn = () => new Promise<void>(resolve => setImmediate(resolve));
   let explored = 0;
   const progress = () => ({ stage: 'exploration' as const, explored });
-  const getModel = t.mock.fn(async () => ({ model: 'Example Phone' }));
-  const device = { userAgentData: { platform: 'Android', brands: [{ brand: 'Google Chrome' }], getHighEntropyValues: getModel }, hardwareConcurrency: 8, deviceMemory: 4 };
+  const getHints = t.mock.fn(async () => ({ model: 'Example Phone', architecture: 'ARM', bitness: '64', platformVersion: '15.0.0' }));
+  const device = { userAgentData: { platform: 'Android', brands: [{ brand: 'Google Chrome' }], getHighEntropyValues: getHints }, hardwareConcurrency: 8, deviceMemory: 4 };
   const quiet = startPlayerReporting(true, 'zh-Hans', progress, { ...device, globalPrivacyControl: true });
   await turn();
   quiet.stop();
   assert.equal(post.mock.callCount(), 0);
-  assert.equal(getModel.mock.callCount(), 0);
+  assert.equal(getHints.mock.callCount(), 0);
   const reporter = startPlayerReporting(true, 'zh-Hans', progress, device);
   try {
     await turn();
@@ -52,9 +52,22 @@ test('player reporting sends only device and progress summaries and reports a sa
     assert.ok(Number.isInteger(observedAt));
     assert.deepEqual(summary, {
       mode: 'snapshot', stage: 'exploration', explored: 12.5, exported: true,
-      device: { model: 'Example Phone', platform: 'Android', browser: 'Chrome', logicalCores: 8, memoryGiB: 4 },
+      device: { model: 'Example Phone', architecture: 'arm', bitness: '64', platform: 'Android', platformVersion: '15.0.0', browser: 'Chrome', logicalCores: 8, memoryGiB: 4 },
     });
-    assert.deepEqual(getModel.mock.calls[0].arguments, [['model']]);
+    assert.deepEqual(getHints.mock.calls[0].arguments, [['model', 'architecture', 'bitness', 'platformVersion']]);
+  } finally { reporter.stop(); }
+});
+
+test('desktop reporting retains an architecture when model, bitness and a usable version are unavailable', async t => {
+  const post = t.mock.method(gameApi, 'post', async () => ({}));
+  const reporter = startPlayerReporting(true, 'en', () => ({ stage: 'camp', explored: 0 }), {
+    userAgentData: { platform: 'Windows', async getHighEntropyValues() { return { model: '', architecture: 'x86', bitness: '', platformVersion: '0.0.0' }; } },
+    hardwareConcurrency: 12,
+  });
+  try {
+    await new Promise<void>(resolve => setImmediate(resolve));
+    const body = JSON.parse(JSON.stringify(post.mock.calls.at(-1)!.arguments[1]));
+    assert.deepEqual(body.device, { platform: 'Windows', architecture: 'x86', logicalCores: 12 });
   } finally { reporter.stop(); }
 });
 

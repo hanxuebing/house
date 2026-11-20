@@ -12,6 +12,8 @@ export async function recordGameEntry(newGame: boolean, locale: string, privacy:
   } catch { return false; }
 }
 
+type DeviceHints = { model?: string; architecture?: string; bitness?: string; platformVersion?: string };
+
 type PlayerNavigator = PrivacyPreferences & {
   userAgent?: string;
   hardwareConcurrency?: number;
@@ -19,7 +21,7 @@ type PlayerNavigator = PrivacyPreferences & {
   userAgentData?: {
     platform?: string;
     brands?: readonly { brand: string }[];
-    getHighEntropyValues?(hints: string[]): Promise<{ model?: string }>;
+    getHighEntropyValues?(hints: string[]): Promise<DeviceHints>;
   };
 };
 
@@ -47,7 +49,9 @@ const label = (value?: string) => Array.from((value ?? '').replace(/[\u0000-\u00
 const validNumber = (value: number | undefined, max: number) =>
   typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= max ? value : undefined;
 
-function describeDevice(source: PlayerNavigator) {
+function describeDevice(source: PlayerNavigator): DeviceHints & {
+  platform?: string; browser?: string; logicalCores?: number; memoryGiB?: number;
+} {
   const hints = source.userAgentData;
   const brands = hints?.brands?.map(item => item.brand) ?? [];
   const ua = source.userAgent ?? '';
@@ -61,7 +65,6 @@ function describeDevice(source: PlayerNavigator) {
     ['Chrome OS', /CrOS/], ['macOS', /Macintosh/], ['Linux', /Linux/],
   ] as const;
   return {
-    model: undefined as string | undefined,
     platform: label(hints?.platform) ?? platforms.find(([, pattern]) => pattern.test(ua))?.[0],
     browser: (browser.find(([, brand]) => brands.includes(brand)) ?? browser.find(([, , pattern]) => pattern.test(ua)))?.[0],
     logicalCores: Number.isInteger(source.hardwareConcurrency) ? validNumber(source.hardwareConcurrency, 1024) : undefined,
@@ -110,10 +113,21 @@ export function startPlayerReporting(newGame: boolean, locale: string, readProgr
     ready = true;
     void flush();
     try {
-      const hints = await source.userAgentData?.getHighEntropyValues?.(['model']);
-      device.model = label(hints?.model);
-      if (device.model) void flush();
-    } catch { /* A browser may withhold the model. */ }
+      const hints = await source.userAgentData?.getHighEntropyValues?.(['model', 'architecture', 'bitness', 'platformVersion']);
+      if (!hints || stopped || optedOut(source)) return;
+      const architecture = hints.architecture?.trim().toLowerCase() ?? '';
+      const platformVersion = hints.platformVersion?.trim() ?? '';
+      const hardware = {
+        model: label(hints.model),
+        architecture: /^[a-z0-9][a-z0-9_-]{0,23}$/.test(architecture) ? architecture : undefined,
+        bitness: hints.bitness === '32' || hints.bitness === '64' ? hints.bitness : undefined,
+        platformVersion: /^[0-9]{1,5}(\.[0-9]{1,5}){0,3}$/.test(platformVersion) && /[1-9]/.test(platformVersion) ? platformVersion : undefined,
+      };
+      if (Object.values(hardware).some(Boolean)) {
+        Object.assign(device, hardware);
+        void flush();
+      }
+    } catch { /* The browser may withhold high entropy device hints. */ }
   });
 
   return {

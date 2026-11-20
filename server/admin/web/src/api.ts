@@ -56,6 +56,9 @@ export interface PlayerDetail {
   device?: {
     model?: string;
     platform?: string;
+    platformVersion?: string;
+    architecture?: string;
+    bitness?: string;
     browser?: string;
     logicalCores?: number;
     memoryGiB?: number;

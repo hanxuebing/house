@@ -159,7 +159,9 @@ func TestMySQLAdministration(t *testing.T) {
 		request(player, "POST", "/api/player-entry", body, "application/json", srv.URL, status)
 	}
 	snapshot(`{"mode":"snapshot","observedAt":2000,"stage":"exploration","explored":12.5,"device":{"model":"Example Phone","logicalCores":8}}`, 204)
-	snapshot(`{"mode":"snapshot","observedAt":1000,"stage":"camp","explored":0,"exported":true}`, 204)
+	snapshot(`{"mode":"snapshot","observedAt":2100,"stage":"exploration","explored":12.5,"device":{"architecture":"arm","bitness":"64","platformVersion":"15.0.0"}}`, 204)
+	snapshot(`{"mode":"snapshot","observedAt":2200,"stage":"exploration","explored":12.5,"device":{"browser":"Chrome"}}`, 204)
+	snapshot(`{"mode":"snapshot","observedAt":1000,"stage":"camp","explored":0,"exported":true,"device":{"architecture":"x86","bitness":"32","platformVersion":"9.0.0"}}`, 204)
 	snapshot(`{"mode":"snapshot","observedAt":3000,"stage":"flight","explored":120}`, 400)
 	for _, header := range []string{"DNT", "Sec-GPC"} {
 		body := `{"mode":"snapshot","observedAt":4000,"stage":"finished","explored":100}`
@@ -180,7 +182,7 @@ func TestMySQLAdministration(t *testing.T) {
 		}
 	}
 	detail := get(viewer, adminAPI+detailPath, 200)
-	for _, value := range []string{`"model":"Example Phone"`, `"stage":"exploration"`, `"explored":12.5`, `"exported":true`, `"new":"1"`, `"continues":"1"`} {
+	for _, value := range []string{`"model":"Example Phone"`, `"architecture":"arm"`, `"bitness":"64"`, `"platformVersion":"15.0.0"`, `"browser":"Chrome"`, `"stage":"exploration"`, `"explored":12.5`, `"exported":true`, `"new":"1"`, `"continues":"1"`} {
 		if !strings.Contains(detail, value) {
 			t.Fatalf("missing %s in %s", value, detail)
 		}
