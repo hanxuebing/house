@@ -3,7 +3,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { readLocale, readSavedGame, SAVE_STORAGE_KEY } from '@district17/survival-engine/startup';
 import StartupScreen from './components/StartupScreen.vue';
 import { prepareAssetLoading, preloadGameAssets } from './game/asset-cache';
-import { recordGameEntry } from './game/player-entry';
+import { readPlayerProgress, startPlayerReporting } from './game/player-entry';
 import { publicationAvailable } from '@district17/survival-engine/startup';
 import type { SurvivalRuntime } from './game/runtime';
 import type { SurvivalController } from './survival/controller';
@@ -19,6 +19,7 @@ const hasSave = ref(false);
 const lifetime = new AbortController();
 let waitNotice: number | undefined;
 let runtime: SurvivalRuntime | undefined;
+let playerReporting: ReturnType<typeof startPlayerReporting> | undefined;
 let gameplayMusic: ArrayBuffer | undefined;
 let releaseSession!: () => void;
 const sessionEnded = new Promise<void>(resolve => { releaseSession = resolve; });
@@ -27,6 +28,7 @@ const stop = () => {
   window.clearTimeout(waitNotice);
   lifetime.abort();
   gameplayMusic = undefined;
+  playerReporting?.stop();
   // The autosave pagehide listener runs in the capture phase. Keep the lock
   // until it has flushed the save and the old simulation has been disposed.
   try { runtime?.dispose(); }
@@ -48,7 +50,10 @@ const enterGame = (newGame: boolean, sound?: boolean) => {
     if (sound !== undefined && bridge.state.sound.promptPending) bridge.setSoundEnabled(sound);
     startup.value = 'playing';
     bridge.requestSoundChoice();
-    if (publicationAvailable) void recordGameEntry(newGame, bridge.state.locale);
+    const native = runtime.getNative();
+    if (publicationAvailable && native) {
+      playerReporting = startPlayerReporting(newGame, bridge.state.locale, () => readPlayerProgress(native));
+    }
   } catch (error) {
     console.error('Survival startup:', error);
     fail();
@@ -92,7 +97,7 @@ const prepare = async () => {
     }));
     await nextTick();
     if (lifetime.signal.aborted) return;
-    runtime = game.mountSurvival(bridge, value => updateProgress('scene', value));
+    runtime = game.mountSurvival(bridge, value => updateProgress('scene', value), () => playerReporting?.recordExport());
     const [, preloadedMusic] = await Promise.all([
       runtime.ready, preloadGameAssets(assets, lifetime.signal, value => updateProgress('files', value)),
     ]);

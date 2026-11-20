@@ -476,7 +476,8 @@ test('rejecting an invalid import keeps the saved run and allows a corrected cod
 });
 
 test('copy all confirms the complete save briefly and selects it if clipboard access fails', async () => {
-  const game = host();
+  const exports = [];
+  const game = host({ onSaveExport: (...args) => exports.push(args) });
   try {
     const { runtime: rt, window, $ } = game;
     const writes = [];
@@ -489,7 +490,9 @@ test('copy all confirms the complete save briefly and selects it if clipboard ac
     } });
     rt.Engine.init();
     $('.menuBtn').filter((_, el) => $(el).text() === rt.translate('save.')).click();
+    assert.deepEqual(exports, [], 'opening the menu does not report an export');
     $('#export').click();
+    assert.deepEqual(exports, [[]], 'showing the export code reports only the action');
     const field = $('#event textarea')[0];
     const copy = $('#copy-save-code');
     assert.equal(copy.text(), '复制全部');
