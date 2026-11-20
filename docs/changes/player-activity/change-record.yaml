@@ -31,7 +31,7 @@ closure:
       evidence: SSH 中断后重试同一提交。游戏和后台容器版本与 origin/master 一致，均通过健康检查。公网新版后台和接口鉴权通过，MySQL 已创建 player_activity 表。
 document_exit: 长期接口和数据库契约见 ../../content-admin.md，实施步骤留作历史记录。
 beijing_time:
-  status: verifying
+  status: released
   baseline: 823f739
   acceptance: spec.md#验收
   impact: [玩家详情的日期显示和时区标签]
@@ -41,4 +41,8 @@ beijing_time:
     - command_or_steps: pnpm run admin:build；node --test src/survival/engine/native.test.mjs；Edge 页面检查
       environment: Windows，Edge 模拟 America/Los_Angeles，从玩家列表进入详情并切换专栏
       evidence: 三项操作退出码均为 0。前端构建、27 项游戏及语言包测试、三个时间入口和标题验证通过。
-  remaining: [发布 ASI]
+  release:
+    environment: ASI 生产
+    revision: 47b2f928e43c8e2433c19a6692a9a7f38ce02a35
+    evidence: 471 项测试通过，游戏和后台容器与 origin/master 版本一致，健康检查通过。公网后台脚本与本地浏览器验证的构建逐字节一致。
+  remaining: []
