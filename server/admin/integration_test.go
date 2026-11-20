@@ -144,6 +144,47 @@ func TestMySQLAdministration(t *testing.T) {
 	if !strings.Contains(page, `"locale":"fr"`) {
 		t.Fatal("missing player row")
 	}
+	var playerPage struct{ Players []struct{ Key string } }
+	if err := json.Unmarshal([]byte(page), &playerPage); err != nil || len(playerPage.Players) != 1 {
+		t.Fatalf("cannot open player record: %v", err)
+	}
+	detailPath := "/player?id=" + url.QueryEscape(playerPage.Players[0].Key)
+	get(player, adminAPI+detailPath, 401)
+	get(viewer, "/admin"+detailPath, 200)
+	if detail := get(viewer, adminAPI+detailPath, 200); strings.Contains(detail, `"progress":`) {
+		t.Fatal("an existing player has progress before a report")
+	}
+	snapshot := func(body string, status int) {
+		t.Helper()
+		request(player, "POST", "/api/player-entry", body, "application/json", srv.URL, status)
+	}
+	snapshot(`{"mode":"snapshot","observedAt":2000,"stage":"exploration","explored":12.5,"device":{"model":"Example Phone","logicalCores":8}}`, 204)
+	snapshot(`{"mode":"snapshot","observedAt":1000,"stage":"camp","explored":0,"exported":true}`, 204)
+	snapshot(`{"mode":"snapshot","observedAt":3000,"stage":"flight","explored":120}`, 400)
+	for _, header := range []string{"DNT", "Sec-GPC"} {
+		body := `{"mode":"snapshot","observedAt":4000,"stage":"finished","explored":100}`
+		req, err := http.NewRequest("POST", srv.URL+"/api/player-entry", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Origin", srv.URL)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(header, "1")
+		res, err := player.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != 204 || len(res.Cookies()) != 0 {
+			t.Fatalf("%s should suppress writes and cookies, got %d", header, res.StatusCode)
+		}
+	}
+	detail := get(viewer, adminAPI+detailPath, 200)
+	for _, value := range []string{`"model":"Example Phone"`, `"stage":"exploration"`, `"explored":12.5`, `"exported":true`, `"new":"1"`, `"continues":"1"`} {
+		if !strings.Contains(detail, value) {
+			t.Fatalf("missing %s in %s", value, detail)
+		}
+	}
 	form["revision"] = "1"
 	form["reset"] = "1"
 	postJSON(admin, "/entry", form, 204)

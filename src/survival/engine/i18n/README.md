@@ -14,6 +14,7 @@
 | `item-help.ts` | 单个物品和设施的说明。按 `wood`、`hut` 等原始键索引，通过 `renderItemHelpDescriptions()` 读取。 |
 | `native-ui.ts` | 原生引擎的建造、制造、背包、生产、拾取、战斗界面和浏览器标签页标题。 |
 | `native-menu.ts` | 原生引擎菜单及其声音、外观、分享等入口。主界面的系统菜单在 `ui.ts`。 |
+| `admin-players.ts` | 管理后台的玩家详情文案。由独立的 `adminPlayerMessage()` 读取，后台沿用自己的界面语言。 |
 
 ## 场景、剧情与日志
 
