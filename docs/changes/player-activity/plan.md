@@ -1,6 +1,6 @@
 # 玩家活动实施方案
 
-范围见 [spec.md](spec.md)，验证见 [change-record.yaml](change-record.yaml)。
+已发布的实施记录。范围见 [spec.md](spec.md)，验证见 [change-record.yaml](change-record.yaml)，当前接口和数据库契约见[内容后台](../../content-admin.md)。
 
 ## 方案与依赖
 

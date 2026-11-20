@@ -5,6 +5,7 @@ import { adminPlayerMessage, type AdminPlayerMessageId } from '@district17/survi
 import type { PlayerActivity, PlayerDetail, Players } from './api';
 import { DataTable, LoadStatus, Pagination } from './components';
 import { pageHref, pages } from './navigation';
+import { playerTimestamp } from './player-timestamp';
 import { usePage } from './requests';
 
 const playerText = (id: AdminPlayerMessageId, value?: string | number) => adminPlayerMessage('zh-Hans', id, value);
@@ -70,7 +71,8 @@ function playerFields({ player, progress, device }: PlayerDetail) {
     ] },
     { title: 'progress', rows: [
       ['stage', progress && playerText(progress.stage)], ['explored', progress && `${progress.explored.toFixed(1)}%`],
-      ['saveExport', progress && playerText(progress.exported ? 'exported' : 'unrecorded')], ['reportedAt', progress?.reportedAt]
+      ['saveExport', progress && playerText(progress.exported ? 'exported' : 'unrecorded')],
+      ['reportedAt', progress && playerTimestamp(progress.reportedAt).label]
     ] },
     { title: 'device', rows: [
       ['model', device?.model], ['platform', device?.platform], ['platformVersion', platformVersionLabel(device?.platform, device?.platformVersion)],
@@ -108,11 +110,14 @@ function ActivityHistory({ section }: { section: 'entries' | 'actions' }) {
             <Table.ColumnHeaderCell>{playerText('activityLocale')}</Table.ColumnHeaderCell>
           </Table.Row></Table.Header>
           <Table.Body>
-            {data.records.map(record => <Table.Row key={record.id}>
-              <Table.Cell><time dateTime={`${record.occurredAt.replace(' ', 'T')}Z`}>{record.occurredAt}</time></Table.Cell>
-              <Table.Cell>{playerText(activityLabels.get(record.action) ?? 'unavailable')}</Table.Cell>
-              <Table.Cell>{record.locale}</Table.Cell>
-            </Table.Row>)}
+            {data.records.map(record => {
+              const { dateTime, label } = playerTimestamp(record.occurredAt);
+              return <Table.Row key={record.id}>
+                <Table.Cell><time dateTime={dateTime}>{label}</time></Table.Cell>
+                <Table.Cell>{playerText(activityLabels.get(record.action) ?? 'unavailable')}</Table.Cell>
+                <Table.Cell>{record.locale}</Table.Cell>
+              </Table.Row>;
+            })}
             {data.records.length === 0 && <Table.Row><Table.Cell colSpan={3}>
               {playerText(entries ? 'emptyEntries' : 'emptyActions')}
             </Table.Cell></Table.Row>}
