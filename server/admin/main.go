@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"net/http"
 	"net/url"
@@ -28,6 +29,7 @@ type app struct {
 	catalog catalog
 	origin  string
 	secure  bool
+	web     fs.FS
 }
 
 func secret(name string) (string, error) {
@@ -167,10 +169,18 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	webRoot := os.Getenv("ADMIN_WEB_ROOT")
+	if webRoot == "" {
+		webRoot = "web/dist"
+	}
+	web := os.DirFS(webRoot)
+	if _, err = fs.Stat(web, "index.html"); err != nil {
+		return fmt.Errorf("admin web build: %w", err)
+	}
 	if err = initialize(db); err != nil {
 		return err
 	}
-	a := app{db: db, catalog: contents, origin: origin, secure: u.Scheme == "https"}
+	a := app{db: db, catalog: contents, origin: origin, secure: u.Scheme == "https", web: web}
 	addr := os.Getenv("LISTEN_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:4180"

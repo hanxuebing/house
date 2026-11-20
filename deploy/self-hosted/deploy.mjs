@@ -175,7 +175,7 @@ async function deploy(preview, forceBootstrap) {
 try {
   const args = process.argv.slice(2);
   if (args.length === 1 && args[0] === '--help') {
-    console.log(usage);
+    console.log(`${usage}\nDeploy ASI production at ${site}.`);
   } else {
     if (new Set(args).size !== args.length || args.some((arg) => arg !== '--dry-run' && arg !== '--bootstrap')) {
       throw new Error(usage);

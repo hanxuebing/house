@@ -9,9 +9,10 @@ import (
 var username = regexp.MustCompile(`^[a-zA-Z0-9_.-]{2,48}$`)
 
 type userRow struct {
-	ID         uint64
-	Name, Role string
-	Enabled    bool
+	ID      uint64 `json:"id,string"`
+	Name    string `json:"name"`
+	Role    string `json:"role"`
+	Enabled bool   `json:"enabled"`
 }
 
 func (a *app) users(c *gin.Context) {
@@ -20,7 +21,7 @@ func (a *app) users(c *gin.Context) {
 		return
 	}
 	defer rows.Close()
-	var users []userRow
+	users := []userRow{}
 	for rows.Next() {
 		var u userRow
 		if failed(c, rows.Scan(&u.ID, &u.Name, &u.Role, &u.Enabled)) {
@@ -31,15 +32,19 @@ func (a *app) users(c *gin.Context) {
 	if failed(c, rows.Err()) {
 		return
 	}
-	c.HTML(200, "users", gin.H{"Edit": c.GetString("role") == "admin", "Users": users})
+	c.JSON(200, gin.H{"edit": c.GetString("role") == "admin", "users": users})
 }
 func (a *app) createUser(c *gin.Context) {
-	name := c.PostForm("name")
+	var input credentials
+	if !bindAdminInput(c, &input) {
+		return
+	}
+	name := input.Name
 	if !username.MatchString(name) {
 		c.String(400, "用户名须为 2–48 位字母、数字、点、下划线或短横线。")
 		return
 	}
-	hash, err := newHash(c.PostForm("password"))
+	hash, err := newHash(input.Password)
 	if err != nil {
 		c.String(400, "密码须为 12–72 个 UTF-8 字节。")
 		return
@@ -50,12 +55,19 @@ func (a *app) createUser(c *gin.Context) {
 		return
 	}
 	if !failed(c, err) {
-		c.Redirect(303, "/admin/users")
+		adminWriteResult(c, "/admin/users")
 	}
 }
 func (a *app) setUserStatus(c *gin.Context) {
-	id, err := strconv.ParseUint(c.PostForm("id"), 10, 64)
-	status := c.PostForm("enabled")
+	var input struct {
+		ID      string `form:"id" json:"id"`
+		Enabled string `form:"enabled" json:"enabled"`
+	}
+	if !bindAdminInput(c, &input) {
+		return
+	}
+	id, err := strconv.ParseUint(input.ID, 10, 64)
+	status := input.Enabled
 	if err != nil || id == 0 || (status != "0" && status != "1") {
 		c.String(400, "账号或启用状态无效")
 		return
@@ -85,6 +97,6 @@ func (a *app) setUserStatus(c *gin.Context) {
 		}
 	}
 	if !failed(c, tx.Commit()) {
-		c.Redirect(303, "/admin/users")
+		adminWriteResult(c, "/admin/users")
 	}
 }
