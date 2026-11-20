@@ -38,3 +38,20 @@ verification:
     reason: 设备型号提供分支由模拟浏览器能力的测试覆盖，本地 Chrome 实测缺省型号分支
     next_action: 如需支持矩阵，使用提供型号的真机复验详情显示
 rollback: plan.md#恢复与收尾
+hardware_hints:
+  status: closed
+  baseline: accbdd1
+  impact: [浏览器设备摘要, 现有 MySQL JSON 字段, 玩家详情展示]
+  acceptance: spec.md#验收
+  verification:
+    - status: passed
+      environment: Windows / Node / Go / MySQL 8.4.13
+      command_or_steps: 玩家上报、内容目录和引擎目标回归，Go 单测、实库集成及 vet，游戏与后台生产构建
+      evidence: 33 项 Node 测试通过。三组新增断言最初因缺少字段、未校验非法值或覆盖旧 JSON 失败，修复后通过
+    - status: passed
+      environment: Windows / Edge / MySQL 8.4.13
+      command_or_steps: 从游戏新开一局，经同源代理、Go 和 MySQL，在 360px 后台查看玩家详情
+      evidence: Edge 实际上报 x86、64 位和 Windows 平台版本 19.0.0，后台显示 Windows 11。设备型号缺省时显示暂无数据
+    - status: not_evaluated
+      environment: Android、macOS 和非 Chromium 浏览器
+      reason: 本地实机使用 Windows Edge，浏览器缺省值由单测覆盖

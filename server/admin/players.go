@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -13,12 +14,20 @@ import (
 )
 
 type playerDevice struct {
-	Model        string  `json:"model,omitempty"`
-	Platform     string  `json:"platform,omitempty"`
-	Browser      string  `json:"browser,omitempty"`
-	LogicalCores int     `json:"logicalCores,omitempty"`
-	MemoryGiB    float64 `json:"memoryGiB,omitempty"`
+	Model           string  `json:"model,omitempty"`
+	Platform        string  `json:"platform,omitempty"`
+	PlatformVersion string  `json:"platformVersion,omitempty"`
+	Browser         string  `json:"browser,omitempty"`
+	Architecture    string  `json:"architecture,omitempty"`
+	Bitness         string  `json:"bitness,omitempty"`
+	LogicalCores    int     `json:"logicalCores,omitempty"`
+	MemoryGiB       float64 `json:"memoryGiB,omitempty"`
 }
+
+var (
+	playerArchitecture    = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,23}$`)
+	playerPlatformVersion = regexp.MustCompile(`^[0-9]{1,5}(\.[0-9]{1,5}){0,3}$`)
+)
 
 type playerReport struct {
 	Mode       string
@@ -44,6 +53,11 @@ func (p playerReport) validSnapshot(now time.Time) bool {
 			if len(label) > 128 || strings.IndexFunc(label, unicode.IsControl) >= 0 {
 				return false
 			}
+		}
+		if d.Architecture != "" && !playerArchitecture.MatchString(d.Architecture) ||
+			d.Bitness != "" && d.Bitness != "32" && d.Bitness != "64" ||
+			d.PlatformVersion != "" && (!playerPlatformVersion.MatchString(d.PlatformVersion) || strings.Trim(d.PlatformVersion, "0.") == "") {
+			return false
 		}
 		return d.LogicalCores >= 0 && d.LogicalCores <= 1024 && d.MemoryGiB >= 0 && d.MemoryGiB <= 128
 	}
@@ -106,7 +120,8 @@ func (a *app) recordPlayerSnapshot(c *gin.Context, key []byte, report playerRepo
  SELECT browser_key,?,?,?,?,? FROM players WHERE browser_key=?
  ON DUPLICATE KEY UPDATE
  stage=IF(? >= observed_at,?,stage), explored=IF(? >= observed_at,?,explored),
- device=COALESCE(IF(? >= observed_at,?,NULL),device), exported=exported OR ?,
+ device=IF(? >= observed_at,COALESCE(JSON_MERGE_PATCH(COALESCE(device,JSON_OBJECT()),?),device),device),
+ exported=exported OR ?,
  reported_at=IF(? >= observed_at,CURRENT_TIMESTAMP,reported_at), observed_at=GREATEST(observed_at,?)`,
 		report.ObservedAt, report.Stage, *report.Explored, report.Exported, device, key,
 		report.ObservedAt, report.Stage, report.ObservedAt, *report.Explored,

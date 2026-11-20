@@ -53,6 +53,18 @@ export function PlayersView() {
   );
 }
 
+function platformVersionLabel(platform?: string, version?: string) {
+  if (!version || platform !== 'Windows') return version;
+
+  // On Windows the hint is the Universal API Contract version, not the OS build number.
+  const [major, minor] = version.split('.').map(Number);
+  const release = major >= 13 ? 'Windows 11'
+    : major >= 1 && major <= 10 ? 'Windows 10'
+    : major === 0 ? ['', 'Windows 7', 'Windows 8', 'Windows 8.1'][minor] : undefined;
+  const hint = playerText('platformVersionHint', version);
+  return release ? `${release} · ${hint}` : hint;
+}
+
 function playerFields({ player, progress, device }: PlayerDetail) {
   return [
     { title: 'visits', rows: [
@@ -64,7 +76,8 @@ function playerFields({ player, progress, device }: PlayerDetail) {
       ['saveExport', progress && playerText(progress.exported ? 'exported' : 'unrecorded')], ['reportedAt', progress?.reportedAt]
     ] },
     { title: 'device', rows: [
-      ['model', device?.model], ['platform', device?.platform], ['browser', device?.browser],
+      ['model', device?.model], ['platform', device?.platform], ['platformVersion', platformVersionLabel(device?.platform, device?.platformVersion)],
+      ['browser', device?.browser], ['architecture', device?.architecture], ['bitness', device?.bitness && playerText('bits', device.bitness)],
       ['logicalCores', device?.logicalCores], ['memoryGiB', device?.memoryGiB && playerText('gib', device.memoryGiB)]
     ] }
   ] as const;
