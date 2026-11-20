@@ -41,7 +41,9 @@ function initialState(): NativeState {
   return state;
 }
 
-function fixture({ jevAvailable = true, savedJevKey, reload, locale }: { jevAvailable?: boolean; savedJevKey?: string; reload?: () => void; locale?: Locale } = {}) {
+function fixture({ jevAvailable = true, savedJevKey, reload, locale, pendingCasualties }: {
+  jevAvailable?: boolean; savedJevKey?: string; reload?: () => void; locale?: Locale; pendingCasualties?: () => number;
+} = {}) {
   const window = new Window({
     url: 'http://localhost:5173/',
     settings: {
@@ -143,7 +145,7 @@ function fixture({ jevAvailable = true, savedJevKey, reload, locale }: { jevAvai
   if (savedJevKey) window.localStorage.setItem('district17-jev-key-v1', savedJevKey);
   if (locale) window.localStorage.setItem(LANGUAGE_STORAGE_KEY, locale);
   const controller = createSurvivalController({ document: doc, clock: () => now, autoTick: false, jevAvailable, reload });
-  controller.connect(core, jquery);
+  controller.connect(core, jquery, pendingCasualties);
   const resident = () => {
     const found = controller.snapshot().roster?.[0];
     assert.ok(found);
@@ -863,8 +865,9 @@ test('no-Key interactions settle locally, charge one real cost and verify discov
   } finally { globalThis.fetch = oldFetch; await f.dispose(); }
 });
 
-test('the survivor count shows arrivals and reports event casualties when the panel closes', async () => {
-  const f = fixture();
+test('the survivor count deducts event casualties when their delta appears', async () => {
+  let pending = 0;
+  const f = fixture({ pendingCasualties: () => pending });
   try {
     const { state, reportCasualties } = f.controller;
     assert.equal(state.populationChange, 0);
@@ -875,12 +878,18 @@ test('the survivor count shows arrivals and reports event casualties when the pa
 
     f.core.Events.startEvent({ title: '袭击', scenes: { start: {} } });
     f.core.State.game!.population = 3;
+    pending = 2;
     f.tick(1);
-    assert.equal(state.population, '幸存者 3 / 80');
-    assert.equal(state.populationChange, 0, 'the casualty delta waits for event settlement');
+    assert.equal(state.population, '幸存者 5 / 80');
+    assert.ok(state.populationChange >= 0, 'the casualty delta waits for event settlement');
     f.core.State.game!.population = 4;
+    f.tick(1);
+    assert.equal(state.population, '幸存者 6 / 80');
+    assert.equal(state.populationChange, 1);
     f.core.Events.endEvent();
     f.tick(1);
+    assert.equal(state.population, '幸存者 6 / 80');
+    pending = 0;
     reportCasualties(2);
     assert.equal(state.population, '幸存者 4 / 80');
     assert.equal(state.populationChange, -2, 'an arrival does not offset the casualty count');

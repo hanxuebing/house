@@ -29,7 +29,9 @@ const finite = (value: unknown): value is number => typeof value === 'number' &&
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
 /** Save references to original event code, never function source or HTML from a save. */
-export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Document, onCasualties?: (count: number) => void): { restore(): void; dispose(): void } {
+export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Document, onCasualties?: (count: number) => void): {
+  pendingCasualties(): number; restore(): void; dispose(): void;
+} {
   const events = core.Events as Events, engine = core.Engine;
   const view = doc.defaultView!;
   let ready = false, restoring = false, disposed = false, depth = 0;
@@ -254,6 +256,7 @@ export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Docu
   }
 
   return {
+    pendingCasualties: () => outcome.snapshot()?.casualties ?? 0,
     restore() {
       if (disposed || ready) return;
       const snapshot = validated(core.State[KEY]);

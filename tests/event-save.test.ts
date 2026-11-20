@@ -87,6 +87,7 @@ test('the camp attack recap reports actual casualties and rewards after closing,
     f.core.$SM.set('game.population', 1);
     f.core.Events.startEvent(attack);
     assert.equal(f.core.State.game?.population, 0);
+    assert.equal(f.save.pendingCasualties(), 1);
     assert.doesNotMatch(f.log.textContent!, /结算/);
     assert.deepEqual(f.casualties, []);
 
@@ -97,12 +98,31 @@ test('the camp attack recap reports actual casualties and rewards after closing,
 
     assert.equal(f.core.Events.activeEvent(), null);
     assert.deepEqual(f.casualties, [1]);
+    assert.equal(f.save.pendingCasualties(), 0);
     const recap = f.log.querySelector('.notification')!.textContent!;
     assert.match(recap, /结算 获得 .* · 牺牲 1 人/);
     for (const item of ['纤维 ×100', '生食 ×100', '旧零件 ×10']) assert.ok(recap.includes(item));
     assert.doesNotMatch(recap, /废木材/);
     assert.equal(f.log.scrollTop, 0);
   } finally { await f.close(); }
+});
+
+test('restoring an open casualty event retains its pending count until settlement', async () => {
+  const first = await fixture();
+  let second: Awaited<ReturnType<typeof fixture>> | undefined;
+  try {
+    const title = first.core.translate('event.camp.beastAttack.title');
+    first.core.$SM.set('game.population', 1);
+    first.core.Events.startEvent(first.core.Events.Outside.find(event => event.title === title)!);
+    second = await fixture(first.snapshot());
+    assert.equal(second.core.State.game?.population, 0);
+    assert.equal(second.save.pendingCasualties(), 1);
+    assert.deepEqual(second.casualties, []);
+    second.$('#end').click();
+    assert.equal(second.core.State.game?.population, 0);
+    assert.equal(second.save.pendingCasualties(), 0);
+    assert.deepEqual(second.casualties, [1]);
+  } finally { await first.close(); await second?.close(); }
 });
 
 test('taking all available loot and leaving reports only items taken and omits empty outcomes', async () => {

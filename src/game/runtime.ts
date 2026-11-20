@@ -114,7 +114,7 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
       menuSlot.append(menu);
       lifecycle.registerCleanup(() => menu.remove());
     }
-    controller.connect(core, jquery);
+    controller.connect(core, jquery, eventSave.pendingCasualties);
     lifecycle.registerCleanup(installBackgroundMusic(document,
       () => controller.state.sound.enabled, () => controller.state.musicCue !== 'silent',
       () => {
