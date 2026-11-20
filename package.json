@@ -17,6 +17,8 @@
     "test": "pnpm run build:engine && node --import tsx --test tests/*.test.ts tests/*.test.mjs survival-work/tests/*.test.mjs src/survival/engine/native.test.mjs",
     "build:engine": "tsc -p src/survival/engine/tsconfig.json",
     "admin:catalog": "pnpm run build:engine && node scripts/export-content.mjs server/admin/catalog.json",
+    "admin:dev": "vite server/admin/web",
+    "admin:build": "vue-tsc --noEmit -p server/admin/web/tsconfig.json && vite build server/admin/web",
     "dev:engine": "tsc -p src/survival/engine/tsconfig.json --watch --preserveWatchOutput"
   },
   "dependencies": {

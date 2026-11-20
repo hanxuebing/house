@@ -1,0 +1,45 @@
+@import 'tailwindcss' source(none);
+@source './';
+
+@theme {
+  --color-sidebar: #142b25;
+  --color-sidebar-border: #395048;
+  --color-sidebar-hover: #213d33;
+  --color-sidebar-active: #2c5141;
+  --color-sidebar-accent: #97d4ad;
+  --color-workspace: #f4f6f4;
+  --color-ink: #192b28;
+  --color-muted: #526565;
+  --color-line: #d8dfdc;
+  --color-action: #185449;
+  --color-action-hover: #126156;
+  --font-sans: 'Source Sans 3', 'Microsoft YaHei', ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  body { @apply bg-workspace font-sans leading-relaxed text-ink; }
+  h1 { @apply text-2xl leading-tight font-bold wrap-anywhere sm:text-4xl; }
+  h2 { @apply text-xl font-semibold; }
+  small { @apply text-muted; }
+  a { @apply text-action-hover underline underline-offset-2; }
+  label { @apply grid gap-1; }
+  input:not([type='hidden']), select, textarea {
+    @apply min-w-0 max-w-full rounded-md border border-[#8c9b97] bg-white px-2.5 py-1.5;
+  }
+  textarea { @apply w-full; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-[#27816d]; }
+}
+
+@layer components {
+  .admin-panel { @apply rounded-lg border border-line bg-white p-4; }
+  .admin-table { @apply w-full border-separate border-spacing-0 overflow-hidden rounded-lg border border-line bg-white; }
+  .admin-table :is(th, td) { @apply border-b border-line p-2 text-left align-top wrap-anywhere sm:p-3; }
+  .admin-table th { @apply bg-[#e5ebe7]; }
+  .admin-table tbody tr:last-child td { @apply border-b-0; }
+  .admin-button {
+    @apply cursor-pointer rounded-md border border-action bg-action px-3 py-1.5 font-medium text-white hover:bg-action-hover disabled:cursor-wait disabled:opacity-60;
+  }
+  .admin-button-secondary { @apply border-action bg-transparent text-action hover:bg-workspace; }
+  .admin-filters { @apply grid gap-3 sm:flex sm:flex-wrap sm:items-end; }
+  .admin-alert { @apply rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-900; }
+}

@@ -7,7 +7,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type listItem struct{ ID, Group, Text string }
+type listItem struct {
+	ID    string `json:"id"`
+	Group string `json:"group"`
+	Text  string `json:"text"`
+}
 
 func pageNumber(c *gin.Context) int {
 	v, _ := strconv.Atoi(c.Query("page"))
@@ -16,10 +20,10 @@ func pageNumber(c *gin.Context) int {
 	}
 	return v
 }
-func pageLink(c *gin.Context, page int) string {
+func pageLink(c *gin.Context, path string, page int) string {
 	q := c.Request.URL.Query()
 	q.Set("page", strconv.Itoa(page))
-	return c.Request.URL.Path + "?" + q.Encode()
+	return path + "?" + q.Encode()
 }
 func (a *app) list(c *gin.Context) {
 	edits, err := a.overrides(c)
@@ -27,7 +31,7 @@ func (a *app) list(c *gin.Context) {
 		return
 	}
 	query, group := strings.ToLower(strings.TrimSpace(c.Query("q"))), c.Query("group")
-	var result []listItem
+	result := []listItem{}
 	for _, e := range a.catalog.Entries {
 		if group != "" && group != e.Group {
 			continue
@@ -51,19 +55,22 @@ func (a *app) list(c *gin.Context) {
 	page := pageNumber(c)
 	start := min((page-1)*50, len(result))
 	end := min(start+50, len(result))
-	data := gin.H{"Edit": c.GetString("role") == "admin", "Items": result[start:end], "Total": len(result), "Query": c.Query("q"), "Group": group, "Groups": a.catalog.Groups}
+	data := gin.H{"edit": c.GetString("role") == "admin", "items": result[start:end], "total": len(result), "query": c.Query("q"), "group": group, "groups": a.catalog.Groups}
 	if page > 1 {
-		data["Prev"] = pageLink(c, page-1)
+		data["prev"] = pageLink(c, "/admin/", page-1)
 	}
 	if end < len(result) {
-		data["Next"] = pageLink(c, page+1)
+		data["next"] = pageLink(c, "/admin/", page+1)
 	}
-	c.HTML(200, "catalog", data)
+	c.JSON(200, data)
 }
 
 type cell struct {
-	Code, Label, Source, Value string
-	Revision                   uint64
+	Code     string `json:"code"`
+	Label    string `json:"label"`
+	Source   string `json:"source"`
+	Value    string `json:"value"`
+	Revision uint64 `json:"revision,string"`
 }
 
 func (a *app) entry(c *gin.Context) {
@@ -80,7 +87,7 @@ func (a *app) entry(c *gin.Context) {
 	if failed(c, err) {
 		return
 	}
-	var cells []cell
+	cells := make([]cell, 0, len(langs))
 	for _, l := range langs {
 		def := source(e, l.Code)
 		v := edits[e.ID][l.Code]
@@ -93,5 +100,5 @@ func (a *app) entry(c *gin.Context) {
 		}
 		cells = append(cells, cell{l.Code, l.Label, def, value, v.Revision})
 	}
-	c.HTML(200, "entry", gin.H{"Edit": c.GetString("role") == "admin", "Entry": e, "Cells": cells})
+	c.JSON(200, gin.H{"edit": c.GetString("role") == "admin", "id": e.ID, "group": e.Group, "cells": cells})
 }
