@@ -11,6 +11,8 @@ const server = 'root@211.101.246.225';
 const deployDirectory = '/www/district17-house';
 const site = 'https://asi.antnest.top';
 const sshOptions = ['-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=15'];
+const gameContainer = 'district17-house-app-1';
+const productionContainers = [gameContainer, 'district17-content-admin-1', 'district17-content-mysql-1'];
 const revisionLabel = '{{index .Config.Labels "org.opencontainers.image.revision"}}';
 const shaPattern = /^[0-9a-f]{40}$/;
 const usage = 'Usage: node deploy/self-hosted/deploy.mjs [--dry-run] [--bootstrap]';
@@ -50,15 +52,19 @@ async function checkPublicSite() {
   }
 }
 
-async function deploy(preview, bootstrap) {
+async function deploy(preview, forceBootstrap) {
   const heads = readRemoteHeads();
-  const production = bootstrap ? 'bootstrap' : run('ssh', [...sshOptions, server, `docker inspect --format '${revisionLabel}' district17-house-app-1`], { capture: true });
+  const filters = productionContainers.map((name) => `--filter 'name=^/${name}$'`).join(' ');
+  const existing = run('ssh', [...sshOptions, server, `docker ps -a ${filters} --format '{{.Names}}'`], { capture: true })
+    .split(/\r?\n/).filter(Boolean);
+  const bootstrap = forceBootstrap || !existing.includes(gameContainer);
+  let production = 'bootstrap';
   if (bootstrap) {
-    const existing = run('ssh', [...sshOptions, server, 'docker ps -aq --filter name=^/district17-house-app-1$ --filter name=^/district17-content-admin-1$ --filter name=^/district17-content-mysql-1$'], { capture: true });
-    if (existing) throw new Error('A production application or database container already exists.');
-    run('ssh', [...sshOptions, server, `cd ${deployDirectory} && test -s compose.admin.yaml && test -s secrets/mysql_password && test -s secrets/mysql_root && test -s secrets/admin_initial && /www/nginx/public/cutover-readiness.sh`]);
-  } else if (!shaPattern.test(production)) {
-    throw new Error('The production container has no valid Git revision.');
+    if (existing.length) throw new Error('A production application or database container already exists.');
+    run('ssh', [...sshOptions, server, `cd ${deployDirectory} && test -s release.env && test -s compose.admin.yaml && test -s secrets/mysql_password && test -s secrets/mysql_root && test -s secrets/admin_initial && /www/nginx/public/cutover-readiness.sh`]);
+  } else {
+    production = run('ssh', [...sshOptions, server, `docker inspect --format '${revisionLabel}' ${gameContainer}`], { capture: true });
+    if (!shaPattern.test(production)) throw new Error('The production container has no valid Git revision.');
   }
   console.log(`origin/dev ${heads.dev}\norigin/master ${heads.master}\nProduction ${production}`);
   if (preview) {
@@ -134,7 +140,7 @@ async function deploy(preview, bootstrap) {
     serverStarted = true;
     run('ssh', [...sshOptions, server, `bash ${stage}/deploy-app.sh ${deployDirectory} ${runId} ${release} ${production} ${archiveHash}`]);
 
-    const deployed = run('ssh', [...sshOptions, server, `docker inspect --format '${revisionLabel}' district17-house-app-1`], { capture: true });
+    const deployed = run('ssh', [...sshOptions, server, `docker inspect --format '${revisionLabel}' ${gameContainer}`], { capture: true });
     if (deployed !== release) throw new Error(`Expected production revision ${release}, found ${deployed}.`);
     const admin = run('ssh', [...sshOptions, server, `docker inspect --format '${revisionLabel}' district17-content-admin-1`], { capture: true });
     if (admin !== release) throw new Error(`Expected admin revision ${release}, found ${admin}.`);

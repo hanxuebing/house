@@ -9,6 +9,14 @@ root=/www/district17-internal
 install -d -m 0700 "$root" "$root/secrets"
 exec 9>"$root/deploy.lock"
 flock -n 9
+project_filter=label=com.docker.compose.project=district17-internal
+gateway_filter=label=com.docker.compose.service=gateway
+active=$(docker ps -q --filter "$project_filter")
+previous=''
+if [[ -n "$active" ]]; then
+  previous=$(readlink -f "$root/current")
+  test -s "$previous/internal.env"
+fi
 for key in mysql_root mysql_password admin_initial; do
   if [[ ! -e "$root/secrets/$key" ]]; then
     openssl rand -hex 24 > "$root/secrets/$key"
@@ -24,15 +32,14 @@ docker build -f "$src/server/admin/Dockerfile" --build-arg "GIT_COMMIT=$release"
   --build-arg "GAME_IMAGE=$game" -t "$admin" "$src"
 
 # The secrets and volume are shared by revisions of this private installation.
-# Keeping config in each release lets a failed update use the previous config too.
 compose_at() {
   local source=$1
   shift
   docker compose -p district17-internal --project-directory "$root" --env-file "$source/internal.env" \
     -f "$source/deploy/self-hosted/compose.admin.yaml" -f "$source/deploy/self-hosted/compose.internal.yaml" "$@"
 }
-printf 'DISTRICT17_IMAGE=%s\nDISTRICT17_ADMIN_IMAGE=%s\nINTERNAL_NGINX_CONF=%s\nCONTENT_MYSQL_IMAGE=%s\n' \
-  "$game" "$admin" "$src/deploy/self-hosted/internal-nginx.conf" \
+printf 'DISTRICT17_IMAGE=%s\nDISTRICT17_ADMIN_IMAGE=%s\nCONTENT_MYSQL_IMAGE=%s\n' \
+  "$game" "$admin" \
   "${CONTENT_MYSQL_IMAGE:-public.ecr.aws/docker/library/mysql:8.4.13}" > "$src/internal.env"
 compose_at "$src" config -q
 check() {
@@ -41,14 +48,25 @@ check() {
   curl -fsS --max-time 10 -o /dev/null http://127.0.0.1:14179/admin/login &&
   curl -fsS --max-time 10 -o /dev/null http://127.0.0.1:14179/
 }
-if compose_at "$src" up -d --wait --wait-timeout 180 && check; then
+gateway=$(docker ps -aq --filter "$project_filter" --filter "$gateway_filter")
+running_gateway=$(docker ps -q --filter "$project_filter" --filter "$gateway_filter")
+if [[ -n "$gateway" && ! "$gateway" =~ ^[0-9a-f]{12}$ ]]; then
+  echo 'Unexpected number of legacy gateway containers.' >&2
+  exit 1
+fi
+if { [[ -z "$running_gateway" ]] || docker stop "$running_gateway"; } &&
+    compose_at "$src" up -d --wait --wait-timeout 180 && check; then
+  if [[ -n "$gateway" ]]; then docker rm "$gateway"; fi
   ln -sfn "$src" "$root/current.next"
   mv -Tf "$root/current.next" "$root/current"
   compose_at "$src" ps
 else
-  if [[ -L "$root/current" ]]; then
-    compose_at "$(readlink -f "$root/current")" up -d --wait --wait-timeout 180
+  if [[ -n "$previous" ]]; then
+    compose_at "$src" stop game
+    compose_at "$previous" up -d --wait --wait-timeout 180
     check
+  else
+    compose_at "$src" rm -sf game admin mysql
   fi
   exit 1
 fi

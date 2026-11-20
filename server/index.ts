@@ -7,7 +7,8 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be an integer between 1 and 65535.');
 }
 
-const server = createHouseServer({ apiOnly });
+const internalAdmin = process.env.DISTRICT17_INTERNAL_ADMIN === '1' ? new URL('http://admin:4180') : undefined;
+const server = createHouseServer({ apiOnly, internalAdmin });
 server.on('error', (error: NodeJS.ErrnoException) => {
   console.error(error.code === 'EADDRINUSE' ? `端口 ${port} 已被使用，请修改 PORT。` : '服务未能启动。');
   process.exitCode = 1;

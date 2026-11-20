@@ -4,7 +4,7 @@
 
 ## 内部联调环境
 
-服务器为 `root@211.101.246.225`。Compose 项目 `district17-internal` 包含网关、游戏与原 API、Gin 后台、专用 MySQL。网关仅绑定服务器的 `127.0.0.1:14179`。开发机打开 SSH 隧道后，用同一地址访问游戏和后台，地址与端口参与浏览器存档和后台同源校验。
+服务器为 `root@211.101.246.225`。Compose 项目 `district17-internal` 包含游戏与原 API、Gin 后台和专用 MySQL。联调游戏服务绑定服务器的 `127.0.0.1:14179`，并把 `/admin/`、`/api/content` 和 `/api/player-entry` 转给联调后台。开发机打开 SSH 隧道后，用同一地址访问游戏和后台，地址与端口参与浏览器存档和后台同源校验。宿主机的 Nginx 专用于公网入口。
 
 ```sh
 ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14179:127.0.0.1:14179 root@211.101.246.225
@@ -12,7 +12,7 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14179:127.0.0.1:14179 root@211.1
 
 游戏入口为 `http://127.0.0.1:14179/`，后台入口为 `http://127.0.0.1:14179/admin/`。管理账号为 `admin`，初始口令位于服务器 `/www/district17-internal/secrets/admin_initial`。请在自己的 SSH 终端读取。该环境使用独立站点存储、`district17-internal_database` 网络及 `district17-internal_content_data` 数据卷。
 
-更新时将已验证版本的源码归档解包到服务器 `/www/district17-internal/releases/<版本>/`。先运行 `/www/nginx/internal/prepare-config.sh /www/district17-internal/releases/<版本>` 登记 Nginx 配置，再从该发布目录运行 `bash deploy/self-hosted/internal-up.sh <完整提交或源码树 ID>`。脚本从该份源码构建游戏和后台，检查四个入口，成功后更新 `/www/district17-internal/current`。上次成功的版本可用其原目录和镜像恢复。初始化生成的秘密和数据卷跨版本保留。
+更新时将已验证版本的源码归档解包到服务器 `/www/district17-internal/releases/<版本>/`，从该发布目录运行 `bash deploy/self-hosted/internal-up.sh <完整提交或源码树 ID>`。脚本从该份源码构建游戏和后台，检查四个入口，成功后更新 `/www/district17-internal/current`。旧版联调网关会在验证通过后移除。上次成功的版本可用其原目录和镜像恢复。初始化生成的秘密和数据卷跨版本保留。
 
 服务器上从 `/www/district17-internal/current` 执行以下命令查看服务。可在相同 Compose 命令中把 `ps` 换为 `exec -T admin /admin rotate-admin`，通过标准输入轮换此环境管理员口令。
 
@@ -36,14 +36,9 @@ node deploy/self-hosted/deploy.mjs
 node deploy/self-hosted/deploy.mjs --dry-run
 ```
 
-如果宿主机只启动了两个 Nginx，首次发布使用以下命令。先将待发布版本推送到 `origin/dev`。公网网关及后台所需的 Compose 配置、秘密文件与路由由宿主机提前准备，运维记录在 `/www/nginx/operations/gateways-only/`。
+如果宿主机已启动公网 Nginx 且生产应用尚未部署，常规发布和预检命令会自动识别首次发布。先将待发布版本推送到 `origin/dev`。公网网关及后台所需的 Compose 配置、秘密文件与路由由宿主机提前准备，运维记录在 `/www/nginx/operations/gateways-only/`。
 
-```sh
-node deploy/self-hosted/deploy.mjs --bootstrap --dry-run
-node deploy/self-hosted/deploy.mjs --bootstrap
-```
-
-首次发布需要线上游戏、后台和数据库容器均未创建。失败时移除本次新建的线上容器，保留数据卷。后续发布使用常规命令。
+首次发布需要线上游戏、后台和数据库容器均未创建。也可以传入 `--bootstrap`，要求脚本严格检查这一状态。首次发布失败时移除本次新建的线上容器，保留数据卷。
 
 脚本在独立工作树里把已推送的 `origin/dev` 合入 `master`，测试和构建通过后推送到 `origin/master`。服务器用已部署的 Dockerfile 构建镜像并更新游戏容器。服务端验证失败时，脚本会恢复上一个应用镜像。遇到合并冲突或 `master` 的部署配置有变动时，脚本会保留工作树供检查。
 
@@ -135,7 +130,7 @@ unset new_admin_password
 ## 域名和证书
 
 - `asi.antnest.top` 的 A 记录指向 `211.101.246.225`。公网 `80` 和 `443` 分别映射到 Nginx 容器的 `18080` 和 `18443`。HTTP 验证路径由 Nginx 从 `acme-webroot/` 提供，其余 HTTP 请求跳转到 HTTPS。
-- 公网 Nginx 由 `/www/nginx/public/compose.yaml` 管理，加载 `public/conf.d/` 内的站点配置。联调网关配置按版本保存在 `/www/nginx/internal/releases/`。
+- 公网 Nginx 由 `/www/nginx/public/compose.yaml` 管理，加载 `public/conf.d/` 内的站点配置。联调入口由联调游戏服务提供。
 - 宿主机的 root cron 每天北京时间 11:17 运行 `/www/district17-house/renew-cert.sh`。Certbot 续期成功后调用 `/www/nginx/public/reload.sh`。正式证书及其续期配置在 `/www/district17-house/letsencrypt/`，日志在 `/www/district17-house/certbot-logs/`。
 
 ```bash
@@ -157,7 +152,7 @@ certbot certonly --webroot -w "$PWD/acme-webroot" --cert-name asi.antnest.top -d
 | --- | --- |
 | `Dockerfile`、`compose.yaml` | 构建并运行应用镜像 |
 | `release.env`、`release.previous.env` | 当前和上一版镜像记录 |
-| `/www/nginx/public/`、`/www/nginx/internal/` | 公网及联调网关的 Compose、路由和重载脚本 |
+| `/www/nginx/public/` | 公网 Nginx 的 Compose、路由和重载脚本 |
 | `/www/nginx/operations/gateways-only/` | 保留数据卷清理 Docker 的操作记录、首次发布说明和恢复材料 |
 | `renew-cert.sh`、`letsencrypt/`、`acme-webroot/`、`certbot-work/`、`certbot-logs/` | 证书续期、验证和排障 |
 | `build/` | 发布用临时目录。首版的 `build/984c87c/candidate.env` 仍由在运行的容器记录。下次发布后确认容器使用 `release.env`，再删除旧文件。 |
