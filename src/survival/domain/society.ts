@@ -1,4 +1,4 @@
-import { message, type Locale } from '@district17/survival-engine';
+import { bundledChineseTemplate, message, type Locale } from '@district17/survival-engine';
 import { isRecord, type EmberSociety, type Resident, type ResidentActivity, type ResidentCategory, type ResidentPose, type SurvivalState, type Point } from './types';
 
 export const CATEGORIES: readonly ResidentCategory[] = ['adult-male', 'adult-female', 'elder-male', 'elder-female', 'boy', 'girl'];
@@ -14,12 +14,14 @@ export function createResident(seed: number, id: number): Resident {
   const offset = Math.floor(unit(seed) * 6);
   const category = CATEGORIES[(id - 1 + offset) % 6];
   const variant = unit(seed + id * 97) < .5 ? 'a' : 'b';
-  const appearance = message('zh-Hans', `resident.appearance.${category}.${variant}`);
+  const appearance = bundledChineseTemplate(`resident.appearance.${category}.${variant}`);
   return { id, category, variant, appearance, phase: unit(seed + id * 431) * 64 };
 }
 
 export function residentAppearance(resident: Resident, locale: Locale): string {
-  return locale === 'zh-Hans' ? resident.appearance : message(locale, `resident.appearance.${resident.category}.${resident.variant}`);
+  const id = `resident.appearance.${resident.category}.${resident.variant}` as const;
+  if (locale === 'zh-Hans' && resident.appearance !== bundledChineseTemplate(id)) return resident.appearance;
+  return message(locale, id);
 }
 
 export function isResident(value: unknown): value is Resident {

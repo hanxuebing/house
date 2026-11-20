@@ -1,4 +1,5 @@
 import { formatTermReferences } from '../terminology.js';
+import { publishedText } from './publication.js';
 import type { Locale } from './locale.js';
 import enUi from './locales/en/ui.js';
 import zhUi from './locales/zh-Hans/ui.js';
@@ -59,7 +60,7 @@ const chineseMessages = {
   ...zhExpeditionDistricts, ...zhExpeditionSites, ...zhExpeditionEncounters, ...zhCampExtraEvents, ...zhNativeUi,
 };
 export type MessageId = keyof typeof chineseMessages;
-export const localizedMessages: Record<Locale, Record<MessageId, string>> = {
+export const localizedMessages: Record<'zh-Hans' | 'en', Record<MessageId, string>> = {
   'zh-Hans': chineseMessages,
   en: {
     ...enEvents, ...enEngine, ...enNativeMenu,
@@ -71,11 +72,22 @@ export const localizedMessages: Record<Locale, Record<MessageId, string>> = {
 };
 
 export function message(locale: Locale, id: MessageId, ...values: Array<string | number>): string {
-  const template = formatTermReferences(localizedMessages[locale][id], locale);
+  const builtin = localizedMessages[locale === 'en' ? 'en' : 'zh-Hans'][id];
+  const template = formatTermReferences(publishedText(locale, id, builtin), locale);
   return template.replace(/\{(\d+)\}/g, (token, index: string) => values[Number(index)]?.toString() ?? token);
 }
 
-export function renderItemHelpDescriptions(locale: Locale): Record<string, string> {
+// Some historical save fields store the original Chinese wording as data.
+export function bundledChineseTemplate(id: MessageId): string {
+  return chineseMessages[id];
+}
+
+export function itemHelpDescription(locale: Locale, id: string): string | undefined {
   const catalog: typeof zhItemHelp = locale === 'en' ? enItemHelp : zhItemHelp;
-  return Object.fromEntries(Object.entries(catalog).map(([id, text]) => [id, formatTermReferences(text, locale)]));
+  if (!Object.hasOwn(catalog, id)) return undefined;
+  return formatTermReferences(publishedText(locale, 'help:' + id, catalog[id as keyof typeof catalog]), locale);
+}
+
+export function renderItemHelpDescriptions(locale: Locale): Record<string, string> {
+  return Object.fromEntries(Object.keys(zhItemHelp).map(id => [id, itemHelpDescription(locale, id)!]));
 }

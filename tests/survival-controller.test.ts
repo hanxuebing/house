@@ -5,6 +5,7 @@ import { runInContext, type Context } from 'node:vm';
 import { Window } from 'happy-dom';
 import { isReactive, nextTick } from 'vue';
 import { createSurvivalController } from '../src/survival/controller';
+import { gameApi } from '../src/game/api';
 import { districtState } from '../src/survival/domain/interactions';
 import { reconcileSociety } from '../src/survival/domain/society';
 import { dispatchNative } from '../src/survival/native-controls';
@@ -12,6 +13,18 @@ import { initializeNativeCore, LANGUAGE_STORAGE_KEY, type Locale } from '@distri
 import type { NativeRuntime, NativeLocation, NativeState, EventDefinition } from '@district17/survival-engine';
 
 const root = new URL('../', import.meta.url);
+// Route the Axios transport through this suite's existing controlled HTTP fixtures.
+const originalAdapter = gameApi.defaults.adapter;
+test.before(() => {
+  gameApi.defaults.adapter = async config => {
+    const response = await fetch(gameApi.getUri(config), {
+      method: config.method?.toUpperCase(), signal: config.signal as AbortSignal,
+      headers: config.headers.toJSON(true) as Record<string, string>, body: config.data,
+    });
+    return {data: await response.text(), status: response.status, statusText: response.statusText, headers: {}, config};
+  };
+});
+test.after(() => { gameApi.defaults.adapter = originalAdapter; });
 const read = (file: string) => readFileSync(new URL(file, root), 'utf8');
 const unused = (): never => { throw new Error('This contract fixture must not simulate the full native engine'); };
 

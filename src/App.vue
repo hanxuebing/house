@@ -3,6 +3,8 @@ import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { readLocale, readSavedGame, SAVE_STORAGE_KEY } from '@district17/survival-engine/startup';
 import StartupScreen from './components/StartupScreen.vue';
 import { prepareAssetLoading, preloadGameAssets } from './game/asset-cache';
+import { recordGameEntry } from './game/player-entry';
+import { publicationAvailable } from '@district17/survival-engine/startup';
 import type { SurvivalRuntime } from './game/runtime';
 import type { SurvivalController } from './survival/controller';
 import type { createButtonHelpResolver } from './survival/hints/button-help';
@@ -46,6 +48,7 @@ const enterGame = (newGame: boolean, sound?: boolean) => {
     if (sound !== undefined && bridge.state.sound.promptPending) bridge.setSoundEnabled(sound);
     startup.value = 'playing';
     bridge.requestSoundChoice();
+    if (publicationAvailable) void recordGameEntry(newGame, bridge.state.locale);
   } catch (error) {
     console.error('Survival startup:', error);
     fail();

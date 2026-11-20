@@ -1,4 +1,6 @@
 import { readLocale, type Locale } from './i18n/locale.js';
+import { publishedText } from './i18n/publication.js';
+export { extraLanguages, loadPublishedContent, publicationAvailable } from './i18n/publication.js';
 import english from './i18n/locales/en/shell.js';
 import simplifiedChinese from './i18n/locales/zh-Hans/shell.js';
 import type { NativeState } from './types.js';
@@ -15,5 +17,5 @@ export function readSavedGame(view: Pick<Window, 'localStorage'>): NativeState |
 }
 
 export function startupMessage(locale: Locale, id: keyof typeof simplifiedChinese): string {
-  return (locale === 'en' ? english : simplifiedChinese)[id];
+  return publishedText(locale, id, (locale === 'en' ? english : simplifiedChinese)[id]);
 }

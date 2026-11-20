@@ -1,4 +1,5 @@
 import english from './i18n/locales/en/terms.js';
+import { publishedText } from './i18n/publication.js';
 import simplifiedChinese from './i18n/locales/zh-Hans/terms.js';
 import { normalizeLocale, type Locale, type LocaleInput } from './i18n/locale.js';
 
@@ -8,8 +9,8 @@ export type TermId = keyof typeof simplifiedChinese;
 const hasTerm = (id: string): id is TermId => Object.hasOwn(simplifiedChinese, id);
 
 export function term(id: TermId, locale: LocaleInput = 'zh-Hans'): string {
-  const catalog: typeof simplifiedChinese = normalizeLocale(locale) === 'en' ? english : simplifiedChinese;
-  return catalog[id];
+  const language = normalizeLocale(locale);
+  return publishedText(language, 'term:' + id, (language === 'en' ? english : simplifiedChinese)[id]);
 }
 
 export function formatTermReferences(text: string, locale: LocaleInput = 'zh-Hans'): string {

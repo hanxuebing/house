@@ -6,8 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createHouseServer, type HouseServerOptions } from '../server/app.js';
 
-async function withServer(options: HouseServerOptions, run: (url: string) => Promise<void>): Promise<void> {
-  const server = createHouseServer(options);
+async function withHttpServer(server: http.Server, run: (url: string) => Promise<void>): Promise<void> {
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   assert.ok(address && typeof address !== 'string');
@@ -18,6 +17,52 @@ async function withServer(options: HouseServerOptions, run: (url: string) => Pro
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   }
 }
+
+function withServer(options: HouseServerOptions, run: (url: string) => Promise<void>): Promise<void> {
+  return withHttpServer(createHouseServer(options), run);
+}
+
+test('the internal game entry preserves admin redirects, origin, cookies and form bodies', async () => {
+  const upstream = http.createServer(async (req, res) => {
+    if (req.method === 'POST') {
+      let body = '';
+      for await (const chunk of req.setEncoding('utf8')) body += chunk;
+      res.writeHead(303, { Location: '/admin/', 'Set-Cookie': ['one=1; Path=/admin', 'two=2; Path=/'] });
+      res.end(JSON.stringify({ host: req.headers.host, origin: req.headers.origin, body, path: req.url, cookie: req.headers.cookie }));
+      return;
+    }
+    res.end(req.url);
+  });
+  await withHttpServer(upstream, async admin => {
+    await withServer({ internalAdmin: new URL(admin) }, async url => {
+      const redirect = await fetch(url + '/admin', { redirect: 'manual' });
+      assert.equal(redirect.status, 308);
+      assert.equal(redirect.headers.get('location'), '/admin/');
+      for (const route of ['/admin/login', '/api/content?locale=en', '/api/player-entry']) {
+        assert.equal(await (await fetch(url + route)).text(), route);
+      }
+      const login = await fetch(url + '/admin/login', {
+        method: 'POST', redirect: 'manual', body: new URLSearchParams({ name: 'admin' }),
+        headers: { Origin: url, Cookie: 'existing=session' },
+      });
+      assert.equal(login.status, 303);
+      assert.equal(login.headers.get('location'), '/admin/');
+      assert.deepEqual(login.headers.getSetCookie(), ['one=1; Path=/admin', 'two=2; Path=/']);
+      assert.deepEqual(await login.json(), { host: new URL(url).host, origin: url, body: 'name=admin', path: '/admin/login', cookie: 'existing=session' });
+      assert.equal((await fetch(url + '/api/player-entry', { method: 'POST', body: 'x'.repeat(32769) })).status, 413);
+      assert.equal((await fetch(url + '/api/content-other')).status, 404);
+    });
+  });
+});
+
+test('an unavailable internal admin leaves the game health route available', async () => {
+  let unavailable!: URL;
+  await withHttpServer(http.createServer(), async url => { unavailable = new URL(url); });
+  await withServer({ internalAdmin: unavailable }, async url => {
+    assert.equal((await fetch(url + '/api/content')).status, 502);
+    assert.equal((await fetch(url + '/api/health')).status, 200);
+  });
+});
 
 const payload = {
   requestId: 'migration-check-1',
@@ -44,6 +89,7 @@ test('API-only health works with no Key; static and unknown API routes stay unav
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
     assert.equal((await fetch(url + '/')).status, 404);
     assert.equal((await fetch(url + '/api/unknown')).status, 404);
+    assert.equal((await fetch(url + '/api/content')).status, 404);
   });
 });
 

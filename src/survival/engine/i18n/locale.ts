@@ -1,8 +1,11 @@
-export type Locale = 'zh-Hans' | 'en';
-export type LocaleInput = Locale | 'zh_cn';
+import { extraLanguages } from './publication.js';
+
+export type Locale = string;
+export type LocaleInput = Locale;
 export const LANGUAGE_STORAGE_KEY = 'district17-survival-language';
 
 export function normalizeLocale(value?: string | null): Locale {
+  if (value && extraLanguages.has(value)) return value;
   return /^en(?:-|$)/i.test(value ?? '') ? 'en' : 'zh-Hans';
 }
 

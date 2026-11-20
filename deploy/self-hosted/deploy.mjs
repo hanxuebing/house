@@ -11,8 +11,11 @@ const server = 'root@211.101.246.225';
 const deployDirectory = '/www/district17-house';
 const site = 'https://asi.antnest.top';
 const sshOptions = ['-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=15'];
+const gameContainer = 'district17-house-app-1';
+const productionContainers = [gameContainer, 'district17-content-admin-1', 'district17-content-mysql-1'];
 const revisionLabel = '{{index .Config.Labels "org.opencontainers.image.revision"}}';
 const shaPattern = /^[0-9a-f]{40}$/;
+const usage = 'Usage: node deploy/self-hosted/deploy.mjs [--dry-run] [--bootstrap]';
 
 function run(program, args, { capture = false, cwd = repo, shell = false } = {}) {
   const result = spawnSync(program, args, {
@@ -49,12 +52,26 @@ async function checkPublicSite() {
   }
 }
 
-async function deploy(preview) {
+async function deploy(preview, forceBootstrap) {
   const heads = readRemoteHeads();
-  const production = run('ssh', [...sshOptions, server, `docker inspect --format '${revisionLabel}' district17-house-app-1`], { capture: true });
-  if (!shaPattern.test(production)) throw new Error('The production container has no valid Git revision.');
+  const filters = productionContainers.map((name) => `--filter 'name=^/${name}$'`).join(' ');
+  const existing = run('ssh', [...sshOptions, server, `docker ps -a ${filters} --format '{{.Names}}'`], { capture: true })
+    .split(/\r?\n/).filter(Boolean);
+  const bootstrap = forceBootstrap || !existing.includes(gameContainer);
+  let production = 'bootstrap';
+  if (bootstrap) {
+    if (existing.length) throw new Error('A production application or database container already exists.');
+    run('ssh', [...sshOptions, server, `cd ${deployDirectory} && test -s release.env && test -s compose.admin.yaml && test -s secrets/mysql_password && test -s secrets/mysql_root && test -s secrets/admin_initial && /www/nginx/public/cutover-readiness.sh`]);
+  } else {
+    production = run('ssh', [...sshOptions, server, `docker inspect --format '${revisionLabel}' ${gameContainer}`], { capture: true });
+    if (!shaPattern.test(production)) throw new Error('The production container has no valid Git revision.');
+  }
   console.log(`origin/dev ${heads.dev}\norigin/master ${heads.master}\nProduction ${production}`);
   if (preview) {
+    if (bootstrap) {
+      console.log('The production gateway and host files are ready for bootstrap. Preview complete.');
+      return;
+    }
     await checkPublicSite();
     console.log(`Public homepage and API are healthy. Preview complete.`);
     return;
@@ -90,7 +107,10 @@ async function deploy(preview) {
 
     const release = run('git', ['rev-parse', 'HEAD'], { cwd: worktree, capture: true });
     if (!shaPattern.test(release)) throw new Error('Cannot resolve the release commit.');
-    run('git', ['merge-base', '--is-ancestor', production, release], { cwd: worktree });
+    if (!existsSync(join(worktree, 'server', 'admin', 'Dockerfile'))) {
+      throw new Error('The merged release does not include the content admin. Push the intended version to origin/dev before deploying.');
+    }
+    if (!bootstrap) run('git', ['merge-base', '--is-ancestor', production, release], { cwd: worktree });
     if (release === production) {
       await checkPublicSite();
       console.log(`Already deployed ${release} at ${site}.`);
@@ -102,6 +122,7 @@ async function deploy(preview) {
       if (process.platform === 'win32') run(`pnpm ${command}`, [], { cwd: worktree, shell: true });
       else run('pnpm', command.split(' '), { cwd: worktree });
     }
+    run('go', ['test', '-tags=nomsgpack', './...'], { cwd: join(worktree, 'server', 'admin') });
     run('git', ['archive', '--format=tar.gz', `--output=${archive}`, release], { cwd: worktree });
     const hash = createHash('sha256');
     for await (const chunk of createReadStream(archive)) hash.update(chunk);
@@ -119,8 +140,10 @@ async function deploy(preview) {
     serverStarted = true;
     run('ssh', [...sshOptions, server, `bash ${stage}/deploy-app.sh ${deployDirectory} ${runId} ${release} ${production} ${archiveHash}`]);
 
-    const deployed = run('ssh', [...sshOptions, server, `docker inspect --format '${revisionLabel}' district17-house-app-1`], { capture: true });
+    const deployed = run('ssh', [...sshOptions, server, `docker inspect --format '${revisionLabel}' ${gameContainer}`], { capture: true });
     if (deployed !== release) throw new Error(`Expected production revision ${release}, found ${deployed}.`);
+    const admin = run('ssh', [...sshOptions, server, `docker inspect --format '${revisionLabel}' district17-content-admin-1`], { capture: true });
+    if (admin !== release) throw new Error(`Expected admin revision ${release}, found ${admin}.`);
     try {
       await checkPublicSite();
     } catch (error) {
@@ -152,12 +175,12 @@ async function deploy(preview) {
 try {
   const args = process.argv.slice(2);
   if (args.length === 1 && args[0] === '--help') {
-    console.log('Usage: node deploy/self-hosted/deploy.mjs [--dry-run]');
+    console.log(usage);
   } else {
-    if (args.length > 1 || (args.length === 1 && args[0] !== '--dry-run')) {
-      throw new Error('Usage: node deploy/self-hosted/deploy.mjs [--dry-run]');
+    if (new Set(args).size !== args.length || args.some((arg) => arg !== '--dry-run' && arg !== '--bootstrap')) {
+      throw new Error(usage);
     }
-    await deploy(args[0] === '--dry-run');
+    await deploy(args.includes('--dry-run'), args.includes('--bootstrap'));
   }
 } catch (error) {
   console.error(error.message);

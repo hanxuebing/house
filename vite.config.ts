@@ -26,6 +26,9 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
+      ...(process.env.DISTRICT17_ADMIN === '1' ? Object.fromEntries(
+        ['/admin', '/api/content', '/api/player-entry'].map(path => [path, 'http://127.0.0.1:4180'])
+      ) : {}),
       '/api': {
         target: 'http://127.0.0.1:4178',
         // Preserve the browser Host + Origin pair checked by the API.

@@ -1,0 +1,13 @@
+id: CHG-internal-without-nginx
+status: verifying
+goal: 仅保留线上 Nginx，联调地址和可用功能延续
+references: [spec.md, plan.md]
+baseline: 联调发布配置会创建 gateway；实际主机当前只有公网 Nginx
+verification:
+  - Windows 上运行 node --import tsx --test tests/server.test.ts tests/self-hosted-deploy.test.mjs，13 项通过
+  - Windows 上运行 pnpm exec tsc --noEmit -p tsconfig.node.json，通过
+  - Linux 宿主机运行 Bash 语法检查及 Docker Compose 5.4.0 配置解析，通过
+  - 实际配置仅包含 game、admin、mysql，回环入口和原联调卷名均匹配
+remaining:
+  - 联调应用目前未运行，本次验证覆盖 HTTP 转发及合成 Compose；真实游戏、Go 与数据库联合发布待下一次联调部署
+rollback: 活跃版本失败时释放新游戏端口，再从原 release 的 Compose 恢复；空环境失败时回收新建容器并保留卷

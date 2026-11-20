@@ -1,3 +1,4 @@
+import axios from 'axios';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -69,6 +70,7 @@ function componentLoader(Vue: VueApi, replacements = new Map<string, Record<stri
     cache.set(filename, exports);
     const resolve = (request: string): unknown => {
       if (request === 'vue') return Vue;
+      if (request === 'axios') return axios;
       if (request === '@district17/survival-engine') return survivalEngine;
       if (request === '@district17/survival-engine/startup') return startupMessages;
       if (!request.startsWith('.')) throw new Error('Unexpected component dependency: ' + request);

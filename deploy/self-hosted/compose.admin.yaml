@@ -1,0 +1,57 @@
+name: district17-content
+services:
+  mysql:
+    image: ${CONTENT_MYSQL_IMAGE:-mysql:8.4.13}
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: district17
+      MYSQL_USER: content
+      MYSQL_PASSWORD_FILE: /run/secrets/mysql_password
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root
+    secrets: [mysql_password, mysql_root]
+    volumes:
+      - content_data:/var/lib/mysql
+    networks: [database]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+  admin:
+    image: ${DISTRICT17_ADMIN_IMAGE:?Set DISTRICT17_ADMIN_IMAGE}
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PUBLIC_ORIGIN: ${CONTENT_PUBLIC_ORIGIN:-https://asi.antnest.top}
+      MYSQL_ADDRESS: mysql:3306
+      MYSQL_DATABASE: district17
+      MYSQL_USER: content
+      MYSQL_PASSWORD_FILE: /run/secrets/mysql_password
+      ADMIN_INITIAL_PASSWORD_FILE: /run/secrets/admin_initial
+    secrets: [mysql_password, admin_initial]
+    networks:
+      database: {}
+      ingress:
+        aliases: [district17-content-admin]
+    healthcheck:
+      test: ["CMD", "/admin", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+networks:
+  database:
+    internal: true
+  ingress:
+    name: district17-ingress
+    external: true
+volumes:
+  content_data:
+secrets:
+  mysql_password:
+    file: ./secrets/mysql_password
+  mysql_root:
+    file: ./secrets/mysql_root
+  admin_initial:
+    file: ./secrets/admin_initial

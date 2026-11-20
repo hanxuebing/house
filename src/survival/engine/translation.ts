@@ -13,7 +13,7 @@ const legacyKeys: Readonly<Record<string, string>> = { ...legacyNativeUiKeys, ..
 
 export function createTranslator(requestedLocale: LocaleInput = 'zh-Hans') {
   const locale = normalizeLocale(requestedLocale);
-  const catalog = localizedMessages[locale];
+  const catalog = localizedMessages['zh-Hans'];
   return (text: string, ...values: Array<string | number>): string => {
     if (text == null) return text;
     const term = legacyTerm(text, locale);
