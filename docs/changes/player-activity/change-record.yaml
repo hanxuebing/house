@@ -30,3 +30,15 @@ closure:
     - environment: ASI 生产
       evidence: SSH 中断后重试同一提交。游戏和后台容器版本与 origin/master 一致，均通过健康检查。公网新版后台和接口鉴权通过，MySQL 已创建 player_activity 表。
 document_exit: 长期接口和数据库契约见 ../../content-admin.md，实施步骤留作历史记录。
+beijing_time:
+  status: verifying
+  baseline: 823f739
+  acceptance: spec.md#验收
+  impact: [玩家详情的日期显示和时区标签]
+  verification:
+    - command_or_steps: node --import tsx --test tests/admin-player-timestamp.test.ts
+      evidence: 旧 UTC 显示断言失败，退出码 1。实现后退出码 0，验证跨日、跨年和原始 UTC 标记。
+    - command_or_steps: pnpm run admin:build；node --test src/survival/engine/native.test.mjs；Edge 页面检查
+      environment: Windows，Edge 模拟 America/Los_Angeles，从玩家列表进入详情并切换专栏
+      evidence: 三项操作退出码均为 0。前端构建、27 项游戏及语言包测试、三个时间入口和标题验证通过。
+  remaining: [发布 ASI]
