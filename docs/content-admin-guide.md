@@ -7,10 +7,10 @@
 | 浏览器访问哪个入口 | 当前由谁处理 | 去哪里读代码 |
 | --- | --- | --- |
 | 游戏首页、资源、`/api/health`、`/api/decision` | Vue 3 游戏 + Node 游戏服务。Jev 决策请求走游戏服务 | [游戏服务入口](../server/index.ts)、[静态资源处理](../server/app.ts)、[Jev 处理函数](../server/legacy-api.mjs) |
-| `/admin/`、内容编辑、玩家记录、用户管理 | Vue 渲染页面和表单，同源 Gin 接口验证会话及角色并访问 MySQL | [路由与权限](../server/admin/http.go)、[Vue 页面](../server/admin/web/src/)、[数据库表](../server/admin/schema.sql) |
+| `/admin/`、内容编辑、玩家记录、用户管理 | React 和 Radix UI 渲染页面和表单，同源 Gin 接口验证会话及角色并访问 MySQL | [路由与权限](../server/admin/http.go)、[React 页面](../server/admin/web/src/)、[数据库表](../server/admin/schema.sql) |
 | `GET /api/content`、`POST /api/player-entry` | Gin 向游戏提供多语言配置，并接收匿名进入记录 | [内容读写](../server/admin/catalog.go)、[玩家记录](../server/admin/players.go) |
 
-管理页面是独立构建的 Vue 3 应用。游戏服务迁 Go、配置下发和监控见[目标架构](content-admin.md#目标架构与迁移范围)。
+管理页面是独立构建的 React 应用，使用 React Router、TypeScript、Radix UI 与 Vite。游戏服务迁 Go、配置下发和监控见[目标架构](content-admin.md#目标架构与迁移范围)。
 
 ## 在本机跑起来
 
@@ -97,7 +97,7 @@ node deploy/self-hosted/deploy.mjs --dry-run
 
 | 下一阶段 | 读代码或做验收时关注什么 |
 | --- | --- |
-| Gin 表单迁到 Vue 3 后台 | 先让现有权限和版本检查同时支持管理 JSON 接口，再迁页面。用同一组场景验证登录、只读访问、编辑冲突和刷新直达链接。 |
+| 修改后台管理页面 | 用同一组场景验证登录、只读访问、编辑冲突和刷新直达链接。管理权限由 Go 接口校验。 |
 | Node 游戏服务迁到 Go | 用相同请求与模拟 Jev 上游对照两套服务。核对静态资源缓存、缺失文件、决策超时，以及本地双击启动和容器探测。 |
 | 增加监控与服务配置 | 现有玩家表可看同一浏览器的新开和继续次数。启动耗时、内容回退等运行指标属于后续设计。具体服务参数仍待确定，每项需先明确默认值、消费方、生效时机和读取失败时的行为。 |
 
