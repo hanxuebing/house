@@ -43,7 +43,7 @@ func TestMySQLAdministration(t *testing.T) {
 		t.Fatal(err)
 	}
 	gin.SetMode(gin.TestMode)
-	a := app{db: db, catalog: cat}
+	a := app{db: db, catalog: cat, web: testAdminWeb}
 	srv := httptest.NewServer(a.routes())
 	defer srv.Close()
 	a.origin = srv.URL
@@ -80,39 +80,53 @@ func TestMySQLAdministration(t *testing.T) {
 		t.Helper()
 		request(cl, "POST", path, form.Encode(), "application/x-www-form-urlencoded", srv.URL, status)
 	}
+	postJSON := func(cl *http.Client, path string, values map[string]string, status int) {
+		t.Helper()
+		body, err := json.Marshal(values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request(cl, "POST", adminAPI+path, string(body), "application/json", srv.URL, status)
+	}
 	get := func(cl *http.Client, path string, status int) string {
 		t.Helper()
 		return request(cl, "GET", path, "", "", "", status)
 	}
 	creds := func(name, pass string) url.Values { return url.Values{"name": {name}, "password": {pass}} }
 	get(admin, "/admin/", 303)
-	post(admin, "/admin/login", creds("admin", password), 303)
-	page := get(admin, "/admin/?q=wood", 200)
-	assertAdminNavigation(t, page, "/admin/", "page")
+	postJSON(admin, "/login", map[string]string{"name": "admin", "password": password}, 204)
+	for _, page := range []string{"/admin/", "/admin/players", "/admin/users", "/admin/entry?id=term:item.wood"} {
+		if get(admin, page, 200) != testAdminHTML {
+			t.Fatal("missing Vue entry at " + page)
+		}
+	}
+	get(admin, "/admin/entry?id=missing", 404)
+	page := get(admin, adminAPI+"/catalog?q=wood", 200)
 	if !strings.Contains(page, "term:item.wood") {
 		t.Fatal("missing item in search")
 	}
-	assertAdminNavigation(t, get(admin, "/admin/users", 200), "/admin/users", "page")
-	post(admin, "/admin/languages", url.Values{"code": {"fr"}, "label": {"Français"}}, 303)
-	form := url.Values{"id": {"term:item.wood"}, "locale": {"fr"}, "value": {"Bois"}, "revision": {"0"}}
-	post(admin, "/admin/entry", form, 303)
-	post(admin, "/admin/entry", form, 409)
-	if !strings.Contains(get(admin, "/admin/entry?id=term:item.wood", 200), "Bois") {
+	if !strings.Contains(get(admin, adminAPI+"/users", 200), `"edit":true`) {
+		t.Fatal("administrator should have edit permission")
+	}
+	postJSON(admin, "/languages", map[string]string{"code": "fr", "label": "Français"}, 204)
+	form := map[string]string{"id": "term:item.wood", "locale": "fr", "value": "Bois", "revision": "0"}
+	postJSON(admin, "/entry", form, 204)
+	postJSON(admin, "/entry", form, 409)
+	if !strings.Contains(get(admin, adminAPI+"/entry?id=term:item.wood", 200), "Bois") {
 		t.Fatal("edit missing")
 	}
 	viewerPassword, _ := token()
-	post(admin, "/admin/users", creds("reader", viewerPassword), 303)
+	postJSON(admin, "/users", map[string]string{"name": "reader", "password": viewerPassword}, 204)
 	post(viewer, "/admin/login", creds("reader", viewerPassword), 303)
-	for _, path := range []string{"/admin/entry", "/admin/languages", "/admin/users", "/admin/users/status"} {
-		post(viewer, path, form, 403)
+	for _, path := range []string{"/entry", "/languages", "/users", "/users/status"} {
+		postJSON(viewer, path, form, 403)
 	}
-	page = get(viewer, "/admin/entry?id=term:item.wood", 200)
-	assertAdminNavigation(t, page, "/admin/", "location")
-	if strings.Contains(page, "保存译文") {
+	page = get(viewer, adminAPI+"/entry?id=term:item.wood", 200)
+	if !strings.Contains(page, `"edit":false`) {
 		t.Fatal("reader has editor")
 	}
 	// A form from another site cannot change even an authenticated admin's data.
-	request(admin, "POST", "/admin/entry", form.Encode(), "application/x-www-form-urlencoded", "https://other.invalid", 403)
+	request(admin, "POST", adminAPI+"/entry", `{}`, "application/json", "https://other.invalid", 403)
 	post(admin, "/admin/users/status", url.Values{"id": {"1"}, "enabled": {"0"}}, 409)
 	var data struct{ Translations map[string]map[string]string }
 	if err = json.Unmarshal([]byte(get(player, "/api/content", 200)), &data); err != nil || data.Translations["fr"]["term:item.wood"] != "Bois" {
@@ -126,19 +140,21 @@ func TestMySQLAdministration(t *testing.T) {
 	if err = db.QueryRow("SELECT COUNT(*),SUM(new_games),SUM(continues) FROM players").Scan(&num, &newGames, &continues); err != nil || num != 1 || newGames != 1 || continues != 1 {
 		t.Fatalf("visits %d/%d/%d: %v", num, newGames, continues, err)
 	}
-	page = get(viewer, "/admin/players", 200)
-	assertAdminNavigation(t, page, "/admin/players", "page")
-	if !strings.Contains(page, "<td>fr</td>") {
+	page = get(viewer, adminAPI+"/players", 200)
+	if !strings.Contains(page, `"locale":"fr"`) {
 		t.Fatal("missing player row")
 	}
-	form.Set("revision", "1")
-	form.Set("reset", "1")
-	post(admin, "/admin/entry", form, 303)
+	form["revision"] = "1"
+	form["reset"] = "1"
+	postJSON(admin, "/entry", form, 204)
 	if strings.Contains(get(player, "/api/content", 200), "Bois") {
 		t.Fatal("override not reset")
 	}
-	post(admin, "/admin/users/status", url.Values{"id": {"2"}, "enabled": {"0"}}, 303)
+	postJSON(admin, "/users/status", map[string]string{"id": "2", "enabled": "0"}, 204)
 	get(viewer, "/admin/", 303)
+	get(viewer, adminAPI+"/catalog", 401)
+	postJSON(admin, "/users/status", map[string]string{"id": "2", "enabled": "1"}, 204)
+	post(viewer, "/admin/login", creds("reader", viewerPassword), 303)
 	next, _ := token()
 	if err = rotate(db, next); err != nil {
 		t.Fatal(err)
@@ -149,6 +165,6 @@ func TestMySQLAdministration(t *testing.T) {
 	if err = initialize(db); err != nil {
 		t.Fatal(err)
 	}
-	post(admin, "/admin/logout", nil, 303)
+	postJSON(admin, "/logout", nil, 204)
 	get(admin, "/admin/", 303)
 }
