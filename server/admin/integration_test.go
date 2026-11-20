@@ -87,9 +87,12 @@ func TestMySQLAdministration(t *testing.T) {
 	creds := func(name, pass string) url.Values { return url.Values{"name": {name}, "password": {pass}} }
 	get(admin, "/admin/", 303)
 	post(admin, "/admin/login", creds("admin", password), 303)
-	if !strings.Contains(get(admin, "/admin/?q=wood", 200), "term:item.wood") {
+	page := get(admin, "/admin/?q=wood", 200)
+	assertAdminNavigation(t, page, "/admin/", "page")
+	if !strings.Contains(page, "term:item.wood") {
 		t.Fatal("missing item in search")
 	}
+	assertAdminNavigation(t, get(admin, "/admin/users", 200), "/admin/users", "page")
 	post(admin, "/admin/languages", url.Values{"code": {"fr"}, "label": {"Français"}}, 303)
 	form := url.Values{"id": {"term:item.wood"}, "locale": {"fr"}, "value": {"Bois"}, "revision": {"0"}}
 	post(admin, "/admin/entry", form, 303)
@@ -103,7 +106,9 @@ func TestMySQLAdministration(t *testing.T) {
 	for _, path := range []string{"/admin/entry", "/admin/languages", "/admin/users", "/admin/users/status"} {
 		post(viewer, path, form, 403)
 	}
-	if strings.Contains(get(viewer, "/admin/entry?id=term:item.wood", 200), "保存译文") {
+	page = get(viewer, "/admin/entry?id=term:item.wood", 200)
+	assertAdminNavigation(t, page, "/admin/", "location")
+	if strings.Contains(page, "保存译文") {
 		t.Fatal("reader has editor")
 	}
 	// A form from another site cannot change even an authenticated admin's data.
@@ -121,7 +126,9 @@ func TestMySQLAdministration(t *testing.T) {
 	if err = db.QueryRow("SELECT COUNT(*),SUM(new_games),SUM(continues) FROM players").Scan(&num, &newGames, &continues); err != nil || num != 1 || newGames != 1 || continues != 1 {
 		t.Fatalf("visits %d/%d/%d: %v", num, newGames, continues, err)
 	}
-	if !strings.Contains(get(viewer, "/admin/players", 200), "<td>fr</td>") {
+	page = get(viewer, "/admin/players", 200)
+	assertAdminNavigation(t, page, "/admin/players", "page")
+	if !strings.Contains(page, "<td>fr</td>") {
 		t.Fatal("missing player row")
 	}
 	form.Set("revision", "1")

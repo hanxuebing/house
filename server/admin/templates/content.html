@@ -1,9 +1,7 @@
 {{define "catalog"}}
-{{template "head"}}
-{{template "nav"}}
-<main>
+{{template "admin-start" "catalog"}}
   <h1>内容目录</h1>
-  <form class="filters" method="get">
+  <form class="filters catalog-filters" method="get">
     <label>搜索条目或译文<input type="search" name="q" value="{{.Query}}"></label>
     <label>分类
       <select name="group">
@@ -14,7 +12,7 @@
     <button>搜索</button>
   </form>
   <p>共 {{.Total}} 个条目</p>
-  <table>
+  <table class="catalog-table">
     <thead><tr><th>条目</th><th>简体中文</th></tr></thead>
     <tbody>
       {{range .Items}}
@@ -37,13 +35,11 @@
     <p>未填写译文的条目沿用简体中文。</p>
   </details>
   {{end}}
-{{template "foot"}}
+{{template "admin-end"}}
 {{end}}
 
 {{define "entry"}}
-{{template "head"}}
-{{template "nav"}}
-<main>
+{{template "admin-start" "entry"}}
   <a href="/admin/">返回内容目录</a>
   <h1>{{.Entry.ID}}</h1>
   <p>{{.Entry.Group}}</p>
@@ -66,5 +62,5 @@
     {{end}}
   </section>
   {{end}}
-{{template "foot"}}
+{{template "admin-end"}}
 {{end}}

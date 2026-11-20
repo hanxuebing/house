@@ -10,23 +10,30 @@
 <body>
 {{end}}
 
-{{define "nav"}}
-<header>
-  <strong>17 区 · 游戏管理</strong>
+{{define "admin-start"}}
+{{template "head"}}
+<div class="admin-layout">
+<aside class="admin-sidebar">
+  <strong class="admin-brand">17 区 · 游戏管理</strong>
   <nav aria-label="主导航">
-    <a href="/admin/">内容目录</a>
-    <a href="/admin/players">玩家记录</a>
-    <a href="/admin/users">用户管理</a>
+    <ul>
+      <li><a href="/admin/"{{if eq . "catalog"}} aria-current="page"{{else if eq . "entry"}} aria-current="location"{{end}}>内容目录</a></li>
+      <li><a href="/admin/players"{{if eq . "players"}} aria-current="page"{{end}}>玩家记录</a></li>
+      <li><a href="/admin/users"{{if eq . "users"}} aria-current="page"{{end}}>用户管理</a></li>
+    </ul>
   </nav>
-  <form method="post" action="/admin/logout"><button>退出</button></form>
-</header>
+  <form class="admin-logout" method="post" action="/admin/logout"><button>退出</button></form>
+</aside>
+<main class="admin-content">
 {{end}}
 
+{{define "admin-end"}}</main></div></body></html>{{end}}
+
 {{define "pages"}}
-<nav aria-label="分页">
+{{if or .Prev .Next}}
+<nav class="pagination" aria-label="分页">
   {{if .Prev}}<a href="{{.Prev}}">上一页</a>{{end}}
   {{if .Next}}<a href="{{.Next}}">下一页</a>{{end}}
 </nav>
 {{end}}
-
-{{define "foot"}}</main></body></html>{{end}}
+{{end}}

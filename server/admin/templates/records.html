@@ -1,7 +1,5 @@
 {{define "users"}}
-{{template "head"}}
-{{template "nav"}}
-<main>
+{{template "admin-start" "users"}}
   <h1>用户管理</h1>
   <table>
     <thead><tr><th>用户名</th><th>权限</th><th>状态</th>{{if .Edit}}<th>操作</th>{{end}}</tr></thead>
@@ -36,16 +34,14 @@
     </form>
   </section>
   {{end}}
-{{template "foot"}}
+{{template "admin-end"}}
 {{end}}
 
 {{define "players"}}
-{{template "head"}}
-{{template "nav"}}
-<main>
-  <h1>玩家记录</h1>
+{{template "admin-start" "players"}}
+  <h1 id="players-heading">玩家记录</h1>
   <p>按浏览器汇总成功进入游戏的次数。清除站点数据或更换浏览器会生成新记录。时间为 UTC。</p>
-  <div class="scroll">
+  <div class="scroll" role="region" aria-labelledby="players-heading" tabindex="0">
     <table>
       <thead><tr><th>匿名标识</th><th>首次进入</th><th>最近进入</th><th>最近语言</th><th>新游戏</th><th>继续游戏</th></tr></thead>
       <tbody>
@@ -58,5 +54,5 @@
     </table>
   </div>
   {{template "pages" .}}
-{{template "foot"}}
+{{template "admin-end"}}
 {{end}}

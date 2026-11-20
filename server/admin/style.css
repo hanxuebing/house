@@ -1,7 +1,7 @@
 :root {
   color-scheme:light;
-  color:#182d31;
-  background:#f5f6f3;
+  color:#192b28;
+  background:#f4f6f4;
   font:16px/1.55 "Source Sans 3","Microsoft YaHei",sans-serif;
 }
 
@@ -11,25 +11,83 @@
 body {
   margin:0;
 }
-header,main {
-  max-width:76rem;
-  margin:auto;
-  padding:1.2rem clamp(1rem,4vw,4rem);
+.admin-layout {
+  display:grid;
+  grid-template-columns:15rem minmax(0,1fr);
+  min-height:100vh;
 }
 
-header {
+.admin-sidebar {
+  position:sticky;
+  top:0;
+  height:100vh;
+  height:100dvh;
+  overflow:auto;
   display:flex;
-  align-items:center;
-  flex-wrap:wrap;
-  gap:1.6rem;
-  border-bottom:1px solid #aebbb9;
-}
-header strong {
-  margin-right:auto;
-}
-nav {
-  display:flex;
+  flex-direction:column;
   gap:1.25rem;
+  padding:1.75rem 1rem 1rem;
+  color:#f1f7f2;
+  background:#142b25;
+}
+.admin-brand {
+  padding:0 .75rem 1.25rem;
+  border-bottom:1px solid #395048;
+}
+.admin-sidebar ul {
+  display:grid;
+  gap:.35rem;
+  margin:0;
+  padding:0;
+  list-style:none;
+}
+.admin-sidebar a {
+  display:block;
+  padding:.65rem .75rem;
+  border-inline-start:3px solid transparent;
+  border-radius:.35rem;
+  color:#cbdad1;
+  text-decoration:none;
+}
+.admin-sidebar a:hover {
+  color:white;
+  background:#213d33;
+}
+.admin-sidebar a[aria-current] {
+  border-inline-start-color:#97d4ad;
+  color:white;
+  background:#2c5141;
+  font-weight:700;
+}
+.admin-logout {
+  margin-top:auto;
+  padding-top:1rem;
+  border-top:1px solid #395048;
+}
+.admin-logout button {
+  color:inherit;
+  background:transparent;
+  border-color:#748d80;
+}
+.admin-logout button:hover {
+  background:#213d33;
+}
+.admin-content {
+  width:100%;
+  max-width:81rem;
+  margin-inline:auto;
+  padding:clamp(1.5rem,4vw,3rem) clamp(1rem,4vw,3.5rem);
+}
+.admin-content > :first-child {
+  margin-top:0;
+}
+
+:focus-visible {
+  outline:2px solid #27816d;
+  outline-offset:2px;
+}
+.admin-sidebar :focus-visible {
+  outline-color:#b4e6c3;
 }
 
 h1 {
@@ -56,6 +114,15 @@ form.filters {
   align-items:end;
   flex-wrap:wrap;
 }
+.catalog-filters {
+  padding:1rem;
+  background:white;
+  border:1px solid #d8dfdc;
+  border-radius:.5rem;
+}
+.catalog-filters label:first-child {
+  flex:1 1 15rem;
+}
 label,.stack {
   display:grid;
   gap:.4rem;
@@ -69,6 +136,10 @@ input,select,textarea,button {
   border-radius:.35rem;
   padding:.45rem .7rem;
 }
+input,select,textarea {
+  min-width:0;
+  max-width:100%;
+}
 textarea {
   width:100%;
   margin-bottom:.6rem;
@@ -80,12 +151,15 @@ button {
   border-color:#185449;
   cursor:pointer;
 }
-.secondary,header button {
+.secondary {
   background:transparent;
   color:#185449;
 }
 table {
-  border-collapse:collapse;
+  border:1px solid #d8dfdc;
+  border-spacing:0;
+  border-radius:.5rem;
+  overflow:hidden;
   width:100%;
   background:white;
 }
@@ -98,6 +172,15 @@ th,td {
 th {
   background:#e5ebe7;
 }
+tbody tr:last-child td {
+  border-bottom:0;
+}
+.catalog-table {
+  table-layout:fixed;
+}
+.catalog-table th:first-child {
+  width:38%;
+}
 
 section,details,.login {
   padding:1.3rem;
@@ -109,7 +192,9 @@ section,details,.login {
 details form {
   margin-top:1rem;
 }
-nav[aria-label="分页"] {
+.pagination {
+  display:flex;
+  gap:1.25rem;
   margin:1rem 0;
 }
 blockquote {
@@ -120,12 +205,66 @@ summary {
   cursor:pointer;
 }
 .login {
-  max-width:26rem;
+  width:min(26rem,calc(100% - 2rem));
   margin:12vh auto;
 }
 .scroll {
   overflow-x:auto;
 }
-.scroll td {
+.scroll th,.scroll td {
   white-space:nowrap;
+}
+
+@media (max-width: 46rem) {
+  .admin-layout {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto 1fr;
+  }
+  .admin-sidebar {
+    position:static;
+    height:auto;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;
+    gap:.65rem;
+    padding:1rem;
+  }
+  .admin-brand {
+    grid-column:1 / -1;
+    padding:0;
+    border:0;
+  }
+  .admin-sidebar ul {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+  .admin-sidebar a {
+    padding:.55rem .25rem;
+    border-inline-start:0;
+    border-bottom:3px solid transparent;
+    font-size:.875rem;
+    text-align:center;
+    overflow-wrap:anywhere;
+  }
+  .admin-sidebar a[aria-current] {
+    border-bottom-color:#97d4ad;
+  }
+  .admin-logout {
+    margin:0;
+    padding:0;
+    border:0;
+  }
+  .admin-logout button {
+    padding:.45rem .55rem;
+    font-size:.875rem;
+  }
+}
+
+@media (max-width: 33rem) {
+  form.filters {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+  }
+  th,td {
+    padding:.5rem;
+  }
 }
