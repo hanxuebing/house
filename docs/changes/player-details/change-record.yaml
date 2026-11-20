@@ -1,0 +1,40 @@
+id: CHG-player-details
+status: verifying
+status_reason: 本地验收已通过，等待发布安排
+owner: Codex
+baseline: 5f2a912
+goal: 在后台查看匿名玩家的设备与游玩进度摘要
+acceptance: spec.md
+plan: plan.md
+reuse_decision: extend
+impact:
+  direct: [游戏匿名上报, 后台玩家记录, MySQL]
+  transitive: [存档导出交互, 同源反向代理]
+verification:
+  - acceptance_ids: [AC-1, AC-2, AC-3]
+    status: passed
+    command_or_steps: pnpm run build，pnpm run admin:build，项目 Node 全量测试入口
+    exit_code: 0
+    revision: 基于 5f2a912 的本变更工作树
+    environment: Windows，Node，Vue/Vite
+    evidence: 游戏和后台构建均通过，469 项测试通过。覆盖旧存档、导出回调、探索率计算、隐私信号、可选设备字段及结局上报
+  - acceptance_ids: [AC-1, AC-2]
+    status: passed
+    command_or_steps: go test -count=1 -tags 'nomsgpack integration' ./...，go vet -tags nomsgpack ./...
+    exit_code: 0
+    revision: 基于 5f2a912 的本变更工作树
+    environment: Windows Go 1.26，WSL Linux Podman MySQL 8.4.10，独立测试库
+    evidence: 旧接口写入后详情可打开，验证授权、计数、快照顺序、导出粘性状态、输入校验与 DNT/GPC
+  - acceptance_ids: [AC-1, AC-3]
+    status: passed
+    command_or_steps: Windows Chrome 打开本地正式构建，经同源代理访问 Go 和隔离 MySQL
+    exit_code: 0
+    revision: 基于 5f2a912 的本变更工作树
+    environment: Windows Chrome，375px 窄屏布局
+    evidence: 新游戏、生成真实导出码、后台登录、点击匿名记录、阶段和探索率、浏览器字段、未知型号及返回分页均通过
+  - acceptance_ids: [AC-3]
+    status: not_evaluated
+    environment: 真机移动浏览器和其他桌面浏览器
+    reason: 设备型号提供分支由模拟浏览器能力的测试覆盖，本地 Chrome 实测缺省型号分支
+    next_action: 如需支持矩阵，使用提供型号的真机复验详情显示
+rollback: plan.md#恢复与收尾

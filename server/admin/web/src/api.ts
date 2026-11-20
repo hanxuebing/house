@@ -31,8 +31,35 @@ export interface Entry {
   cells: Translation[];
 }
 
+export interface PlayerRow {
+  id: string;
+  key: string;
+  first: string;
+  last: string;
+  locale: string;
+  new: string;
+  continues: string;
+}
+
 export interface Players extends PageLinks {
-  players: { id: string; first: string; last: string; locale: string; new: string; continues: string }[];
+  players: PlayerRow[];
+}
+
+export interface PlayerDetail {
+  player: PlayerRow;
+  progress?: {
+    stage: 'camp' | 'exploration' | 'launch' | 'flight' | 'finished';
+    explored: number;
+    exported: boolean;
+    reportedAt: string;
+  };
+  device?: {
+    model?: string;
+    platform?: string;
+    browser?: string;
+    logicalCores?: number;
+    memoryGiB?: number;
+  };
 }
 
 export interface Users {
@@ -48,9 +75,9 @@ export async function post(path: string, data?: Record<string, string>): Promise
   await api.post(path, data);
 }
 
-export function formValues(event: SubmitEvent): Record<string, string> {
+export function formValues(form: HTMLFormElement, event: Event): Record<string, string> {
   const values: Record<string, string> = Object.create(null);
-  for (const [key, value] of new FormData(event.currentTarget as HTMLFormElement, event.submitter)) {
+  for (const [key, value] of new FormData(form, (event as SubmitEvent).submitter)) {
     if (typeof value === 'string') values[key] = value;
   }
   return values;

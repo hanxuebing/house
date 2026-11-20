@@ -1,0 +1,33 @@
+id: CHG-admin-react
+status: closed
+owner: Codex
+baseline: 5f2a912 加工作区尚未提交的玩家详情改动
+goal: 将后台界面迁移到 React 和 Radix UI，保留当前管理操作及玩家详情
+reuse_decision: replace
+acceptance: spec.md
+plan: plan.md
+impact:
+  direct: [后台前端, 依赖锁文件, 后台构建]
+  transitive: [同源 Gin API, 游戏构建]
+verification:
+  - acceptance_ids: [AC-1, AC-2, AC-3]
+    status: passed
+    environment: Windows / Edge / MySQL 8.4.13
+    command_or_steps: 验证 Vite 开发入口与 Go 提供的生产构建产物
+    evidence: 桌面 1440×900 与手机 320×700 都通过登录、搜索与分页、键盘添加语言、译文保存和恢复、并发冲突、玩家详情及原分页、只读权限、用户启停和退出。替换表格滚动层后的生产复测没有 CSP 错误
+  - acceptance_ids: [AC-2, AC-3]
+    status: passed
+    environment: Windows / Go / Node / MySQL 8.4.13
+    command_or_steps: Go 单元、真实数据库集成和 vet，pnpm install --frozen-lockfile，pnpm run admin:build，pnpm run build
+    evidence: Vue 基线构建先通过。迁移后后台与游戏构建通过，服务、内容发布、玩家上报和部署入口的 17 个 Node 目标测试通过
+  - acceptance_ids: [AC-3]
+    status: passed
+    environment: Linux amd64 / WSL / Go / Podman / MySQL 8.4.10
+    command_or_steps: Go 单测与静态二进制编译，复用 Dockerfile 的 scratch 运行阶段打包构建产物并启动
+    evidence: 非 root 容器提供 React 后台及正确 MIME 的 JS、CSS。登录、查询内容和容器健康检查通过
+  - acceptance_ids: [AC-3]
+    status: not_evaluated
+    environment: ASI 生产构建
+    reason: 本轮为本地重构，验证范围覆盖最终运行阶段。发布配置的完整多阶段镜像和生产环境留给发布流程
+remaining: []
+document_exit: 当前后台架构及开发命令见后台设计与开发指南
