@@ -29,7 +29,7 @@ export { indoorProductionSpeed, isIndoorProduction, productionCycleSeconds } fro
 export const CAMP_ARRIVAL_NOTICE = '__EMBER_ARRIVAL__';
 export const COMBAT_INTRO_MS = 1500;
 
-export interface InitializeNativeOptions { jquery: JQueryStatic; window?: Window; document?: Document; eventHost?: HTMLElement; onEventEnd?: () => void; onCombatIntroChange?: () => void; locale?: LocaleInput; }
+export interface InitializeNativeOptions { jquery: JQueryStatic; window?: Window; document?: Document; eventHost?: HTMLElement; onEventEnd?: () => void; onCombatIntroChange?: () => void; onSaveExport?: () => void; locale?: LocaleInput; }
 interface DispatchTopic { publish(value: unknown): void; subscribe(callback: (value: unknown) => void): void; unsubscribe(callback: (value: unknown) => void): void; }
 interface SurvivalJQuery extends JQueryStatic { Dispatch(id: string): DispatchTopic; }
 interface NativeButtonConstructor { new(options?:ButtonOptions):JQuery; (options?:ButtonOptions):JQuery; }
@@ -1072,7 +1072,10 @@ var Engine = {
                 'inputExport': {
                     text: [_('save this.')],
                     textarea: Engine.export64(),
-                    onLoad: function () { Engine.event('progress', 'export'); },
+                    onLoad: function () {
+                        Engine.event('progress', 'export');
+                        options.onSaveExport?.();
+                    },
                     readonly: true,
                     buttons: {
                         'copy-save-code': {

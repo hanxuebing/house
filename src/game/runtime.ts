@@ -25,7 +25,7 @@ export interface SurvivalRuntime {
 }
 
 let installed = false;
-export function mountSurvival(controller: SurvivalController, onArtworkProgress?: (progress: number) => void): SurvivalRuntime {
+export function mountSurvival(controller: SurvivalController, onArtworkProgress?: (progress: number) => void, onSaveExport?: () => void): SurvivalRuntime {
   if (installed) throw new Error('Reload the document before mounting another simulation.');
   installed = true;
   const lifecycle = createLifecycle();
@@ -74,6 +74,7 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
       jquery, window, document, eventHost, locale,
       onEventEnd: controller.synchronize,
       onCombatIntroChange: controller.synchronize,
+      onSaveExport,
     });
     native = core;
     lifecycle.registerCleanup(core.dispose);
