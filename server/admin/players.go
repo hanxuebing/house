@@ -31,6 +31,7 @@ var (
 
 type playerReport struct {
 	Mode       string
+	Action     string
 	Locale     string
 	ObservedAt int64
 	Stage      string
@@ -87,22 +88,53 @@ func (a *app) recordEntry(c *gin.Context) {
 		c.Status(204)
 		return
 	}
-	if (body.Mode != "new" && body.Mode != "continue") || len(body.Locale) > 35 || !localePattern.MatchString(body.Locale) {
+	if body.Mode == "action" {
+		if !validPlayerAction(body.Action) || !validPlayerLocale(body.Locale) {
+			c.AbortWithStatus(400)
+			return
+		}
+		if len(raw) == 64 && err == nil {
+			_, err = a.db.ExecContext(c.Request.Context(), `
+ INSERT INTO player_activity(browser_key,category,action,locale)
+ SELECT browser_key,'action',?,? FROM players WHERE browser_key=?`, body.Action, body.Locale, digest(raw))
+			if failed(c, err) {
+				return
+			}
+		}
+		c.Status(204)
+		return
+	}
+	if (body.Mode != "new" && body.Mode != "continue") || !validPlayerLocale(body.Locale) {
 		c.AbortWithStatus(400)
 		return
 	}
 	if len(raw) != 64 || err != nil {
 		raw, _ = token()
 	}
-	_, err = a.db.ExecContext(c.Request.Context(), `
+	ctx := c.Request.Context()
+	tx, err := a.db.BeginTx(ctx, nil)
+	if failed(c, err) {
+		return
+	}
+	defer tx.Rollback()
+	key := digest(raw)
+	_, err = tx.ExecContext(ctx, `
  INSERT INTO players(browser_key,new_games,continues,locale) VALUES(?,?,?,?)
  ON DUPLICATE KEY UPDATE last_seen=CURRENT_TIMESTAMP,new_games=new_games+?,continues=continues+?,locale=?`,
-		digest(raw), body.Mode == "new", body.Mode == "continue", body.Locale, body.Mode == "new", body.Mode == "continue", body.Locale)
+		key, body.Mode == "new", body.Mode == "continue", body.Locale, body.Mode == "new", body.Mode == "continue", body.Locale)
 	if failed(c, err) {
+		return
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO player_activity(browser_key,category,action,locale) VALUES(?,'entry',?,?)`, key, body.Mode, body.Locale)
+	if failed(c, err) || failed(c, tx.Commit()) {
 		return
 	}
 	a.cookie(c, "district17_browser", raw, "/api/player-entry", 365*86400)
 	c.Status(204)
+}
+
+func validPlayerLocale(locale string) bool {
+	return len(locale) <= 35 && localePattern.MatchString(locale)
 }
 
 func (a *app) recordPlayerSnapshot(c *gin.Context, key []byte, report playerReport) bool {

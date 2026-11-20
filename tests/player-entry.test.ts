@@ -30,6 +30,7 @@ test('exploration uses the live map mask and counts only valid tiles', () => {
 
 test('player reporting sends only device and progress summaries and reports a save export immediately', async t => {
   const post = t.mock.method(gameApi, 'post', async () => ({}));
+  const send = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 204 }));
   const turn = () => new Promise<void>(resolve => setImmediate(resolve));
   let explored = 0;
   const progress = () => ({ stage: 'exploration' as const, explored });
@@ -46,6 +47,10 @@ test('player reporting sends only device and progress summaries and reports a sa
     explored = 12.5;
     reporter.recordExport();
     await turn();
+    const [activityPath, activityOptions] = send.mock.calls[0]?.arguments ?? [];
+    assert.equal(activityPath, '/api/player-entry');
+    assert.equal(activityOptions.keepalive, true);
+    assert.deepEqual(JSON.parse(activityOptions.body), { mode: 'action', action: 'save-export', locale: 'zh-Hans' });
     const [path, body] = post.mock.calls.at(-1)!.arguments;
     assert.equal(path, 'player-entry');
     const { observedAt, ...summary } = body;

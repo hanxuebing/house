@@ -1,0 +1,16 @@
+id: CHG-player-activity
+status: verified
+owner: Codex
+baseline: ee46303
+goal: 逐次记录游戏进入和关键操作，并按玩家查看分页时间线
+reuse_decision: extend
+acceptance: spec.md
+plan: plan.md
+impact:
+  direct: [匿名游戏上报, 玩家详情, MySQL 活动表]
+  transitive: [后台授权, 发布构建]
+verification:
+  - 逐次记录与分页回归先失败，再通过 Node 和 MySQL 8.4 集成测试
+  - Go 静态检查、后台构建、游戏构建和 33 项定向前端测试通过
+  - Edge 使用真实游戏完成新开、继续和导出，并在 360 像素宽的后台校验详情切换、日期和分页
+remaining: [ASI 发布及线上版本核对]

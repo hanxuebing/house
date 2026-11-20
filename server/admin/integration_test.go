@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -154,6 +155,16 @@ func TestMySQLAdministration(t *testing.T) {
 	if detail := get(viewer, adminAPI+detailPath, 200); strings.Contains(detail, `"progress":`) {
 		t.Fatal("an existing player has progress before a report")
 	}
+	activityPath := "/player-activity?id=" + url.QueryEscape(playerPage.Players[0].Key)
+	get(player, adminAPI+activityPath+"&section=entries", 401)
+	var entries struct {
+		Records []struct{ Action, OccurredAt, Locale string }
+	}
+	if err := json.Unmarshal([]byte(get(viewer, adminAPI+activityPath+"&section=entries", 200)), &entries); err != nil ||
+		len(entries.Records) != 2 || entries.Records[0].Action != "continue" || entries.Records[1].Action != "new" ||
+		entries.Records[0].OccurredAt == "" || entries.Records[1].Locale != "fr" {
+		t.Fatalf("unexpected entries: %+v (%v)", entries.Records, err)
+	}
 	snapshot := func(body string, status int) {
 		t.Helper()
 		request(player, "POST", "/api/player-entry", body, "application/json", srv.URL, status)
@@ -163,6 +174,30 @@ func TestMySQLAdministration(t *testing.T) {
 	snapshot(`{"mode":"snapshot","observedAt":2200,"stage":"exploration","explored":12.5,"device":{"browser":"Chrome"}}`, 204)
 	snapshot(`{"mode":"snapshot","observedAt":1000,"stage":"camp","explored":0,"exported":true,"device":{"architecture":"x86","bitness":"32","platformVersion":"9.0.0"}}`, 204)
 	snapshot(`{"mode":"snapshot","observedAt":3000,"stage":"flight","explored":120}`, 400)
+	snapshot(`{"mode":"action","action":"unknown","locale":"fr"}`, 400)
+	for i := 0; i < 51; i++ {
+		snapshot(`{"mode":"action","action":"save-export","locale":"fr"}`, 204)
+	}
+	var actions struct {
+		Records []struct{ ID, Action, OccurredAt string }
+		Next    string
+		Prev    string
+	}
+	if err := json.Unmarshal([]byte(get(viewer, adminAPI+activityPath+"&section=actions", 200)), &actions); err != nil ||
+		len(actions.Records) != 50 || actions.Next == "" || actions.Records[0].Action != "save-export" || actions.Records[0].OccurredAt == "" {
+		t.Fatalf("unexpected first activity page: %+v (%v)", actions, err)
+	}
+	lastOnPage := actions.Records[49].ID
+	nextPage, err := url.Parse(actions.Next)
+	if err != nil || nextPage.Path != "/admin/player" {
+		t.Fatalf("invalid activity page link: %q (%v)", actions.Next, err)
+	}
+	snapshot(`{"mode":"action","action":"expedition-start","locale":"fr"}`, 204)
+	actions.Records, actions.Next = nil, ""
+	if err := json.Unmarshal([]byte(get(viewer, adminAPI+"/player-activity?"+nextPage.RawQuery, 200)), &actions); err != nil ||
+		len(actions.Records) != 1 || actions.Prev == "" || actions.Next != "" || actions.Records[0].ID == lastOnPage {
+		t.Fatalf("unexpected second activity page: %+v (%v)", actions, err)
+	}
 	for _, header := range []string{"DNT", "Sec-GPC"} {
 		body := `{"mode":"snapshot","observedAt":4000,"stage":"finished","explored":100}`
 		req, err := http.NewRequest("POST", srv.URL+"/api/player-entry", strings.NewReader(body))
@@ -186,6 +221,15 @@ func TestMySQLAdministration(t *testing.T) {
 		if !strings.Contains(detail, value) {
 			t.Fatalf("missing %s in %s", value, detail)
 		}
+	}
+	legacyKey := digest("legacy player fixture")
+	if _, err := db.Exec(`INSERT INTO players(browser_key,new_games,continues,locale) VALUES(?,1,2,'en')`, legacyKey); err != nil {
+		t.Fatal(err)
+	}
+	legacyID := hex.EncodeToString(legacyKey)
+	if !strings.Contains(get(viewer, adminAPI+"/player?id="+legacyID, 200), `"continues":"2"`) ||
+		!strings.Contains(get(viewer, adminAPI+"/player-activity?section=entries&id="+legacyID, 200), `"records":[]`) {
+		t.Fatal("legacy summary must remain visible and must not fabricate entry timestamps")
 	}
 	form["revision"] = "1"
 	form["reset"] = "1"

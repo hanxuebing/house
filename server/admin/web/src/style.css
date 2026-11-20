@@ -164,7 +164,9 @@ body {
 
 .table-scroll { min-width: 0; overflow-x: auto; border-radius: var(--radius-3); }
 .table-scroll:focus-visible { outline: 2px solid var(--accent-9); outline-offset: 2px; }
-.players-table { min-width: 47rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.players-table, .player-activity-table { min-width: 30rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.player-activity-table { min-width: 25rem; }
+.player-sections { justify-content: flex-start; }
 
 .back-link {
   display: inline-flex;

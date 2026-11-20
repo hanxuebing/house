@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { initializeNativeCore, message, type NativeRuntime } from '@district17/survival-engine';
+import { initializeNativeCore, message, type NativePlayerAction, type NativeRuntime } from '@district17/survival-engine';
 import { createLifecycle } from './lifecycle';
 import { loadNativeVendors } from '../survival/vendors';
 import { installNativePolicy } from '../survival/native-policy';
@@ -25,7 +25,7 @@ export interface SurvivalRuntime {
 }
 
 let installed = false;
-export function mountSurvival(controller: SurvivalController, onArtworkProgress?: (progress: number) => void, onSaveExport?: () => void): SurvivalRuntime {
+export function mountSurvival(controller: SurvivalController, onArtworkProgress?: (progress: number) => void, onSaveExport?: () => void, onPlayerAction?: (action: NativePlayerAction) => void): SurvivalRuntime {
   if (installed) throw new Error('Reload the document before mounting another simulation.');
   installed = true;
   const lifecycle = createLifecycle();
@@ -75,6 +75,7 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
       onEventEnd: controller.synchronize,
       onCombatIntroChange: controller.synchronize,
       onSaveExport,
+      onPlayerAction,
     });
     native = core;
     lifecycle.registerCleanup(core.dispose);

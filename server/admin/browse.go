@@ -14,7 +14,11 @@ type listItem struct {
 }
 
 func pageNumber(c *gin.Context) int {
-	v, _ := strconv.Atoi(c.Query("page"))
+	return parsePageNumber(c.Query("page"))
+}
+
+func parsePageNumber(raw string) int {
+	v, _ := strconv.Atoi(raw)
 	if v < 1 || v > 1000000 {
 		return 1
 	}
