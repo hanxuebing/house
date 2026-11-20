@@ -43,3 +43,13 @@ CREATE TABLE IF NOT EXISTS player_details (
  device JSON,
  FOREIGN KEY (browser_key) REFERENCES players(browser_key) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS player_activity (
+ id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+ browser_key BINARY(32) NOT NULL,
+ category ENUM('entry','action') NOT NULL,
+ action VARCHAR(20) NOT NULL,
+ locale VARCHAR(35) NOT NULL,
+ occurred_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ INDEX (browser_key,category,occurred_at DESC,id DESC),
+ FOREIGN KEY (browser_key) REFERENCES players(browser_key) ON DELETE CASCADE
+);

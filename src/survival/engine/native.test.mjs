@@ -438,7 +438,8 @@ test('save requests write only when the stored snapshot differs', async () => {
 });
 
 test('rejecting an invalid import keeps the saved run and allows a corrected code in the same dialog', async () => {
-  const game = host();
+  const actions = [];
+  const game = host({ onPlayerAction: (...args) => actions.push(args) });
   try {
     const { runtime: rt, window, $ } = game;
     const key = 'district17-survival-state-v1';
@@ -460,6 +461,7 @@ test('rejecting an invalid import keeps the saved run and allows a corrected cod
       $('#okay').click();
       assert.equal(window.localStorage.getItem(key), saved);
       assert.equal(reloads, 0);
+      assert.deepEqual(actions, []);
       assert.equal(input[0].isConnected, true);
       assert.equal(input.val(), bad);
       assert.match($('#import-save-error').text(), /存档代码无效/);
@@ -469,6 +471,7 @@ test('rejecting an invalid import keeps the saved run and allows a corrected cod
     $('#okay').click();
     assert.deepEqual(JSON.parse(window.localStorage.getItem(key)), legacy);
     assert.equal(reloads, 1);
+    assert.deepEqual(actions, [['save-import']]);
     rt.Engine.loadGame();
     assert.equal(rt.State.game.builder.level, 4);
     assert.equal(rt.State.stores.wood, 79);

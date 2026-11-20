@@ -45,6 +45,10 @@ export interface Players extends PageLinks {
   players: PlayerRow[];
 }
 
+export interface PlayerActivity extends PageLinks {
+  records: { id: string; action: string; locale: string; occurredAt: string }[];
+}
+
 export interface PlayerDetail {
   player: PlayerRow;
   progress?: {

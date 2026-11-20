@@ -29,7 +29,8 @@ export { indoorProductionSpeed, isIndoorProduction, productionCycleSeconds } fro
 export const CAMP_ARRIVAL_NOTICE = '__EMBER_ARRIVAL__';
 export const COMBAT_INTRO_MS = 1500;
 
-export interface InitializeNativeOptions { jquery: JQueryStatic; window?: Window; document?: Document; eventHost?: HTMLElement; onEventEnd?: () => void; onCombatIntroChange?: () => void; onSaveExport?: () => void; locale?: LocaleInput; }
+export type NativePlayerAction = 'save-import' | 'expedition-start' | 'liftoff' | 'flight-win';
+export interface InitializeNativeOptions { jquery: JQueryStatic; window?: Window; document?: Document; eventHost?: HTMLElement; onEventEnd?: () => void; onCombatIntroChange?: () => void; onSaveExport?: () => void; onPlayerAction?: (action: NativePlayerAction) => void; locale?: LocaleInput; }
 interface DispatchTopic { publish(value: unknown): void; subscribe(callback: (value: unknown) => void): void; unsubscribe(callback: (value: unknown) => void): void; }
 interface SurvivalJQuery extends JQueryStatic { Dispatch(id: string): DispatchTopic; }
 interface NativeButtonConstructor { new(options?:ButtonOptions):JQuery; (options?:ButtonOptions):JQuery; }
@@ -1195,6 +1196,7 @@ var Engine = {
         if (!isImportableSave(save)) return false;
         Engine.event('progress', 'import');
         localStorage.setItem(SAVE_STORAGE_KEY, decodedSave);
+        options.onPlayerAction?.('save-import');
         Engine.disableSelection();
         location.reload();
         return true;
@@ -7113,6 +7115,7 @@ var Path = {
         $('#outerSlider').animate({ left: '-700px' }, 300);
         Engine.activeModule = World;
         AudioEngine.playSound(AudioLibrary.EMBARK);
+        options.onPlayerAction?.('expedition-start');
     },
     handleStateUpdates: function (e?) {
         if (e.category == 'character' && e.stateName.indexOf('character.perks') === 0 && Engine.activeModule == Path) {
@@ -7274,6 +7277,7 @@ var Ship = {
         Space.onArrival();
         Engine.activeModule = Space;
         AudioEngine.playSound(AudioLibrary.LIFT_OFF);
+        options.onPlayerAction?.('liftoff');
     },
     handleStateUpdates: function (e?) {
     }
@@ -7677,6 +7681,7 @@ var Space = {
             return;
         Engine.event('progress', 'win');
         Space.done = true;
+        options.onPlayerAction?.('flight-win');
         delete State.district17Flight;
         clearTimeout(Space._asteroidTimeout); clearTimeout(Space._altitudeTimeout);
         Space.nextAsteroidAt = Space.nextAltitudeAt = Space.ascentEndsAt = undefined;

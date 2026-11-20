@@ -97,7 +97,8 @@ const prepare = async () => {
     }));
     await nextTick();
     if (lifetime.signal.aborted) return;
-    runtime = game.mountSurvival(bridge, value => updateProgress('scene', value), () => playerReporting?.recordExport());
+    runtime = game.mountSurvival(bridge, value => updateProgress('scene', value),
+      () => playerReporting?.recordExport(), action => playerReporting?.recordAction(action));
     const [, preloadedMusic] = await Promise.all([
       runtime.ready, preloadGameAssets(assets, lifetime.signal, value => updateProgress('files', value)),
     ]);

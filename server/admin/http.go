@@ -122,6 +122,7 @@ func (a *app) routes() *gin.Engine {
 	api.GET("/entry", a.entry)
 	api.GET("/players", a.players)
 	api.GET("/player", a.playerDetail)
+	api.GET("/player-activity", a.playerActivity)
 	api.GET("/users", a.users)
 	api.POST("/logout", a.logout)
 

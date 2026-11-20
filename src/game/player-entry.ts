@@ -1,5 +1,5 @@
 import { gameApi } from './api';
-import type { NativeRuntime } from '@district17/survival-engine';
+import type { NativePlayerAction, NativeRuntime } from '@district17/survival-engine';
 
 type PrivacyPreferences = {doNotTrack?: string | null; globalPrivacyControl?: boolean};
 const optedOut = (privacy: PrivacyPreferences) => privacy.doNotTrack === '1' || privacy.globalPrivacyControl === true;
@@ -26,6 +26,7 @@ type PlayerNavigator = PrivacyPreferences & {
 };
 
 type PlayerProgress = { stage: 'camp' | 'exploration' | 'launch' | 'flight' | 'finished'; explored: number };
+type PlayerAction = NativePlayerAction | 'save-export';
 
 export function readPlayerProgress(core: Pick<NativeRuntime, 'Engine' | 'Space' | 'World' | 'State'>): PlayerProgress {
   const world = core.World.state ?? core.State.game?.world;
@@ -73,10 +74,26 @@ function describeDevice(source: PlayerNavigator): DeviceHints & {
 }
 
 export function startPlayerReporting(newGame: boolean, locale: string, readProgress: () => PlayerProgress, source: PlayerNavigator = navigator) {
-  if (optedOut(source)) return { recordExport() {}, stop() {} };
+  if (optedOut(source)) return { recordExport() {}, recordAction(_action: PlayerAction) {}, stop() {} };
   const device = describeDevice(source);
   let ready = false, stopped = false, sending = false, queued = false, exported = false;
   let lastSent = '', observedAt = 0, lastExplored = 0;
+  let pendingActions: PlayerAction[] | undefined = [];
+
+  async function sendAction(action: PlayerAction) {
+    try {
+      await fetch('/api/player-entry', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'action', action, locale }), keepalive: true,
+      });
+    } catch { /* Metrics must not interrupt gameplay. */ }
+  }
+
+  function recordAction(action: PlayerAction) {
+    if (stopped || optedOut(source)) return;
+    if (ready) void sendAction(action);
+    else pendingActions?.push(action);
+  }
 
   function snapshot() {
     if (!ready || optedOut(source)) return;
@@ -109,8 +126,11 @@ export function startPlayerReporting(newGame: boolean, locale: string, readProgr
 
   const timer = setInterval(() => { void flush(); }, 30_000);
   void recordGameEntry(newGame, locale, source).then(async entered => {
+    const initialActions = pendingActions ?? [];
+    pendingActions = undefined;
     if (!entered || stopped || optedOut(source)) return;
     ready = true;
+    initialActions.forEach(recordAction);
     void flush();
     try {
       const hints = await source.userAgentData?.getHighEntropyValues?.(['model', 'architecture', 'bitness', 'platformVersion']);
@@ -133,8 +153,10 @@ export function startPlayerReporting(newGame: boolean, locale: string, readProgr
   return {
     recordExport() {
       exported = true;
+      recordAction('save-export');
       void flush();
     },
+    recordAction,
     stop() {
       if (stopped) return;
       stopped = true;
