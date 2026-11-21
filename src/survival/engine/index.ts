@@ -6,7 +6,7 @@
  * TypeScript in this factory. The separate package isolates legacy null/arity
  * compatibility options from the strict Vue application. No DOM-ready side effect.
  */
-import type { NativeRuntime, NativeState, ButtonOptions, CombatDefeat, EventScene, EngineOptions, ResourceMap } from './types.js';
+import type { NativeRuntime, NativeState, ButtonOptions, CombatDefeat, EventScene, EngineOptions, ProductionMaterialShortage, ResourceMap } from './types.js';
 import { createTranslator } from './translation.js';
 import { bundledChineseTemplate, message, renderItemHelpDescriptions } from './i18n/messages.js';
 import { normalizeLocale, type LocaleInput } from './i18n/locale.js';
@@ -75,6 +75,34 @@ export function initializeNativeCore(options: InitializeNativeOptions): NativeRu
  const oldIE = false;
  const langs = undefined;
  let State: NativeState = {};
+ const noProductionShortages: NativeRuntime['productionShortages'] = new Map();
+ const productionShortages = new WeakMap<NativeState, Map<string, readonly ProductionMaterialShortage[]>>();
+
+ function missingIncomeMaterials(cost: ResourceMap | undefined): ProductionMaterialShortage[] {
+    const missing: ProductionMaterialShortage[] = [];
+    for (const material in cost) {
+        const amount = cost[material];
+        const available = $SM.get('stores["' + material + '"]', true);
+        if (available + amount < 0) missing.push({ material, required: -amount, available });
+    }
+    return missing;
+ }
+
+ function isStaffedJob(source: string): boolean {
+    return Object.hasOwn(Outside._INCOME, source) && (State.game?.workers?.[source] ?? 0) > 0;
+ }
+
+ function refreshProductionShortages(): void {
+    const shortages = productionShortages.get(State);
+    if (!shortages) return;
+    for (const source of shortages.keys()) {
+        const cost = State.income?.[source]?.stores;
+        const missing = isStaffedJob(source) ? missingIncomeMaterials(cost) : [];
+        if (missing.length) shortages.set(source, missing);
+        else shortages.delete(source);
+    }
+ }
+
  const timeouts = new Set<number>(), intervals = new Set<number>();
  const setTimeout = (handler: () => void, timeout?: number) => { if(disposed)return 0;let id=0; id=window.setTimeout(()=>{timeouts.delete(id);if(!disposed)handler();},timeout);timeouts.add(id);return id; };
  const setInterval = (handler: () => void, timeout?: number) => {if(disposed)return 0;const id=window.setInterval(()=>{if(!disposed)handler();},timeout);intervals.add(id);return id;};
@@ -1879,6 +1907,9 @@ var StateManager = {
         var category = $SM.getCategory(stateName);
         if (stateName === undefined)
             stateName = category = 'all'; //best if this doesn't happen as it will trigger more stuff
+        if (category === 'stores' || category === 'income' || category === 'game' || category === 'all') {
+            refreshProductionShortages();
+        }
         $.Dispatch('stateUpdate').publish({ 'category': category, 'stateName': stateName });
         if (save)
             Engine.saveGame();
@@ -2017,21 +2048,19 @@ var StateManager = {
                 income.timeLeft = indoor ? (Math.round(previous * 100) - indoorSpeed) / 100 : previous - 1;
                 if (income.timeLeft <= 0) {
                     Engine.log('collection income from ' + source);
-                    if (source == 'thieves')
+                    if (source === 'thieves') {
                         $SM.addStolen(income.stores);
-                    var cost = income.stores;
-                    var ok = true;
-                    if (source != 'thieves') {
-                        for (var k in cost) {
-                            var have = $SM.get('stores["' + k + '"]', true);
-                            if (have + cost[k] < 0) {
-                                ok = false;
-                                break;
-                            }
-                        }
-                    }
-                    if (ok) {
                         $SM.addM('stores', income.stores, true);
+                    } else {
+                        const missing = missingIncomeMaterials(income.stores);
+                        if (!missing.length) {
+                            $SM.addM('stores', income.stores, true);
+                            productionShortages.get(State)?.delete(source);
+                        } else if (isStaffedJob(source)) {
+                            const shortages = productionShortages.get(State) ?? new Map<string, readonly ProductionMaterialShortage[]>();
+                            shortages.set(source, missing);
+                            productionShortages.set(State, shortages);
+                        }
                     }
                     changed = true;
                     if (typeof income.delay == 'number') {
@@ -15599,7 +15628,9 @@ Events.Executioner = {
 
  const installedDispatch=$.Dispatch;
  return {Engine,Room,Outside,World,Path,Ship,Space,Fabricator,Events,Notifications,Button,$SM,AudioEngine,
- get State(){return State;}, translate:_,replaceState(next){State=next;},
+ get State(){return State;},
+ get productionShortages(){return productionShortages.get(State) ?? noProductionShortages;},
+ translate:_,replaceState(next){productionShortages.delete(next);State=next;},
  dispose(){if(disposed)return;disposed=true;for(const id of timeouts)window.clearTimeout(id);for(const id of intervals)window.clearInterval(id);timeouts.clear();intervals.clear(); $('body').off('keydown',Engine.keyDown).off('keyup',Engine.keyUp); $('#outerSlider').off('swipeleft',Engine.swipeLeft).off('swiperight',Engine.swipeRight).off('swipeup',Engine.swipeUp).off('swipedown',Engine.swipeDown);
  for(const node of [...document.body.children]) if(!existingBodyNodes.has(node)&&node.matches('.menu,.eventPanel,.outroContainer,#starsContainer')) $(node).stop(true,true).remove();
  if(eventHost)$(eventHost).children('.eventPanel').stop(true,false).remove();

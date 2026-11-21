@@ -643,6 +643,51 @@ test('map clicks keep all four movement directions under uniform terminal scalin
   } finally { await game.close(); }
 });
 
+test('staffed production reports skipped batches and clears the warning when supplies recover', async () => {
+  const game = host();
+  try {
+    const { runtime: rt } = game;
+    rt.Engine.init();
+    rt.State.game.temperature = { value: 2 };
+    rt.State.game.workers = { charcutier: 1 };
+    rt.State.stores = { wood: 2, meat: 4.5 };
+    rt.$SM.set('income', { charcutier: { delay: 10, timeLeft: 2, stores: { meat: -5, wood: -5, 'cured meat': 1 } } });
+    const shortage = () => rt.productionShortages?.get('charcutier');
+    rt.$SM.collectIncome();
+    assert.equal(shortage(), undefined, 'no warning before the recipe fails to settle');
+    rt.$SM.collectIncome();
+    assert.deepEqual(rt.State.stores, { wood: 2, meat: 4.5 });
+    assert.deepEqual(shortage(), [
+      { material: 'meat', required: 5, available: 4.5 },
+      { material: 'wood', required: 5, available: 2 },
+    ]);
+    rt.$SM.add('stores.wood', 3);
+    assert.deepEqual(shortage(), [{ material: 'meat', required: 5, available: 4.5 }]);
+    rt.$SM.add('stores.meat', 0.5);
+    assert.equal(shortage(), undefined);
+    rt.$SM.set('stores.wood', 2);
+    assert.equal(shortage(), undefined, 'a new shortage must skip its own batch');
+    rt.State.income.charcutier.timeLeft = 0;
+    rt.$SM.collectIncome();
+    assert.ok(shortage());
+    const saved = JSON.parse(game.window.localStorage.getItem('district17-survival-state-v1'));
+    assert.deepEqual(saved.income, rt.State.income);
+    rt.Engine.loadGame();
+    assert.equal(shortage(), undefined, 'loading a save starts a new warning state');
+    rt.State.income.charcutier.timeLeft = 0;
+    rt.$SM.collectIncome();
+    assert.ok(shortage());
+    rt.$SM.set('game.workers.charcutier', 0);
+    assert.equal(shortage(), undefined, 'an unstaffed job has no warning');
+    rt.$SM.set('game.workers.charcutier', 1);
+    rt.$SM.add('stores.wood', 3);
+    rt.State.income.charcutier.timeLeft = 0;
+    rt.$SM.collectIncome();
+    assert.equal(rt.State.stores['cured meat'], 1);
+    assert.equal(shortage(), undefined, 'successful consumption does not raise the warning');
+  } finally { await game.close(); }
+});
+
 test('population, production inputs, late ship repairs and fabricator operate in the new engine', async () => {
   const game = host();
   try {

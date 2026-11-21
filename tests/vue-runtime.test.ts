@@ -1445,6 +1445,32 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(get<HTMLElement>('field-build').getAttribute('aria-current'), null, 'closed tasks do not masquerade as the selected view');
     });
 
+    await t.test('production shortages are visible on collapsed output rows and clear when supplied', async () => {
+      state.workspaceModule = 'outside'; state.workspaceOpen = true;
+      state.production = [
+        { key: 'cured meat', label: '口粮', net: '+1 / 10秒', stopped: true, sources: [
+          { label: '配餐员', rate: '+1 / 10秒', shortages: ['废木材还缺 3（本轮需要 5，库存有 2）'] },
+        ] },
+        { key: 'iron', label: '废铁', net: '+2 / 10秒', sources: [
+          { label: '金属回收工', rate: '+1 / 10秒', shortages: ['口粮还缺 0.5（本轮需要 1，库存有 0.5）'] },
+          { label: '收集员', rate: '+1 / 10秒' },
+        ] },
+      ];
+      await settle();
+      const [curedMeat, iron] = window.document.querySelectorAll<HTMLDetailsElement>('.production-resource');
+      assert.equal(curedMeat.open, false);
+      assert.match(curedMeat.querySelector('summary')!.textContent!, /缺料停产.*配餐员.*废木材还缺 3/);
+      assert.equal(iron.open, false);
+      assert.match(iron.querySelector('summary')!.textContent!, /金属回收工.*缺料暂停.*口粮还缺 0\.5/);
+      assert.doesNotMatch(iron.querySelector('summary')!.textContent!, /缺料停产|收集员/);
+      state.production[0].stopped = undefined;
+      state.production[0].sources[0].shortages = undefined;
+      await settle();
+      assert.doesNotMatch(curedMeat.querySelector('summary')!.textContent!, /缺料|还缺/);
+      state.workspaceModule = 'room'; state.workspaceOpen = false; state.production = [];
+      await settle();
+    });
+
     await t.test('independent task panels and expeditions share one engine island without replacing scenes or controls', async () => {
       const panel = get<HTMLElement>('native-workspace-body');
       const wrapper = get<HTMLElement>('wrapper');

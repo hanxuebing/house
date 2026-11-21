@@ -350,7 +350,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       id, label: id === 'ship' ? term('vehicle.petrel', locale) : message(locale, id === 'path' ? 'ui.workspace.pathLauncher' : `ui.workspace.title.${id}`),
       available: hasLocation(taskLocation(id)!),
     }));
-    state.production = productionReadout(core.State, key => core!.translate(key), locale);
+    state.production = productionReadout(core.State, core.translate, locale, core.productionShortages);
     state.indoorProductionSlowdown = Object.keys(core.State.game?.workers ?? {}).some(isIndoorProduction)
       ? 100 - indoorProductionSpeed(core.State.game?.temperature?.value) : 0;
     const fireMode = fireControlId(core) === 'stokeButton' ? 'stoke' : 'light';

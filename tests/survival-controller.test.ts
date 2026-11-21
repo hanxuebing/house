@@ -117,6 +117,7 @@ function fixture({ jevAvailable = true, savedJevKey, reload, locale, pendingCasu
     },
     AudioEngine: { init() {}, isAudioContextRunning: () => true, tryResumingAudioContext() {}, setMasterVolume() {}, loadAudioFile() {} },
     get State() { return current; },
+    get productionShortages() { return native.productionShortages; },
     replaceState(state) { current = state; native.replaceState(state); },
     translate(text) { return ({ wood: '废木材', bait: '诱饵' } as Record<string, string>)[text] || text; },
     dispose() {},
