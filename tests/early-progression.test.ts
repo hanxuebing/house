@@ -226,7 +226,7 @@ test('loaded opening saves use restored deadlines, double time, and completed co
     assert.equal(JSON.stringify(f.core.State), saved, 'reading guidance cannot advance the run');
     f.core.$SM.set('game.builder.level', 3); f.controller.synchronize();
     assert.equal(f.controller.state.opening.construction?.label, '已恢复 · 点击查看');
-    assert.match(f.controller.state.status, /来客已恢复.*建设与制作/);
+    assert.match(f.controller.state.status, /来客已恢复.*建设制作与交易/);
     f.controller.selectWorkspaceTask('room');
     assert.equal(f.core.State.game?.builder?.level, 4);
     f.pending.find(timer => timer.delay === 15000)!.callback();

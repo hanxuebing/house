@@ -41,7 +41,7 @@ export default {
   "ui.opening.construction.recipeThreshold": "Collect 5 {term:item.wood} to see the first recipe. The {term:building.trap} costs 10.",
   "ui.opening.traps.unlockConstruction": "Unlock construction first",
   "ui.opening.traps.build": "Build a {term:building.trap} first",
-  "ui.opening.traps.first": "In Build and craft, spend 10 {term:item.wood} on your first {term:building.trap}.",
+  "ui.opening.traps.first": "Under “Build, craft, and trade,” spend 10 {term:item.wood} on your first {term:building.trap}.",
   "ui.camp.console": "District terminal and quick actions",
   "ui.camp.title": "Camp",
   "ui.camp.instruments": "Camp temperature and fire",

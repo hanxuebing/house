@@ -3,8 +3,16 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { Window } from 'happy-dom';
-import { initializeNativeCore, landmarkName, term } from './dist/index.js';
+import { initializeNativeCore, landmarkName, message, term } from './dist/index.js';
 import { stateSegments, readStatePath, writeStatePath, removeStatePath } from './dist/state-path.js';
+
+test('the construction, crafting and trading panel has a matching title and hint in both languages', () => {
+  for (const [locale, title] of [['zh-Hans', '建设制作与交易'], ['en', 'Build, craft, and trade']]) {
+    assert.equal(message(locale, 'ui.workspace.title.room'), title);
+    assert.equal(message(locale, 'hint.workspace.build.title'), title);
+    assert.ok(message(locale, 'ui.opening.traps.first').includes(title));
+  }
+});
 
 const readVendor = file => fs.readFileSync(new URL('../../../public/survival/lib/' + file, import.meta.url), 'utf8');
 

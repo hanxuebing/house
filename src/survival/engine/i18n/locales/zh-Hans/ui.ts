@@ -73,7 +73,7 @@ export default {
   "ui.workspace.taskDescription.fabricator": "选择制造项目，查看配方与所需材料。",
   "ui.workspace.taskDescription.world": "",
   "ui.workspace.taskDescription.space": "",
-  "ui.workspace.title.room": "建设与制作",
+  "ui.workspace.title.room": "建设制作与交易",
   "ui.workspace.title.outside": "居民与分工",
   "ui.workspace.title.path": "行囊整备",
   "ui.workspace.title.fabricator": "自动制造",

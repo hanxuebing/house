@@ -73,7 +73,7 @@ export default {
   "ui.workspace.taskDescription.fabricator": "Select a fabrication project to see its recipe and costs.",
   "ui.workspace.taskDescription.world": "",
   "ui.workspace.taskDescription.space": "",
-  "ui.workspace.title.room": "Build and craft",
+  "ui.workspace.title.room": "Build, craft, and trade",
   "ui.workspace.title.outside": "Residents and jobs",
   "ui.workspace.title.path": "Pack supplies",
   "ui.workspace.title.fabricator": "Fabrication",

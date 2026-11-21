@@ -41,7 +41,7 @@ export default {
   "ui.opening.construction.recipeThreshold": "达到5份显示首个配方，建造{term:building.trap}需10份",
   "ui.opening.traps.unlockConstruction": "先解锁建设",
   "ui.opening.traps.build": "先建造{term:building.trap}",
-  "ui.opening.traps.first": "在建设与制作中，用10份{term:item.wood}建造第一个{term:building.trap}",
+  "ui.opening.traps.first": "在建设制作与交易中，用10份{term:item.wood}建造第一个{term:building.trap}",
   "ui.camp.console": "街区终端与常用行动",
   "ui.camp.title": "营地",
   "ui.camp.instruments": "营地温度与火力",

@@ -532,6 +532,9 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       const onKey = () => gameplayKeys++;
       window.document.body.addEventListener('keydown', onKey);
       try {
+        state.story = STORY_CHAPTERS.shelter;
+        await settle();
+        assert.match(launcher.querySelector('.chapter-excerpt')!.textContent!, /^得尽快找到手持导航仪/);
         state.story = { ...STORY_CHAPTERS.roads, paragraphs: ['<img src=x onerror=alert(1)>', ...STORY_CHAPTERS.roads.paragraphs] };
         await settle();
         launcher.click();
@@ -551,6 +554,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         entries[1]!.click();
         await settle();
         assert.match(get<HTMLElement>('chapter-reading').textContent!, /先让炉火亮起来/);
+        assert.match(get<HTMLElement>('chapter-reading').textContent!, /手持导航仪/);
         reader.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
         reader.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await settle();
@@ -1320,7 +1324,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
           assert.equal(window.document.activeElement, get<HTMLButtonElement>(triggerId), task + ' restores its own launcher after ' + closeMethod + ' close');
         }
       }
-      state.workspaceModule = 'room'; state.workspaceTitle = '建设与制作';
+      state.workspaceModule = 'room'; state.workspaceTitle = '建设制作与交易';
       await settle();
     });
 
@@ -1363,13 +1367,13 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     await t.test('task navigation retains native controls, resets scrolling and exposes production and advanced tasks', async () => {
       calls.tasks.length = 0;
       state.workspaceTasks = [
-        { id: 'room', label: '建设与制作', available: true },
+        { id: 'room', label: '建设制作与交易', available: true },
         { id: 'outside', label: '居民与分工', available: true },
         { id: 'path', label: '行囊与出发', available: false },
         { id: 'fabricator', label: '自动制造', available: false },
         { id: 'ship', label: '运输艇', available: false },
       ];
-      state.workspaceModule = 'room'; state.workspaceTitle = '建设与制作';
+      state.workspaceModule = 'room'; state.workspaceTitle = '建设制作与交易';
       state.workspaceOpen = true;
       await settle();
       const panel = get<HTMLElement>('native-workspace-body');
@@ -1436,7 +1440,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(get<HTMLButtonElement>('field-build').disabled, true, 'native events also prevent task switching');
       state.eventActive = false;
       state.workspaceRequired = false; state.workspaceOpen = false;
-      state.workspaceModule = 'room'; state.workspaceTitle = '建设与制作'; state.production = [];
+      state.workspaceModule = 'room'; state.workspaceTitle = '建设制作与交易'; state.production = [];
       await settle();
       assert.equal(get<HTMLElement>('field-build').getAttribute('aria-current'), null, 'closed tasks do not masquerade as the selected view');
     });
