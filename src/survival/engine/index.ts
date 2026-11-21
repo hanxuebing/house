@@ -16,6 +16,7 @@ import { recordButtonResult } from './button-result.js';
 import { readSavedGame, SAVE_STORAGE_KEY } from './startup.js';
 import { addSouthRidgeLandmark, createSouthRidgeEvent, southRidgeEntry, SOUTH_RIDGE_GUARD, SOUTH_RIDGE_SITE, SOUTH_RIDGE_TILE } from './south-ridge-research.js';
 import { blastPortrait, combatSpriteRows, enemyAppearance, wandererSprite, type CombatSprite } from './combat-portraits.js';
+import { carriedItems, expeditionItemChanges } from './expedition-outcome.js';
 export type * from './types.js';
 export { buttonResult, recordButtonResult } from './button-result.js';
 export { term, formatTermReferences, landmarkName } from './terminology.js';
@@ -2222,6 +2223,38 @@ var Notifications = {
         }
     }
 };
+
+function logExpedition(title: string, lines: string[]): void {
+    Notifications.notify(null, lines.join(' · '), false, _(title));
+    const log = document.getElementById('scene-log-slot');
+    if (log) log.scrollTop = 0;
+}
+
+function formatExpeditionItems(items: ResourceMap): string {
+    return Object.entries(items).map(([item, amount]) => _('fieldLog.event.resource', _(item), Number(amount.toFixed(6))))
+        .join(_('fieldLog.event.resourceSeparator'));
+}
+
+function reportExpeditionDeath(items: ResourceMap): void {
+    const lost = formatExpeditionItems(items);
+    logExpedition('fieldLog.expedition.failed', [lost ? _('fieldLog.event.lost', lost) : _('fieldLog.expedition.noLoss')]);
+}
+
+function reportExpeditionReturn(departure: ResourceMap | undefined, returned: ResourceMap): void {
+    const lines: string[] = [];
+    if (departure) {
+        const changes = expeditionItemChanges(departure, returned);
+        const gained = formatExpeditionItems(changes.gained);
+        const lost = formatExpeditionItems(changes.lost);
+        if (gained) lines.push(_('fieldLog.event.gained', gained));
+        if (lost) lines.push(_('fieldLog.event.lost', lost));
+        if (!lines.length) lines.push(_('fieldLog.expedition.unchanged'));
+    } else {
+        const items = formatExpeditionItems(returned);
+        lines.push(items ? _('fieldLog.expedition.broughtBack', items) : _('fieldLog.expedition.emptyReturn'));
+    }
+    logExpedition('fieldLog.expedition.returned', lines);
+}
 // ── Original MPL-2.0 source: script/events.js ──
 /**
  * Module that handles the random event system
@@ -3072,8 +3105,7 @@ var Events = {
     },
     loseFight: function (gained: ResourceMap = {}) {
         if (State.district17CombatDefeat) return;
-        const lost = Object.fromEntries(Object.entries((Path.outfit ?? {}) as ResourceMap)
-            .filter(([, amount]) => Number.isFinite(amount) && amount > 0));
+        const lost = carriedItems(Path.outfit);
         if (Engine.activeModule === World && World.water > 0) lost.water = World.water;
         const defeat: CombatDefeat = {
             gained, lost,
@@ -3146,6 +3178,7 @@ var Events = {
                 delete State.district17CombatDefeat;
                 Events.endEvent();
                 World.returnAfterDeath(true);
+                reportExpeditionDeath(defeat.lost);
             }).appendTo(buttons).trigger('focus');
         options.onCombatIntroChange?.();
     },
@@ -5770,6 +5803,7 @@ var Outside = {
 };
 // ── Original MPL-2.0 source: script/world.js ──
 var World = {
+    departureOutfit: undefined as ResourceMap | undefined,
     health: undefined,
     water: undefined,
     hp: undefined,
@@ -6664,6 +6698,8 @@ var World = {
     },
     die: function (waitForConfirmation = false) {
         if (!World.dead || waitForConfirmation) {
+            const lost = waitForConfirmation ? undefined : carriedItems(Path.outfit);
+            if (lost && Engine.activeModule === World && World.water > 0) lost.water = World.water;
             World.dead = true;
             Engine.log('player death');
             Engine.event('game event', 'death');
@@ -6671,10 +6707,14 @@ var World = {
             // Discard any world changes as soon as defeat is settled.
             if (!waitForConfirmation) Notifications.warn(World, _('the world fades', World.DEATH_COOLDOWN));
             World.state = null;
+            World.departureOutfit = undefined;
             Path.outfit = {};
             $SM.remove('outfit');
             AudioEngine.playSound(AudioLibrary.DEATH);
-            if (!waitForConfirmation) World.returnAfterDeath();
+            if (lost) {
+                World.returnAfterDeath();
+                reportExpeditionDeath(lost);
+            }
         }
     },
     returnAfterDeath: function (confirmed = false) {
@@ -6705,6 +6745,7 @@ var World = {
         } else slider.animate({ opacity: '0' }, 600, 'linear', moveToRoom);
     },
     goHome: function () {
+        if (!World.state || World.dead) return;
         // Home safe! Commit the changes.
         $SM.setM('game.world', World.state);
         World.testMap();
@@ -6729,22 +6770,28 @@ var World = {
             Notifications.notify(null, _('builder knows the strange device when she sees it. takes it for herself real quick. doesn’t ask where it came from.'));
             Engine.event('progress', 'fabricator');
         }
-        World.redeemBlueprints();
+        const returned = World.redeemBlueprints();
         World.state = null;
         if (Path.outfit['cured meat'] > 0) {
             Button.setDisabled($('#embarkButton'), false);
         }
-        World.returnOutfit();
+        Object.assign(returned, World.returnOutfit());
         $('#outerSlider').animate({ left: '0px' }, 300);
         Engine.activeModule = Path;
         Path.onArrival();
         Engine.restoreNavigation = true;
+        const departure = World.departureOutfit;
+        World.departureOutfit = undefined;
+        reportExpeditionReturn(departure, returned);
     },
     redeemBlueprints: () => {
         let redeemed = false;
+        const unlocked: ResourceMap = Object.create(null);
         const redeem = (blueprint?, item?) => {
             if (Path.outfit[blueprint]) {
-                $SM.set(`character.blueprints['${item}']`, true);
+                const key = `character.blueprints['${item}']`;
+                if (!$SM.get(key)) unlocked[blueprint] = 1;
+                $SM.set(key, true);
                 delete Path.outfit[blueprint];
                 redeemed = true;
             }
@@ -6758,14 +6805,20 @@ var World = {
         if (redeemed) {
             Notifications.notify(null, _('blueprints feed into the fabricator data port. possibilities grow.'));
         }
+        return unlocked;
     },
     returnOutfit: () => {
+        const returned: ResourceMap = Object.create(null);
         for (var k in Path.outfit) {
+            const before = State.stores?.[k] ?? 0;
             $SM.add('stores["' + k + '"]', Path.outfit[k]);
+            const credited = (State.stores?.[k] ?? 0) - before;
+            if (Number.isFinite(credited) && credited > 0) returned[k] = credited;
             if (World.leaveItAtHome(k)) {
                 Path.outfit[k] = 0;
             }
         }
+        return returned;
     },
     leaveItAtHome: function (thing?) {
         return thing != 'cured meat' && thing != 'bullets' && thing != 'energy cell' &&
@@ -6826,6 +6879,7 @@ var World = {
         Button.clearCooldown($('#embarkButton'));
         Engine.keyLock = false;
         // Explore in a temporary world-state. We'll commit the changes if you return home safe.
+        World.departureOutfit = undefined;
         World.state = $.extend(true, {}, $SM.get('game.world'));
         World.setWater(World.getMaxWater());
         World.setHp(World.getMaxHealth());
@@ -7151,10 +7205,12 @@ var Path = {
         document.title = _("ui.native.title.cityMap");
     },
     embark: function () {
+        const departure = carriedItems(Path.outfit);
         for (var k in Path.outfit) {
             $SM.add('stores["' + k + '"]', -Path.outfit[k]);
         }
         World.onArrival();
+        World.departureOutfit = departure;
         $('#outerSlider').animate({ left: '-700px' }, 300);
         Engine.activeModule = World;
         AudioEngine.playSound(AudioLibrary.EMBARK);

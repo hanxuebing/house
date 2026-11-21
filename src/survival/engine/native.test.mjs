@@ -5,6 +5,15 @@ import fs from 'node:fs';
 import { Window } from 'happy-dom';
 import { initializeNativeCore, landmarkName, message, term } from './dist/index.js';
 import { stateSegments, readStatePath, writeStatePath, removeStatePath } from './dist/state-path.js';
+import { carriedItems, expeditionItemChanges } from './dist/expedition-outcome.js';
+
+test('expedition item quantities are positive, precise and relative to the departed loadout', () => {
+  const departure = carriedItems({ 'cured meat': 5, medicine: 2, torch: 1, wood: 0, iron: Infinity });
+  const returned = carriedItems({ 'cured meat': 3.7, medicine: 2, steel: 4, torch: 0, iron: NaN });
+  const { gained, lost } = expeditionItemChanges(departure, returned);
+  assert.deepEqual({ ...gained }, { steel: 4 });
+  assert.deepEqual({ ...lost }, { 'cured meat': 1.3, torch: 1 });
+});
 
 test('the construction, crafting and trading panel has a matching title and hint in both languages', () => {
   for (const [locale, title] of [['zh-Hans', '建设制作与交易'], ['en', 'Build, craft, and trade']]) {

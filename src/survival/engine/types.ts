@@ -129,6 +129,7 @@ export interface WorldSystem extends NativeLocation {
   water: number;
   curPos: [number, number];
   state: WorldSave | null;
+  departureOutfit?: ResourceMap;
   dead?: boolean;
   getMaxHealth(): number;
   getDistance(): number;
