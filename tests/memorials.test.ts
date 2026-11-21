@@ -25,13 +25,14 @@ test('grave rendering is sparse, stable and resets when switching saves', () => 
   const scene: any = { add: {
     container: () => ({ add() {} }),
     graphics: () => {
-      const stone = { x: 0, y: 0, art: [] as unknown[], visible: true,
+      const stone = { x: 0, y: 0, alpha: 1, art: [] as unknown[], visible: true,
         destroy() { this.visible = false; },
         setPosition(x: number, y: number) { this.x = x; this.y = y; return this; },
         fillStyle(color: number, alpha: number) { this.art.push([color, alpha]); return this; },
         fillRect(...rect: number[]) { this.art.push(rect); return this; },
         setInteractive() { return Object.assign(this, { input: { enabled: true } }); },
         on() { return this; },
+        setAlpha(alpha: number) { this.alpha = alpha; return this; },
         setVisible(v: boolean) { this.visible = v; return this; } };
       stones.push(stone); return stone;
     },
@@ -39,6 +40,11 @@ test('grave rendering is sparse, stable and resets when switching saves', () => 
   const graves = new CampMemorials(scene);
   graves.update(0); assert.equal(stones.length, 0);
   graves.update(100); assert.equal(stones.length, 12);
+  graves.updateLighting(true, .25, 0, 1);
+  for (const stone of stones) {
+    const exposure = radialFireLightAt(stone.x - CAMP_FRAME.scrollX, stone.y - 28, .25);
+    assert.ok(stone.alpha > exposure, 'low fire reveals the plank edges');
+  }
   assert.equal(GRAVE_ART.length, 12);
   assert.equal(new Set(stones.map(s => JSON.stringify(s.art))).size, 12);
   assert.equal(GRAVE_SITES.filter(([x]) => x < 0).length, 6);
