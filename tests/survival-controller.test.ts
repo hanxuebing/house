@@ -531,6 +531,9 @@ test('supplies follow all saved resources, depleted stocks and save replacement'
     assert.equal(f.controller.state.supplies.some(supply => supply.key === 'steel'), false);
     assert.equal(f.controller.state.supplies.some(supply => supply.key === 'custom material'), false);
     assert.equal(f.controller.state.supplies.find(supply => supply.key === 'wood')?.quantity, '20');
+    f.core.State.stores = { bait: 0, iron: 2 };
+    f.tick();
+    assert.deepEqual(f.controller.state.supplies.map(supply => supply.key), ['bait', 'iron']);
   } finally { await f.dispose(); }
 });
 
@@ -562,7 +565,7 @@ test('startup readout distinguishes starter fuel from a depleted wood inventory'
     delete stores.wood;
     f.tick();
     const ui = f.controller.state;
-    assert.equal(ui.supplies.find(supply => supply.key === 'wood')?.quantity, '0');
+    assert.equal(ui.supplies.some(supply => supply.key === 'wood'), false);
     assert.equal(ui.actions.fire.state, '炉旁备用柴');
     assert.equal(ui.actions.fire.disabled, false);
     assert.match(ui.status, /点火和添柴使用炉旁备用柴/);
@@ -571,6 +574,7 @@ test('startup readout distinguishes starter fuel from a depleted wood inventory'
     stores.wood = 0;
     f.core.Outside.tab = outsideTab;
     f.tick();
+    assert.equal(ui.supplies.find(supply => supply.key === 'wood')?.quantity, '0');
     assert.equal(ui.actions.fire.disabled, true);
     assert.equal(ui.actions.fire.state, '物资不足');
     assert.doesNotMatch(ui.status, /炉旁备用柴/);

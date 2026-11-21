@@ -282,7 +282,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     await t.test('gameplay entry points survive the requested removal of display settings and the generic workspace launcher', async () => {
       const requiredIds = [
         'port-intel', 'port-key', 'port-scene', 'resident-hover', 'field-console', 'field-mode', 'camp-count',
-        'field-wood', 'field-food', 'port-status', 'scene-log-slot', 'field-fire', 'field-gather', 'field-traps',
+        'port-status', 'scene-log-slot', 'field-fire', 'field-gather', 'field-traps',
         'field-pack', 'field-build', 'field-workers', 'survival-intro', 'native-workspace', 'workspace-state',
         'native-workspace-body', 'wrapper', 'saveNotify', 'content', 'outerSlider', 'main', 'header', 'port-error',
         'key-dialog', 'key-title', 'port-api-key', 'key-status', 'key-apply', 'key-clear',
@@ -292,6 +292,8 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       const actualIds = Array.from(window.document.querySelectorAll('#app [id], body > #resident-hover'), node => node.id);
       assert.equal(new Set(actualIds).size, actualIds.length);
       for (const id of requiredIds) assert.ok(actualIds.includes(id), id + ' must be preserved');
+      assert.equal(window.document.querySelectorAll('.field-stocks [data-resource]').length, 0);
+      assert.match(window.document.querySelector('.field-stocks')?.textContent ?? '', /尚无库存物资/);
       assert.equal(window.document.getElementById('field-open-full'), null);
       assert.equal(window.document.getElementById('port-settings'), null);
       assert.equal(window.document.getElementById('display-dialog'), null);
@@ -356,9 +358,8 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       for (const id of ['room-thermometer', 'fire-gauge']) {
         assert.ok(console.querySelector('.camp-instruments')!.contains(get<HTMLElement>(id)), id + ' belongs in the camp instrument cluster');
       }
-      for (const id of ['field-wood', 'field-food', 'scene-log-slot']) {
-        assert.ok(readout.contains(get<HTMLElement>(id)), id + ' belongs in the lower information band');
-      }
+      assert.ok(readout.querySelector('.field-stocks'));
+      assert.ok(readout.contains(get<HTMLElement>('scene-log-slot')));
       assert.equal(readout.querySelector('.field-portrait, .thermal-instrument'), null);
       assert.match(get<HTMLElement>('room-thermometer').textContent!, /等待读数/);
       for (const id of ['field-fire', 'field-gather', 'field-traps', 'field-pack', 'field-build', 'field-workers']) {
@@ -1595,20 +1596,22 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(state.workspaceOpen, false);
     });
 
-    await t.test('large inventories page through every item while wood and food stay visible and quantities remain live', async () => {
+    await t.test('large inventories show each item on one page and spread small stocks across the grid', async () => {
       const original = state.supplies;
       try {
         state.supplies = [{ key: 'wood', label: '废木材', quantity: '8' }, { key: 'cured meat', label: '口粮', quantity: '3' }, ...Array.from({ length: 48 }, (_, i) => ({ key: `test-stock-${i}`, label: `物品${i}`, quantity: String(i) }))];
         await settle();
         const grid = window.document.querySelector<HTMLElement>('.field-stocks')!;
-        assert.equal(grid.querySelectorAll('[data-resource]').length, 18);
+        assert.equal(grid.querySelectorAll('[data-resource]').length, 16);
         assert.equal(grid.style.gridTemplateColumns, 'repeat(3, minmax(0, 1fr))');
         const seen = new Set<string>();
         for (let page = 0; page < 3; page++) {
-          assert.equal(get<HTMLElement>('field-wood').textContent, '8');
-          assert.equal(get<HTMLElement>('field-food').textContent, '3');
-          grid.querySelectorAll<HTMLElement>('[data-resource]').forEach(item => seen.add(item.dataset.resource!));
-          state.supplies[0]!.quantity = '8';
+          assert.equal(!!grid.querySelector('#field-wood'), page === 0);
+          assert.equal(!!grid.querySelector('#field-food'), page === 0);
+          grid.querySelectorAll<HTMLElement>('[data-resource]').forEach(item => {
+            assert.equal(seen.has(item.dataset.resource!), false);
+            seen.add(item.dataset.resource!);
+          });
           window.document.querySelector<HTMLButtonElement>('[aria-label="下一页物资"]')!.click(); await settle();
         }
         assert.equal(seen.size, 50, 'paging never drops late-game resources or equipment');
@@ -1619,6 +1622,8 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         state.supplies = state.supplies.slice(0, 4); await settle();
         assert.equal(window.document.querySelector('[aria-label="物资翻页"]'), null);
         assert.equal(grid.querySelectorAll('[data-resource]').length, 4);
+        assert.equal(grid.style.gridTemplateColumns, 'repeat(1, minmax(0, 1fr))');
+        assert.match(grid.style.gridTemplateRows, /repeat\(4, minmax\(20px, 1fr\)\)/);
       } finally { state.supplies = original; await settle(); }
     });
 

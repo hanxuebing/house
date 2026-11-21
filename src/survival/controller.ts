@@ -390,8 +390,8 @@ export function createSurvivalController({ document: doc = globalThis.document, 
           maximum: maximum !== undefined && Number.isFinite(maximum) ? maximum.toLocaleString(locale) : undefined,
           description: itemHelpDescriptions[key] || message(locale, 'ui.inventory.buildingDescription') };
       });
-    state.supplies = [...new Set(['wood', 'cured meat', ...Object.keys(stores)])].map(key => ({
-      key, label: core!.translate(key), quantity: Object.hasOwn(stores, key) ? number(key) : key === 'wood' ? '0' : '—',
+    state.supplies = Object.keys(stores).map(key => ({
+      key, label: core!.translate(key), quantity: number(key),
     }));
   }
 

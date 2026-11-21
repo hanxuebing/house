@@ -27,6 +27,7 @@ export default {
   "ui.inventory.buildingQuantity": "{0}: {1}",
   "ui.inventory.buildingQuantityWithLimit": "{0}, built {1} of {2} allowed",
   "ui.inventory.empty": "Completed buildings will appear here.",
+  "ui.inventory.emptySupplies": "No supplies in stock yet.",
   "ui.inventory.buildingDescription": "A completed camp facility.",
   "ui.log.label": "District log",
   "ui.log.title": "FIELD LOG",

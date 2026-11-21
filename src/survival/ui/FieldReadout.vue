@@ -9,16 +9,14 @@ const t = (id: MessageId, ...values: Array<string | number>) => message(props.br
 const intelPending = computed(() => props.bridge.state.intel.visible && props.bridge.state.workspaceModule === 'world'
   && props.bridge.state.intel.reports.some(report => !report.verified));
 const materialPage = ref(0);
-const pinnedSupplies = computed(() => props.bridge.state.supplies.filter(item => ['wood', 'cured meat'].includes(item.key)));
-const otherSupplies = computed(() => props.bridge.state.supplies.filter(item => !['wood', 'cured meat'].includes(item.key)));
-const pageCapacity = computed(() => 18 - pinnedSupplies.value.length);
-const materialPages = computed(() => Math.max(1, Math.ceil(otherSupplies.value.length / pageCapacity.value)));
+const materialPages = computed(() => Math.max(1, Math.ceil(props.bridge.state.supplies.length / 18)));
 const visibleSupplies = computed(() => {
-  const count = otherSupplies.value.length, pages = materialPages.value, page = materialPage.value;
+  const supplies = props.bridge.state.supplies;
+  const count = supplies.length, pages = materialPages.value, page = materialPage.value;
   // Balance the pages so one newly unlocked item does not get a page to itself.
-  return [...pinnedSupplies.value, ...otherSupplies.value.slice(Math.floor(count * page / pages), Math.floor(count * (page + 1) / pages))];
+  return supplies.slice(Math.floor(count * page / pages), Math.floor(count * (page + 1) / pages));
 });
-const materialColumns = computed(() => Math.min(3, Math.max(2, Math.ceil(visibleSupplies.value.length / 6))));
+const materialColumns = computed(() => Math.max(1, Math.ceil(visibleSupplies.value.length / 6)));
 const materialRows = computed(() => Math.max(1, Math.ceil(visibleSupplies.value.length / materialColumns.value)));
 watch(materialPages, pages => { materialPage.value = Math.min(materialPage.value, pages - 1); }, { flush: 'sync' });
 const changeMaterialPage = (direction: number) => { materialPage.value = (materialPage.value + direction + materialPages.value) % materialPages.value; };
@@ -38,11 +36,12 @@ const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.bui
               <button type="button" data-inventory-page :aria-label="t('ui.inventory.next')" @click="changeMaterialPage(1)">›</button>
             </span>
           </span></h2>
-          <div class="field-stocks tabular-nums" tabindex="0" role="region" :aria-label="t('ui.inventory.supplies', materialPage + 1, materialPages)" :style="{ gridTemplateColumns: `repeat(${materialColumns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${materialRows}, max-content)` }">
+          <div class="field-stocks tabular-nums" tabindex="0" role="region" :aria-label="t('ui.inventory.supplies', materialPage + 1, materialPages)" :style="{ gridTemplateColumns: `repeat(${materialColumns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${materialRows}, minmax(20px, 1fr))` }">
             <div v-for="supply in visibleSupplies" :key="supply.key" :data-resource="supply.key" :data-inventory-hint="supply.key" :data-inventory-label="supply.label" :data-inventory-quantity="supply.quantity" tabindex="0">
               <InventoryIcon :item="supply.key" />
               <span class="inventory-name">{{ supply.label }}</span><QuantityCounter :id="supply.key === 'wood' ? 'field-wood' : supply.key === 'cured meat' ? 'field-food' : undefined" :value="supply.quantity" :motion="bridge.state.display.motion && !bridge.state.display.reduced" />
             </div>
+            <p v-if="!visibleSupplies.length" class="inventory-empty">{{ t('ui.inventory.emptySupplies') }}</p>
           </div>
         </section>
         <section class="inventory-group inventory-buildings" aria-labelledby="buildings-heading">
@@ -91,7 +90,7 @@ const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.bui
 .game-stage .field-readout .field-stocks,
 .building-stocks { display: grid; flex: 1; min-height: 0; grid-auto-flow: column; grid-template-rows: repeat(6, max-content); align-content: start; align-items: start; gap: 3px 9px; overflow: visible; padding: 0; margin: 0; border: 0; }
 .game-stage .field-readout .field-stocks, .building-stocks { grid-auto-flow: row; }
-.game-stage .field-readout .field-stocks { overflow: hidden; }
+.game-stage .field-readout .field-stocks { align-items: stretch; overflow: hidden; }
 .game-stage .field-stocks > div,
 .building-stock { display: flex; align-items: center; min-width: 0; min-height: 0; padding: 2px 3px; gap: 5px; border: 0; border-bottom: 1px solid #253d2b; background: transparent; }
 .game-stage .field-stocks .inventory-name,

@@ -27,6 +27,7 @@ export default {
   "ui.inventory.buildingQuantity": "{0} {1} 座",
   "ui.inventory.buildingQuantityWithLimit": "{0}已建 {1}，上限 {2}",
   "ui.inventory.empty": "尚无建筑与设施 · 建成后在此查看",
+  "ui.inventory.emptySupplies": "尚无库存物资",
   "ui.inventory.buildingDescription": "已建成的营地设施。",
   "ui.log.label": "街区记录",
   "ui.log.title": "FIELD LOG",
