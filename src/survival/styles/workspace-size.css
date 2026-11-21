@@ -69,7 +69,6 @@
 .game-stage #native-workspace-body[data-workspace-compact] .legacy-card {
   position: relative; width: var(--task-width); min-width: 0; height: var(--workspace-fit-card, 240px); overflow: clip;
 }
-.game-stage #native-workspace-body[data-workspace-compact] .legacy-card:has(:hover > .tooltip) { overflow: visible; }
 .game-stage #native-workspace-body[data-workspace-compact] #wrapper { width: var(--task-width); padding-top: 14px; }
 .game-stage #native-workspace-body[data-workspace-compact] #content { overflow-x: clip; overflow-y: visible; }
 .game-stage #native-workspace-body[data-workspace-compact] #main { overflow: visible; }

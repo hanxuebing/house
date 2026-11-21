@@ -337,6 +337,23 @@ test('backpack ±10 is bounded by stock and carrying capacity rather than promis
   } finally { await game.close(); }
 });
 
+test('backpack row hints retain native item effects, weight, available stock and skill descriptions', async () => {
+  const game = host({ stores: { 'cured meat': 3 }, game: {} });
+  try {
+    const item = game.native.Path.createOutfittingRow('cured meat', 0, { type: 'tool', desc: '恢复生命' });
+    item.appendTo(game.document.body);
+    const help = game.resolve(item[0]);
+    assert.equal(help?.title, '口粮');
+    assert.equal(help?.description, '恢复生命');
+    assert.deepEqual(help?.details, ['负重 1', '可用 3']);
+    item.find('.numAvailable').text('2');
+    assert.deepEqual(game.resolve(item[0])?.details, ['负重 1', '可用 2']);
+
+    const perk = game.element('<div class="perkRow"><div class="row_key">侦察</div><div class="tooltip">扩大探索视野。</div></div>', '.perkRow');
+    assert.deepEqual(game.resolve(perk), { title: '侦察', description: '扩大探索视野。' });
+  } finally { await game.close(); }
+});
+
 test('native backpack capacity counts carried weight and uses the largest upgrade', async () => {
   const stores: Record<string, number> = {};
   const game = host({ stores, game: {} });

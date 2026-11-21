@@ -4,6 +4,7 @@ import { usesStarterFuel } from '../native-controls';
 import { explorationUnlock } from '../opening-guidance';
 import { ROUTE_COST } from '../domain/interactions';
 import type { ButtonHelp, ButtonHelpContext, ButtonHelpDetailKind, ButtonHelpResolver } from './types';
+import { NATIVE_ROW_HINT_SELECTOR } from './types';
 import { itemHelpDescriptions } from './item-help';
 
 const clean = (value: string | null | undefined): string => (value ?? '').replace(/\s+/g, ' ').trim();
@@ -65,6 +66,24 @@ function resolvedNativeNode(target: HTMLElement, context: ButtonHelpContext): HT
 function rowLabel(row: Element, fallback: string): string {
   const key = [...row.children].find(node => node.classList.contains('row_key'));
   return clean(key?.textContent) || fallback;
+}
+
+function nativeRowHelp(row: HTMLElement): ButtonHelp | null {
+  const tooltip = row.querySelector(':scope > .tooltip');
+  if (!tooltip) return null;
+  const title = rowLabel(row, '');
+  const labels = tooltip.querySelectorAll(':scope > .row_key');
+  if (!labels.length) return { title, description: clean(tooltip.textContent) };
+
+  const descriptions: string[] = [];
+  const details: string[] = [];
+  for (const label of labels) {
+    const value = label.nextElementSibling;
+    const text = clean(label.textContent);
+    if (value?.matches('.row_val')) details.push(text + ' ' + clean(value.textContent));
+    else if (text) descriptions.push(text);
+  }
+  return { title, description: descriptions.join(' '), details };
 }
 
 function workerHelp(row: HTMLElement, context: ButtonHelpContext): ButtonHelp | null {
@@ -296,6 +315,7 @@ export function createButtonHelpResolver(readContext: () => ButtonHelpContext): 
   return (target, originalTitle): ButtonHelp | null => {
     if (target.matches('.terrain-legend-toggle')) return null;
     if (target.closest('#terminal-system, #terminal-system-toggle, .menuBtn, .chapter-record, .resident-proposal-options > summary, #sound-dialog, #lin-cen-dialog .lin-cen-choices button, .lootMakeRoom')) return null;
+    if (target.matches(NATIVE_ROW_HINT_SELECTOR)) return nativeRowHelp(target);
     const context = readContext(), t = hintText(context);
     const workerRow = target.closest<HTMLElement>('.workerRow');
     if (workerRow) return target === workerRow ? workerHelp(workerRow, context) : null;
