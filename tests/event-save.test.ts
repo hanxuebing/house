@@ -23,7 +23,7 @@ async function fixture(state?: NativeState, locale: Locale = 'zh-Hans', onCombat
   const event: EventDefinition = { title: '存档事件', scenes: {
     start: { text: ['请选择'], buttons: { pay: { text: '购买课程', cost: { wood: 5 }, nextScene: { 1: 'learned' } } } },
     learned: { text: ['已经学会'], onLoad() { loaded++; core.$SM.add('stores.meat', 2); }, reward: { bait: 3 }, buttons: { leave: { text: '离开', nextScene: 'end' } } },
-    fight: { combat: true, notification: '一只野兽', chara: 'T', enemy: 'beast', health: 20, atHealth: { '19': () => core.$SM.add('stores.wood', 1) }, damage: 2, hit: 1, attackDelay: 999, loot: { meat: { min: 4, max: 4, chance: 1 } } },
+    fight: { combat: true, notification: '一只野兽', chara: 'T', enemy: 'beast', health: 20, atHealth: { '19': () => core.$SM.add('stores.wood', 1) }, damage: 2, hit: 1, attackDelay: 999, deathMessage: '野兽倒下了。', loot: { meat: { min: 4, max: 4, chance: 1 } } },
     cache: { text: ['找到储备'], loot: { meat: { min: 4, max: 4, chance: 1 } }, buttons: { leave: { text: '离开', nextScene: 'end' } } },
   } };
   event.scenes.blast = { ...event.scenes.fight, explosion: 3 };
@@ -358,6 +358,9 @@ test('victory loot and native healing remain usable after reload without rerolli
     assert.equal(saved.phase, 'victory'); assert.equal(saved.loot.meat, 4);
     second = await fixture(state);
     assert.equal(second.$('#take_meat').data('numLeft'), 4);
+    assert.equal(second.$('[data-event-rewards] .event-reward-text').text(), '野兽倒下了。');
+    assert.equal(second.$('.event-reward-text').attr('aria-label'), '战斗结算正文');
+    assert.equal(second.$('.loot-list').attr('tabindex'), '0');
     assert.ok(second.doc.querySelector('#leaveBtn'));
     assert.ok(second.doc.querySelector('#healButtons #eat'));
     second.$('#leaveBtn').click(); await new Promise(resolve => setTimeout(resolve, 5));

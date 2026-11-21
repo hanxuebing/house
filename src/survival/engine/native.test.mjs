@@ -786,6 +786,11 @@ test('victory with a story choice allows healing from newly looted supplies', as
     rt.Events.dotDamage($('#enemy'), 5);
 
     const status = $('#event-expedition-status');
+    const summary = $('[data-event-rewards] .event-reward-text');
+    assert.equal(summary.text(), 'Defeated');
+    assert.equal(summary.attr('tabindex'), '0');
+    assert.equal(summary.attr('role'), 'region');
+    assert.equal(summary.find('.loot-list').length, 0);
     const readout = key => status.find('.expedition-status-' + key).text();
     const capacity = rt.Path.getCapacity();
     assert.equal($('#fight').length, 0);
@@ -813,7 +818,36 @@ test('victory with a story choice allows healing from newly looted supplies', as
     assert.equal($('#eat').hasClass('disabled'), true);
     $('#advance').trigger('click');
     assert.equal(rt.Events.activeScene, 'next');
+    assert.equal($('[data-event-rewards], .event-reward-text').length, 0);
   } finally { await game.close(); }
+});
+
+test('the utility tunnel keeps separately scrollable text and loot after continuing from a battle', async () => {
+  const game = host();
+  const originalRandom = Math.random;
+  try {
+    const { runtime: rt, $ } = game;
+    rt.Engine.init();
+    rt.Path.init();
+    rt.World.onArrival();
+    rt.Engine.activeModule = rt.World;
+    $.fx.off = true;
+    Math.random = () => 0.01;
+    rt.Events.startEvent(rt.Events.Setpieces.cave, { startScene: 'a1' });
+    rt.Engine.setTimeout = callback => callback();
+    rt.Events.dotDamage($('#enemy'), 5);
+    rt.Button.clearCooldown($('#continue'));
+    $('#continue').trigger('click');
+
+    assert.equal(rt.Events.activeScene, 'b1');
+    const narrative = $('#description [role="region"]').not('.loot-list');
+    assert.equal(narrative.text(), rt.Events.Setpieces.cave.scenes.b1.text.join(''));
+    assert.equal(narrative.attr('tabindex'), '0');
+    assert.equal($('#lootButtons .loot-list .lootRow').length, 4);
+    assert.equal(narrative.find('.loot-list').length, 0);
+    assert.equal($('#description #leave').length, 0);
+    assert.equal($('#buttons #leave').length, 1);
+  } finally { Math.random = originalRandom; await game.close(); }
 });
 
 for (const popover of [true, false]) test(`loot uses one ${popover ? 'popover' : 'inline'} pack menu for manual discards and targeted swaps`, async () => {

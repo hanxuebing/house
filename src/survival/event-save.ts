@@ -354,7 +354,7 @@ export function installEventSave(core: NativeRuntime, $: JQueryStatic, doc: Docu
               // second reward-bearing scene; expose it to the native click resolver.
               syntheticButtons.set(scene, scene.buttons); scene.buttons = story.buttons;
             }
-            events.startStory(story);
+            events.startStory(story, victory);
             if (victory && (snapshot.module === 'World' || defaultExit)) events.drawVictoryHealing();
           }
           for (const [id, seconds] of Object.entries(snapshot.cooldowns)) {

@@ -2305,6 +2305,7 @@ var Events = {
         }
         $('#description', Events.eventPanel()).empty();
         $('#buttons', Events.eventPanel()).empty();
+        Events.eventPanel().removeAttr('data-event-rewards');
         if (scene.combat) {
             Events.startCombat(scene);
         }
@@ -2650,6 +2651,14 @@ var Events = {
         Events.createUseHypoButton(0).appendTo(healBtns);
         $('<div>').addClass('clear').appendTo(healBtns);
         Events.setHeal(healBtns);
+    },
+    drawRewardText: function (lines: string[], label: string) {
+        const panel = Events.eventPanel().attr('data-event-rewards', '');
+        if (!lines.some(Boolean)) return;
+        const text = $('<div>').addClass('event-reward-text').attr({
+            tabindex: 0, role: 'region', 'aria-label': label,
+        }).appendTo(panel.find('#description'));
+        for (const line of lines) $('<div>').text(line).appendTo(text);
     },
     doHeal: function (healing: string, cured: number) {
         if (Path.outfit[healing] > 0 && World.health < World.getMaxHealth()) {
@@ -3002,7 +3011,7 @@ var Events = {
                 var btns = $('#buttons', Events.eventPanel());
                 desc.empty();
                 btns.empty();
-                $('<div>').text(scene.deathMessage).appendTo(desc);
+                Events.drawRewardText([scene.deathMessage ?? ''], _('ui.native.combat.resultText'));
                 var takeETbtn = Events.drawLoot(scene.loot);
                 var exitBtns = $('<div>').appendTo(btns).attr('id', 'exitButtons');
                 if (scene.buttons) {
@@ -3098,7 +3107,7 @@ var Events = {
     drawCombatDefeat: function (defeat: CombatDefeat) {
         const title = _('ui.native.defeat.title');
         if (!Events.activeEvent()) Events.startEvent({ title, scenes: { start: {} } });
-        const panel = Events.eventPanel().attr('data-combat-defeat', '');
+        const panel = Events.eventPanel().removeAttr('data-event-rewards').attr('data-combat-defeat', '');
         panel.find('.eventTitle').text(title);
         const desc = panel.find('#description');
         desc.find('.fighter-art, .bullet, .damageText').stop(true, false);
@@ -3116,7 +3125,9 @@ var Events = {
             const items = Object.entries(defeat[kind]);
             if (!items.length) $('<p>').text(_('ui.native.defeat.empty')).appendTo(section);
             else {
-                const list = $('<ul>').appendTo(section);
+                const list = $('<ul>').attr({
+                    tabindex: 0, 'aria-label': _('ui.native.defeat.' + kind),
+                }).appendTo(section);
                 for (const [item, amount] of items) {
                     const row = $('<li>').appendTo(list);
                     $('<span>').text(_(item)).appendTo(row);
@@ -3127,7 +3138,7 @@ var Events = {
         }
         $('<p>').addClass('defeat-note').text(_('ui.native.defeat.note')).appendTo(desc);
         const buttons = panel.find('#buttons').empty();
-        $('<button>').attr({ id: 'confirm-defeat', type: 'button' }).addClass('button')
+        $('<button>').attr({ id: 'confirm-defeat', type: 'button', autofocus: '' }).addClass('button')
             .text(_('ui.native.defeat.confirm')).on('click', event => {
                 const pending = State.district17CombatDefeat === defeat;
                 recordButtonResult(event.originalEvent, pending);
@@ -3494,12 +3505,15 @@ var Events = {
         const hasStatus = status && status !== 'none';
         fighter.attr('class', `fighter${hasStatus ? ` ${status}` : ''}`);
     },
-    startStory: function (scene?) {
+    startStory: function (scene?, victory = false) {
         // Write the text
         var desc = $('#description', Events.eventPanel());
         var leaveBtn: JQuery | false = false;
-        for (var i in scene.text) {
-            $('<div>').text(scene.text[i]).appendTo(desc);
+        if (victory || scene.loot) {
+            const label = victory ? _('ui.native.combat.resultText') : _('ui.native.loot.narrative');
+            Events.drawRewardText(scene.text ?? [], label);
+        } else {
+            for (const line of scene.text ?? []) $('<div>').text(line).appendTo(desc);
         }
         if (scene.textarea != null) {
             var ta = $('<textarea>').val(scene.textarea).appendTo(desc);

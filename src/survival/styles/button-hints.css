@@ -67,8 +67,8 @@
 /* Combat help belongs below the whole action panel, never above another button.
    Reserve the rail before hover so short/long help cannot move the fight controls. */
 #native-event-hint { display: none; }
-#native-event-dialog[open]:has(.eventPanel :is(#fight, #healButtons)) { display: flex; flex-direction: column; }
-#native-event-dialog:has(.eventPanel :is(#fight, #healButtons)) #native-event-host { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+#native-event-dialog[open]:has(.eventPanel #fight) { display: flex; flex-direction: column; }
+#native-event-dialog:has(.eventPanel #fight) #native-event-host { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 #native-event-dialog:has(.eventPanel #fight) #native-event-hint {
   display: block; box-sizing: border-box; flex: 0 0 72px; height: 72px; min-height: 72px;
   padding: 7px 12px; border: 1px solid #45653f; border-top-color: #617b4d;
