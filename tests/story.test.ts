@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { storyArchive, storyChapter } from '../src/survival/domain/story';
-import type { NativeState } from '@district17/survival-engine';
+import { term, type NativeState } from '@district17/survival-engine';
 
 test('stories reveal only the reached phase, using existing progress without changing the save', () => {
   const state: NativeState = { game: { fire: { value: 0 }, builder: { level: -1 } }, stores: {} };
@@ -25,6 +25,27 @@ test('stories reveal only the reached phase, using existing progress without cha
 test('an extinguished fire or spent compass does not rewind an already reached story phase', () => {
   assert.equal(storyChapter({ game: { builder: { level: 4 }, fire: { value: 0 } } }, 'room').id, 'company');
   assert.equal(storyChapter({ stores: { compass: 0 }, features: { location: { world: true } } }, 'room').id, 'roads');
+});
+
+test('opening story previews lead with the navigator goal and pass it to the exploration chapter after acquisition', () => {
+  for (const locale of ['zh-Hans', 'en'] as const) {
+    const compass = term('item.compass', locale);
+    const state: NativeState = { game: { builder: { level: -1 } }, stores: {} };
+    for (const level of [-1, 1, 4]) {
+      state.game!.builder!.level = level;
+      const chapter = storyChapter(state, 'room', locale);
+      const position = chapter.summary.indexOf(compass);
+      assert.ok(position >= 0 && position <= 20, 'the goal fits in the visible start of the preview');
+    }
+    assert.ok(storyArchive(locale).chapters.shelter.paragraphs.some(paragraph => paragraph.includes(compass)));
+    state.game!.buildings = { hut: 1 };
+    const settlement = storyChapter(state, 'outside', locale);
+    const tradingPost = term('building.trading post', locale);
+    assert.ok(settlement.summary.indexOf(compass) >= 0 && settlement.summary.indexOf(compass) <= 20);
+    assert.ok(settlement.paragraphs.some(paragraph => paragraph.includes(tradingPost) && paragraph.includes(compass)));
+    state.stores!.compass = 1;
+    assert.equal(storyChapter(state, 'path', locale).id, 'roads');
+  }
 });
 
 test('the woman cannot describe her trade before native recovery and reading never advances her state', () => {

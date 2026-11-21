@@ -1069,6 +1069,12 @@ body.noMask #description {
 	overflow-wrap: anywhere;
 }
 
+.defeat-summary ul {
+	max-height: 140px;
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+
 .defeat-summary li {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;

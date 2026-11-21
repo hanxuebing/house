@@ -1,0 +1,27 @@
+id: CHG-expedition-field-log
+status: closed
+owner: Codex
+source: 当前聊天中的远征结算日志请求
+goal: 在 FIELD LOG 显示远征物品得失
+baseline: 2ef0b5d 加已有工作区改动
+reuse_decision: extend
+references:
+  - spec.md
+  - plan.md
+impact:
+  direct: [原生远征结算, 远征检查点, 双语日志]
+  transitive: [FIELD LOG, 战败确认]
+verification:
+  - status: passed
+    command_or_steps: pnpm run typecheck
+    exit_code: 0
+    evidence: 引擎构建和应用类型检查通过
+  - status: passed
+    command_or_steps: node --import tsx --test tests/expedition-save.test.ts tests/event-save.test.ts tests/survival-controller.test.ts tests/early-progression.test.ts tests/button-help.test.ts tests/vue-runtime.test.ts src/survival/engine/native.test.mjs
+    exit_code: 0
+    evidence: 174 项通过，覆盖净增减、旧档返营、普通死亡、战败恢复和双语文案
+  - status: passed
+    command_or_steps: Chrome 中打开建设入口，实际出发，从相邻地图格按方向键返回营地，再次出发并点击战败确认
+    environment: 本地 Vite、独立浏览器配置
+    evidence: FIELD LOG 在返营和确认战败后各显示一条对应物品清单，营地钢材保持实际入库数量
+remaining: []

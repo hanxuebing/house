@@ -34,7 +34,7 @@ function readJevKey(storage?: Storage): { key: string; connected: boolean } {
 }
 
 export interface SurvivalController extends SurvivalUiController {
-  connect(core: NativeRuntime, jquery: JQueryStatic): void;
+  connect(core: NativeRuntime, jquery: JQueryStatic, pendingCasualties?: () => number): void;
   requestSoundChoice(): void;
   setDeparturePhase(phase: DeparturePhase): void;
   reportCasualties(count: number): void;
@@ -67,6 +67,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   let keyCheck: AbortController | null = null;
   let lastState: NativeState | undefined, lastModule: NativeLocation | undefined;
   let lastPopulation: number | undefined, populationChangeTimer: number | undefined;
+  let pendingCasualties = () => 0;
   let lastClock = clock(), lastDistrictSample = -Infinity;
   let timer: ReturnType<typeof setInterval> | undefined;
   let ignition = 0, firstFireArmed = false;
@@ -105,6 +106,21 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     clearPopulationChange();
     state.populationChange = delta;
     populationChangeTimer = view?.setTimeout(clearPopulationChange, 2400);
+  }
+
+  function syncPopulation(casualties = 0): void {
+    const actual = campPopulation(core?.State.game?.population);
+    // The simulation already settled the deaths. The readout deducts them with the event recap.
+    const population = campPopulation(actual + pendingCasualties());
+    if (population !== lastPopulation) {
+      state.population = message(locale, 'ui.camp.population', population, 80);
+      if (lastPopulation !== undefined && !casualties) {
+        if (population > lastPopulation) showPopulationChange(population - lastPopulation);
+        else clearPopulationChange();
+      }
+      lastPopulation = population;
+    }
+    if (casualties) showPopulationChange(-casualties);
   }
 
   function resetKeyCheck(): void {
@@ -334,7 +350,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       id, label: id === 'ship' ? term('vehicle.petrel', locale) : message(locale, id === 'path' ? 'ui.workspace.pathLauncher' : `ui.workspace.title.${id}`),
       available: hasLocation(taskLocation(id)!),
     }));
-    state.production = productionReadout(core.State, key => core!.translate(key), locale);
+    state.production = productionReadout(core.State, core.translate, locale, core.productionShortages);
     state.indoorProductionSlowdown = Object.keys(core.State.game?.workers ?? {}).some(isIndoorProduction)
       ? 100 - indoorProductionSpeed(core.State.game?.temperature?.value) : 0;
     const fireMode = fireControlId(core) === 'stokeButton' ? 'stoke' : 'light';
@@ -374,8 +390,8 @@ export function createSurvivalController({ document: doc = globalThis.document, 
           maximum: maximum !== undefined && Number.isFinite(maximum) ? maximum.toLocaleString(locale) : undefined,
           description: itemHelpDescriptions[key] || message(locale, 'ui.inventory.buildingDescription') };
       });
-    state.supplies = [...new Set(['wood', 'cured meat', ...Object.keys(stores)])].map(key => ({
-      key, label: core!.translate(key), quantity: Object.hasOwn(stores, key) ? number(key) : key === 'wood' ? '0' : '—',
+    state.supplies = Object.keys(stores).map(key => ({
+      key, label: core!.translate(key), quantity: number(key),
     }));
   }
 
@@ -433,15 +449,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     if (districtFrozen) { lastClock = now; lastDistrictSample = now; }
     if (doc.hidden) return;
     if (!districtFrozen) {
-      const population = campPopulation(core.State.game?.population);
-      if (population !== lastPopulation) {
-        state.population = message(locale, 'ui.camp.population', population, 80);
-        if (lastPopulation !== undefined) {
-          if (population > lastPopulation) showPopulationChange(population - lastPopulation);
-          else clearPopulationChange();
-        }
-        lastPopulation = population;
-      }
+      syncPopulation();
       if (now - lastDistrictSample >= 750) { syncDistrict(now); lastDistrictSample = now; }
     }
     const value = core.State.game?.temperature?.value;
@@ -522,7 +530,7 @@ export function createSurvivalController({ document: doc = globalThis.document, 
     setLinCenAnchor(anchor) {
       if (!disposed) state.linCen.anchor = anchor;
     },
-    reportCasualties(count) { if (!disposed) showPopulationChange(-count); },
+    reportCasualties(count) { if (!disposed && core) syncPopulation(count); },
     requestSoundChoice() { soundPromptRequested = true; synchronize(); },
     setDeparturePhase(phase) {
       if (disposed) return;
@@ -556,9 +564,10 @@ export function createSurvivalController({ document: doc = globalThis.document, 
       closeDialog('restart');
       core.Engine.deleteSave();
     },
-    connect(runtime, vendor) {
+    connect(runtime, vendor, readPendingCasualties) {
       if (core || disposed) throw new Error('Survival controller is already connected or disposed.');
       core = runtime; jquery = vendor; lastClock = clock();
+      if (readPendingCasualties) pendingCasualties = readPendingCasualties;
       const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
       if (reduced) {
         state.display.reduced = reduced.matches; state.display.motion = !reduced.matches;

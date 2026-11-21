@@ -23,7 +23,7 @@ async function fixture(state?: NativeState, locale: Locale = 'zh-Hans', onCombat
   const event: EventDefinition = { title: '存档事件', scenes: {
     start: { text: ['请选择'], buttons: { pay: { text: '购买课程', cost: { wood: 5 }, nextScene: { 1: 'learned' } } } },
     learned: { text: ['已经学会'], onLoad() { loaded++; core.$SM.add('stores.meat', 2); }, reward: { bait: 3 }, buttons: { leave: { text: '离开', nextScene: 'end' } } },
-    fight: { combat: true, notification: '一只野兽', chara: 'T', enemy: 'beast', health: 20, atHealth: { '19': () => core.$SM.add('stores.wood', 1) }, damage: 2, hit: 1, attackDelay: 999, loot: { meat: { min: 4, max: 4, chance: 1 } } },
+    fight: { combat: true, notification: '一只野兽', chara: 'T', enemy: 'beast', health: 20, atHealth: { '19': () => core.$SM.add('stores.wood', 1) }, damage: 2, hit: 1, attackDelay: 999, deathMessage: '野兽倒下了。', loot: { meat: { min: 4, max: 4, chance: 1 } } },
     cache: { text: ['找到储备'], loot: { meat: { min: 4, max: 4, chance: 1 } }, buttons: { leave: { text: '离开', nextScene: 'end' } } },
   } };
   event.scenes.blast = { ...event.scenes.fight, explosion: 3 };
@@ -87,6 +87,7 @@ test('the camp attack recap reports actual casualties and rewards after closing,
     f.core.$SM.set('game.population', 1);
     f.core.Events.startEvent(attack);
     assert.equal(f.core.State.game?.population, 0);
+    assert.equal(f.save.pendingCasualties(), 1);
     assert.doesNotMatch(f.log.textContent!, /结算/);
     assert.deepEqual(f.casualties, []);
 
@@ -97,12 +98,31 @@ test('the camp attack recap reports actual casualties and rewards after closing,
 
     assert.equal(f.core.Events.activeEvent(), null);
     assert.deepEqual(f.casualties, [1]);
+    assert.equal(f.save.pendingCasualties(), 0);
     const recap = f.log.querySelector('.notification')!.textContent!;
     assert.match(recap, /结算 获得 .* · 牺牲 1 人/);
     for (const item of ['纤维 ×100', '生食 ×100', '旧零件 ×10']) assert.ok(recap.includes(item));
     assert.doesNotMatch(recap, /废木材/);
     assert.equal(f.log.scrollTop, 0);
   } finally { await f.close(); }
+});
+
+test('restoring an open casualty event retains its pending count until settlement', async () => {
+  const first = await fixture();
+  let second: Awaited<ReturnType<typeof fixture>> | undefined;
+  try {
+    const title = first.core.translate('event.camp.beastAttack.title');
+    first.core.$SM.set('game.population', 1);
+    first.core.Events.startEvent(first.core.Events.Outside.find(event => event.title === title)!);
+    second = await fixture(first.snapshot());
+    assert.equal(second.core.State.game?.population, 0);
+    assert.equal(second.save.pendingCasualties(), 1);
+    assert.deepEqual(second.casualties, []);
+    second.$('#end').click();
+    assert.equal(second.core.State.game?.population, 0);
+    assert.equal(second.save.pendingCasualties(), 0);
+    assert.deepEqual(second.casualties, [1]);
+  } finally { await first.close(); await second?.close(); }
 });
 
 test('taking all available loot and leaving reports only items taken and omits empty outcomes', async () => {
@@ -338,6 +358,9 @@ test('victory loot and native healing remain usable after reload without rerolli
     assert.equal(saved.phase, 'victory'); assert.equal(saved.loot.meat, 4);
     second = await fixture(state);
     assert.equal(second.$('#take_meat').data('numLeft'), 4);
+    assert.equal(second.$('[data-event-rewards] .event-reward-text').text(), '野兽倒下了。');
+    assert.equal(second.$('.event-reward-text').attr('aria-label'), '战斗结算正文');
+    assert.equal(second.$('.loot-list').attr('tabindex'), '0');
     assert.ok(second.doc.querySelector('#leaveBtn'));
     assert.ok(second.doc.querySelector('#healButtons #eat'));
     second.$('#leaveBtn').click(); await new Promise(resolve => setTimeout(resolve, 5));

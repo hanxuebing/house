@@ -70,7 +70,7 @@ export function gravePixels(style: number): GravePixel[] {
   return pixels;
 }
 
-export const MEMORIAL_ATLAS = 'memorial-wood-ascii-v1';
+export const MEMORIAL_ATLAS = 'memorial-wood-ascii-v2';
 export const MEMORIAL_TINT = 0xade7ef;
 export const MEMORIAL_DESCRIPTION = message('zh-Hans', 'scene.hover.memorial');
 const MEMORIAL_DIRECTORY = '/survival/assets/' + MEMORIAL_ATLAS + '/';
@@ -145,9 +145,9 @@ export class CampMemorials {
   }
 
   updateLighting(referenceMode: boolean, heat: number, seconds: number, reveal: number): void {
-    // Strong fire lifts the contrast of the wood even on the far banks.
+    // Even a low fire separates wooden silhouettes from the dark banks.
     const strongFire = Math.max(0, (heat - .5) * 2);
-    const fill = .30 * strongFire * strongFire * reveal;
+    const fill = (.30 * strongFire * strongFire + .09 * heat) * reveal;
     for (const marker of this.markers) {
       if (!marker.visible) continue;
       const exposure = referenceMode

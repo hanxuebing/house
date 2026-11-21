@@ -1,5 +1,5 @@
 /** Vue owns terminal UI state; the simulation/controller owns game rules. */
-import { message, term, type Locale } from '@district17/survival-engine';
+import { message, type Locale } from '@district17/survival-engine';
 import { storyArchive, type StoryChapter } from '../domain/story';
 import type { NativeModuleName, RoutePayment } from '../domain/types';
 import type { ProductionResource } from '../production';
@@ -155,7 +155,7 @@ export function createInitialUiState(jevAvailable = false, locale: Locale = 'zh-
     status: message(locale, 'ui.camp.initial.status'), statusAttention: false, error: '',
     mode: message(locale, 'ui.camp.mode.shelter'),
     story: storyArchive(locale).chapters.shelter, researchAppendix: null, storyRun: 0,
-    supplies: [{ key: 'wood', label: term('item.wood', locale), quantity: '—' }, { key: 'cured meat', label: term('item.cured meat', locale), quantity: '—' }],
+    supplies: [],
     buildings: [],
     opening: { firstIgnition: false },
     actions: {

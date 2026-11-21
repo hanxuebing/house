@@ -6,7 +6,7 @@
  * TypeScript in this factory. The separate package isolates legacy null/arity
  * compatibility options from the strict Vue application. No DOM-ready side effect.
  */
-import type { NativeRuntime, NativeState, ButtonOptions, CombatDefeat, EventScene, EngineOptions, ResourceMap } from './types.js';
+import type { NativeRuntime, NativeState, ButtonOptions, CombatDefeat, EventScene, EngineOptions, ProductionMaterialShortage, ResourceMap } from './types.js';
 import { createTranslator } from './translation.js';
 import { bundledChineseTemplate, message, renderItemHelpDescriptions } from './i18n/messages.js';
 import { normalizeLocale, type LocaleInput } from './i18n/locale.js';
@@ -16,6 +16,7 @@ import { recordButtonResult } from './button-result.js';
 import { readSavedGame, SAVE_STORAGE_KEY } from './startup.js';
 import { addSouthRidgeLandmark, createSouthRidgeEvent, southRidgeEntry, SOUTH_RIDGE_GUARD, SOUTH_RIDGE_SITE, SOUTH_RIDGE_TILE } from './south-ridge-research.js';
 import { blastPortrait, combatSpriteRows, enemyAppearance, wandererSprite, type CombatSprite } from './combat-portraits.js';
+import { carriedItems, expeditionItemChanges } from './expedition-outcome.js';
 export type * from './types.js';
 export { buttonResult, recordButtonResult } from './button-result.js';
 export { term, formatTermReferences, landmarkName } from './terminology.js';
@@ -75,6 +76,34 @@ export function initializeNativeCore(options: InitializeNativeOptions): NativeRu
  const oldIE = false;
  const langs = undefined;
  let State: NativeState = {};
+ const noProductionShortages: NativeRuntime['productionShortages'] = new Map();
+ const productionShortages = new WeakMap<NativeState, Map<string, readonly ProductionMaterialShortage[]>>();
+
+ function missingIncomeMaterials(cost: ResourceMap | undefined): ProductionMaterialShortage[] {
+    const missing: ProductionMaterialShortage[] = [];
+    for (const material in cost) {
+        const amount = cost[material];
+        const available = $SM.get('stores["' + material + '"]', true);
+        if (available + amount < 0) missing.push({ material, required: -amount, available });
+    }
+    return missing;
+ }
+
+ function isStaffedJob(source: string): boolean {
+    return Object.hasOwn(Outside._INCOME, source) && (State.game?.workers?.[source] ?? 0) > 0;
+ }
+
+ function refreshProductionShortages(): void {
+    const shortages = productionShortages.get(State);
+    if (!shortages) return;
+    for (const source of shortages.keys()) {
+        const cost = State.income?.[source]?.stores;
+        const missing = isStaffedJob(source) ? missingIncomeMaterials(cost) : [];
+        if (missing.length) shortages.set(source, missing);
+        else shortages.delete(source);
+    }
+ }
+
  const timeouts = new Set<number>(), intervals = new Set<number>();
  const setTimeout = (handler: () => void, timeout?: number) => { if(disposed)return 0;let id=0; id=window.setTimeout(()=>{timeouts.delete(id);if(!disposed)handler();},timeout);timeouts.add(id);return id; };
  const setInterval = (handler: () => void, timeout?: number) => {if(disposed)return 0;const id=window.setInterval(()=>{if(!disposed)handler();},timeout);intervals.add(id);return id;};
@@ -1879,6 +1908,9 @@ var StateManager = {
         var category = $SM.getCategory(stateName);
         if (stateName === undefined)
             stateName = category = 'all'; //best if this doesn't happen as it will trigger more stuff
+        if (category === 'stores' || category === 'income' || category === 'game' || category === 'all') {
+            refreshProductionShortages();
+        }
         $.Dispatch('stateUpdate').publish({ 'category': category, 'stateName': stateName });
         if (save)
             Engine.saveGame();
@@ -2017,21 +2049,19 @@ var StateManager = {
                 income.timeLeft = indoor ? (Math.round(previous * 100) - indoorSpeed) / 100 : previous - 1;
                 if (income.timeLeft <= 0) {
                     Engine.log('collection income from ' + source);
-                    if (source == 'thieves')
+                    if (source === 'thieves') {
                         $SM.addStolen(income.stores);
-                    var cost = income.stores;
-                    var ok = true;
-                    if (source != 'thieves') {
-                        for (var k in cost) {
-                            var have = $SM.get('stores["' + k + '"]', true);
-                            if (have + cost[k] < 0) {
-                                ok = false;
-                                break;
-                            }
-                        }
-                    }
-                    if (ok) {
                         $SM.addM('stores', income.stores, true);
+                    } else {
+                        const missing = missingIncomeMaterials(income.stores);
+                        if (!missing.length) {
+                            $SM.addM('stores', income.stores, true);
+                            productionShortages.get(State)?.delete(source);
+                        } else if (isStaffedJob(source)) {
+                            const shortages = productionShortages.get(State) ?? new Map<string, readonly ProductionMaterialShortage[]>();
+                            shortages.set(source, missing);
+                            productionShortages.set(State, shortages);
+                        }
                     }
                     changed = true;
                     if (typeof income.delay == 'number') {
@@ -2193,6 +2223,38 @@ var Notifications = {
         }
     }
 };
+
+function logExpedition(title: string, lines: string[]): void {
+    Notifications.notify(null, lines.join(' · '), false, _(title));
+    const log = document.getElementById('scene-log-slot');
+    if (log) log.scrollTop = 0;
+}
+
+function formatExpeditionItems(items: ResourceMap): string {
+    return Object.entries(items).map(([item, amount]) => _('fieldLog.event.resource', _(item), Number(amount.toFixed(6))))
+        .join(_('fieldLog.event.resourceSeparator'));
+}
+
+function reportExpeditionDeath(items: ResourceMap): void {
+    const lost = formatExpeditionItems(items);
+    logExpedition('fieldLog.expedition.failed', [lost ? _('fieldLog.event.lost', lost) : _('fieldLog.expedition.noLoss')]);
+}
+
+function reportExpeditionReturn(departure: ResourceMap | undefined, returned: ResourceMap): void {
+    const lines: string[] = [];
+    if (departure) {
+        const changes = expeditionItemChanges(departure, returned);
+        const gained = formatExpeditionItems(changes.gained);
+        const lost = formatExpeditionItems(changes.lost);
+        if (gained) lines.push(_('fieldLog.event.gained', gained));
+        if (lost) lines.push(_('fieldLog.event.lost', lost));
+        if (!lines.length) lines.push(_('fieldLog.expedition.unchanged'));
+    } else {
+        const items = formatExpeditionItems(returned);
+        lines.push(items ? _('fieldLog.expedition.broughtBack', items) : _('fieldLog.expedition.emptyReturn'));
+    }
+    logExpedition('fieldLog.expedition.returned', lines);
+}
 // ── Original MPL-2.0 source: script/events.js ──
 /**
  * Module that handles the random event system
@@ -2276,6 +2338,7 @@ var Events = {
         }
         $('#description', Events.eventPanel()).empty();
         $('#buttons', Events.eventPanel()).empty();
+        Events.eventPanel().removeAttr('data-event-rewards');
         if (scene.combat) {
             Events.startCombat(scene);
         }
@@ -2621,6 +2684,14 @@ var Events = {
         Events.createUseHypoButton(0).appendTo(healBtns);
         $('<div>').addClass('clear').appendTo(healBtns);
         Events.setHeal(healBtns);
+    },
+    drawRewardText: function (lines: string[], label: string) {
+        const panel = Events.eventPanel().attr('data-event-rewards', '');
+        if (!lines.some(Boolean)) return;
+        const text = $('<div>').addClass('event-reward-text').attr({
+            tabindex: 0, role: 'region', 'aria-label': label,
+        }).appendTo(panel.find('#description'));
+        for (const line of lines) $('<div>').text(line).appendTo(text);
     },
     doHeal: function (healing: string, cured: number) {
         if (Path.outfit[healing] > 0 && World.health < World.getMaxHealth()) {
@@ -2973,7 +3044,7 @@ var Events = {
                 var btns = $('#buttons', Events.eventPanel());
                 desc.empty();
                 btns.empty();
-                $('<div>').text(scene.deathMessage).appendTo(desc);
+                Events.drawRewardText([scene.deathMessage ?? ''], _('ui.native.combat.resultText'));
                 var takeETbtn = Events.drawLoot(scene.loot);
                 var exitBtns = $('<div>').appendTo(btns).attr('id', 'exitButtons');
                 if (scene.buttons) {
@@ -3034,8 +3105,7 @@ var Events = {
     },
     loseFight: function (gained: ResourceMap = {}) {
         if (State.district17CombatDefeat) return;
-        const lost = Object.fromEntries(Object.entries((Path.outfit ?? {}) as ResourceMap)
-            .filter(([, amount]) => Number.isFinite(amount) && amount > 0));
+        const lost = carriedItems(Path.outfit);
         if (Engine.activeModule === World && World.water > 0) lost.water = World.water;
         const defeat: CombatDefeat = {
             gained, lost,
@@ -3069,7 +3139,7 @@ var Events = {
     drawCombatDefeat: function (defeat: CombatDefeat) {
         const title = _('ui.native.defeat.title');
         if (!Events.activeEvent()) Events.startEvent({ title, scenes: { start: {} } });
-        const panel = Events.eventPanel().attr('data-combat-defeat', '');
+        const panel = Events.eventPanel().removeAttr('data-event-rewards').attr('data-combat-defeat', '');
         panel.find('.eventTitle').text(title);
         const desc = panel.find('#description');
         desc.find('.fighter-art, .bullet, .damageText').stop(true, false);
@@ -3087,7 +3157,9 @@ var Events = {
             const items = Object.entries(defeat[kind]);
             if (!items.length) $('<p>').text(_('ui.native.defeat.empty')).appendTo(section);
             else {
-                const list = $('<ul>').appendTo(section);
+                const list = $('<ul>').attr({
+                    tabindex: 0, 'aria-label': _('ui.native.defeat.' + kind),
+                }).appendTo(section);
                 for (const [item, amount] of items) {
                     const row = $('<li>').appendTo(list);
                     $('<span>').text(_(item)).appendTo(row);
@@ -3098,7 +3170,7 @@ var Events = {
         }
         $('<p>').addClass('defeat-note').text(_('ui.native.defeat.note')).appendTo(desc);
         const buttons = panel.find('#buttons').empty();
-        $('<button>').attr({ id: 'confirm-defeat', type: 'button' }).addClass('button')
+        $('<button>').attr({ id: 'confirm-defeat', type: 'button', autofocus: '' }).addClass('button')
             .text(_('ui.native.defeat.confirm')).on('click', event => {
                 const pending = State.district17CombatDefeat === defeat;
                 recordButtonResult(event.originalEvent, pending);
@@ -3106,6 +3178,7 @@ var Events = {
                 delete State.district17CombatDefeat;
                 Events.endEvent();
                 World.returnAfterDeath(true);
+                reportExpeditionDeath(defeat.lost);
             }).appendTo(buttons).trigger('focus');
         options.onCombatIntroChange?.();
     },
@@ -3465,12 +3538,15 @@ var Events = {
         const hasStatus = status && status !== 'none';
         fighter.attr('class', `fighter${hasStatus ? ` ${status}` : ''}`);
     },
-    startStory: function (scene?) {
+    startStory: function (scene?, victory = false) {
         // Write the text
         var desc = $('#description', Events.eventPanel());
         var leaveBtn: JQuery | false = false;
-        for (var i in scene.text) {
-            $('<div>').text(scene.text[i]).appendTo(desc);
+        if (victory || scene.loot) {
+            const label = victory ? _('ui.native.combat.resultText') : _('ui.native.loot.narrative');
+            Events.drawRewardText(scene.text ?? [], label);
+        } else {
+            for (const line of scene.text ?? []) $('<div>').text(line).appendTo(desc);
         }
         if (scene.textarea != null) {
             var ta = $('<textarea>').val(scene.textarea).appendTo(desc);
@@ -5727,6 +5803,7 @@ var Outside = {
 };
 // ── Original MPL-2.0 source: script/world.js ──
 var World = {
+    departureOutfit: undefined as ResourceMap | undefined,
     health: undefined,
     water: undefined,
     hp: undefined,
@@ -6621,6 +6698,8 @@ var World = {
     },
     die: function (waitForConfirmation = false) {
         if (!World.dead || waitForConfirmation) {
+            const lost = waitForConfirmation ? undefined : carriedItems(Path.outfit);
+            if (lost && Engine.activeModule === World && World.water > 0) lost.water = World.water;
             World.dead = true;
             Engine.log('player death');
             Engine.event('game event', 'death');
@@ -6628,10 +6707,14 @@ var World = {
             // Discard any world changes as soon as defeat is settled.
             if (!waitForConfirmation) Notifications.warn(World, _('the world fades', World.DEATH_COOLDOWN));
             World.state = null;
+            World.departureOutfit = undefined;
             Path.outfit = {};
             $SM.remove('outfit');
             AudioEngine.playSound(AudioLibrary.DEATH);
-            if (!waitForConfirmation) World.returnAfterDeath();
+            if (lost) {
+                World.returnAfterDeath();
+                reportExpeditionDeath(lost);
+            }
         }
     },
     returnAfterDeath: function (confirmed = false) {
@@ -6662,6 +6745,7 @@ var World = {
         } else slider.animate({ opacity: '0' }, 600, 'linear', moveToRoom);
     },
     goHome: function () {
+        if (!World.state || World.dead) return;
         // Home safe! Commit the changes.
         $SM.setM('game.world', World.state);
         World.testMap();
@@ -6686,22 +6770,28 @@ var World = {
             Notifications.notify(null, _('builder knows the strange device when she sees it. takes it for herself real quick. doesn’t ask where it came from.'));
             Engine.event('progress', 'fabricator');
         }
-        World.redeemBlueprints();
+        const returned = World.redeemBlueprints();
         World.state = null;
         if (Path.outfit['cured meat'] > 0) {
             Button.setDisabled($('#embarkButton'), false);
         }
-        World.returnOutfit();
+        Object.assign(returned, World.returnOutfit());
         $('#outerSlider').animate({ left: '0px' }, 300);
         Engine.activeModule = Path;
         Path.onArrival();
         Engine.restoreNavigation = true;
+        const departure = World.departureOutfit;
+        World.departureOutfit = undefined;
+        reportExpeditionReturn(departure, returned);
     },
     redeemBlueprints: () => {
         let redeemed = false;
+        const unlocked: ResourceMap = Object.create(null);
         const redeem = (blueprint?, item?) => {
             if (Path.outfit[blueprint]) {
-                $SM.set(`character.blueprints['${item}']`, true);
+                const key = `character.blueprints['${item}']`;
+                if (!$SM.get(key)) unlocked[blueprint] = 1;
+                $SM.set(key, true);
                 delete Path.outfit[blueprint];
                 redeemed = true;
             }
@@ -6715,14 +6805,20 @@ var World = {
         if (redeemed) {
             Notifications.notify(null, _('blueprints feed into the fabricator data port. possibilities grow.'));
         }
+        return unlocked;
     },
     returnOutfit: () => {
+        const returned: ResourceMap = Object.create(null);
         for (var k in Path.outfit) {
+            const before = State.stores?.[k] ?? 0;
             $SM.add('stores["' + k + '"]', Path.outfit[k]);
+            const credited = (State.stores?.[k] ?? 0) - before;
+            if (Number.isFinite(credited) && credited > 0) returned[k] = credited;
             if (World.leaveItAtHome(k)) {
                 Path.outfit[k] = 0;
             }
         }
+        return returned;
     },
     leaveItAtHome: function (thing?) {
         return thing != 'cured meat' && thing != 'bullets' && thing != 'energy cell' &&
@@ -6783,6 +6879,7 @@ var World = {
         Button.clearCooldown($('#embarkButton'));
         Engine.keyLock = false;
         // Explore in a temporary world-state. We'll commit the changes if you return home safe.
+        World.departureOutfit = undefined;
         World.state = $.extend(true, {}, $SM.get('game.world'));
         World.setWater(World.getMaxWater());
         World.setHp(World.getMaxHealth());
@@ -7108,10 +7205,12 @@ var Path = {
         document.title = _("ui.native.title.cityMap");
     },
     embark: function () {
+        const departure = carriedItems(Path.outfit);
         for (var k in Path.outfit) {
             $SM.add('stores["' + k + '"]', -Path.outfit[k]);
         }
         World.onArrival();
+        World.departureOutfit = departure;
         $('#outerSlider').animate({ left: '-700px' }, 300);
         Engine.activeModule = World;
         AudioEngine.playSound(AudioLibrary.EMBARK);
@@ -15599,7 +15698,9 @@ Events.Executioner = {
 
  const installedDispatch=$.Dispatch;
  return {Engine,Room,Outside,World,Path,Ship,Space,Fabricator,Events,Notifications,Button,$SM,AudioEngine,
- get State(){return State;}, translate:_,replaceState(next){State=next;},
+ get State(){return State;},
+ get productionShortages(){return productionShortages.get(State) ?? noProductionShortages;},
+ translate:_,replaceState(next){productionShortages.delete(next);State=next;},
  dispose(){if(disposed)return;disposed=true;for(const id of timeouts)window.clearTimeout(id);for(const id of intervals)window.clearInterval(id);timeouts.clear();intervals.clear(); $('body').off('keydown',Engine.keyDown).off('keyup',Engine.keyUp); $('#outerSlider').off('swipeleft',Engine.swipeLeft).off('swiperight',Engine.swipeRight).off('swipeup',Engine.swipeUp).off('swipedown',Engine.swipeDown);
  for(const node of [...document.body.children]) if(!existingBodyNodes.has(node)&&node.matches('.menu,.eventPanel,.outroContainer,#starsContainer')) $(node).stop(true,true).remove();
  if(eventHost)$(eventHost).children('.eventPanel').stop(true,false).remove();

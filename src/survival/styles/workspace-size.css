@@ -69,7 +69,6 @@
 .game-stage #native-workspace-body[data-workspace-compact] .legacy-card {
   position: relative; width: var(--task-width); min-width: 0; height: var(--workspace-fit-card, 240px); overflow: clip;
 }
-.game-stage #native-workspace-body[data-workspace-compact] .legacy-card:has(:hover > .tooltip) { overflow: visible; }
 .game-stage #native-workspace-body[data-workspace-compact] #wrapper { width: var(--task-width); padding-top: 14px; }
 .game-stage #native-workspace-body[data-workspace-compact] #content { overflow-x: clip; overflow-y: visible; }
 .game-stage #native-workspace-body[data-workspace-compact] #main { overflow: visible; }
@@ -115,6 +114,12 @@
 .game-stage .production-resource > summary::-webkit-details-marker { display: none; }
 .game-stage .production-resource summary strong { margin-left: auto; color: #bddcaa; font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .game-stage .production-resource summary strong[data-consuming="true"] { color: #e6b989; }
+.game-stage .production-resource > summary:has(.production-warnings) { flex-wrap: wrap; row-gap: 4px; padding-block: 4px 8px; }
+.game-stage .production-output { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.game-stage .production-warnings { display: grid; flex: 0 0 100%; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
+.game-stage :is(.production-warnings, .production-warning-label) { color: #e6bf79; }
+.game-stage .production-warning-source { display: flex; flex-wrap: wrap; gap: 2px 8px; line-height: 1.5; }
+.game-stage .production-warning-label { font-weight: 600; }
 .game-stage .production-resource dl { margin: 8px 0; font-size: 12px; }
 .game-stage .production-resource dl > div { display: flex; justify-content: space-between; gap: 16px; margin: 8px 0; }
 .game-stage .production-resource dl { padding: 0 12px; color: #94ad8b; }
@@ -171,7 +176,7 @@
   border-top: 0; border-left: 1px solid #315438;
   overflow-y: auto; overflow-x: hidden; overflow-anchor: none; scrollbar-width: thin; scrollbar-gutter: stable;
 }
-.game-stage .camp-task-panel[data-task="outside"] .production-resource > summary { min-height: 26px; gap: 10px; }
+.game-stage .camp-task-panel[data-task="outside"] .production-resource > summary { min-height: 26px; column-gap: 10px; }
 .game-stage #native-workspace-body[data-task="outside"] #workers .workerRow > .row_key {
   max-width: calc(100% - 80px);
   white-space: nowrap;

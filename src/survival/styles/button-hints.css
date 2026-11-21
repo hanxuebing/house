@@ -51,9 +51,9 @@
 .game-button-hint__costs tr[data-missing="true"],
 .game-button-hint__shortage { color: var(--attention-color); }
 .game-button-hint__shortage { margin: 8px 0 0; padding-top: 6px; border-top: 1px solid #58452e; font-size: 11px; }
-/* Suppress native popups until the pointer/focus leaves, including after a click.
-   Outfit arrows share their row's tooltip. Ordinary inventory hover keeps
-   that tooltip when no managed action in the row owns the interaction. */
+/* The floating layer reads native row help without exposing it inside the scroller. */
+.outfitRow[key] > .tooltip,
+.perkRow > .tooltip,
 [data-game-hint-managed] > .tooltip,
 .outfitRow:has([data-game-hint-managed]) > .tooltip { display: none !important; }
 @media (max-width: 640px) {
@@ -67,8 +67,8 @@
 /* Combat help belongs below the whole action panel, never above another button.
    Reserve the rail before hover so short/long help cannot move the fight controls. */
 #native-event-hint { display: none; }
-#native-event-dialog[open]:has(.eventPanel :is(#fight, #healButtons)) { display: flex; flex-direction: column; }
-#native-event-dialog:has(.eventPanel :is(#fight, #healButtons)) #native-event-host { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+#native-event-dialog[open]:has(.eventPanel #fight) { display: flex; flex-direction: column; }
+#native-event-dialog:has(.eventPanel #fight) #native-event-host { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 #native-event-dialog:has(.eventPanel #fight) #native-event-hint {
   display: block; box-sizing: border-box; flex: 0 0 72px; height: 72px; min-height: 72px;
   padding: 7px 12px; border: 1px solid #45653f; border-top-color: #617b4d;

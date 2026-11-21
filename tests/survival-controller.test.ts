@@ -41,7 +41,9 @@ function initialState(): NativeState {
   return state;
 }
 
-function fixture({ jevAvailable = true, savedJevKey, reload, locale }: { jevAvailable?: boolean; savedJevKey?: string; reload?: () => void; locale?: Locale } = {}) {
+function fixture({ jevAvailable = true, savedJevKey, reload, locale, pendingCasualties }: {
+  jevAvailable?: boolean; savedJevKey?: string; reload?: () => void; locale?: Locale; pendingCasualties?: () => number;
+} = {}) {
   const window = new Window({
     url: 'http://localhost:5173/',
     settings: {
@@ -115,6 +117,7 @@ function fixture({ jevAvailable = true, savedJevKey, reload, locale }: { jevAvai
     },
     AudioEngine: { init() {}, isAudioContextRunning: () => true, tryResumingAudioContext() {}, setMasterVolume() {}, loadAudioFile() {} },
     get State() { return current; },
+    get productionShortages() { return native.productionShortages; },
     replaceState(state) { current = state; native.replaceState(state); },
     translate(text) { return ({ wood: '废木材', bait: '诱饵' } as Record<string, string>)[text] || text; },
     dispose() {},
@@ -143,7 +146,7 @@ function fixture({ jevAvailable = true, savedJevKey, reload, locale }: { jevAvai
   if (savedJevKey) window.localStorage.setItem('district17-jev-key-v1', savedJevKey);
   if (locale) window.localStorage.setItem(LANGUAGE_STORAGE_KEY, locale);
   const controller = createSurvivalController({ document: doc, clock: () => now, autoTick: false, jevAvailable, reload });
-  controller.connect(core, jquery);
+  controller.connect(core, jquery, pendingCasualties);
   const resident = () => {
     const found = controller.snapshot().roster?.[0];
     assert.ok(found);
@@ -529,6 +532,9 @@ test('supplies follow all saved resources, depleted stocks and save replacement'
     assert.equal(f.controller.state.supplies.some(supply => supply.key === 'steel'), false);
     assert.equal(f.controller.state.supplies.some(supply => supply.key === 'custom material'), false);
     assert.equal(f.controller.state.supplies.find(supply => supply.key === 'wood')?.quantity, '20');
+    f.core.State.stores = { bait: 0, iron: 2 };
+    f.tick();
+    assert.deepEqual(f.controller.state.supplies.map(supply => supply.key), ['bait', 'iron']);
   } finally { await f.dispose(); }
 });
 
@@ -560,7 +566,7 @@ test('startup readout distinguishes starter fuel from a depleted wood inventory'
     delete stores.wood;
     f.tick();
     const ui = f.controller.state;
-    assert.equal(ui.supplies.find(supply => supply.key === 'wood')?.quantity, '0');
+    assert.equal(ui.supplies.some(supply => supply.key === 'wood'), false);
     assert.equal(ui.actions.fire.state, '炉旁备用柴');
     assert.equal(ui.actions.fire.disabled, false);
     assert.match(ui.status, /点火和添柴使用炉旁备用柴/);
@@ -569,6 +575,7 @@ test('startup readout distinguishes starter fuel from a depleted wood inventory'
     stores.wood = 0;
     f.core.Outside.tab = outsideTab;
     f.tick();
+    assert.equal(ui.supplies.find(supply => supply.key === 'wood')?.quantity, '0');
     assert.equal(ui.actions.fire.disabled, true);
     assert.equal(ui.actions.fire.state, '物资不足');
     assert.doesNotMatch(ui.status, /炉旁备用柴/);
@@ -704,7 +711,7 @@ test('manual workspace opening and active expeditions retain all native panels',
     }
     f.core.Engine.activeModule = f.core.Room; f.tick();
     assert.equal(f.controller.state.workspaceRequired, false);
-    assert.equal(f.controller.state.workspaceTitle, '建设与制作');
+    assert.equal(f.controller.state.workspaceTitle, '建设制作与交易');
     f.controller.setWorkspaceOpen(false); assert.equal(f.controller.state.workspaceOpen, false);
   } finally { await f.dispose(); }
 });
@@ -780,7 +787,7 @@ test('task navigation immediately selects distinct modules, retains advanced ent
   try {
     const tasks = [['outside', f.core.Outside, '居民与分工', '信号 / 避难营地'], ['path', f.core.Path, '行囊整备', '出发准备'],
       ['fabricator', f.core.Fabricator, '自动制造', '制造'], ['ship', f.core.Ship, '海燕号整备', '海燕号整备'],
-      ['room', f.core.Room, '建设与制作', '信号 / 避难营地']] as const;
+      ['room', f.core.Room, '建设制作与交易', '信号 / 避难营地']] as const;
     for (const [task, module, title, mode] of tasks) {
       f.controller.selectWorkspaceTask(task);
       assert.equal(f.core.Engine.activeModule, module);
@@ -863,8 +870,9 @@ test('no-Key interactions settle locally, charge one real cost and verify discov
   } finally { globalThis.fetch = oldFetch; await f.dispose(); }
 });
 
-test('the survivor count shows arrivals and reports event casualties when the panel closes', async () => {
-  const f = fixture();
+test('the survivor count deducts event casualties when their delta appears', async () => {
+  let pending = 0;
+  const f = fixture({ pendingCasualties: () => pending });
   try {
     const { state, reportCasualties } = f.controller;
     assert.equal(state.populationChange, 0);
@@ -875,12 +883,18 @@ test('the survivor count shows arrivals and reports event casualties when the pa
 
     f.core.Events.startEvent({ title: '袭击', scenes: { start: {} } });
     f.core.State.game!.population = 3;
+    pending = 2;
     f.tick(1);
-    assert.equal(state.population, '幸存者 3 / 80');
-    assert.equal(state.populationChange, 0, 'the casualty delta waits for event settlement');
+    assert.equal(state.population, '幸存者 5 / 80');
+    assert.ok(state.populationChange >= 0, 'the casualty delta waits for event settlement');
     f.core.State.game!.population = 4;
+    f.tick(1);
+    assert.equal(state.population, '幸存者 6 / 80');
+    assert.equal(state.populationChange, 1);
     f.core.Events.endEvent();
     f.tick(1);
+    assert.equal(state.population, '幸存者 6 / 80');
+    pending = 0;
     reportCasualties(2);
     assert.equal(state.population, '幸存者 4 / 80');
     assert.equal(state.populationChange, -2, 'an arrival does not offset the casualty count');

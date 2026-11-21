@@ -1,0 +1,48 @@
+id: CHG-production-shortages
+status: closed
+status_reason: 本地目标测试、相关回归、生产构建与 Chrome 试玩均通过
+owner: Codex
+source: 用户确认在居民与分工中添加缺料行内提示
+goal: 见 spec.md 的目标行为与验收
+baseline: dev 2ef0b5d 上含既有未提交改动的工作树
+reuse_decision: extend
+references: [spec.md, plan.md]
+impact:
+  direct: [岗位生产结算的瞬时状态, 生产收支读数, 居民与分工界面]
+  transitive: [双语玩家文案, 现有生产和分工测试]
+test_scope:
+  selection_reason: 覆盖单批结算和恢复、生产读数及语言包、控制器与折叠行显示，以及真实玩家入口
+  excluded: 全仓测试与生产部署不属于本地变更验收
+verification:
+  - status: failed
+    revision: 实现前的变更工作树
+    environment: macOS，Node 24.22.2
+    command_or_steps: 对生产读数、原生引擎和实际 Vue 组件运行新增用例
+    exit_code: 1
+    evidence: 目标断言分别发现停产标记缺失、缺料明细缺失与折叠行无提示。追加的精度用例也观察到缺口被显示为零。
+  - status: passed
+    revision: 2ef0b5d 加本地最终变更
+    environment: macOS，Node 24.22.2
+    command_or_steps: node --test src/survival/engine/native.test.mjs
+    exit_code: 0
+    evidence: 31 项通过，覆盖跳过结算、多种缺料、补足后清除、撤岗、旧存档加载与生产恢复。
+  - status: passed
+    revision: 2ef0b5d 加本地最终变更
+    environment: macOS，Node 24.22.2
+    command_or_steps: node --import tsx --test tests/production.test.ts tests/survival-controller.test.ts tests/vue-runtime.test.ts
+    exit_code: 0
+    evidence: 84 项通过，覆盖混合产出与消耗来源、微小数量差、折叠行提示与原有工作区入口。
+  - status: passed
+    revision: 2ef0b5d 加本地最终变更
+    environment: macOS，Chrome 157，1440 × 1000 与 430 × 932 视口
+    command_or_steps: 用一个已分配的配餐员、2 废木材和 10 生食的本地测试存档进入居民与分工。等首轮跳过，返回营地搜集废木材，再打开居民与分工并等下一轮。
+    exit_code: 0
+    evidence: 首轮前没有提示，跳过后折叠的口粮行显示缺料停产与废木材缺口；搜集后提示清除，下一轮产出 1 口粮。已检查桌面与窄视口截图。
+  - status: passed
+    revision: 2ef0b5d 加本地最终变更
+    environment: macOS，Node 24.22.2，pnpm 11.25.0
+    command_or_steps: pnpm run build
+    exit_code: 0
+    evidence: 资源检查、引擎构建、应用与服务端类型检查、生产构建通过。
+remaining: []
+document_exit: 保留本记录及 spec.md 作为行为与验收依据

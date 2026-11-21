@@ -130,6 +130,51 @@ body#survival-terminal #app { width: 100%; height: 100%; overflow: hidden; }
   overflow: visible;
   box-shadow: none !important;
 }
+
+/* Keep the reading area and loot list scrollable while the result actions stay in view. */
+#survival-terminal #native-event-dialog[open]:has([data-event-rewards]) {
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+}
+#native-event-dialog:has([data-event-rewards]) > .event-illustration .scene-image {
+  height: 112px;
+  object-fit: cover;
+}
+#native-event-dialog:has([data-event-rewards]) #native-event-host,
+#native-event-dialog .eventPanel[data-event-rewards] {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: clip;
+}
+#native-event-dialog [data-event-rewards] #description {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#native-event-dialog [data-event-rewards] :is(.eventTitle, #buttons) { flex: none; }
+#native-event-dialog [data-event-rewards] #buttons { display: flow-root; }
+#description > .event-reward-text {
+  max-height: 120px;
+  max-height: 4lh;
+  margin-bottom: 8px;
+  padding: 0 6px 0 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.event-reward-text > div + div { margin-top: 6px; }
+[data-event-rewards] .loot-list { max-height: 176px; }
+[data-event-rewards] #dropMenu[data-inline] { max-height: 120px; }
+[data-event-rewards]:has(#dropMenu[data-inline]:not([hidden])) .event-reward-text { max-height: 2lh; }
+[data-event-rewards]:has(#dropMenu[data-inline]:not([hidden])) .loot-list { max-height: 100px; }
+#native-event-dialog .event-reward-text:focus-visible,
+#native-event-dialog .defeat-summary ul:focus-visible {
+  outline: 1px solid #96c77a;
+  outline-offset: -1px;
+}
+
 #survival-terminal #restart-dialog {
   top: 50% !important;
   transform: translate(-50%, -50%);

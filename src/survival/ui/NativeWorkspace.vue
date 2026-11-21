@@ -84,7 +84,22 @@ onBeforeUnmount(() => panel.value?.ownerDocument.removeEventListener('keydown', 
         <div class="production-heading"><h3 id="production-title">{{ t('ui.workspace.production') }}</h3><span>{{ t('ui.workspace.productionUnit') }}</span></div>
         <p v-if="!bridge.state.production.length" class="production-empty">{{ t('ui.workspace.productionEmpty') }}</p>
         <details v-for="resource in bridge.state.production" :key="resource.key" class="production-resource">
-          <summary @mousedown.stop @keydown.stop="onEscape" @keyup.stop><span>{{ resource.label }}</span><strong :data-consuming="resource.net.startsWith('-')">{{ resource.net }}</strong><span class="production-expand">{{ t('ui.workspace.productionSources') }}</span></summary>
+          <summary @mousedown.stop @keydown.stop="onEscape" @keyup.stop>
+            <span class="production-output">
+              <span>{{ resource.label }}</span>
+              <span v-if="resource.stopped" class="production-warning-label">{{ t('ui.workspace.productionStopped') }}</span>
+            </span>
+            <strong :data-consuming="resource.net.startsWith('-')">{{ resource.net }}</strong>
+            <span class="production-expand">{{ t('ui.workspace.productionSources') }}</span>
+            <span v-if="resource.sources.some(source => source.shortages)" class="production-warnings">
+              <template v-for="(source, index) in resource.sources" :key="index">
+                <span v-if="source.shortages" class="production-warning-source">
+                  <span class="production-warning-label">{{ resource.stopped ? source.label : t('ui.workspace.productionSourcePaused', source.label) }}</span>
+                  <span v-for="shortage in source.shortages" :key="shortage">{{ shortage }}</span>
+                </span>
+              </template>
+            </span>
+          </summary>
           <dl><div v-for="(source, index) in resource.sources" :key="index"><dt>{{ source.label }}</dt><dd>{{ source.rate }}</dd></div></dl>
         </details>
         <p class="production-footnote">{{ t('ui.workspace.productionNote') }}</p>

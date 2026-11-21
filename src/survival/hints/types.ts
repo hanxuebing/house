@@ -17,4 +17,5 @@ export interface ButtonHelpContext {
   ui?: SurvivalUiState;
   jquery?: JQueryStatic;
 }
-export const HELP_TARGET_SELECTOR = '[data-inventory-hint], button, .button, .menuBtn, .headerButton, .upBtn, .dnBtn, .upManyBtn, .dnManyBtn, #workers .workerRow, .take-all-button, summary, [role="button"], .endGameOption, input[type="checkbox"], input[type="range"]';
+export const NATIVE_ROW_HINT_SELECTOR = '.outfitRow[key], .perkRow';
+export const HELP_TARGET_SELECTOR = '[data-inventory-hint], button, .button, .menuBtn, .headerButton, .upBtn, .dnBtn, .upManyBtn, .dnManyBtn, #workers .workerRow, .take-all-button, summary, [role="button"], .endGameOption, input[type="checkbox"], input[type="range"], ' + NATIVE_ROW_HINT_SELECTOR;

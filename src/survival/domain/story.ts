@@ -26,6 +26,7 @@ const chapterDefinitions = {
     'story.chapter.shelter.paragraph.warmth',
     'story.chapter.shelter.paragraph.window',
     'story.chapter.shelter.paragraph.ignition',
+    'story.chapter.shelter.paragraph.navigation',
   ] },
   company: { number: '02', paragraphs: [
     'story.chapter.company.paragraph.collapse',
@@ -42,6 +43,7 @@ const chapterDefinitions = {
     'story.chapter.settlement.paragraph.lights',
     'story.chapter.settlement.paragraph.faces',
     'story.chapter.settlement.paragraph.community',
+    'story.chapter.settlement.paragraph.navigation',
   ] },
   roads: { number: '04', paragraphs: [
     'story.chapter.roads.paragraph.gaps',

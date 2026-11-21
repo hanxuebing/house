@@ -69,3 +69,26 @@ test('production readout neither mutates saved income nor settles quantities or 
   result[0].sources[0].label = 'changed display';
   assert.deepEqual(state, before);
 });
+
+test('production readout attributes shortages only to blocked outputs and keeps estimated rates', () => {
+  const state: NativeState = { income: {
+    charcutier: { delay: 10, stores: { wood: -5, meat: -5, 'cured meat': 1 } },
+    'iron miner': { delay: 10, stores: { 'cured meat': -1, iron: 1 } },
+    trader: { delay: 10, stores: { iron: 1 } },
+  } };
+  const shortages = new Map([
+    ['charcutier', [{ material: 'wood', required: 5, available: 4.996 }]],
+    ['iron miner', [{ material: 'cured meat', required: 1, available: 0.5 }]],
+  ]);
+  const rows = productionReadout(state, translate, 'en', shortages);
+  const curedMeat = rows.find(row => row.key === 'cured meat')!;
+  const iron = rows.find(row => row.key === 'iron')!;
+  assert.equal(curedMeat.stopped, true, 'a consuming source cannot keep production active');
+  assert.match(curedMeat.sources[0].shortages?.[0] ?? '', /0\.004 short/);
+  assert.equal(curedMeat.sources[1].shortages, undefined);
+  assert.equal(iron.stopped, undefined, 'another source still provides this item');
+  assert.match(iron.net, /^\+2/);
+  assert.match(iron.sources[0].shortages?.[0] ?? '', /cured meat.*0\.5.*1.*0\.5/);
+  assert.equal(iron.sources[1].shortages, undefined);
+  assert.equal(rows.find(row => row.key === 'wood')?.sources[0].shortages, undefined);
+});

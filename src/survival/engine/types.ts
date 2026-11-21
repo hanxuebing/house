@@ -129,6 +129,7 @@ export interface WorldSystem extends NativeLocation {
   water: number;
   curPos: [number, number];
   state: WorldSave | null;
+  departureOutfit?: ResourceMap;
   dead?: boolean;
   getMaxHealth(): number;
   getDistance(): number;
@@ -274,6 +275,12 @@ export interface AudioSystem {
   setMasterVolume(value: number, delay?: number): void;
   loadAudioFile(source: string): void;
 }
+export interface ProductionMaterialShortage {
+  material: string;
+  required: number;
+  available: number;
+}
+
 export interface NativeRuntime {
   Engine: EngineSystem;
   Room: RoomSystem;
@@ -289,6 +296,7 @@ export interface NativeRuntime {
   $SM: StateManagerSystem;
   AudioEngine: AudioSystem;
   readonly State: NativeState;
+  readonly productionShortages: ReadonlyMap<string, readonly ProductionMaterialShortage[]>;
   translate(text: string, ...values: Array<string | number>): string;
   /** Replacement is intentional on import/restart, and keeps all readers live. */
   replaceState(state: NativeState): void;

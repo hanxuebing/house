@@ -75,7 +75,7 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
     const resolveGameHelp = createButtonHelpResolver(() => ({}));
     const resolve: ButtonHelpResolver = (target, originalTitle) => {
       resolved.push({ id: target.id, title: originalTitle });
-      if (target.id === 'field-pack') return resolveGameHelp(target, originalTitle);
+      if (target.matches('#field-pack, .outfitRow, .perkRow')) return resolveGameHelp(target, originalTitle);
       if (target.id === 'english-recipe') return {
         title: 'Temporary shelter', description: 'Expand your living space.',
         costs: [{ key: 'wood', label: 'scrap wood', required: 10, available: 3, missing: 7 }],
@@ -390,6 +390,25 @@ test('delegated ButtonHintLayer handles native/dynamic/disabled/dialog controls 
         ['生食 -5', '#f09a9a'], ['废木材 -5', '#f09a9a'], ['口粮 +1', '#a4dc9a'],
       ]);
       leave(row); dialog.close(); await settle(); dialog.remove();
+    });
+
+    await t.test('backpack item and skill labels use the modal floating hint outside the scroll region', async t => {
+      const dialog = doc.createElement('dialog');
+      dialog.innerHTML = '<section id="native-workspace-body"><div class="workspace-scroll"><div class="outfitRow" key="torch"><div class="row_key">火把</div><div class="tooltip"><div class="row_key">负重</div><div class="row_val">1</div></div></div><div class="perkRow"><div class="row_key">侦察</div><div class="tooltip">扩大探索视野。</div></div></div></section>';
+      doc.body.append(dialog); dialog.showModal();
+      t.after(() => { dialog.close(); dialog.remove(); });
+      for (const [selector, copy] of [['.outfitRow', /火把.*负重 1/], ['.perkRow', /侦察.*扩大探索视野/]] as const) {
+        const row = dialog.querySelector<HTMLElement>(selector)!;
+        rect(row);
+        over(row.firstElementChild!); await wait(270); await settle();
+        assert.ok(hint());
+        assert.equal(hint()!.parentElement, dialog);
+        assert.equal(hint()!.getAttribute('popover'), 'manual');
+        assert.match(hint()!.textContent!, copy);
+        assert.equal(row.getAttribute('aria-describedby'), hint()!.id);
+        leave(row); await settle();
+        assert.equal(hint(), null);
+      }
     });
 
     await t.test('recipe hover shows live costs, stock and precise shortages without adding permanent content', async () => {

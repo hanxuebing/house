@@ -9,6 +9,7 @@ interface ExpeditionCheckpoint {
   health: number;
   water: number;
   outfit: ResourceMap;
+  departureOutfit?: ResourceMap;
   foodMove: number;
   waterMove: number;
   fightMove: number;
@@ -60,6 +61,7 @@ export function installExpeditionSave(core: NativeRuntime, jquery: JQueryStatic,
     const checkpoint: ExpeditionCheckpoint = {
       version: 1, world: world.state, position: [...world.curPos], health: world.health, water: world.water,
       outfit: Object.fromEntries(Object.entries(core.Path.outfit ?? {}).filter(([, amount]) => nonnegative(amount))), foodMove: world.foodMove ?? 0, waterMove: world.waterMove ?? 0, fightMove: world.fightMove ?? 0,
+      ...(world.departureOutfit && { departureOutfit: world.departureOutfit }),
       starvation: !!world.starvation, thirst: !!world.thirst, danger: !!world.danger, seenAll: !!world.seenAll,
       usedOutposts: world.usedOutposts ?? {},
     };
@@ -113,6 +115,8 @@ export function installExpeditionSave(core: NativeRuntime, jquery: JQueryStatic,
             }
           }
           world.state = checkpoint.world;
+          const departure = checkpoint.departureOutfit;
+          if (object(departure) && Object.values(departure).every(nonnegative)) world.departureOutfit = departure;
           world.curPos = [...checkpoint.position];
           core.Path.outfit = checkpoint.outfit;
           core.State.outfit = core.Path.outfit;
