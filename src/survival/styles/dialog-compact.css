@@ -170,6 +170,11 @@
   overflow-wrap: anywhere;
 }
 
+.combat-attack-uses {
+  font-size: .85em;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Event buttons live outside .legacy-card; keep their native cooldown visible. */
 #native-event-dialog .eventPanel div.button > div.cooldown {
   position: absolute;

@@ -10,6 +10,7 @@ export default {
   "ui.native.production.rate": "{0} / {1}s",
   "ui.native.combat.miss": "Miss",
   "ui.native.combat.enemy": "Enemy",
+  "ui.native.combat.usesRemaining": " ({0})",
   "ui.native.defeat.title": "Defeated",
   "ui.native.combat.resultText": "Combat result narrative",
   "ui.native.defeat.gained": "Found during this encounter",

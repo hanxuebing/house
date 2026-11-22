@@ -10,6 +10,7 @@ export default {
   "ui.native.production.rate": "{0} /{1}秒",
   "ui.native.combat.miss": "失手",
   "ui.native.combat.enemy": "敌人",
+  "ui.native.combat.usesRemaining": "（{0}）",
   "ui.native.defeat.title": "战败",
   "ui.native.combat.resultText": "战斗结算正文",
   "ui.native.defeat.gained": "本场事件取得",
