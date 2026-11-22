@@ -14,10 +14,10 @@ import { eventIllustration } from './ui/event-illustration';
 import { openingGuidance } from './opening-guidance';
 import { broadcastBulletin } from './ui/broadcast-bulletin';
 import { answerLinCen, knowsLinCenName, nextLinCenConversation, revealLinCenName, type LinCenChoice } from './domain/lin-cen';
+import { readSoundPreference, SOUND_PREFERENCE_KEY } from './sound-preference';
 
 const TEMPERATURE_LABELS = ['freezing', 'cold', 'mild', 'warm', 'hot'] as const;
 const FIRE_LABELS = ['dead', 'smoldering', 'flickering', 'burning', 'roaring'] as const;
-const SOUND_PREFERENCE_KEY = 'district17-sound-enabled-v1';
 const JEV_KEY_STORAGE = 'district17-jev-key-v1';
 
 function readJevKey(storage?: Storage): { key: string; connected: boolean } {
@@ -53,12 +53,10 @@ export function createSurvivalController({ document: doc = globalThis.document, 
   const locale = readLocale(view);
   const state = reactive(createInitialUiState(jevAvailable, locale));
   const itemHelpDescriptions = renderItemHelpDescriptions(locale);
-  try {
-    const preference = doc.defaultView?.localStorage.getItem(SOUND_PREFERENCE_KEY);
-    if (preference === 'true' || preference === 'false') {
-      state.sound.enabled = preference === 'true'; state.sound.promptPending = false;
-    }
-  } catch { /* Keep the choice available when browser storage is unavailable. */ }
+  const soundPreference = readSoundPreference(view);
+  if (soundPreference !== undefined) {
+    state.sound.enabled = soundPreference; state.sound.promptPending = false;
+  }
   let core: NativeRuntime | undefined, jquery: JQueryStatic | undefined;
   let disposed = false, key = '', selected: Resident | null = null, roster: Resident[] = [];
   let keyStorageFailed = false;
