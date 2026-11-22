@@ -769,6 +769,50 @@ test('new compiled combat opens its real panel, creates attack controls and sett
   } finally { await game.close(); }
 });
 
+test('combat buttons track available attacks and disable weapons that share a depleted supply', async () => {
+  const game = host();
+  try {
+    const { runtime: rt, $ } = game;
+    rt.Engine.init();
+    rt.Path.init();
+    rt.Path.outfit = { rifle: 1, 'laser rifle': 1, 'plasma rifle': 1, 'energy cell': 2, grenade: 1 };
+    rt.World.setHp(rt.World.getMaxHealth());
+    rt.Engine.activeModule = rt.World;
+    $.fx.off = true;
+    rt.Events.startEvent({
+      title: 'Combat fixture',
+      scenes: { start: { combat: true, enemy: 'fixture', chara: 'G', health: 100, attackDelay: 60, loot: {} } },
+    });
+    const rifle = $('#attack_rifle');
+    const laser = $('#attack_laser-rifle');
+    const plasma = $('#attack_plasma-rifle');
+    const grenade = $('#attack_grenade');
+    const label = button => button.clone().children('.cooldown, .tooltip').remove().end().text();
+    const readout = button => button.children('.combat-attack-uses').text();
+    assert.deepEqual([rifle, laser, plasma, grenade].map(label), ['步枪（0）', '激光步枪（2）', '等离子步枪（2）', '手雷（1）']);
+    assert.equal(rifle.hasClass('disabled'), true);
+
+    laser.trigger('click');
+    assert.equal(rt.Path.outfit['energy cell'], 1);
+    assert.equal(readout(laser), '（1）');
+    assert.equal(readout(plasma), '（1）');
+
+    plasma.trigger('click');
+    assert.equal(rt.Path.outfit['energy cell'], 0);
+    assert.equal(readout(laser), '（0）');
+    assert.equal(readout(plasma), '（0）');
+    assert.equal(laser.hasClass('disabled'), true);
+    assert.equal(plasma.hasClass('disabled'), true);
+    assert.equal($('#attack_fists').length, 0);
+
+    grenade.trigger('click');
+    assert.equal(readout(grenade), '（0）');
+    assert.equal(grenade.hasClass('disabled'), true);
+    assert.equal($('#attack_fists').length, 1);
+    assert.equal(label($('#attack_fists')), '挥拳');
+  } finally { await game.close(); }
+});
+
 test('victory with a story choice allows healing from newly looted supplies', async () => {
   const game = host();
   try {

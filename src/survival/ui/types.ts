@@ -140,6 +140,7 @@ export interface SurvivalUiController {
   performAction(id: SurvivalActionId, activation?: Event): void | boolean;
   setWorkspaceOpen(open: boolean): void | boolean;
   selectWorkspaceTask(task: WorkspaceTask): void | false;
+  resetWorkers(): void | false;
 }
 
 const action = (locale: Locale, label: string, statusId: 'locked' | 'loading' = 'locked'): ActionView => ({

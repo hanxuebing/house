@@ -2402,28 +2402,14 @@ var Events = {
         // Draw the action buttons
         var btns = $('#buttons', Events.eventPanel());
         var attackBtns = $('<div>').appendTo(btns).attr('id', 'attackButtons');
-        var numWeapons = 0;
-        for (var k in World.Weapons) {
-            var weapon = World.Weapons[k];
-            if (typeof Path.outfit[k] == 'number' && Path.outfit[k] > 0) {
-                if (typeof weapon.damage != 'number' || weapon.damage === 0) {
-                    // Weapons that deal no damage don't count
-                    numWeapons--;
-                }
-                else if (weapon.cost) {
-                    for (var c in weapon.cost) {
-                        var num = weapon.cost[c];
-                        if (typeof Path.outfit[c] != 'number' || Path.outfit[c] < num) {
-                            // Can't use this weapon, so don't count it
-                            numWeapons--;
-                        }
-                    }
-                }
-                numWeapons++;
-                Events.createAttackButton(k).appendTo(attackBtns);
-            }
+        let hasUsableWeapon = false;
+        for (const weaponName in World.Weapons) {
+            const carried = Path.outfit[weaponName];
+            if (typeof carried !== 'number' || !(carried > 0)) continue;
+            const button = Events.createAttackButton(weaponName).appendTo(attackBtns);
+            if (button.hasClass('weaponButton') && !Button.isDisabled(button)) hasUsableWeapon = true;
         }
-        if (numWeapons === 0) {
+        if (!hasUsableWeapon) {
             // No weapons? You can punch stuff!
             Events.createAttackButton('fists').prependTo(attackBtns);
         }
@@ -2641,7 +2627,7 @@ var Events = {
         }
         var btn = new Button.Button({
             id: 'attack_' + weaponName.replace(/ /g, '-'),
-            text: weapon.verb,
+            text: weapon.type === 'unarmed' ? weapon.verb : _(weaponName),
             cooldown: cd,
             click: Events.useWeapon,
             boosted: () => $('#wanderer').data('status') === 'boost',
@@ -2650,13 +2636,28 @@ var Events = {
         if (typeof weapon.damage == 'number' && weapon.damage > 0) {
             btn.addClass('weaponButton');
         }
-        for (var k in weapon.cost) {
-            if (typeof Path.outfit[k] != 'number' || Path.outfit[k] < weapon.cost[k]) {
-                Button.setDisabled(btn, true);
-                break;
-            }
-        }
+        Events.updateAttackButton(btn, weapon.cost);
         return btn;
+    },
+    updateAttackButton: function (button: JQuery, cost?: ResourceMap) {
+        if (!cost) return;
+        const uses = Object.entries(cost).map(([item, amount]) => {
+            const carried = Path.outfit[item];
+            return Number.isFinite(carried) ? Math.max(0, Math.floor(carried / amount)) : 0;
+        });
+        if (uses.length === 0) return;
+        const remaining = Math.min(...uses);
+        let readout = button.children('.combat-attack-uses');
+        if (!readout.length) readout = $('<span>').addClass('combat-attack-uses').appendTo(button);
+        const label = _('ui.native.combat.usesRemaining', remaining);
+        if (readout.text() !== label) readout.text(label);
+        Button.setDisabled(button, remaining === 0);
+    },
+    updateAttackButtons: function () {
+        $('#attackButtons > .button').each(function () {
+            const weaponName = this.id.slice(7).replace(/-/g, ' ');
+            Events.updateAttackButton($(this), World.Weapons[weaponName].cost);
+        });
     },
     drawFloatText: function (text?, parent?, cb?, effect?: 'hit' | 'heal') {
         $('<div>').text(text).addClass(effect ? `damageText damageText--${effect}` : 'damageText').appendTo(parent).animate({
@@ -2763,21 +2764,17 @@ var Events = {
             }
             if (weapon.cost) {
                 var mod = {};
-                var out = false;
                 for (var k in weapon.cost) {
                     if (typeof Path.outfit[k] != 'number' || Path.outfit[k] < weapon.cost[k]) {
                         return false;
                     }
                     mod[k] = -weapon.cost[k];
-                    if (Path.outfit[k] - weapon.cost[k] < weapon.cost[k]) {
-                        out = true;
-                    }
                 }
                 for (var m in mod) {
                     Path.outfit[m] += mod[m];
                 }
-                if (out) {
-                    Button.setDisabled(btn, true);
+                World.updateSupplies();
+                if (Button.isDisabled(btn)) {
                     var validWeapons = false;
                     $('.weaponButton').each(function () {
                         if (!Button.isDisabled($(this)) && $(this).attr('id') != 'attack_fists') {
@@ -2796,7 +2793,6 @@ var Events = {
                         }
                     }
                 }
-                World.updateSupplies();
             }
             var dmg = -1;
             if (Math.random() <= World.getHitChance()) {
@@ -6115,6 +6111,7 @@ var World = {
         // Update bagspace
         $('#backpackSpace').text(_("ui.native.outfit.freeCapacity", Math.floor(Path.getCapacity() - total), Path.getCapacity()));
         Events.updateExpeditionStatus();
+        Events.updateAttackButtons();
         Events.setHeal();
     },
     setWater: function (w?) {

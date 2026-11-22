@@ -117,7 +117,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
     const calls = {
       actions: [] as SurvivalActionId[], opened: [] as TerminalDialog[], closed: [] as TerminalDialog[],
       keys: [] as string[], cleared: 0, checked: 0, proposals: [] as string[], interactions: [] as ResidentAction[], routePayments: [] as RoutePayment[],
-      toggles: [] as boolean[], tasks: [] as WorkspaceTask[], resets: 0, saves: 0, sounds: [] as boolean[],
+      toggles: [] as boolean[], tasks: [] as WorkspaceTask[], resets: 0, saves: 0, sounds: [] as boolean[], workerResets: 0,
     };
     let requiredWorkspace = false;
     const bridge: SurvivalUiController = {
@@ -152,6 +152,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       performAction(id) { calls.actions.push(id); if (id === 'workspace') state.workspaceOpen = true; },
       setWorkspaceOpen(open) { calls.toggles.push(open); state.workspaceOpen = requiredWorkspace || open; },
       selectWorkspaceTask(task) { calls.tasks.push(task); state.workspaceOpen = true; },
+      resetWorkers() { calls.workerResets++; },
     };
     const GameShell = componentLoader(Vue)('src/components/GameShell.vue');
     const parentError = Vue.ref('');
@@ -1402,6 +1403,17 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       ] }];
       await settle();
       assert.equal(panel.dataset.task, 'outside');
+      const resetWorkers = get<HTMLButtonElement>('workers-reset');
+      assert.equal(resetWorkers.textContent, '全部改为收集员');
+      state.workersDisabled = false;
+      await settle();
+      resetWorkers.click();
+      assert.equal(calls.workerResets, 1);
+      state.workersDisabled = true;
+      await settle();
+      resetWorkers.click();
+      assert.equal(calls.workerResets, 1, 'unavailable job controls cannot emit a reset');
+      state.workersDisabled = false;
       assert.equal(window.document.getElementById('workspace-inventory'), null);
       assert.equal(window.document.getElementById('workspace-supplies'), null);
       assert.equal(scroll.scrollTop, 0);
