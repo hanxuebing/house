@@ -133,6 +133,8 @@ export default {
   "log.native.trap.cloth": "破烂{term:item.cloth}",
   "log.native.trap.accessChip": "一枚{term:item.charm}",
   "log.native.trap.caughtPrefix": "{term:building.trap}捕获到",
+  "log.native.trap.harvest": "{term:building.trap}捕获到 {0}",
+  "log.native.trap.noHarvest": "没有从{term:building.trap}收获物品。",
   "log.native.trap.conjunction": "以及",
   "log.native.terrain.woodlandToGrassland": "树木歪倒在干草丛中，枯黄的灌木在风中沙沙作响",
   "log.native.terrain.woodlandToBarrens": "树木都消失了，唯留下干裂的大地和飞扬的尘土",

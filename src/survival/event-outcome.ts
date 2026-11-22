@@ -1,4 +1,4 @@
-import type { NativeRuntime, NativeState, ResourceMap } from '@district17/survival-engine';
+import { formatFieldLogItems, type NativeRuntime, type NativeState, type ResourceMap } from '@district17/survival-engine';
 
 export interface EventOutcome {
   gained: ResourceMap;
@@ -62,16 +62,14 @@ export function createEventOutcome(core: NativeRuntime, doc: Document) {
       reset();
       if (!show) return false;
       const t = core.translate;
-      const resources = (amounts: ResourceMap) => Object.entries(amounts)
-        .map(([item, amount]) => t('fieldLog.event.resource', t(item), Number(amount.toFixed(6))))
-        .join(t('fieldLog.event.resourceSeparator'));
-      const gained = resources(previous.gained), lost = resources(previous.lost);
+      const gained = formatFieldLogItems(previous.gained, t);
+      const lost = formatFieldLogItems(previous.lost, t, 'loss');
       const lines = [];
       if (gained) lines.push(t('fieldLog.event.gained', gained));
-      if (lost) lines.push(t('fieldLog.event.lost', lost));
+      if (lost) lines.push(lost);
       if (previous.casualties) lines.push(t('fieldLog.event.casualties', previous.casualties));
       try {
-        core.Notifications.notify(null, lines.join(' · '), false, t('fieldLog.event.title', title));
+        core.Notifications.notify(null, lines.join(' · '), false, t('fieldLog.event.title', title), true);
       } finally {
         const log = doc.getElementById('scene-log-slot');
         if (log) log.scrollTop = 0;

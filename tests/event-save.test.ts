@@ -74,7 +74,10 @@ test('purchase scene restores without paying twice, repeating onLoad or granting
     second.$('#leave').click(); await new Promise(resolve => setTimeout(resolve, 5));
     assert.equal(second.core.Events.activeEvent(), null);
     assert.equal(second.snapshot().district17Event, undefined);
-    assert.match(second.log.querySelector('.notification')!.textContent!, /outcome Gained raw food ×2, bait ×3 · Lost scrap wood ×5/);
+    const recap = second.log.querySelector('.notification')!;
+    assert.match(recap.textContent!, /outcome Gained raw food \+2, bait \+3 · scrap wood -5/);
+    assert.deepEqual(Array.from(recap.querySelectorAll('.field-log-quantity'), node => [node.getAttribute('data-direction'), node.textContent]),
+      [['increase', '+2'], ['increase', '+3'], ['decrease', '-5']]);
     second.core.Events.endEvent();
     assert.equal(second.log.textContent!.match(/outcome/g)?.length, 1);
   } finally { await first.close(); await second?.close(); }
@@ -101,7 +104,7 @@ test('the camp attack recap reports actual casualties and rewards after closing,
     assert.equal(f.save.pendingCasualties(), 0);
     const recap = f.log.querySelector('.notification')!.textContent!;
     assert.match(recap, /结算 获得 .* · 牺牲 1 人/);
-    for (const item of ['纤维 ×100', '生食 ×100', '旧零件 ×10']) assert.ok(recap.includes(item));
+    for (const item of ['纤维 +100', '生食 +100', '旧零件 +10']) assert.ok(recap.includes(item));
     assert.doesNotMatch(recap, /废木材/);
     assert.equal(f.log.scrollTop, 0);
   } finally { await f.close(); }
@@ -140,7 +143,7 @@ test('taking all available loot and leaving reports only items taken and omits e
     f.$('#loot_takeEverything').click();
     assert.equal(Boolean(f.core.Events.activeEvent()), false);
     assert.equal(f.core.Path.outfit.meat, 4);
-    assert.match(f.log.querySelector('.notification')!.textContent!, /结算 获得 生食 ×4/);
+    assert.match(f.log.querySelector('.notification')!.textContent!, /结算 获得 生食 \+4/);
   } finally { await f.close(); }
 });
 

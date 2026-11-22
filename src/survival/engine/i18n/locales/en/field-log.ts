@@ -1,9 +1,9 @@
 export default {
   'fieldLog.event.title': '“{0}” outcome',
   'fieldLog.event.gained': 'Gained {0}',
-  'fieldLog.event.lost': 'Lost {0}',
   'fieldLog.event.casualties': 'Lives lost ×{0}',
-  'fieldLog.event.resource': '{0} ×{1}',
+  'fieldLog.resourceGain': '{0} +{1}',
+  'fieldLog.resourceLoss': '{0} -{1}',
   'fieldLog.event.resourceSeparator': ', ',
   'fieldLog.expedition.returned': 'Returned safely',
   'fieldLog.expedition.failed': 'Expedition failed',

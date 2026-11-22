@@ -133,6 +133,8 @@ export default {
   "log.native.trap.cloth": "tattered {term:item.cloth}",
   "log.native.trap.accessChip": "an {term:item.charm}",
   "log.native.trap.caughtPrefix": "The {term:building.trap}s caught ",
+  "log.native.trap.harvest": "The {term:building.trap}s caught {0}",
+  "log.native.trap.noHarvest": "Nothing was collected from the {term:building.trap}s.",
   "log.native.trap.conjunction": " and ",
   "log.native.terrain.woodlandToGrassland": "Trees lie toppled in the dry grass. Yellowed brush rustles in the wind.",
   "log.native.terrain.woodlandToBarrens": "The trees are gone, leaving only cracked earth and blowing dust.",

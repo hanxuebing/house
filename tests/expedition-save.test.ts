@@ -72,7 +72,7 @@ test('saving and booting restores the complete expedition without paying twice o
     assert.equal(reloaded.core.State.stores!.steel, 6, 'return awards the carried loot once');
     assert.equal(reloaded.core.State.stores!['cured meat'], 34);
     const recap = reloaded.jquery('#notifications .notification').first().text();
-    assert.match(recap, /平安返营.*获得 钢材 ×6.*失去 口粮 ×6/);
+    assert.match(recap, /平安返营.*获得 钢材 \+6.*口粮 -6/);
     assert.doesNotMatch(recap, /药品/);
   } finally { await reloaded?.close(); await f.close(); }
 });
@@ -165,7 +165,7 @@ test('death clears the resume checkpoint and loses only the unreturned expeditio
     embark(f);
     f.world.state!.mask![0][0] = true; f.core.Path.outfit!.steel = 6; f.core.Engine.saveGame();
     f.world.die();
-    assert.match(f.jquery('#notifications').text(), /远征失败.*失去 .*口粮 ×20.*药品 ×1.*钢材 ×6/);
+    assert.match(f.jquery('#notifications').text(), /远征失败.*口粮 -20.*药品 -1.*钢材 -6/);
     const saved = f.saved();
     assert.equal(saved[EXPEDITION_SAVE_KEY], undefined);
     assert.equal(saved.outfit, undefined);
@@ -189,8 +189,8 @@ test('a legacy expedition without a departure loadout reports what was brought b
     reloaded = fixture(saved);
     reloaded.world.goHome();
     const recap = reloaded.jquery('#notifications .notification').first().text();
-    assert.match(recap, /平安返营.*带回 .*药品 ×1/);
-    assert.match(recap, /蓝图 ×1/);
+    assert.match(recap, /平安返营.*带回 .*药品 \+1/);
+    assert.match(recap, /蓝图 \+1/);
     assert.doesNotMatch(recap, /失去|获得/);
   } finally { await reloaded?.close(); await f.close(); }
 });
@@ -207,7 +207,7 @@ test('restored combat defeat logs discarded loot and gear once when confirmed', 
     reloaded = fixture(f.saved(), true);
     reloaded.jquery('#confirm-defeat').trigger('click');
     const recap = reloaded.jquery('#notifications .notification').first().text();
-    assert.match(recap, /远征失败.*失去 .*钢材 ×6.*水 ×2/);
+    assert.match(recap, /远征失败.*钢材 -6.*水 -2/);
     assert.doesNotMatch(recap, /获得/);
     assert.equal(reloaded.jquery('#notifications .notification-warning').filter((_, heading) => heading.textContent === '远征失败').length, 1);
     assert.equal(reloaded.saved().district17CombatDefeat, undefined);

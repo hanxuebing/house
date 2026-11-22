@@ -509,11 +509,13 @@ export function createSurvivalController({
       const result = settlePrepared(run, attempt, choice.reaction, locale);
       if (!result.ok) { state.resident.result = result.reason; return false; }
       engine.$SM.fireUpdate('stores'); engine.Engine.saveGame();
-      const gain = Object.entries(result.rewards).map(([item, amount]) => engine.translate(item) + ' +' + amount).join(message(locale, 'fieldLog.resident.rewardSeparator'));
+      const gain = Object.entries(result.rewards)
+        .map(([item, amount]) => engine.translate('fieldLog.resourceGain', engine.translate(item), amount))
+        .join(message(locale, 'fieldLog.resident.rewardSeparator'));
       const mode = message(locale, `fieldLog.resident.source.${choice.source}`);
       state.resident.result = message(locale, 'fieldLog.resident.result', result.message, gain ? ' ' + gain : '', mode);
       state.resident.memory = memorySummary(run, resident.id, locale);
-      engine.Notifications.notify(null, message(locale, 'fieldLog.resident.conversation', residentAppearance(resident, locale), state.resident.result));
+      engine.Notifications.notify(null, message(locale, 'fieldLog.resident.conversation', residentAppearance(resident, locale), state.resident.result), false, undefined, !!gain);
       lastDistrictSample = -Infinity; synchronize();
     } finally { if (pending === controller) { pending = null; state.resident.busy = false; } }
   }
