@@ -47,6 +47,7 @@ export default {
   "ui.workspace.close": "Close this panel",
   "ui.workspace.empty": "No projects yet. Light the stove and gather supplies using the actions on the right. Buildings and recipes will appear here when unlocked.",
   "ui.workspace.assign": "Assign jobs",
+  "ui.workspace.resetWorkers": "Make everyone a {term:job.gatherer}",
   "ui.workspace.control": "Survival actions and city map",
   "ui.workspace.index": "02 / SURVIVAL CONTROL",
   "ui.workspace.terminal": "LOCAL TERMINAL",

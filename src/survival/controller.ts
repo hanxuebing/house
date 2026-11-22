@@ -652,6 +652,13 @@ export function createSurvivalController({
       const module = taskLocation(task);
       return module ? openWorkspace(module) : false;
     },
+    resetWorkers() {
+      if (!core || disposed || core.Engine.GAME_OVER || state.dialog || core.Events.activeEvent()
+        || !state.workspaceOpen || core.Engine.activeModule !== core.Outside || !hasLocation(core.Outside)) return false;
+      const workers = core.State.game?.workers ?? {};
+      core.$SM.setM('game.workers', Object.fromEntries(Object.keys(workers).map(job => [job, 0])));
+      synchronize();
+    },
     performAction(id: SurvivalActionId, activation?: Event) {
       if (!core || !jquery || disposed) return false;
       if (id === 'workspace') return openWorkspace();

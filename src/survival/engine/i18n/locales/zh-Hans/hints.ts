@@ -29,6 +29,8 @@ export default {
   "hint.workspace.build.description": "查看可建造的设施、可制作和交易的物品，以及各项操作需要的材料。",
   "hint.workspace.jobs.title": "居民与分工",
   "hint.workspace.jobs.description": "打开居民分工，调配{term:job.gatherer}与其他工种；各岗位的原料消耗和产出显示在对应行。",
+  "hint.workspace.resetWorkers.title": "全部改为{term:job.gatherer}",
+  "hint.workspace.resetWorkers.description": "将所有岗位人数归零，让全部居民回到{term:job.gatherer}，并立即更新生产与消耗。",
   "hint.workspace.pack.title": "背包与出发准备",
   "hint.workspace.pack.description": "打开行囊，分配{term:item.cured meat}、工具和武器；确认装载后再点击出发。",
   "hint.intel.title": "城市情报",

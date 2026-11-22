@@ -75,7 +75,11 @@ onBeforeUnmount(() => panel.value?.ownerDocument.removeEventListener('keydown', 
       </div>
       <p v-if="!bridge.state.workspaceRequired && bridge.state.buildDisabled && bridge.state.workspaceModule === 'room'" class="workspace-empty">{{ t('ui.workspace.empty') }}</p>
       <section class="legacy-card" :aria-label="bridge.state.workspaceModule === 'outside' ? t('ui.workspace.assign') : t('ui.workspace.control')">
-        <h3 v-if="bridge.state.workspaceModule === 'outside'" class="workers-heading">{{ t('ui.workspace.assign') }}</h3>
+        <div v-if="bridge.state.workspaceModule === 'outside'" class="workers-heading">
+          <h3>{{ t('ui.workspace.assign') }}</h3>
+          <button id="workers-reset" type="button" :disabled="bridge.state.workersDisabled"
+            @click="recordButtonResult($event, bridge.resetWorkers())">{{ t('ui.workspace.resetWorkers') }}</button>
+        </div>
         <div class="control-index" aria-hidden="true"><span>{{ t('ui.workspace.index') }}</span><span>{{ t('ui.workspace.terminal') }}</span></div>
         <!-- The native 700px slider, generated panels and map remain one DOM island. -->
         <div id="wrapper" v-once><div id="saveNotify" role="status">{{ t('ui.menu.saved') }}</div><div id="content"><div id="outerSlider"><div id="main"><div id="header"></div></div></div></div></div>

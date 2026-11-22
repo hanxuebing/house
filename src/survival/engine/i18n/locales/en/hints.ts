@@ -29,6 +29,8 @@ export default {
   "hint.workspace.build.description": "See what you can build, craft, or trade and what each option costs.",
   "hint.workspace.jobs.title": "Residents and jobs",
   "hint.workspace.jobs.description": "Assign {term:job.gatherer} workers and other jobs. Each row shows what that job produces and consumes.",
+  "hint.workspace.resetWorkers.title": "Make everyone a {term:job.gatherer}",
+  "hint.workspace.resetWorkers.description": "Set every job assignment to zero, return all residents to {term:job.gatherer} work, and update production and consumption immediately.",
   "hint.workspace.pack.title": "Pack and prepare to depart",
   "hint.workspace.pack.description": "Open your pack and allocate {term:item.cured meat}, tools, and weapons. Confirm your load before departing.",
   "hint.intel.title": "City intel",

@@ -47,6 +47,7 @@ export default {
   "ui.workspace.close": "关闭当前面板",
   "ui.workspace.empty": "还没有可建设的项目。先用右侧行动栏点火、搜集；解锁后，设施与制作会出现在这里。",
   "ui.workspace.assign": "岗位分配",
+  "ui.workspace.resetWorkers": "全部改为{term:job.gatherer}",
   "ui.workspace.control": "生存行动与城市地图",
   "ui.workspace.index": "02 / SURVIVAL CONTROL",
   "ui.workspace.terminal": "LOCAL TERMINAL",

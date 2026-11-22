@@ -164,8 +164,11 @@
   overflow: clip;
 }
 .game-stage .camp-task-panel[data-task="outside"] .workers-heading {
-  height: 22px; margin: 0; color: var(--task-accent); font-size: 14px; line-height: 22px; font-weight: 400;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 28px; margin: 0; color: var(--task-accent);
 }
+.game-stage .workers-heading h3 { margin: 0; font-size: 14px; line-height: 22px; font-weight: 400; }
+.game-stage .workers-heading button { flex: none; min-height: 28px; margin: 0; padding: 2px 7px; font-size: 11px; line-height: 20px; }
 .game-stage #native-workspace-body[data-task="outside"] #wrapper { padding-top: 8px; }
 .game-stage .camp-task-panel[data-task="outside"] #workers {
   max-height: calc(var(--workers-panel-height) - 154px);

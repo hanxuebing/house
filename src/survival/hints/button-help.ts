@@ -142,6 +142,7 @@ const staticHelpIds: Record<string, readonly [MessageId, MessageId, ...MessageId
   "field-open-workspace": ["hint.workspace.open.title", "hint.workspace.open.description"],
   "field-build": ["hint.workspace.build.title", "hint.workspace.build.description"],
   "field-workers": ["hint.workspace.jobs.title", "hint.workspace.jobs.description"],
+  "workers-reset": ["hint.workspace.resetWorkers.title", "hint.workspace.resetWorkers.description"],
   "field-pack": ["hint.workspace.pack.title", "hint.workspace.pack.description"],
   "port-intel": ["hint.intel.title", "hint.intel.description"],
   "port-key": ["hint.key.title", "hint.key.description"],
