@@ -14,6 +14,11 @@ const workspaceCoversScene = computed(() => {
 const sceneHost = ref<HTMLElement>();
 const hoverLabel = ref<HTMLElement>();
 const linCenMarker = ref<HTMLButtonElement>();
+const motion = computed(() => props.bridge.state.display.motion && !props.bridge.state.display.reduced);
+const linCenPosition = computed(() => {
+  const anchor = props.bridge.state.linCen.anchor;
+  return anchor ? { left: anchor.x * 100 + '%', top: anchor.y * 100 + '%' } : undefined;
+});
 const markerVisible = computed(() => {
   const { linCen, dialog, eventActive } = props.bridge.state;
   return !!linCen.anchor && (dialog === 'linCen' || (linCen.available && !dialog && !eventActive));
@@ -32,16 +37,16 @@ onBeforeUnmount(() => sceneHover?.destroy());
     <!-- Phaser owns only this canvas container. -->
     <div id="port-scene" ref="sceneHost" v-once></div>
     <button v-if="markerVisible && bridge.state.linCen.anchor" ref="linCenMarker"
-      type="button" class="lin-cen-marker sequential-dots" :data-motion="bridge.state.display.motion && !bridge.state.display.reduced"
+      type="button" class="lin-cen-marker sequential-dots" :data-motion="motion"
       :class="{ 'lin-cen-marker-behind-dialog': bridge.state.dialog === 'linCen' }"
-      :style="{ left: bridge.state.linCen.anchor.x * 100 + '%', top: bridge.state.linCen.anchor.y * 100 + '%' }"
+      :style="linCenPosition"
       :aria-label="message(bridge.state.locale, 'linCen.ui.talk', term(bridge.state.linCen.speaker, bridge.state.locale))"
       aria-haspopup="dialog" aria-controls="lin-cen-dialog" @click="bridge.openLinCen()">
       <span v-for="dot in 3" :key="dot" aria-hidden="true"></span>
     </button>
     </div>
-    <EncounterIntro v-if="bridge.state.combatIntro" :locale="bridge.state.locale" :motion="bridge.state.display.motion && !bridge.state.display.reduced" />
-    <div v-if="surveillance" class="cctv-overlay" aria-hidden="true" :data-motion="bridge.state.display.motion && !bridge.state.display.reduced">
+    <EncounterIntro v-if="bridge.state.combatIntro" :locale="bridge.state.locale" :motion="motion" />
+    <div v-if="surveillance" class="cctv-overlay" aria-hidden="true" :data-motion="motion">
       <div class="cctv-osd cctv-osd-top"><span>{{ message(bridge.state.locale, 'ui.scene.cctv.camera') }} <span class="cctv-channel">{{ message(bridge.state.locale, 'ui.scene.cctv.sector') }}</span></span><span class="cctv-record"><i></i> {{ message(bridge.state.locale, 'ui.scene.cctv.recording') }}</span></div>
       <div class="cctv-reticle"></div>
       <div class="cctv-osd cctv-osd-bottom"><span>{{ message(bridge.state.locale, 'ui.scene.cctv.remote') }}</span><span>{{ message(bridge.state.locale, 'ui.scene.cctv.live') }}</span></div>

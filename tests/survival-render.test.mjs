@@ -258,6 +258,58 @@ test('an unavailable optional panorama keeps the original live plate and interac
  env.eventHandlers.get('shutdown')();
 });
 
+test('Lin Cen materializes once per live arrival and the original camp character takes over',()=>{
+ for(const gl of [true,false]){
+  const {load}=loadRenderer(),{createCamp}=load('camp-scene');
+  const state={builder:0,fire:3,options:{motion:true}};
+  const game=createCamp({snapshot:()=>state}),scene=new game.config.scene(),env=rendererStub({gl});
+  if(gl){
+   const add=env.add.container;
+   env.add.container=(...args)=>{
+    const container=add(...args);
+    container.enableFilters=()=>container;
+    container.filterCamera=env.cameras.main;
+    container.focusFiltersOverride=(...focus)=>{container.focus=focus;};
+    container.filters={internal:{add:value=>env.filters.push(value)}};
+    return container;
+   };
+  }
+  Object.assign(scene,env);scene.preload();scene.create();
+  const frame=()=>scene.update(0,100);
+  const filter=()=>env.filters.find(value=>value.nodeName==='District17LinCenArrival');
+  state.builder=1;state.linCenArrival=1;state.linCenArrivalBlocked=true;frame();
+  const builder=scene.crowd.linCen;
+  assert.equal(filter(),undefined);
+  assert.equal(builder.group.alpha,1);
+  state.linCenArrivalBlocked=false;frame();
+  if(gl){
+   assert.equal(filter().active,true);assert.equal(filter().progress,0);
+   assert.equal(filter().height,168);
+   assert.deepEqual(builder.group.focus,[128,262,256,296]);
+  }else assert.ok(builder.group.alpha<.01);
+  for(let i=0;i<10;i++)frame();
+  if(gl) assert.ok(filter().progress>.4 && filter().progress<.5);
+  else assert.ok(builder.group.alpha>.3 && builder.group.alpha<.6);
+  for(let i=0;i<16;i++)frame();
+  assert.equal(filter()?.active??false,false);
+  assert.equal(builder.group.alpha,1);
+  assert.equal(builder.builderFigure.image.input.enabled,true);
+  state.linCenArrivalBlocked=true;frame();
+  state.linCenArrivalBlocked=false;frame();
+  assert.equal(filter()?.active??false,false,'returning to camp cannot replay the arrival');
+  state.linCenArrival=2;state.options.reduced=true;frame();
+  state.options.reduced=false;frame();
+  assert.equal(filter()?.active??false,false,'the reduced motion skip also consumes this arrival');
+  assert.equal(builder.group.alpha,1);
+  state.linCenArrival=3;frame();
+  assert.equal(gl?filter().active:builder.group.alpha<.01,true);
+  state.options.motion=false;frame();
+  assert.equal(filter()?.active??false,false);
+  assert.equal(builder.group.alpha,1);
+  env.eventHandlers.get('shutdown')();
+ }
+});
+
 test('typed fire intensity, extinguishing smoke, reduced motion and map/display routing remain dynamic',()=>{
  const runtime=loadRenderer(),{createCamp}=runtime.load('camp-scene');
  let state={fire:4,builder:4,population:0,roster:[],options:{ascii:true,motion:true,background:.05}};
