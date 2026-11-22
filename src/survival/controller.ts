@@ -48,9 +48,15 @@ export interface SurvivalController extends SurvivalUiController {
 }
 
 /** Vue owns UI values. Only the native simulation settles actions and stores. */
-export function createSurvivalController({ document: doc = globalThis.document, clock = () => performance.now(), autoTick = true, jevAvailable = false, reload = () => doc.defaultView?.location.reload() } = {}): SurvivalController {
+export function createSurvivalController({
+  document: doc = globalThis.document,
+  clock = () => performance.now(),
+  autoTick = true,
+  jevAvailable = false,
+  reload = () => doc.defaultView?.location.reload(),
+  locale = readLocale(doc.defaultView),
+} = {}): SurvivalController {
   const view = doc.defaultView;
-  const locale = readLocale(view);
   const state = reactive(createInitialUiState(jevAvailable, locale));
   const itemHelpDescriptions = renderItemHelpDescriptions(locale);
   const soundPreference = readSoundPreference(view);
