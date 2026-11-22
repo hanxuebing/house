@@ -265,7 +265,7 @@ export interface StateManagerSystem {
   updateOldState(): void;
 }
 export interface NotificationsSystem {
-  notify(module: NativeLocation | null, text: string, noQueue?: boolean, warning?: true | string): void;
+  notify(module: NativeLocation | null, text: string, noQueue?: boolean, warning?: true | string, highlightQuantities?: boolean): void;
   clearHidden(): void;
 }
 export interface AudioSystem {

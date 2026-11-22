@@ -326,8 +326,10 @@ test('the access chip name reaches old inventory, trap rewards and paid dialogue
         Math.random = () => 0.999;
         rt.Outside.checkTraps();
       } finally { Math.random = originalRandom; }
-      const trapLog = locale === 'en' ? 'The sensor traps caught an access chip.' : '感应陷阱捕获到一枚通行芯片.';
-      assert.equal($('#notifications .notification').first().text(), trapLog);
+      const trapLog = locale === 'en' ? 'The sensor traps caught access chip +1.' : '感应陷阱捕获到 通行芯片 +1.';
+      const notification = $('#notifications .notification').first();
+      assert.equal(notification.text(), trapLog);
+      assert.equal(notification.find('.field-log-quantity[data-direction="increase"]').text(), '+1');
       assert.equal(rt.State.stores.charm, 3);
 
       rt.World.init();

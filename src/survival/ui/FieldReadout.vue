@@ -3,6 +3,7 @@ import { message, recordButtonResult, type MessageId } from '@district17/surviva
 import { computed, ref, watch } from 'vue';
 import InventoryIcon from './InventoryIcon.vue';
 import QuantityCounter from './QuantityCounter.vue';
+import { formatQuantityChange } from './quantity-change';
 import type { SurvivalUiController } from './types';
 const props = defineProps<{ bridge: SurvivalUiController }>();
 const t = (id: MessageId, ...values: Array<string | number>) => message(props.bridge.state.locale, id, ...values);
@@ -60,7 +61,7 @@ const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.bui
     </div>
     <div class="scene-log field-log">
       <div class="field-log-heading">
-        <h2>{{ t('ui.log.title') }} <span>{{ t('ui.log.label') }}</span></h2>
+        <h2>{{ t('ui.log.title') }} <span v-if="bridge.state.populationChange > 0" class="field-log-arrivals field-log-quantity" data-direction="increase" aria-hidden="true">{{ formatQuantityChange(bridge.state.populationChange) }}</span> <span>{{ t('ui.log.label') }}</span></h2>
         <button id="port-intel" type="button" class="intel-launch" :hidden="!bridge.state.intel.visible" :data-pending="intelPending" :data-animated="intelPending && bridge.state.display.motion && !bridge.state.display.reduced" :aria-label="intelPending ? t('ui.log.intelPending') : undefined" aria-haspopup="dialog" aria-controls="intel-dialog" @click="recordButtonResult($event, bridge.openDialog('intel'))" @keydown.stop @keyup.stop>{{ t('ui.log.intel') }} <span aria-hidden="true">↗</span></button>
       </div>
       <div id="scene-log-slot" v-once tabindex="0" role="log" :aria-label="t('ui.log.navigation')"></div>
@@ -71,6 +72,7 @@ const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.bui
 <style scoped>
 .field-log-heading { --intel-accent: #dfc394; --intel-border: #4b6246; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; min-height: 28px; gap: 10px; margin-bottom: 7px; padding-bottom: 5px; border-bottom: 1px solid #416b40; }
 .game-stage .field-log-heading h2 { min-width: 0; margin: 0; padding: 0; border: 0; }
+.field-log-heading h2 .field-log-arrivals { margin-inline-end: 4px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .intel-launch { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; gap: 8px; min-height: 28px; margin: 0; padding: 4px 8px; border: 1px solid var(--intel-border); background: #0c1b10; color: var(--intel-accent); font-size: 11px; line-height: 18px; cursor: pointer; }
 .intel-launch[hidden] { display: none; }
 .intel-launch:hover { background: #182619; border-color: var(--intel-accent); }

@@ -15,9 +15,9 @@ export function installNativePolicy(core: NativeRuntime, doc: Document, requestR
   core.AudioEngine.isAudioContextRunning = () => true;
   core.Events.Marketing = []; core.Engine.event = () => undefined; core.Engine.isMobile = () => false;
   const nativeNotify = core.Notifications.notify;
-  core.Notifications.notify = function (module, text, noQueue, warning) {
+  core.Notifications.notify = function (module, text, noQueue, warning, highlightQuantities) {
     if (String(text).includes(CAMP_ARRIVAL_NOTICE)) return;
-    nativeNotify.call(this, module, text, noQueue, warning);
+    nativeNotify.call(this, module, text, noQueue, warning, highlightQuantities);
   };
   core.Notifications.clearHidden = () => {
     doc.querySelectorAll('#notifications .notification').forEach((node, index) => { if (index >= 24) node.remove(); });

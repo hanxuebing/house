@@ -254,6 +254,6 @@ body#survival-terminal dialog { max-height: 868px; overflow: auto; }
   font: 600 12px/17px Consolas, 'Microsoft YaHei', monospace;
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.quantity-change[data-direction="increase"] { color: #8cda86; }
-.quantity-change[data-direction="decrease"] { color: #f18e82; }
+.quantity-change[data-direction="increase"], .field-log .field-log-quantity[data-direction="increase"] { color: #8cda86; }
+.quantity-change[data-direction="decrease"], .field-log .field-log-quantity[data-direction="decrease"] { color: #f18e82; }
 .quantity-change::backdrop { background: transparent; pointer-events: none; }

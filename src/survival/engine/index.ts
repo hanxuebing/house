@@ -6,7 +6,7 @@
  * TypeScript in this factory. The separate package isolates legacy null/arity
  * compatibility options from the strict Vue application. No DOM-ready side effect.
  */
-import type { NativeRuntime, NativeState, ButtonOptions, CombatDefeat, EventScene, EngineOptions, ProductionMaterialShortage, ResourceMap } from './types.js';
+import type { NativeLocation, NativeRuntime, NativeState, ButtonOptions, CombatDefeat, EventScene, EngineOptions, ProductionMaterialShortage, ResourceMap } from './types.js';
 import { createTranslator } from './translation.js';
 import { bundledChineseTemplate, message, renderItemHelpDescriptions } from './i18n/messages.js';
 import { normalizeLocale, type LocaleInput } from './i18n/locale.js';
@@ -17,6 +17,7 @@ import { readSavedGame, SAVE_STORAGE_KEY } from './startup.js';
 import { addSouthRidgeLandmark, createSouthRidgeEvent, southRidgeEntry, SOUTH_RIDGE_GUARD, SOUTH_RIDGE_SITE, SOUTH_RIDGE_TILE } from './south-ridge-research.js';
 import { blastPortrait, combatSpriteRows, enemyAppearance, wandererSprite, type CombatSprite } from './combat-portraits.js';
 import { carriedItems, expeditionItemChanges } from './expedition-outcome.js';
+import { formatFieldLogItems } from './field-log.js';
 export type * from './types.js';
 export { buttonResult, recordButtonResult } from './button-result.js';
 export { term, formatTermReferences, landmarkName } from './terminology.js';
@@ -26,6 +27,7 @@ export type { Locale } from './i18n/locale.js';
 export { bundledChineseTemplate, itemHelpDescription, message, renderItemHelpDescriptions } from './i18n/messages.js';
 export type { MessageId } from './i18n/messages.js';
 export { indoorProductionSpeed, isIndoorProduction, productionCycleSeconds } from './production-temperature.js';
+export { formatFieldLogItems } from './field-log.js';
 
 export const CAMP_ARRIVAL_NOTICE = '__EMBER_ARRIVAL__';
 export const COMBAT_INTRO_MS = 1500;
@@ -2148,7 +2150,7 @@ var Header = {
     }
 };
 // ── Original MPL-2.0 source: script/notifications.js ──
-type NotificationMessage = { text: string; warning?: true | string };
+type NotificationMessage = { text: string; warning?: true | string; highlightQuantities?: boolean };
 
 /**
  * Module that registers the notification box and handles messages
@@ -2172,12 +2174,12 @@ var Notifications = {
         Notifications.notify(module, text, false, heading ?? true);
     },
     // Allow notification to the player
-    notify: function (module?, text?, noQueue?, warning?: NotificationMessage['warning']) {
+    notify: function (module?, text?, noQueue?, warning?: NotificationMessage['warning'], highlightQuantities?: boolean) {
         if (typeof text == 'undefined')
             return;
         if (!/[.!?。！？]$/u.test(text))
             text += ".";
-        const message = { text, warning };
+        const message = { text, warning, highlightQuantities };
         if (module != null && Engine.activeModule != module) {
             if (!noQueue) {
                 if (typeof this.notifyQueue[module] == 'undefined') {
@@ -2201,15 +2203,26 @@ var Notifications = {
             }
         });
     },
-    printMessage: function ({ text, warning }: NotificationMessage) {
+    printMessage: function ({ text, warning, highlightQuantities }: NotificationMessage) {
         const row = $('<div>').addClass('notification').css('opacity', '0');
         if (typeof warning === 'string') {
             $('<strong>').addClass('notification-warning').text(warning).appendTo(row);
-            row.append(document.createTextNode(' ' + text));
+            row.append(document.createTextNode(' '));
         }
         else {
-            row.toggleClass('notification-warning', warning === true).text(text);
+            row.toggleClass('notification-warning', warning === true);
         }
+        let start = 0;
+        if (highlightQuantities) {
+            for (const match of text.matchAll(/(?<!\S)[+-]\d+(?:\.\d+)?(?=$|[\s,、，。!?！？)）]|\.(?!\d))/g)) {
+                const [quantity] = match;
+                row.append(document.createTextNode(text.slice(start, match.index)));
+                $('<span>').addClass('field-log-quantity')
+                    .attr('data-direction', quantity.startsWith('+') ? 'increase' : 'decrease').text(quantity).appendTo(row);
+                start = match.index + quantity.length;
+            }
+        }
+        row.append(document.createTextNode(text.slice(start)));
         row.prependTo('div#notifications').animate({ opacity: 1 }, 500, 'linear', function () {
             // Do this every time we add a new message, this way we never have a large backlog to iterate through. Keeps things faster.
             Notifications.clearHidden();
@@ -2225,32 +2238,36 @@ var Notifications = {
 };
 
 function logExpedition(title: string, lines: string[]): void {
-    Notifications.notify(null, lines.join(' · '), false, _(title));
+    Notifications.notify(null, lines.join(' · '), false, _(title), true);
     const log = document.getElementById('scene-log-slot');
     if (log) log.scrollTop = 0;
 }
 
-function formatExpeditionItems(items: ResourceMap): string {
-    return Object.entries(items).map(([item, amount]) => _('fieldLog.event.resource', _(item), Number(amount.toFixed(6))))
-        .join(_('fieldLog.event.resourceSeparator'));
+function addStoreWithLog(module: NativeLocation, text: string, item: string, amount: number): void {
+    const path = 'stores["' + item + '"]';
+    const before = $SM.get(path, true);
+    $SM.add(path, amount);
+    const gained = $SM.get(path, true) - before;
+    Notifications.notify(module, gained > 0 ? text + ' · ' + formatFieldLogItems({ [item]: gained }, _) : text,
+        false, undefined, gained > 0);
 }
 
 function reportExpeditionDeath(items: ResourceMap): void {
-    const lost = formatExpeditionItems(items);
-    logExpedition('fieldLog.expedition.failed', [lost ? _('fieldLog.event.lost', lost) : _('fieldLog.expedition.noLoss')]);
+    const lost = formatFieldLogItems(items, _, 'loss');
+    logExpedition('fieldLog.expedition.failed', [lost || _('fieldLog.expedition.noLoss')]);
 }
 
 function reportExpeditionReturn(departure: ResourceMap | undefined, returned: ResourceMap): void {
     const lines: string[] = [];
     if (departure) {
         const changes = expeditionItemChanges(departure, returned);
-        const gained = formatExpeditionItems(changes.gained);
-        const lost = formatExpeditionItems(changes.lost);
+        const gained = formatFieldLogItems(changes.gained, _);
+        const lost = formatFieldLogItems(changes.lost, _, 'loss');
         if (gained) lines.push(_('fieldLog.event.gained', gained));
-        if (lost) lines.push(_('fieldLog.event.lost', lost));
+        if (lost) lines.push(lost);
         if (!lines.length) lines.push(_('fieldLog.expedition.unchanged'));
     } else {
-        const items = formatExpeditionItems(returned);
+        const items = formatFieldLogItems(returned, _);
         lines.push(items ? _('fieldLog.expedition.broughtBack', items) : _('fieldLog.expedition.emptyReturn'));
     }
     logExpedition('fieldLog.expedition.returned', lines);
@@ -4892,8 +4909,7 @@ var Room = {
             }
         }
         $SM.setM('stores', storeMod);
-        Notifications.notify(Room, good.buildMsg);
-        $SM.add('stores["' + thing + '"]', 1);
+        addStoreWithLog(Room, good.buildMsg, thing, 1);
         Button.showPurchaseFeedback(buyBtn, 'success');
         // audio
         AudioEngine.playSound(AudioLibrary.BUY);
@@ -4936,15 +4952,15 @@ var Room = {
             }
         }
         $SM.setM('stores', storeMod);
-        Notifications.notify(Room, craftable.buildMsg);
         switch (craftable.type) {
             case 'good':
             case 'weapon':
             case 'upgrade':
             case 'tool':
-                $SM.add('stores["' + thing + '"]', 1);
+                addStoreWithLog(Room, craftable.buildMsg, thing, 1);
                 break;
             case 'building':
+                Notifications.notify(Room, craftable.buildMsg);
                 $SM.add('game.buildings["' + thing + '"]', 1);
                 break;
         }
@@ -5256,33 +5272,27 @@ var Outside = {
     TrapDrops: [
         {
             rollUnder: 0.5,
-            name: 'fur',
-            message: _("log.native.trap.fiber")
+            name: 'fur'
         },
         {
             rollUnder: 0.75,
-            name: 'meat',
-            message: _("log.native.trap.rawFood")
+            name: 'meat'
         },
         {
             rollUnder: 0.85,
-            name: 'scales',
-            message: _("log.native.trap.sheets")
+            name: 'scales'
         },
         {
             rollUnder: 0.93,
-            name: 'teeth',
-            message: _("log.native.trap.parts")
+            name: 'teeth'
         },
         {
             rollUnder: 0.995,
-            name: 'cloth',
-            message: _("log.native.trap.cloth")
+            name: 'cloth'
         },
         {
             rollUnder: 1.0,
-            name: 'charm',
-            message: _("log.native.trap.accessChip")
+            name: 'charm'
         }
     ],
     init: function (options?) {
@@ -5736,15 +5746,13 @@ var Outside = {
         document.dispatchEvent(event);
     },
     gatherWood: function () {
-        Notifications.notify(Outside, _("log.native.camp.gatherWood"));
         var gatherAmt = $SM.get('game.buildings["cart"]', true) > 0 ? 50 : 10;
-        $SM.add('stores.wood', gatherAmt);
+        addStoreWithLog(Outside, _("log.native.camp.gatherWood"), 'wood', gatherAmt);
         Outside.reportHarvest('gather', { wood: gatherAmt });
         AudioEngine.playSound(AudioLibrary.GATHER_WOOD);
     },
     checkTraps: function () {
-        var drops = {};
-        var msg = [];
+        const drops: ResourceMap = {};
         var numTraps = $SM.get('game.buildings["trap"]', true);
         var numBait = $SM.get('stores.bait', true);
         var numDrops = numTraps + (numBait < numTraps ? numBait : numTraps);
@@ -5753,32 +5761,22 @@ var Outside = {
             for (var j in Outside.TrapDrops) {
                 var drop = Outside.TrapDrops[j];
                 if (roll < drop.rollUnder) {
-                    var num = drops[drop.name];
-                    if (typeof num == 'undefined') {
-                        num = 0;
-                        msg.push(drop.message);
-                    }
-                    drops[drop.name] = num + 1;
+                    drops[drop.name] = (drops[drop.name] ?? 0) + 1;
                     break;
                 }
             }
         }
-        /// TRANSLATORS : Mind the whitespace at the end.
-        var s = _("log.native.trap.caughtPrefix");
-        for (var l = 0, len = msg.length; l < len; l++) {
-            if (len > 1 && l > 0 && l < len - 1) {
-                s += ", ";
-            }
-            else if (len > 1 && l == len - 1) {
-                /// TRANSLATORS : Mind the whitespaces at the beginning and end.
-                s += _("log.native.trap.conjunction");
-            }
-            s += msg[l];
-        }
+        const priorStock = Object.keys(drops).map(item => [item, $SM.get('stores["' + item + '"]', true)] as const);
         var baitUsed = numBait < numTraps ? numBait : numTraps;
         drops['bait'] = -baitUsed;
-        Notifications.notify(Outside, s);
         $SM.addM('stores', drops);
+        const gained: ResourceMap = Object.create(null);
+        for (const [item, before] of priorStock) {
+            const amount = $SM.get('stores["' + item + '"]', true) - before;
+            if (amount > 0) gained[item] = amount;
+        }
+        const items = formatFieldLogItems(gained, _);
+        Notifications.notify(Outside, items ? _("log.native.trap.harvest", items) : _("log.native.trap.noHarvest"), false, undefined, !!items);
         Outside.reportHarvest('traps', drops);
         AudioEngine.playSound(AudioLibrary.CHECK_TRAPS);
     },
@@ -8208,8 +8206,7 @@ const Fabricator = {
             }
         }
         $SM.setM('stores', storeMod);
-        $SM.add(`stores['${thing}']`, craftable.quantity ?? 1);
-        Notifications.notify(Fabricator, craftable.buildMsg);
+        addStoreWithLog(Fabricator, craftable.buildMsg, thing, craftable.quantity ?? 1);
         AudioEngine.playSound(AudioLibrary.CRAFT);
     }
 };
@@ -8762,8 +8759,7 @@ Events.Room = [
                 action: function (inputDelay?) {
                     var delay = inputDelay || false;
                     Events.saveDelay(function () {
-                        $SM.add('stores.wood', 300);
-                        Notifications.notify(Room, _("log.native.camp.wandererWood"));
+                        addStoreWithLog(Room, _("log.native.camp.wandererWood"), 'wood', 300);
                     }, 'Room[4].scenes.wood100.action', delay);
                 },
                 onLoad: function () {
@@ -8785,8 +8781,7 @@ Events.Room = [
                 action: function (inputDelay?) {
                     var delay = inputDelay || false;
                     Events.saveDelay(function () {
-                        $SM.add('stores.wood', 1500);
-                        Notifications.notify(Room, _("log.native.camp.wandererWood"));
+                        addStoreWithLog(Room, _("log.native.camp.wandererWood"), 'wood', 1500);
                     }, 'Room[4].scenes.wood500.action', delay);
                 },
                 onLoad: function () {
@@ -8841,8 +8836,7 @@ Events.Room = [
                 action: function (inputDelay?) {
                     var delay = inputDelay || false;
                     Events.saveDelay(function () {
-                        $SM.add('stores.fur', 300);
-                        Notifications.notify(Room, _("log.native.camp.wandererFiber"));
+                        addStoreWithLog(Room, _("log.native.camp.wandererFiber"), 'fur', 300);
                     }, 'Room[5].scenes.fur100.action', delay);
                 },
                 onLoad: function () {
@@ -8864,8 +8858,7 @@ Events.Room = [
                 action: function (inputDelay?) {
                     var delay = inputDelay || false;
                     Events.saveDelay(function () {
-                        $SM.add('stores.fur', 1500);
-                        Notifications.notify(Room, _("log.native.camp.wandererFiber"));
+                        addStoreWithLog(Room, _("log.native.camp.wandererFiber"), 'fur', 1500);
                     }, 'Room[5].scenes.fur500.action', delay);
                 },
                 onLoad: function () {

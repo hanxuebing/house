@@ -1686,8 +1686,9 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       } finally { state.supplies = original; await settle(); }
     });
 
-    await t.test('survivor deltas float above the total with the material increase and decrease styles', async () => {
+    await t.test('survivor deltas float above the total and arrivals appear beside Field Log', async () => {
       const count = get<HTMLElement>('camp-count');
+      const fieldLogArrival = () => window.document.querySelector('.field-log-heading .field-log-arrivals');
       Object.defineProperty(count, 'getBoundingClientRect', { configurable: true, value: () => ({ left: 220, right: 290, top: 180, bottom: 195, width: 70, height: 15 }) });
       const floatingDelta = () => window.document.querySelector<HTMLElement>('body > .quantity-change');
       try {
@@ -1702,10 +1703,13 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
           assert.equal(delta.style.left, '290px');
           assert.equal(delta.style.top, '177px');
           assert.equal(count.nextElementSibling?.textContent, text, 'the status region also announces the change');
+          assert.equal(fieldLogArrival()?.textContent, amount > 0 ? text : undefined);
+          assert.equal(fieldLogArrival()?.getAttribute('data-direction'), amount > 0 ? 'increase' : undefined);
         }
       } finally { state.populationChange = 0; await settle(); }
       assert.equal(floatingDelta(), null);
       assert.equal(count.nextElementSibling, null);
+      assert.equal(fieldLogArrival(), null);
     });
 
     await t.test('material deltas show signed latest changes for one second and clean up when the item disappears', async () => {

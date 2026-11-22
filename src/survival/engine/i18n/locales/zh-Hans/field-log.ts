@@ -1,9 +1,9 @@
 export default {
   'fieldLog.event.title': '「{0}」结算',
   'fieldLog.event.gained': '获得 {0}',
-  'fieldLog.event.lost': '失去 {0}',
   'fieldLog.event.casualties': '牺牲 {0} 人',
-  'fieldLog.event.resource': '{0} ×{1}',
+  'fieldLog.resourceGain': '{0} +{1}',
+  'fieldLog.resourceLoss': '{0} -{1}',
   'fieldLog.event.resourceSeparator': '、',
   'fieldLog.expedition.returned': '平安返营',
   'fieldLog.expedition.failed': '远征失败',
