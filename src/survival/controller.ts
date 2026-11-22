@@ -75,6 +75,7 @@ export function createSurvivalController({
   let lastClock = clock(), lastDistrictSample = -Infinity;
   let timer: ReturnType<typeof setInterval> | undefined;
   let ignition = 0, firstFireArmed = false;
+  let linCenArrivalEligible = false;
   let soundPromptRequested = false;
   let renderedWorldBackdrop: WorldBackdrop | null = null;
   const cleanups: Array<() => void> = [];
@@ -280,6 +281,9 @@ export function createSurvivalController({
     const position = module === 'world' && Array.isArray(core.World.curPos) ? core.World.curPos : null;
     const origin = core.World.RADIUS;
     const activeEvent = module === 'world' || module === 'ship' ? core.Events.activeEvent() : null;
+    const builder = core.State.game?.builder?.level ?? -1;
+    // Use the native stage here so the effect starts on her first rendered frame.
+    const linCenArrival = lastState === core.State && linCenArrivalEligible && builder >= 1 ? state.storyRun : undefined;
     const frozen = state.departurePhase === 'cruising' || state.departurePhase === 'finishing';
     const savedElapsed = isRecord(core.State.district17) ? core.State.district17.elapsed : undefined;
     // The renderer keeps requesting snapshots during departure. Read its clock
@@ -290,8 +294,10 @@ export function createSurvivalController({
     return {
       population: core.State.game?.population || 0, fire: core.State.game?.fire?.value || 0,
       ignition,
-      builder: core.State.game?.builder?.level ?? -1, buildings: core.State.game?.buildings || {},
+      builder, buildings: core.State.game?.buildings || {},
       linCenKnown: state.linCen.speaker === 'person.linCen',
+      linCenArrival,
+      linCenArrivalBlocked: linCenArrival !== undefined && (!!state.dialog || !canTalkToLinCen()),
       deaths: memorialCount(core.State.emberSociety),
       memorialSeed: isRecord(core.State.emberSociety) ? Number(core.State.emberSociety.seed) || 0 : 0,
       roster, away: module === 'world', module,
@@ -434,13 +440,15 @@ export function createSurvivalController({
 
   function synchronize(): void {
     if (disposed || !core) return;
+    const builderLevel = Number(core.State.game?.builder?.level ?? -1);
     if (lastState !== core.State) {
       state.storyRun++;
       if (lastState && core.Engine.activeModule !== core.Space) state.departurePhase = 'idle';
       if (state.dialog && !isSettingsDialog(state.dialog)) closeDialog(state.dialog);
       cancelPending(); roster = []; selected = null; lastState = core.State; lastDistrictSample = -Infinity;
       clearPopulationChange(); lastPopulation = undefined;
-      firstFireArmed = Number(core.State.game?.fire?.value || 0) <= 0 && Number(core.State.game?.builder?.level ?? -1) < 0;
+      firstFireArmed = Number(core.State.game?.fire?.value || 0) <= 0 && builderLevel < 0;
+      linCenArrivalEligible = builderLevel < 1;
     }
     if (firstFireArmed && Number(core.State.game?.fire?.value) > 0) { firstFireArmed = false; ignition++; }
     if (isSettingsDialog(state.dialog)) core.Engine.keyLock = true;

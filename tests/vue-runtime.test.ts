@@ -211,6 +211,23 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       choice.remove();
     });
 
+    await t.test('Lin Cen’s dialogue entry stays available with reduced motion', async () => {
+      const marker = () => window.document.querySelector<HTMLElement>('.lin-cen-marker');
+      try {
+        state.linCen.available = true;
+        state.linCen.anchor = { x: 0.2, y: 0.6 };
+        state.display.reduced = true;
+        await settle();
+        assert.equal(marker()?.dataset.motion, 'false');
+        assert.equal(marker()?.getAttribute('aria-controls'), 'lin-cen-dialog');
+      } finally {
+        state.linCen.available = false;
+        state.linCen.anchor = null;
+        state.display.reduced = false;
+        await settle();
+      }
+    });
+
     await t.test('the event modal opens over Lin Cen without replacing the active dialogue or the native choices', async () => {
       const conversation = get<HTMLDialogElement>('lin-cen-dialog');
       const event = get<HTMLDialogElement>('native-event-dialog');

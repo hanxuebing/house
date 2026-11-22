@@ -4,6 +4,7 @@ import{installPhosphorAscii,PHOSPHOR_DEFAULTS,type PhosphorController}from'./pho
 import{installPixelFilters,type PixelCrtController}from'./pixel-filter';
 import{ShadowCrowd,STRONG_WORKER_ATLAS}from'./crowd';
 import{BuilderFigure}from'./builder-figure';
+import{LinCenArrival}from'./lin-cen-arrival';
 import{campVisualState,advanceSceneClock,ambientFrame}from'../domain/scene-state';
 import{ReferenceScene,type HoverCallback}from'./reference-scene';
 import{CampMemorials,GRAVE_SITES,MEMORIAL_ATLAS}from'./memorials';
@@ -49,6 +50,7 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
   ascii?: PhosphorController;crt?: PixelCrtController;
   ignition=new FirstFireTransition();
   fireHeat=new FireHeatTransition();
+  linCenArrival=new LinCenArrival(this);
   memorials!: CampMemorials;
 
   constructor(){super('District17Shelter');this.elapsed=0;this.lastSignature='';this.lastAmbient=-1;this.smokeAge=Infinity;this.lastHeat=0;}
@@ -250,6 +252,7 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    this.crowd.reduced=!!state.options?.reduced;this.crowd.update(delta,view.motion,{
     builderLevel:view.builderLevel,referenceMode:this.referenceMode,linCenKnown:state.linCenKnown,
    });
+   this.linCenArrival.update(state.linCenArrival,campVisible&&!state.linCenArrivalBlocked?this.crowd.linCen:undefined,dt,view.motion);
    if(onBuilderAnchor){
     const head=this.crowd.builderHead;
     const anchor=head&&{x:(head.x-CAMP_FRAME.scrollX)/CAMP_FRAME.width,y:head.y/CAMP_FRAME.height};

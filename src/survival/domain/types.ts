@@ -139,6 +139,9 @@ export interface SceneSnapshot {
   ignition?: number;
   builder?: unknown;
   linCenKnown?: boolean;
+  /** UI run identity for an arrival that occurred during this session. */
+  linCenArrival?: number;
+  linCenArrivalBlocked?: boolean;
   buildings?: Record<string, unknown>;
   roster?: Resident[];
   away?: boolean;

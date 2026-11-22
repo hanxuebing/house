@@ -188,6 +188,7 @@ test('first ignition starts real unlock countdowns and never stores presentation
     f.controller.performAction('fire');
     assert.equal(f.core.State.game?.fire?.value, 3);
     assert.equal(f.controller.state.opening.firstIgnition, false);
+    assert.equal(f.controller.snapshot().linCenArrival, undefined);
     assert.equal(f.controller.state.actions.gather.unlock?.label, '00:45 后开启');
     assert.equal(f.controller.state.opening.construction?.label, '约 02:00 后开启');
     f.setNow(15000); f.controller.synchronize();
@@ -197,8 +198,10 @@ test('first ignition starts real unlock countdowns and never stores presentation
     f.setNow(30000);
     f.pending.find(timer => timer.delay === 30000)!.callback(); // First warmth tick.
     f.pending.filter(timer => timer.delay === 30000)[1]!.callback(); // Stranger arrives.
+    assert.equal(f.controller.snapshot().linCenArrival, f.controller.state.storyRun, 'the renderer sees the arrival before the next UI sync');
     f.controller.synchronize();
     assert.equal(f.core.State.game?.builder?.level, 1);
+    assert.equal(f.controller.state.linCen.available, true);
     assert.equal(f.controller.state.actions.gather.unlock?.label, '00:15 后开启');
     assert.ok(Math.abs(f.controller.state.actions.gather.unlock!.progress! - 2 / 3) < .001, 'arrival does not reset the progress bar');
     f.setNow(45000); f.pending.find(timer => timer.delay === 15000)!.callback(); f.controller.synchronize();
@@ -211,7 +214,7 @@ test('first ignition starts real unlock countdowns and never stores presentation
     assert.equal(f.controller.state.opening.construction?.label, '请添柴，保持温暖');
     assert.equal(f.controller.state.opening.construction?.progress, undefined, 'conditional recovery must not show a false countdown');
     assert.equal(f.controller.state.opening.firstIgnition, false);
-    assert.doesNotMatch(JSON.stringify(f.core.State), /openingTimers|dueAt|firstIgnition/);
+    assert.doesNotMatch(JSON.stringify(f.core.State), /openingTimers|dueAt|firstIgnition|linCenArrival/);
   } finally { await f.close(); }
 });
 
@@ -247,6 +250,7 @@ test('loading during the opening restores gathering unlock at every post-arrival
   for (const level of [1, 2, 3, 4]) {
     const f = fixture(level);
     try {
+      assert.equal(f.controller.snapshot().linCenArrival, undefined);
       assert.equal(f.controller.state.actions.gather.state, '未解锁');
       const unlock = f.pending.find(timer => timer.delay === 15000);
       assert.ok(unlock, `builder stage ${level} must resume the lost gathering unlock timer`);

@@ -81,8 +81,11 @@ export class ShadowCrowd{
   scene.load.atlas(STRONG_WORKER_ATLAS,STRONG_WORKER_FILE+'.png',STRONG_WORKER_FILE+'.json');
  }
  private texture(category:string,sheet:string):string{const key='crowd-'+category+'-'+sheet;return this.textureKeys.get(key)??key;}
+ get linCen() {
+  return this.records.get(0);
+ }
  get builderHead(): { x: number; y: number } | null {
-  const builder=this.records.get(0);
+  const builder=this.linCen;
   return builder && this.root.visible ? {x:builder.group.x,y:builder.group.y-builder.height} : null;
  }
  private installAnimation(prefix:string,state:ResidentActivity,texture:string,order:readonly number[]):void{
