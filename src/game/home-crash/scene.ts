@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createAtmosphere } from './atmosphere';
-import { BODY_EXIT_TIME, CITY_FRAME, IMPACT_TIME, SHOT_END, cityCrop, crashStage, flightPose, rotorAngles, smooth } from './choreography';
+import { BODY_EXIT_TIME, CITY_FRAME, IMPACT_TIME, cityCrop, crashStage, flightPose, homeCrashCycle, impactBurst, rotorAngles, smooth } from './choreography';
 import { createCityReflections } from './reflections';
 import { loadHelicopter } from './helicopter';
 import { createWebGLCrashRenderer, createWebGPUCrashRenderer, type CrashRenderer } from './renderer';
@@ -10,11 +10,16 @@ function releaseScene(scene: THREE.Scene) {
   const materials = new Set<THREE.Material>();
   const textures = new Set<THREE.Texture>();
   scene.traverse(object => {
+    if (object instanceof THREE.InstancedMesh) object.dispose();
     if (object instanceof THREE.Mesh || object instanceof THREE.Points) geometries.add(object.geometry);
     if (object instanceof THREE.Mesh || object instanceof THREE.Points || object instanceof THREE.Sprite) {
       for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
         materials.add(material);
         if ('map' in material && material.map instanceof THREE.Texture) textures.add(material.map);
+        if (material instanceof THREE.MeshStandardMaterial) {
+          if (material.roughnessMap) textures.add(material.roughnessMap);
+          if (material.metalnessMap) textures.add(material.metalnessMap);
+        }
       }
     }
   });
@@ -23,7 +28,7 @@ function releaseScene(scene: THREE.Scene) {
   for (const texture of textures) texture.dispose();
 }
 
-export async function playHomeCrash(layer: HTMLElement, onEnd: () => void, signal: AbortSignal): Promise<(() => void) | undefined> {
+export async function playHomeCrash(layer: HTMLElement, onFailure: () => void, signal: AbortSignal): Promise<(() => void) | undefined> {
   const scene = new THREE.Scene();
   let renderer: CrashRenderer | undefined;
   let failedDuringSetup = false;
@@ -77,12 +82,20 @@ export async function playHomeCrash(layer: HTMLElement, onEnd: () => void, signa
     renderer.resize();
   };
   let frame: number | undefined;
+  let wakeTimer: number | undefined;
   let start: number | undefined;
+  let hiddenAt: number | undefined;
   let disposed = false;
+  const cancelScheduledDraw = () => {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    if (wakeTimer !== undefined) window.clearTimeout(wakeTimer);
+    frame = wakeTimer = undefined;
+  };
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    if (frame !== undefined) cancelAnimationFrame(frame);
+    cancelScheduledDraw();
+    document.removeEventListener('visibilitychange', syncVisibility);
     window.removeEventListener('resize', resize);
     releaseScene(scene);
     reflections.dispose();
@@ -91,7 +104,7 @@ export async function playHomeCrash(layer: HTMLElement, onEnd: () => void, signa
   };
   const stop = () => {
     dispose();
-    onEnd();
+    onFailure();
   };
   onRendererFailure = () => {
     if (disposed) return;
@@ -101,11 +114,24 @@ export async function playHomeCrash(layer: HTMLElement, onEnd: () => void, signa
     if (!renderer) return stop();
     resize();
   };
+  const queueFrame = () => {
+    if (!disposed && !document.hidden && frame === undefined) frame = requestAnimationFrame(draw);
+  };
+  const syncVisibility = () => {
+    if (document.hidden) {
+      hiddenAt = performance.now();
+      cancelScheduledDraw();
+    } else {
+      if (start !== undefined && hiddenAt !== undefined) start += performance.now() - hiddenAt;
+      hiddenAt = undefined;
+      queueFrame();
+    }
+  };
   const draw = (now: number) => {
-    if (disposed) return;
+    frame = undefined;
+    if (disposed || document.hidden) return;
     start ??= now;
-    const time = (now - start) / 1000;
-    if (time >= SHOT_END) return stop();
+    const { time, wait } = homeCrashCycle((now - start) / 1000);
     const pose = flightPose(stage, time);
     model.visible = time < BODY_EXIT_TIME;
     model.scale.setScalar(pose.scale);
@@ -115,8 +141,8 @@ export async function playHomeCrash(layer: HTMLElement, onEnd: () => void, signa
     cockpitOffset.set(-1.48 * pose.towardLens, 0.06 * pose.towardLens, 0)
       .multiplyScalar(pose.scale).applyQuaternion(model.quaternion);
     model.position.set(pose.x - cockpitOffset.x, CITY_FRAME.height - pose.y - cockpitOffset.y, -75 - cockpitOffset.z);
-    const contactAge = time - IMPACT_TIME;
-    contactLight.intensity = smooth(0, 0.046, contactAge) * (1 - smooth(0.075, 0.29, contactAge)) * 1.85;
+    const burst = impactBurst(time);
+    contactLight.intensity = 3.2 * burst.flash + 1.38 * burst.flame;
     const rotors = rotorAngles(time);
     mainRotor.rotation.y = rotors.main;
     tailRotor.rotation.z = rotors.tail;
@@ -128,13 +154,21 @@ export async function playHomeCrash(layer: HTMLElement, onEnd: () => void, signa
     animateAtmosphere(time, stage);
     try { renderer?.render(scene, camera); }
     catch { onRendererFailure(); }
-    if (!disposed) frame = requestAnimationFrame(draw);
+    if (disposed) return;
+    if (wait > 0) {
+      // The scene has fully cleared; leave the city still without redrawing or reallocating the renderer.
+      wakeTimer = window.setTimeout(() => {
+        wakeTimer = undefined;
+        queueFrame();
+      }, wait * 1000);
+    } else queueFrame();
   };
 
   if (failedDuringSetup) onRendererFailure();
   if (disposed) return;
   window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', syncVisibility);
   resize();
-  frame = requestAnimationFrame(draw);
+  queueFrame();
   return dispose;
 }
