@@ -3,7 +3,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Plugin } from 'vite';
 
-const staticFile = /\.(?:css|gif|ico|jpe?g|js|json|mjs|mp3|mp4|ogg|png|svg|ttf|wav|webm|webp|woff2?)$/i;
+const staticFile = /\.(?:css|gif|glb|ico|jpe?g|js|json|mjs|mp3|mp4|ogg|png|svg|ttf|wav|webm|webp|woff2?)$/i;
 const manifestPath = '/asset-cache-manifest.json';
 
 // Phaser and the vendor scripts have their own startup loaders. This list covers
