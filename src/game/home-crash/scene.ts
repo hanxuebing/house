@@ -15,6 +15,10 @@ function releaseScene(scene: THREE.Scene) {
       for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
         materials.add(material);
         if ('map' in material && material.map instanceof THREE.Texture) textures.add(material.map);
+        if (material instanceof THREE.MeshStandardMaterial) {
+          if (material.roughnessMap) textures.add(material.roughnessMap);
+          if (material.metalnessMap) textures.add(material.metalnessMap);
+        }
       }
     }
   });
