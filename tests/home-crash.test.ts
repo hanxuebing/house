@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Mesh, Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { CITY_FRAME, BODY_EXIT_TIME, HIT_TIME, IMPACT_TIME, SHOT_END, cityCrop, crashStage, flightPose, impactBurst, rotorAngles } from '../src/game/home-crash/choreography';
+import { CITY_FRAME, BODY_EXIT_TIME, HIT_TIME, IMPACT_TIME, REPLAY_PAUSE, SHOT_END, cityCrop, crashStage, flightPose, homeCrashCycle, impactBurst, rotorAngles } from '../src/game/home-crash/choreography';
 
 const asset = new URL('../public/survival/assets/home-crash/utility-helicopter.glb', import.meta.url);
 
@@ -135,4 +135,17 @@ test('the crash ignites once at impact and gives way to smoke before the cut', (
   assert.equal(aftermath.flame, 0);
   assert.ok(aftermath.smoke > 0.9);
   assert.equal(impactBurst(SHOT_END - 0.05).smoke, 0);
+});
+
+
+test('the home shot holds on the empty city and replays from the opening', () => {
+  const period = SHOT_END + REPLAY_PAUSE;
+  assert.deepEqual(homeCrashCycle(0), { time: 0, wait: 0 });
+  assert.deepEqual(homeCrashCycle(2), { time: 2, wait: 0 });
+  const cut = homeCrashCycle(SHOT_END);
+  assert.equal(cut.time, SHOT_END);
+  assert.ok(Math.abs(cut.wait - REPLAY_PAUSE) < 1e-9);
+  assert.deepEqual(homeCrashCycle(period - 0.5), { time: SHOT_END, wait: 0.5 });
+  assert.deepEqual(homeCrashCycle(period), { time: 0, wait: 0 });
+  assert.deepEqual(homeCrashCycle(period * 2 + 2), { time: 2, wait: 0 });
 });

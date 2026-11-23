@@ -4,6 +4,7 @@ export const CITY_FRAME = { width: 1920, height: 819 } as const;
 export const HIT_TIME = 1.64;
 export const IMPACT_TIME = 3.46;
 export const SHOT_END = 6.3;
+export const REPLAY_PAUSE = 6;
 export const BODY_EXIT_TIME = 4.12;
 
 export function cityCrop(width: number, height: number, compact: boolean) {
@@ -100,4 +101,10 @@ export function impactBurst(time: number) {
     flame: smooth(0.022, 0.13, age) * (1 - smooth(0.36, 0.95, age)),
     smoke: smooth(0.09, 0.49, age) * (1 - smooth(1.67, SHOT_END - IMPACT_TIME - 0.07, age)),
   };
+}
+
+export function homeCrashCycle(elapsed: number) {
+  const period = SHOT_END + REPLAY_PAUSE;
+  const offset = Math.max(0, elapsed) % period;
+  return { time: Math.min(offset, SHOT_END), wait: offset < SHOT_END ? 0 : period - offset };
 }
