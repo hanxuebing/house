@@ -1,4 +1,4 @@
-# 第17街区自建部署
+# 千钧一发自建部署
 
 生产入口为 [https://asi.antnest.top](https://asi.antnest.top)，部署主机的 SSH 登录地址为 `root@211.101.246.225`。宿主机的 `nginx-public` 管理 `80/443`，通过 `district17-ingress` 网络转发到游戏和 Go 后台。游戏发布后可从宿主机访问 `127.0.0.1:14177` 检查应用。网关配置和运维文档在 `/www/nginx`。
 

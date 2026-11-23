@@ -138,6 +138,7 @@ export interface WorldSystem extends NativeLocation {
   setWater(value: number): void;
   getSupplyStepInterval(supply: 'water' | 'rations'): number;
   useSupplies(): boolean;
+  outpostUsed(x?: number, y?: number): boolean;
   goHome(): void;
   die(waitForConfirmation?: boolean): void;
   move(direction: [number, number]): void;

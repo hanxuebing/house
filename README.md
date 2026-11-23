@@ -1,6 +1,6 @@
-# 12号线高+园站 · Vue 3 + TypeScript + Phaser + Tailwind CSS v4
+# 千钧一发 · Vue 3 + TypeScript + Phaser + Tailwind CSS v4
 
-城市求生游戏的实际入口已迁到 `src/survival/`，终端、库存、按钮、火力仪表、阶段故事和弹窗由 Vue 响应式状态与事件管理。完整原生规则、事件目录、居民交涉、Phaser 场景和 ASCII / CRT 后处理均来自 TypeScript 源码。保留现有素材、数值、操作入口及存档格式。
+《千钧一发》是一款城市求生游戏，故事从12号线高+园站开始。游戏源码入口在 `src/survival/`，终端、库存、按钮、火力仪表、阶段故事和弹窗由 Vue 响应式状态与事件管理。完整原生规则、事件目录、居民交涉、Phaser 场景和 ASCII / CRT 后处理均来自 TypeScript 源码。保留现有素材、数值、操作入口及存档格式。
 
 ## 运行
 

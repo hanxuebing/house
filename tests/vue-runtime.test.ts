@@ -1250,7 +1250,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(dialog.open, true);
       assert.equal(dialog.contains(panel), true);
       assert.equal(window.document.querySelectorAll('dialog[open]').length, 1, 'only the selected task panel opens');
-      assert.equal(sceneSurface.hasAttribute('inert'), false, 'camp tasks preserve the original scene beneath the modal');
+      assert.equal(sceneSurface.hasAttribute('inert'), false, 'camp tasks preserve the original scene beneath the panel');
       assert.equal(sceneSurface.getAttribute('aria-hidden'), 'false');
       assert.equal(console.contains(panel), false, 'task content has its own panel outside the right-side terminal');
       assert.equal(window.document.querySelector('.study-viewport')!.contains(panel), false);
@@ -1286,7 +1286,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(state.workspaceOpen, false);
       assert.equal(dialog.open, false);
       click('field-build'); await settle();
-      dialog.dispatchEvent(new window.MouseEvent('click', { bubbles: true, clientX: -1, clientY: -1 })); await settle();
+      window.document.body.click(); await settle();
       assert.equal(state.workspaceOpen, false, 'clicking outside the dialog bounds closes its task');
       click('field-build'); await settle();
       dialog.close(); await settle();
@@ -1500,6 +1500,42 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       await settle();
     });
 
+    await t.test('camp launchers replace the active panel and quick actions leave it open', async () => {
+      const previousActions = { ...state.actions };
+      const previousTasks = state.workspaceTasks;
+      const tasks = [['room', 'field-build'], ['outside', 'field-workers'], ['path', 'field-pack'], ['room', 'field-build']] as const;
+      state.workspaceTasks = tasks.slice(0, 3).map(([id]) => ({ id, label: id, available: true }));
+      for (const id of ['fire', 'gather', 'traps'] as const) state.actions[id] = { ...state.actions[id], disabled: false };
+      await settle();
+      const panel = get<HTMLElement>('native-workspace-body');
+      const toggles = calls.toggles.length;
+      try {
+        for (const [task, launcher] of tasks) {
+          click(launcher);
+          assert.equal(calls.tasks.at(-1), task);
+          state.workspaceModule = task; // The real controller selects the module synchronously.
+          await settle();
+          const dialog = get<HTMLDialogElement>(`camp-task-${task}`);
+          assert.deepEqual([...window.document.querySelectorAll('dialog[open]')], [dialog]);
+          assert.equal(dialog.hasAttribute('data-non-modal'), true);
+          assert.equal(dialog.contains(panel), true);
+          assert.equal(get<HTMLElement>(launcher).getAttribute('aria-current'), 'page');
+          const actions = calls.actions.length;
+          click('field-fire'); click('field-gather'); click('field-traps');
+          await settle();
+          assert.deepEqual(calls.actions.slice(actions), ['fire', 'gather', 'traps']);
+          assert.equal(state.workspaceOpen, true);
+          assert.equal(dialog.open, true);
+          assert.equal(calls.toggles.length, toggles, 'switching and quick actions need no intermediate close');
+        }
+      } finally {
+        Object.assign(state.actions, previousActions);
+        state.workspaceTasks = previousTasks;
+        state.workspaceOpen = false;
+        await settle();
+      }
+    });
+
     await t.test('independent task panels and expeditions share one engine island without replacing scenes or controls', async () => {
       const panel = get<HTMLElement>('native-workspace-body');
       const wrapper = get<HTMLElement>('wrapper');
@@ -1686,17 +1722,26 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       } finally { state.supplies = original; await settle(); }
     });
 
-    await t.test('survivor deltas float above the total and arrivals appear beside Field Log', async () => {
+    await t.test('survivor deltas float above the total, including repeated deltas of the same size', async () => {
       const count = get<HTMLElement>('camp-count');
       const fieldLogArrival = () => window.document.querySelector('.field-log-heading .field-log-arrivals');
       Object.defineProperty(count, 'getBoundingClientRect', { configurable: true, value: () => ({ left: 220, right: 290, top: 180, bottom: 195, width: 70, height: 15 }) });
       const floatingDelta = () => window.document.querySelector<HTMLElement>('body > .quantity-change');
+      const originalPopulation = state.population;
+      let population = 8;
       try {
-        for (const [amount, direction, text] of [[3, 'increase', '+3'], [-2, 'decrease', '-2']] as const) {
+        for (const [amount, direction, text] of [[3, 'increase', '+3'], [3, 'increase', '+3'], [-2, 'decrease', '-2'], [-2, 'decrease', '-2']] as const) {
+          const previousDelta = floatingDelta(), previousAnnouncement = count.nextElementSibling;
+          population += amount;
+          state.population = `幸存者 ${population} / 80`;
           state.populationChange = amount;
+          state.populationChangeRevision++;
           await settle();
           const delta = floatingDelta();
           assert.ok(delta);
+          assert.equal(count.textContent, state.population);
+          assert.notEqual(delta, previousDelta, 'each real change shows fresh feedback even if its sign and size repeat');
+          assert.notEqual(count.nextElementSibling, previousAnnouncement);
           assert.equal(delta.dataset.direction, direction);
           assert.equal(delta.textContent, text);
           assert.equal(delta.getAttribute('popover'), 'manual');
@@ -1706,7 +1751,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
           assert.equal(fieldLogArrival()?.textContent, amount > 0 ? text : undefined);
           assert.equal(fieldLogArrival()?.getAttribute('data-direction'), amount > 0 ? 'increase' : undefined);
         }
-      } finally { state.populationChange = 0; await settle(); }
+      } finally { state.population = originalPopulation; state.populationChange = 0; await settle(); }
       assert.equal(floatingDelta(), null);
       assert.equal(count.nextElementSibling, null);
       assert.equal(fieldLogArrival(), null);
@@ -1809,6 +1854,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       waitingApp.mount('#app');
       await new Promise(resolve => setTimeout(resolve, 220));
       await settle();
+      assert.equal(window.document.title, '千钧一发');
       assert.match(window.document.getElementById('app')!.textContent!, /游戏已在另一个标签页运行/);
       assert.equal(window.document.getElementById('field-fire'), null);
       assert.deepEqual(phases, []);
@@ -1938,6 +1984,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       language.dispatchEvent(new window.Event('change'));
       await settle();
       assert.equal(get('game-home-title').textContent?.trim(), 'In the Nick of Time');
+      assert.equal(window.document.title, 'In the Nick of Time');
       assert.equal(get('game-home-title').querySelector('svg'), null);
       assert.match(get('startup-new-game').textContent!, /New game/);
       assert.equal(audio.getAttribute('aria-checked'), 'true');

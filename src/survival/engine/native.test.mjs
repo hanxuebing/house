@@ -253,6 +253,77 @@ test('English native backpack shows the equipped armor and localized recovery to
   } finally { await game.close(); }
 });
 
+test('native camp actions immediately log results without leaving outfitting', async () => {
+  const game = host();
+  try {
+    const { runtime: rt, $ } = game;
+    rt.Engine.init();
+    rt.$SM.set('stores.wood', 30);
+    rt.$SM.set('game.buildings.trap', 1);
+    rt.$SM.set('stores.bait', 1);
+    rt.$SM.set('stores["cured meat"]', 5);
+    rt.$SM.set('outfit', { 'cured meat': 2 });
+    rt.Path.init();
+    rt.Engine.activeModule = rt.Path;
+    rt.Path.updateOutfitting();
+    rt.Room.lightFire();
+    rt.Outside.gatherWood();
+    rt.Outside.checkTraps();
+    assert.equal(rt.State.stores.wood, 35);
+    assert.equal(rt.State.stores.bait, 0);
+    assert.equal(rt.State.game.outside.seenForest, true);
+    const log = $('.notification').text();
+    assert.ok(log.includes(rt.translate('log.native.room.firelight')));
+    assert.ok(log.includes(rt.translate('log.native.camp.graySky')));
+    assert.ok(log.includes(rt.translate('log.native.camp.gatherWood')));
+    assert.ok(log.includes(rt.translate('log.native.trap.harvest', 'TEST').split('TEST')[0]));
+    rt.$SM.add('stores["cured meat"]', 1);
+    assert.equal($('#outfit_row_cured-meat .outfitRemaining').text(), rt.translate('ui.native.outfit.stockRemaining', 4));
+    assert.deepEqual(rt.State.outfit, { 'cured meat': 2 });
+    assert.equal(rt.Engine.activeModule, rt.Path);
+  } finally { await game.close(); }
+});
+
+test('outfitting shows stock left after packing, including zero, without deducting supplies', async () => {
+  for (const [locale, stockLabel] of [['zh-Hans', '库存剩余：'], ['en', 'Stock remaining: ']]) {
+    const game = host({ locale });
+    try {
+      const { runtime: rt, $ } = game;
+      rt.Engine.init();
+      rt.State.stores['cured meat'] = 5;
+      rt.State.outfit = { 'cured meat': 2 };
+      rt.Path.init();
+      rt.Engine.activeModule = rt.Path;
+      rt.Path.updateOutfitting();
+      const row = $('#outfit_row_cured-meat');
+      const list = $('#outfitList');
+      assert.equal(row.parent()[0], list[0]);
+      assert.equal(list.attr('tabindex'), '0', 'the scrolling list is keyboard reachable');
+      assert.equal(list.attr('aria-label'), message(locale, 'ui.native.outfit.supplies'));
+      assert.equal($('#embarkButton').parent()[0], $('#pathScroller')[0], 'departure stays outside the scrolling list');
+      const check = (packed, stock) => {
+        assert.equal(row.find('.row_val > span').text(), String(packed));
+        assert.equal(row.children('.outfitRemaining').text(), stockLabel + (stock - packed));
+        assert.equal(row.find('.tooltip .numAvailable').text(), String(stock - packed));
+        assert.equal(rt.State.stores['cured meat'], stock);
+      };
+      check(2, 5);
+      row.find('.upManyBtn').trigger('click');
+      check(5, 5);
+      assert.equal(row.find('.upBtn').hasClass('disabled'), true);
+      row.find('.dnBtn').trigger('click');
+      check(4, 5);
+      assert.equal(row.find('.upBtn').hasClass('disabled'), false);
+      row.find('.dnManyBtn').trigger('click');
+      check(0, 5);
+
+      rt.State.stores['cured meat'] = 6;
+      rt.$SM.fireUpdate('income');
+      check(0, 6);
+    } finally { await game.close(); }
+  }
+});
+
 test('English ignition and the B.W.O trade dialog keep their action keys while translating controls', async () => {
   const game = host({ locale: 'en' });
   try {
@@ -790,7 +861,7 @@ test('combat buttons track available attacks and disable weapons that share a de
     const plasma = $('#attack_plasma-rifle');
     const grenade = $('#attack_grenade');
     const label = button => button.clone().children('.cooldown, .tooltip').remove().end().text();
-    const readout = button => button.children('.combat-attack-uses').text();
+    const readout = button => button.children('.combat-item-count').text();
     assert.deepEqual([rifle, laser, plasma, grenade].map(label), ['步枪（0）', '激光步枪（2）', '等离子步枪（2）', '手雷（1）']);
     assert.equal(rifle.hasClass('disabled'), true);
 
@@ -813,6 +884,57 @@ test('combat buttons track available attacks and disable weapons that share a de
     assert.equal($('#attack_fists').length, 1);
     assert.equal(label($('#attack_fists')), '挥拳');
   } finally { await game.close(); }
+});
+
+test('combat item counts show carried supplies and equipment without changing how they are used', async () => {
+  for (const locale of ['zh-Hans', 'en']) {
+    const game = host({ locale });
+    try {
+      const { runtime: rt, $ } = game;
+      rt.Engine.init();
+      rt.Path.init();
+      rt.$SM.set('stores["kinetic armour"]', 1);
+      rt.Path.outfit = { 'cured meat': 2, medicine: 1, hypo: 1, stim: 3, 'iron sword': 2, disruptor: 1 };
+      rt.World.setHp(rt.World.getMaxHealth());
+      rt.Engine.activeModule = rt.World;
+      $.fx.off = true;
+      rt.Events.startEvent({
+        title: 'Combat fixture',
+        scenes: { start: { combat: true, enemy: 'fixture', chara: 'G', health: 100, attackDelay: 60, loot: {} } },
+      });
+      const suffix = count => locale === 'en' ? ` (${count})` : `（${count}）`;
+      const actions = {
+        '#eat': ['eat meat', 2], '#meds': ['use meds', 1], '#hypo': ['use hypo', 1],
+        '#use-stim': ['boost', 3], '#shld': ['shield', 1],
+        '#attack_iron-sword': ['iron sword', 2], '#attack_disruptor': ['disruptor', 1],
+      };
+      for (const [id, [action, count]] of Object.entries(actions)) {
+        const button = $(id).clone();
+        button.children('.cooldown, .tooltip').remove();
+        assert.equal(button.text(), rt.translate(action) + suffix(count), id);
+      }
+      const readout = id => $(id).children('.combat-item-count').text();
+      for (const id of ['#eat', '#meds', '#hypo', '#use-stim']) assert.equal(rt.Button.isDisabled($(id)), true);
+      assert.equal(rt.Button.isDisabled($('#shld')), false);
+      rt.Events.damage($('#enemy'), $('#wanderer'), 70, 'melee');
+      for (const id of ['#eat', '#meds', '#hypo']) {
+        assert.equal(rt.Button.isDisabled($(id)), false);
+        $(id).trigger('click');
+      }
+      assert.equal(readout('#eat'), suffix(1));
+      assert.equal(readout('#meds'), suffix(0));
+      assert.equal(readout('#hypo'), suffix(0));
+      assert.equal(rt.Button.isDisabled($('#meds')), true);
+      assert.equal(rt.Button.isDisabled($('#hypo')), true);
+      $('#shld').trigger('click');
+      assert.equal($('#wanderer').data('status'), 'shield');
+      $('#use-stim').trigger('click');
+      assert.equal($('#wanderer').data('status'), 'boost');
+      assert.equal(readout('#use-stim'), suffix(3));
+      assert.equal(readout('#shld'), suffix(1));
+      assert.equal($('#eat').children('.combat-item-count').length, 1);
+    } finally { await game.close(); }
+  }
 });
 
 test('victory with a story choice allows healing from newly looted supplies', async () => {
@@ -851,6 +973,7 @@ test('victory with a story choice allows healing from newly looted supplies', as
     assert.equal($('#fight').length, 0);
     assert.equal(readout('health'), rt.translate('event.status.health', injuredHealth, rt.World.getMaxHealth()));
     assert.equal(readout('rations'), '口粮:0');
+    assert.equal($('#eat .combat-item-count').text(), '（0）');
     assert.equal(readout('water'), '水:3');
     rt.World.setWater(1);
     assert.equal(readout('water'), '水:1');
@@ -861,6 +984,7 @@ test('victory with a story choice allows healing from newly looted supplies', as
 
     $('#take_cured-meat').trigger('click');
     assert.equal(readout('rations'), '口粮:1');
+    assert.equal($('#eat .combat-item-count').text(), '（1）');
     assert.equal(readout('capacity'), rt.translate('ui.map.capacity', freeSpace - 1, capacity));
     assert.equal($('#lootButtons').length, 0);
     assert.equal($('.lootMakeRoom, #dropMenu').length, 0);
@@ -869,6 +993,7 @@ test('victory with a story choice allows healing from newly looted supplies', as
     assert.equal(rt.World.health, rt.World.getMaxHealth());
     assert.equal(readout('health'), rt.translate('event.status.health', rt.World.getMaxHealth(), rt.World.getMaxHealth()));
     assert.equal(readout('rations'), '口粮:0');
+    assert.equal($('#eat .combat-item-count').text(), '（0）');
     assert.equal(readout('capacity'), rt.translate('ui.map.capacity', freeSpace, capacity));
     assert.equal($('#eat').hasClass('disabled'), true);
     $('#advance').trigger('click');

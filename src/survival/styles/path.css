@@ -33,6 +33,14 @@ div.outfitRow .tooltip {
 	width: 150px;
 }
 
+.outfitRow > .outfitRemaining {
+	margin-top: 3px;
+	padding-right: 30px;
+	color: var(--task-muted, inherit);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+
 div#bagspace {
 	background-color: white;
 	position: absolute;

@@ -18,12 +18,29 @@
   overflow: hidden; color: #bfceb6; border: 1px solid #69885b; background: #041008;
 }
 #survival-terminal .camp-task-panel[data-task="room"] { --panel-width: 800px; }
-#survival-terminal .camp-task-panel[data-task="outside"] { --panel-width: 760px; }
-#survival-terminal .camp-task-panel[data-task="path"] { --panel-width: 640px; }
+#survival-terminal .camp-task-panel:is([data-task="outside"], [data-task="path"]) {
+  --camp-panel-height: 480px;
+}
+#survival-terminal .camp-task-panel[data-task="path"] { --panel-width: 768px; }
 #survival-terminal .camp-task-panel:not([open]) { display: block; visibility: hidden; pointer-events: none; }
 #survival-terminal .camp-task-panel::backdrop { background: transparent; backdrop-filter: none; }
+/* These panels live inside the already-scaled stage, clear of the right console. */
+#survival-terminal .camp-task-panel[data-non-modal] {
+  --camp-top: calc(var(--stage-padding) + var(--stage-header-height) + var(--stage-row-gap));
+  --camp-bottom: calc(var(--stage-padding) + var(--stage-readout-height) + var(--stage-row-gap));
+  --camp-max-height: min(var(--camp-panel-height, 868px), calc(var(--stage-height) - 2 * var(--stage-border) - var(--camp-top) - var(--camp-bottom)));
+  position: absolute;
+  inset: var(--camp-top) calc(var(--stage-padding) + var(--stage-console-width) + var(--stage-console-gap)) var(--camp-bottom) var(--stage-padding);
+  z-index: 120; /* Above the reference-art scene (110), below the chapter reader (130). */
+  margin: auto;
+  transform: none;
+  scale: none;
+  max-width: calc(100% - 2 * var(--stage-padding) - var(--stage-console-width) - var(--stage-console-gap));
+  max-height: var(--camp-max-height);
+}
+#survival-terminal .camp-task-panel[data-non-modal]:not([open]) { transition: none; }
+
 .game-stage .camp-task-panel #native-workspace-body { --task-width: 700px; }
-.game-stage .camp-task-panel[data-task="path"] #native-workspace-body,
 .game-stage .camp-task-panel[data-task="fabricator"] #native-workspace-body,
 .game-stage .camp-task-panel[data-task="ship"] #native-workspace-body { --task-width: 560px; }
 .game-stage .camp-task-panel .workspace-scroll { scrollbar-width: thin; scrollbar-color: #61754b #0a130d; }
@@ -36,6 +53,7 @@
 }
 .game-stage :is(.study-viewport, .camp-task-panel) #native-workspace-body:is([data-open="false"], [data-event-active="true"]) { visibility: hidden; opacity: 0; pointer-events: none; }
 .game-stage .camp-task-panel #native-workspace-body { position: relative; inset: auto; height: auto; max-height: 868px; }
+.game-stage .camp-task-panel[data-non-modal] #native-workspace-body { max-height: calc(var(--camp-max-height) - 2px); }
 .game-stage :is(.study-viewport, .camp-task-panel) #native-workspace-body .workspace-heading { flex-shrink: 0; }
 .game-stage #native-workspace-body .workspace-note h2 { color: var(--task-accent); }
 .game-stage #field-console .workspace-tasks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 22px; padding: 18px 0 0; border-top: 1px solid #315438; }
@@ -89,18 +107,48 @@
    Keep the native node for population/job updates, without a duplicate overview. */
 .game-stage #native-workspace-body #outsidePanel #village { display: none; }
 .game-stage #native-workspace-body #workers { order: -1; min-width: 230px; }
+.game-stage #native-workspace-body[data-task="path"] .workspace-context { margin-bottom: 8px; }
 .game-stage #native-workspace-body #pathPanel {
-  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 40px;
+  display: flex; align-items: flex-start; gap: 18px;
   box-sizing: border-box; padding-right: calc(700px - var(--task-width));
 }
 .game-stage #native-workspace-body #pathScroller {
-  width: 300px; max-width: var(--task-width); order: -1;
-  /* The task panel already owns scrolling; include every outfit row in its measured height. */
-  max-height: none; overflow: visible;
+  display: flex; flex: 1; flex-direction: column; gap: 10px; min-width: 0; order: -1;
+  top: auto; padding: 0; max-height: none; overflow: visible;
 }
-.game-stage #native-workspace-body #outfitting { box-sizing: border-box; width: min(268px, calc(var(--task-width) - 32px)); }
-.game-stage #native-workspace-body #outfitting::before { position: static; display: block; margin-bottom: 8px; }
-.game-stage #native-workspace-body #bagspace { position: static; margin-bottom: 8px; text-align: right; }
+.game-stage #native-workspace-body #outfitting {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  box-sizing: border-box; width: 100%; margin: 0; padding: 8px 12px;
+  border-color: #41614a; background: #08130c;
+}
+.game-stage #native-workspace-body #outfitting::before { position: static; display: block; }
+.game-stage #native-workspace-body #bagspace { position: static; text-align: end; font-variant-numeric: tabular-nums; }
+.game-stage #native-workspace-body #outfitList {
+  grid-column: 1 / -1; max-height: 224px; margin-top: 8px; overflow: auto;
+  overscroll-behavior: contain; scrollbar-gutter: stable;
+  scrollbar-width: thin; scrollbar-color: #61754b #0a130d;
+}
+.game-stage #native-workspace-body #outfitList:focus-visible { outline: 1px solid var(--task-accent); outline-offset: -1px; }
+.game-stage #native-workspace-body #outfitList > .outfitRow {
+  display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: center; gap: 4px 14px;
+  min-height: 32px; margin: 0 4px 0 0; padding: 3px 4px;
+  border-top: 1px solid #29442f;
+}
+.game-stage #native-workspace-body #outfitList > .outfitRow[key] { grid-template-columns: minmax(0, 1fr) max-content 68px; }
+.game-stage #native-workspace-body #outfitList > .outfitRow > .row_key { overflow-wrap: anywhere; }
+.game-stage #native-workspace-body #outfitList > .outfitRow > .row_val { padding: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.game-stage #native-workspace-body #outfitList > .outfitRow[key] > .row_val { grid-column: 3; grid-row: 1; padding-inline-end: 37px; }
+.game-stage #native-workspace-body #outfitList > .outfitRow > .outfitRemaining { grid-column: 2; grid-row: 1; margin: 0; padding: 0; }
+.game-stage #native-workspace-body #outfitList > .outfitRow > .clear { display: none; }
+.game-stage #outfitList :is(.upBtn, .dnBtn) { right: 20px; }
+.game-stage #outfitList :is(.upManyBtn, .dnManyBtn) { right: 4px; }
+.game-stage #outfitList :is(.upBtn, .upManyBtn) { top: 3px; }
+.game-stage #outfitList :is(.dnBtn, .dnManyBtn) { bottom: 3px; }
+.game-stage #native-workspace-body #embarkButton { align-self: flex-end; margin: 0; min-height: 32px; }
+.game-stage #native-workspace-body #pathPanel #perks {
+  flex: 0 0 198px; box-sizing: border-box; max-height: 306px; overflow: auto; overscroll-behavior: contain;
+}
+.game-stage #native-workspace-body #pathPanel #perks::before { position: static; display: block; margin-bottom: 6px; }
 .game-stage #native-workspace-body #fabricatorPanel { box-sizing: border-box; padding-right: calc(700px - var(--task-width)); }
 .game-stage #native-workspace-body #blueprints { position: relative; top: auto; right: auto; margin-top: 24px; }
 .game-stage #native-workspace-body #perks { position: relative; top: auto; right: auto; flex: 1 1 200px; }
@@ -140,10 +188,7 @@
 /* Worker allocation changes production rows, never the dialog geometry. */
 #survival-terminal .camp-task-panel[data-task="outside"] {
   --panel-width: 820px;
-  --workers-panel-height: 480px;
-  top: calc(50% - 95px * var(--stage-scale, 1));
-  height: var(--workers-panel-height);
-  max-height: var(--workers-panel-height);
+  height: var(--camp-panel-height);
 }
 .game-stage .camp-task-panel[data-task="outside"] #native-workspace-body {
   --task-width: 377px;
@@ -171,7 +216,7 @@
 .game-stage .workers-heading button { flex: none; min-height: 28px; margin: 0; padding: 2px 7px; font-size: 11px; line-height: 20px; }
 .game-stage #native-workspace-body[data-task="outside"] #wrapper { padding-top: 8px; }
 .game-stage .camp-task-panel[data-task="outside"] #workers {
-  max-height: calc(var(--workers-panel-height) - 154px);
+  max-height: calc(var(--camp-panel-height) - 154px);
   overflow-y: auto; overflow-x: hidden; overflow-anchor: none; scrollbar-width: thin; scrollbar-gutter: stable;
 }
 .game-stage .camp-task-panel[data-task="outside"] .workspace-production {
@@ -231,6 +276,6 @@
 .game-stage #native-workspace-body[data-task="outside"] #workers .workerRow > .clear { display: none; }
 .game-stage #native-workspace-body[data-task="outside"] #outsidePanel #workers {
   display: flex; flex-direction: column; gap: 0;
-  height: var(--workers-list-height, calc(var(--workers-panel-height) - 154px));
-  max-height: var(--workers-list-height, calc(var(--workers-panel-height) - 154px));
+  height: var(--workers-list-height, calc(var(--camp-panel-height) - 154px));
+  max-height: var(--workers-list-height, calc(var(--camp-panel-height) - 154px));
 }

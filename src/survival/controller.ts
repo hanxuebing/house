@@ -1,6 +1,6 @@
 import { nextTick, reactive } from 'vue';
 import { indoorProductionSpeed, isIndoorProduction, LANGUAGE_STORAGE_KEY, message, readLocale, renderItemHelpDescriptions, term, type NativeRuntime, type NativeLocation, type NativeState } from '@district17/survival-engine';
-import { createInitialUiState, isSettingsDialog, type DeparturePhase, type SurvivalUiController, type SurvivalActionId, type TerminalDialog, type WorkspaceTask } from './ui/types';
+import { createInitialUiState, isNonModalCampTask, isSettingsDialog, type DeparturePhase, type SurvivalUiController, type SurvivalActionId, type TerminalDialog, type WorkspaceTask } from './ui/types';
 import { productionReadout } from './production';
 import { campPopulation, memorialCount, reconcileSociety, residentAppearance } from './domain/society';
 import { DAY_SECONDS, districtState, advanceDistrict, prepareInteraction, localReaction, settlePrepared,
@@ -109,8 +109,9 @@ export function createSurvivalController({
   }
 
   function showPopulationChange(delta: number): void {
-    clearPopulationChange();
+    view?.clearTimeout(populationChangeTimer);
     state.populationChange = delta;
+    state.populationChangeRevision++;
     populationChangeTimer = view?.setTimeout(clearPopulationChange, 2400);
   }
 
@@ -118,15 +119,13 @@ export function createSurvivalController({
     const actual = campPopulation(core?.State.game?.population);
     // The simulation already settled the deaths. The readout deducts them with the event recap.
     const population = campPopulation(actual + pendingCasualties());
-    if (population !== lastPopulation) {
+    const previous = lastPopulation;
+    if (population !== previous) {
       state.population = message(locale, 'ui.camp.population', population, 80);
-      if (lastPopulation !== undefined && !casualties) {
-        if (population > lastPopulation) showPopulationChange(population - lastPopulation);
-        else clearPopulationChange();
-      }
       lastPopulation = population;
     }
-    if (casualties) showPopulationChange(-casualties);
+    const delta = casualties ? -casualties : previous === undefined ? 0 : population - previous;
+    if (delta) showPopulationChange(delta);
   }
 
   function resetKeyCheck(): void {
@@ -691,7 +690,13 @@ export function createSurvivalController({
       if (id === 'build') return openWorkspace(core.Room);
       if (id === 'workers') return openWorkspace(core.Outside);
       if (id === 'pack') return openWorkspace(core.Path);
-      const dispatched = dispatchNative(controlNode(doc, id, core), core, jquery, () => travel(id === 'fire' ? core!.Room : core!.Outside), activation);
+      if (state.dialog) return false;
+      // Quick actions already have their own native controls; they need not
+      // navigate the engine (and therefore replace a visible camp panel).
+      const taskVisible = state.workspaceOpen && isNonModalCampTask(moduleName());
+      const destination = id === 'fire' ? core.Room : core.Outside;
+      const dispatched = dispatchNative(controlNode(doc, id, core), core, jquery,
+        taskVisible ? undefined : () => travel(destination), activation);
       synchronize();
       return dispatched;
     },

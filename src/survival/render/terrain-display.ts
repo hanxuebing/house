@@ -13,6 +13,7 @@ const C = { black: '#020906', line: '#254d36', dim: '#78957c', text: '#b3d7a1', 
 /** Responsive cartography only. Native coordinates, discovery and movement stay authoritative. */
 export class TerrainDisplay {
   private readonly ctx: CanvasRenderingContext2D;
+  private readonly usedOutpostColor: string;
   private width = TERRAIN_WIDTH;
   private height = TERRAIN_HEIGHT;
   private pitch = 18;
@@ -27,6 +28,8 @@ export class TerrainDisplay {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Terrain display requires a 2D canvas.');
     this.ctx = ctx;
+    this.usedOutpostColor = canvas.ownerDocument.defaultView?.getComputedStyle?.(canvas)
+      .getPropertyValue('--attention-color').trim() || '#f09a9a';
   }
 
   private point(x: number, y: number): [number, number] {
@@ -36,6 +39,7 @@ export class TerrainDisplay {
     return x >= this.origin[0] && y >= this.origin[1] && x < this.origin[0] + this.columns && y < this.origin[1] + this.rows;
   }
   private color(cell: TerrainCell): string {
+    if (cell.usedOutpost) return this.usedOutpostColor;
     if (cell.landmark) return cell.tile.charAt(0) === 'A' ? C.amber : '#d2e7a8';
     return ({ marsh: '#74bdba', road: '#b8b78a', mountain: '#b7cdb4', forest: '#83b982', plain: '#9bb778', barren: '#789b80', landmark: C.text })[cell.kind];
   }

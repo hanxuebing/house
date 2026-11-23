@@ -74,6 +74,7 @@ export default {
   "ui.native.outfit.damage": "Damage",
   "ui.native.outfit.weight": "Weight",
   "ui.native.outfit.available": "Available",
+  "ui.native.outfit.stockRemaining": "Stock remaining: {0}",
   "ui.native.fabrication.craft": "Fabricate",
   "ui.native.fabrication.blueprints": "Blueprints",
   "ui.native.outfit.heals": "Restores {0} HP",

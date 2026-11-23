@@ -86,8 +86,9 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
   const legend = create('section', 'terrain-legend-panel'); legend.id = 'terrain-legend-panel'; legend.hidden = true;
   legend.setAttribute('aria-labelledby', legendTitle.id);
   const legendItems = create('dl', 'terrain-legend'); legendItems.tabIndex = 0;
-  const legendEntry = (glyph: string, label: string) => {
+  const legendEntry = (glyph: string, label: string, usedOutpost = false) => {
     const item = create('div', 'terrain-legend-entry');
+    item.toggleAttribute('data-used-outpost', usedOutpost);
     item.append(create('dt', '', glyph), create('dd', '', label));
     return item;
   };
@@ -100,7 +101,9 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
     ...terrainLegend.map(([glyph, label]) => legendEntry(glyph, t(label))),
     ...Array.from(commonLandmarks).flatMap(glyph => {
       const name = landmarkName(glyph, locale);
-      return name ? [legendEntry(glyph, name)] : [];
+      if (!name) return [];
+      const entry = legendEntry(glyph, name);
+      return glyph === core.World.TILE.OUTPOST ? [entry, legendEntry(glyph, t('ui.map.outpost.used'), true)] : [entry];
     }),
   ];
   legendItems.append(...fixedLegend);
@@ -189,6 +192,7 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
     const ours = hover[0] === frame.position[0] && hover[1] === frame.position[1];
     const name = ours ? t('ui.map.hover', player, cell?.label ?? position) : cell?.label ?? unexplored;
     tooltip.textContent = t('ui.map.hover', name, t('ui.map.coordinates', hover[0], hover[1]));
+    tooltip.toggleAttribute('data-used-outpost', cell?.usedOutpost === true);
     tooltip.hidden = false;
     const rect = mapSurface.getBoundingClientRect();
     const x = (pointer[0] - rect.left) * mapSurface.clientWidth / Math.max(1, rect.width);
@@ -246,13 +250,15 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
 
   let lastAnalysis = '';
   function updateAnalysis(current: TerrainFrame): void {
-    const signature = JSON.stringify([current.position, current.visible, current.total]);
+    const cell = current.cells[current.position[0]]?.[current.position[1]];
+    const signature = JSON.stringify([current.position, current.visible, current.total, cell?.label, cell?.usedOutpost]);
     if (signature === lastAnalysis) return; lastAnalysis = signature;
     const percent = current.total ? current.visible / current.total * 100 : 0;
     coverage.textContent = t('ui.map.coverage', percent.toFixed(1), current.visible, current.total);
     progress.max = Math.max(1, current.total); progress.value = current.visible;
     coordinates.textContent = t('ui.map.coordinates', ...current.position);
-    locationName.textContent = current.cells[current.position[0]]?.[current.position[1]]?.label ?? unexplored;
+    locationName.textContent = cell?.label ?? unexplored;
+    locationName.toggleAttribute('data-used-outpost', cell?.usedOutpost === true);
   }
 
   function tick(now: number): void {
@@ -277,7 +283,7 @@ export function installTerrainScreen(core: NativeRuntime, jquery: JQueryStatic, 
       if (mapRef !== world.map) { mapRef = world.map; model = createTerrainModel(mapRef!, locale); lastSample = -Infinity; }
       if (expedition !== world) { expedition = world; hover = null; lastSample = -Infinity; }
       if (now - lastSample >= 100 || frame?.position[0] !== core.World.curPos[0] || frame?.position[1] !== core.World.curPos[1]) {
-        frame = model!.sample(world.mask!, [...core.World.curPos]); lastSample = now;
+        frame = model!.sample(world.mask!, [...core.World.curPos], core.World.outpostUsed); lastSample = now;
       }
       if (!frame) return;
       display.draw(frame, elapsed, { motion, zoom, hover }); updateSupplies(); updateAnalysis(frame); updateTooltip();

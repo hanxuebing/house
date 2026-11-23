@@ -74,6 +74,7 @@ export default {
   "ui.native.outfit.damage": "伤害",
   "ui.native.outfit.weight": "负重",
   "ui.native.outfit.available": "可用",
+  "ui.native.outfit.stockRemaining": "库存剩余：{0}",
   "ui.native.fabrication.craft": "制造",
   "ui.native.fabrication.blueprints": "图纸",
   "ui.native.outfit.heals": "恢复 {0} 生命",

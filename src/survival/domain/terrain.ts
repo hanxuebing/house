@@ -10,6 +10,7 @@ export interface TerrainCell {
   elevation: number;
   kind: 'forest' | 'plain' | 'barren' | 'mountain' | 'marsh' | 'landmark' | 'road';
   landmark: boolean;
+  usedOutpost?: true;
   label: string;
 }
 
@@ -85,7 +86,8 @@ function terrainCell(x: number, y: number, tile: string, elevation: number, labe
  * such as cleared landmarks and new roads; those live symbols are read on sample.
  * No reference to an input mask or returned frame is retained or mutated. */
 export function createTerrainModel(map: readonly (readonly string[])[], locale: Locale = 'zh-Hans'): {
-  sample(mask: readonly (readonly (boolean | undefined)[])[], position: [number, number]): TerrainFrame;
+  sample(mask: readonly (readonly (boolean | undefined)[])[], position: [number, number],
+    isOutpostUsed?: (x: number, y: number) => boolean): TerrainFrame;
 } {
   const size = map.length;
   const labels: TerrainLabels = {
@@ -99,7 +101,7 @@ export function createTerrainModel(map: readonly (readonly string[])[], locale: 
     Array.from({ length: size }, (_, y) => relief(x, y, size, typeof map[x]?.[y] === 'string' ? map[x][y].charAt(0) : '.')));
 
   return {
-    sample(mask, position) {
+    sample(mask, position, isOutpostUsed) {
       const px = clamp(Math.round(Number.isFinite(position[0]) ? position[0] : 0), 0, Math.max(0, size - 1));
       const py = clamp(Math.round(Number.isFinite(position[1]) ? position[1] : 0), 0, Math.max(0, size - 1));
       const frame: TerrainFrame = {
@@ -114,6 +116,10 @@ export function createTerrainModel(map: readonly (readonly string[])[], locale: 
         frame.total++;
         if (mask[x]?.[y] !== true) continue;
         const cell = terrainCell(x, y, tile, heights[x][y], labels, locale);
+        if (cell.glyph === 'P' && isOutpostUsed?.(x, y)) {
+          cell.usedOutpost = true;
+          cell.label = message(locale, 'ui.map.outpost.used');
+        }
         frame.cells[x][y] = cell;
         if (!frame.visible) frame.min = frame.max = cell.elevation;
         frame.min = Math.min(frame.min, cell.elevation);

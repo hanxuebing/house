@@ -315,6 +315,65 @@ test('map hover names identify us, respect fog and dismiss without moving', asyn
   } finally { await f.close(); }
 });
 
+test('used outposts are labeled until the next expedition and never offer supplies twice on one trip', async () => {
+  const f = fixture();
+  try {
+    const world = f.core.World;
+    const map = world.state!.map!, mask = world.state!.mask!;
+    map[31][30] = map[30][29] = world.TILE.OUTPOST;
+    map[32][30] = '.';
+    mask[31][30] = mask[30][29] = true;
+    const name = '临时补给点', depleted = '临时补给点（已搜刮）';
+    const tooltip = f.doc.querySelector<HTMLElement>('.terrain-hover-name')!;
+    const location = f.doc.querySelector<HTMLElement>('.terrain-player-place')!;
+    const hover = (cell: [number, number]) => {
+      f.setHit(cell);
+      f.canvas.dispatchEvent(new f.window.MouseEvent('pointermove'));
+    };
+    f.tick(120); hover([31, 30]);
+    assert.match(tooltip.textContent!, /^临时补给点 ·/);
+    assert.equal(tooltip.hasAttribute('data-used-outpost'), false);
+    assert.equal(f.frames.at(-1)?.frame.cells[31][30]?.usedOutpost, undefined);
+
+    const fullWater = world.water;
+    world.setWater(1);
+    f.canvas.click();
+    assert.deepEqual(world.curPos, [31, 30]);
+    assert.ok(f.core.Events.activeEvent());
+    assert.equal(world.water, fullWater);
+    assert.ok(f.doc.getElementById('take_cured-meat'));
+    f.core.Events.endEvent(); f.tick(120);
+    assert.equal(location.textContent, depleted);
+    assert.equal(location.hasAttribute('data-used-outpost'), true);
+    const nativePlayer = [...f.doc.querySelectorAll('#map .landmark')].find(marker => marker.firstChild?.textContent === '@');
+    assert.match(nativePlayer?.querySelector('.tooltip')?.textContent ?? '', /已搜刮/);
+
+    f.setHit([32, 30]); f.canvas.click(); f.tick(120);
+    hover([31, 30]);
+    assert.equal(tooltip.textContent, depleted + ' · X 31 / Y 30');
+    assert.equal(tooltip.hasAttribute('data-used-outpost'), true);
+    assert.equal(f.frames.at(-1)?.frame.cells[31][30]?.usedOutpost, true);
+    assert.equal(f.doc.querySelector('#map [data-used-outpost] .tooltip')?.textContent, depleted);
+    hover([30, 29]);
+    assert.equal(tooltip.textContent, name + ' · X 30 / Y 29');
+    assert.equal(tooltip.hasAttribute('data-used-outpost'), false);
+    f.doc.querySelector<HTMLButtonElement>('.terrain-legend-toggle')!.click();
+    assert.equal(f.doc.querySelector('.terrain-legend [data-used-outpost]')?.textContent, 'P' + depleted);
+    f.doc.querySelector<HTMLButtonElement>('.terrain-legend-toggle')!.click();
+    world.setWater(2); f.setHit([31, 30]); f.canvas.click();
+    assert.deepEqual(world.curPos, [31, 30]);
+    assert.equal(f.core.Events.activeEvent(), null);
+    assert.equal(world.water, 2);
+
+    world.goHome(); f.tick();
+    world.onArrival?.(); f.core.Engine.activeModule = world; f.tick(120);
+    assert.equal(f.frames.at(-1)?.frame.cells[31][30]?.label, name);
+    assert.equal(f.frames.at(-1)?.frame.cells[31][30]?.usedOutpost, undefined);
+    assert.equal(f.doc.querySelector('#map [data-used-outpost]'), null);
+    assert.deepEqual(f.errors, []);
+  } finally { await f.close(); }
+});
+
 test('the left map legend opens without moving and adds special landmarks only once seen', async () => {
   const f = fixture();
   try {
