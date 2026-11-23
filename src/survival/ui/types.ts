@@ -6,6 +6,7 @@ import type { ProductionResource } from '../production';
 import type { EventIllustrationKind } from './event-illustration';
 import type { LinCenChoice, LinCenView } from '../domain/lin-cen';
 export type WorkspaceTask = Exclude<NativeModuleName, 'world' | 'space'>;
+export const isNonModalCampTask = (module: NativeModuleName) => module === 'room' || module === 'outside' || module === 'path';
 export type TerminalDialog = 'display' | 'key' | 'resident' | 'intel' | 'restart' | 'sound' | 'linCen';
 
 export function isSettingsDialog(dialog: TerminalDialog | null): boolean {

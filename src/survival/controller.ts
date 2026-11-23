@@ -1,6 +1,6 @@
 import { nextTick, reactive } from 'vue';
 import { indoorProductionSpeed, isIndoorProduction, LANGUAGE_STORAGE_KEY, message, readLocale, renderItemHelpDescriptions, term, type NativeRuntime, type NativeLocation, type NativeState } from '@district17/survival-engine';
-import { createInitialUiState, isSettingsDialog, type DeparturePhase, type SurvivalUiController, type SurvivalActionId, type TerminalDialog, type WorkspaceTask } from './ui/types';
+import { createInitialUiState, isNonModalCampTask, isSettingsDialog, type DeparturePhase, type SurvivalUiController, type SurvivalActionId, type TerminalDialog, type WorkspaceTask } from './ui/types';
 import { productionReadout } from './production';
 import { campPopulation, memorialCount, reconcileSociety, residentAppearance } from './domain/society';
 import { DAY_SECONDS, districtState, advanceDistrict, prepareInteraction, localReaction, settlePrepared,
@@ -691,7 +691,13 @@ export function createSurvivalController({
       if (id === 'build') return openWorkspace(core.Room);
       if (id === 'workers') return openWorkspace(core.Outside);
       if (id === 'pack') return openWorkspace(core.Path);
-      const dispatched = dispatchNative(controlNode(doc, id, core), core, jquery, () => travel(id === 'fire' ? core!.Room : core!.Outside), activation);
+      if (state.dialog) return false;
+      // Quick actions already have their own native controls; they need not
+      // navigate the engine (and therefore replace a visible camp panel).
+      const taskVisible = state.workspaceOpen && isNonModalCampTask(moduleName());
+      const destination = id === 'fire' ? core.Room : core.Outside;
+      const dispatched = dispatchNative(controlNode(doc, id, core), core, jquery,
+        taskVisible ? undefined : () => travel(destination), activation);
       synchronize();
       return dispatched;
     },

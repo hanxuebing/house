@@ -632,6 +632,31 @@ test('broadcast follows trade, expedition and launch milestones without waiting 
   } finally { await f.dispose(); }
 });
 
+test('camp quick actions keep the selected task, outfit, and native cooldowns', async () => {
+  for (const task of ['room', 'outside', 'path'] as const) {
+    const f = fixture();
+    try {
+      f.core.State.outfit = { 'cured meat': 2 };
+      f.controller.selectWorkspaceTask(task);
+      const active = f.core.Engine.activeModule;
+      const travels = f.calls.travel.length;
+      for (const action of ['fire', 'gather', 'traps'] as const) {
+        assert.equal(f.controller.performAction(action), true, `${task}: ${action} fires`);
+        assert.equal(f.calls[action], 1);
+        assert.equal(f.controller.state.actions[action].cooling, true);
+        assert.equal(f.controller.performAction(action), false, 'native cooldown still gates a repeat');
+        assert.equal(f.calls[action], 1);
+        assert.equal(f.controller.state.workspaceOpen, true);
+        assert.equal(f.controller.state.workspaceModule, task);
+        assert.equal(f.core.Engine.activeModule, active);
+        assert.equal(f.calls.travel.length, travels);
+      }
+      assert.equal(f.core.State.stores!.wood, 19);
+      assert.deepEqual(f.core.State.outfit, { 'cured meat': 2 });
+    } finally { await f.dispose(); }
+  }
+});
+
 test('dispatch rechecks cost and event/away guards after native travel', async () => {
   const f = fixture();
   try {

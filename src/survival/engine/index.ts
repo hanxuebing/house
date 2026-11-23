@@ -2243,7 +2243,7 @@ function logExpedition(title: string, lines: string[]): void {
     if (log) log.scrollTop = 0;
 }
 
-function addStoreWithLog(module: NativeLocation, text: string, item: string, amount: number): void {
+function addStoreWithLog(module: NativeLocation | null, text: string, item: string, amount: number): void {
     const path = 'stores["' + item + '"]';
     const before = $SM.get(path, true);
     $SM.add(path, amount);
@@ -4600,7 +4600,7 @@ var Room = {
     lightFire: function () {
         var wood = $SM.get('stores.wood');
         if (wood < 5) {
-            Notifications.warn(Room, _("not enough wood to get the fire going"));
+            Notifications.warn(null, _("not enough wood to get the fire going"));
             Button.clearCooldown($('#lightButton.button'));
             return false;
         }
@@ -4609,12 +4609,12 @@ var Room = {
         }
         $SM.set('game.fire', Room.FireEnum.Burning);
         AudioEngine.playSound(AudioLibrary.LIGHT_FIRE);
-        Room.onFireChange();
+        Room.onFireChange(true);
     },
     stokeFire: function () {
         var wood = $SM.get('stores.wood');
         if (wood === 0) {
-            Notifications.warn(Room, _("log.native.room.fuelEmpty"));
+            Notifications.warn(null, _("log.native.room.fuelEmpty"));
             Button.clearCooldown($('#stokeButton.button'));
             return false;
         }
@@ -4625,16 +4625,18 @@ var Room = {
             $SM.set('game.fire', Room.FireEnum.fromInt($SM.get('game.fire.value') + 1));
         }
         AudioEngine.playSound(AudioLibrary.STOKE_FIRE);
-        Room.onFireChange();
+        Room.onFireChange(true);
     },
-    onFireChange: function () {
+    onFireChange: function (manual = false) {
         if (Engine.activeModule != Room) {
             Room.changed = true;
         }
-        Notifications.notify(Room, roomConditionLog('fire'), true);
+        // Player actions can come from the camp console while another task is open.
+        const logLocation = manual ? null : Room;
+        Notifications.notify(logLocation, roomConditionLog('fire'), true);
         if ($SM.get('game.fire.value') > 1 && $SM.get('game.builder.level') < 0) {
             $SM.set('game.builder.level', 0);
-            Notifications.notify(Room, _("log.native.room.firelight"));
+            Notifications.notify(logLocation, _("log.native.room.firelight"));
             Room._builderTimer = Room.scheduleOpening('builder', Room.updateBuilderState, Room._BUILDER_STATE_DELAY);
         }
         window.clearTimeout(Room._fireTimer);
@@ -5712,10 +5714,7 @@ var Outside = {
     },
     onArrival: function (transition_diff?) {
         Outside.setTitle();
-        if (!$SM.get('game.outside.seenForest')) {
-            Notifications.notify(Outside, _("log.native.camp.graySky"));
-            $SM.set('game.outside.seenForest', true);
-        }
+        Outside.revealForest(Outside);
         Outside.updateTrapButton();
         Outside.updateVillage(true);
         Engine.moveStoresView($('#village'), transition_diff);
@@ -5740,18 +5739,27 @@ var Outside = {
             AudioEngine.playBackgroundMusic(AudioLibrary.MUSIC_RAUCOUS_VILLAGE);
         }
     },
+    revealForest: function (logLocation: NativeLocation | null) {
+        if (!$SM.get('game.outside.seenForest')) {
+            Notifications.notify(logLocation, _("log.native.camp.graySky"));
+            $SM.set('game.outside.seenForest', true);
+        }
+    },
     reportHarvest: function (action: 'gather' | 'traps', rewards: Record<string, number>) {
         const event = document.createEvent('CustomEvent');
         event.initCustomEvent('survival:harvest', false, false, { action, rewards });
         document.dispatchEvent(event);
     },
     gatherWood: function () {
+        // Harvest actions also run without navigating to Outside.
+        Outside.revealForest(null);
         var gatherAmt = $SM.get('game.buildings["cart"]', true) > 0 ? 50 : 10;
-        addStoreWithLog(Outside, _("log.native.camp.gatherWood"), 'wood', gatherAmt);
+        addStoreWithLog(null, _("log.native.camp.gatherWood"), 'wood', gatherAmt);
         Outside.reportHarvest('gather', { wood: gatherAmt });
         AudioEngine.playSound(AudioLibrary.GATHER_WOOD);
     },
     checkTraps: function () {
+        Outside.revealForest(null);
         const drops: ResourceMap = {};
         var numTraps = $SM.get('game.buildings["trap"]', true);
         var numBait = $SM.get('stores.bait', true);
@@ -5776,7 +5784,7 @@ var Outside = {
             if (amount > 0) gained[item] = amount;
         }
         const items = formatFieldLogItems(gained, _);
-        Notifications.notify(Outside, items ? _("log.native.trap.harvest", items) : _("log.native.trap.noHarvest"), false, undefined, !!items);
+        Notifications.notify(null, items ? _("log.native.trap.harvest", items) : _("log.native.trap.noHarvest"), false, undefined, !!items);
         Outside.reportHarvest('traps', drops);
         AudioEngine.playSound(AudioLibrary.CHECK_TRAPS);
     },
@@ -6936,6 +6944,7 @@ var Path = {
         // Add the outfitting area
         var outfitting = $('<div>').attr({ 'id': 'outfitting', 'data-legend': _("ui.native.outfit.supplies") }).appendTo(this.scroller);
         $('<div>').attr('id', 'bagspace').appendTo(outfitting);
+        $('<div>').attr({ id: 'outfitList', tabindex: 0, role: 'region', 'aria-label': _('ui.native.outfit.supplies') }).appendTo(outfitting);
         // Add the embark button
         new Button.Button({
             id: 'embarkButton',
@@ -7015,7 +7024,7 @@ var Path = {
         }
     },
     updateOutfitting: function () {
-        var outfit = $('div#outfitting');
+        var outfit = $('#outfitList');
         if (!Path.outfit) {
             Path.outfit = {};
         }
@@ -7100,8 +7109,10 @@ var Path = {
                     }
                 }
                 else {
-                    $('div#' + row.attr('id') + ' > div.row_val > span', outfit).text(num);
-                    $('div#' + row.attr('id') + ' .tooltip .numAvailable', outfit).text(have - num);
+                    var numAvailable = have - num;
+                    row.children('.row_val').children('span').text(num);
+                    row.children('.outfitRemaining').text(_('ui.native.outfit.stockRemaining', numAvailable));
+                    row.find('.tooltip .numAvailable').text(numAvailable);
                 }
                 if (num === 0) {
                     $('.dnBtn', row).addClass('disabled');
@@ -7148,7 +7159,8 @@ var Path = {
         $('<div>').addClass('upManyBtn').appendTo(val).click([10], Path.increaseSupply);
         $('<div>').addClass('dnManyBtn').appendTo(val).click([10], Path.decreaseSupply);
         $('<div>').addClass('clear').appendTo(row);
-        var numAvailable = $SM.get('stores["' + key + '"]', true);
+        var numAvailable = $SM.get('stores["' + key + '"]', true) - num;
+        $('<div>').addClass('outfitRemaining').text(_('ui.native.outfit.stockRemaining', numAvailable)).appendTo(row);
         var tt = $('<div>').addClass('tooltip bottom right').appendTo(row);
         if (store.type == 'weapon') {
             $('<div>').addClass('row_key').text(_("ui.native.outfit.damage")).appendTo(tt);
@@ -7215,7 +7227,7 @@ var Path = {
         if (e.category == 'character' && e.stateName.indexOf('character.perks') === 0 && Engine.activeModule == Path) {
             Path.updatePerks();
         }
-        else if (e.category == 'income' && Engine.activeModule == Path) {
+        else if ((e.category === 'income' || e.category === 'stores') && Engine.activeModule === Path) {
             Path.updateOutfitting();
         }
     }

@@ -1250,7 +1250,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(dialog.open, true);
       assert.equal(dialog.contains(panel), true);
       assert.equal(window.document.querySelectorAll('dialog[open]').length, 1, 'only the selected task panel opens');
-      assert.equal(sceneSurface.hasAttribute('inert'), false, 'camp tasks preserve the original scene beneath the modal');
+      assert.equal(sceneSurface.hasAttribute('inert'), false, 'camp tasks preserve the original scene beneath the panel');
       assert.equal(sceneSurface.getAttribute('aria-hidden'), 'false');
       assert.equal(console.contains(panel), false, 'task content has its own panel outside the right-side terminal');
       assert.equal(window.document.querySelector('.study-viewport')!.contains(panel), false);
@@ -1286,7 +1286,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(state.workspaceOpen, false);
       assert.equal(dialog.open, false);
       click('field-build'); await settle();
-      dialog.dispatchEvent(new window.MouseEvent('click', { bubbles: true, clientX: -1, clientY: -1 })); await settle();
+      window.document.body.click(); await settle();
       assert.equal(state.workspaceOpen, false, 'clicking outside the dialog bounds closes its task');
       click('field-build'); await settle();
       dialog.close(); await settle();
@@ -1498,6 +1498,42 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.doesNotMatch(curedMeat.querySelector('summary')!.textContent!, /缺料|还缺/);
       state.workspaceModule = 'room'; state.workspaceOpen = false; state.production = [];
       await settle();
+    });
+
+    await t.test('camp launchers replace the active panel and quick actions leave it open', async () => {
+      const previousActions = { ...state.actions };
+      const previousTasks = state.workspaceTasks;
+      const tasks = [['room', 'field-build'], ['outside', 'field-workers'], ['path', 'field-pack'], ['room', 'field-build']] as const;
+      state.workspaceTasks = tasks.slice(0, 3).map(([id]) => ({ id, label: id, available: true }));
+      for (const id of ['fire', 'gather', 'traps'] as const) state.actions[id] = { ...state.actions[id], disabled: false };
+      await settle();
+      const panel = get<HTMLElement>('native-workspace-body');
+      const toggles = calls.toggles.length;
+      try {
+        for (const [task, launcher] of tasks) {
+          click(launcher);
+          assert.equal(calls.tasks.at(-1), task);
+          state.workspaceModule = task; // The real controller selects the module synchronously.
+          await settle();
+          const dialog = get<HTMLDialogElement>(`camp-task-${task}`);
+          assert.deepEqual([...window.document.querySelectorAll('dialog[open]')], [dialog]);
+          assert.equal(dialog.hasAttribute('data-non-modal'), true);
+          assert.equal(dialog.contains(panel), true);
+          assert.equal(get<HTMLElement>(launcher).getAttribute('aria-current'), 'page');
+          const actions = calls.actions.length;
+          click('field-fire'); click('field-gather'); click('field-traps');
+          await settle();
+          assert.deepEqual(calls.actions.slice(actions), ['fire', 'gather', 'traps']);
+          assert.equal(state.workspaceOpen, true);
+          assert.equal(dialog.open, true);
+          assert.equal(calls.toggles.length, toggles, 'switching and quick actions need no intermediate close');
+        }
+      } finally {
+        Object.assign(state.actions, previousActions);
+        state.workspaceTasks = previousTasks;
+        state.workspaceOpen = false;
+        await settle();
+      }
     });
 
     await t.test('independent task panels and expeditions share one engine island without replacing scenes or controls', async () => {

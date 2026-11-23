@@ -253,6 +253,77 @@ test('English native backpack shows the equipped armor and localized recovery to
   } finally { await game.close(); }
 });
 
+test('native camp actions immediately log results without leaving outfitting', async () => {
+  const game = host();
+  try {
+    const { runtime: rt, $ } = game;
+    rt.Engine.init();
+    rt.$SM.set('stores.wood', 30);
+    rt.$SM.set('game.buildings.trap', 1);
+    rt.$SM.set('stores.bait', 1);
+    rt.$SM.set('stores["cured meat"]', 5);
+    rt.$SM.set('outfit', { 'cured meat': 2 });
+    rt.Path.init();
+    rt.Engine.activeModule = rt.Path;
+    rt.Path.updateOutfitting();
+    rt.Room.lightFire();
+    rt.Outside.gatherWood();
+    rt.Outside.checkTraps();
+    assert.equal(rt.State.stores.wood, 35);
+    assert.equal(rt.State.stores.bait, 0);
+    assert.equal(rt.State.game.outside.seenForest, true);
+    const log = $('.notification').text();
+    assert.ok(log.includes(rt.translate('log.native.room.firelight')));
+    assert.ok(log.includes(rt.translate('log.native.camp.graySky')));
+    assert.ok(log.includes(rt.translate('log.native.camp.gatherWood')));
+    assert.ok(log.includes(rt.translate('log.native.trap.harvest', 'TEST').split('TEST')[0]));
+    rt.$SM.add('stores["cured meat"]', 1);
+    assert.equal($('#outfit_row_cured-meat .outfitRemaining').text(), rt.translate('ui.native.outfit.stockRemaining', 4));
+    assert.deepEqual(rt.State.outfit, { 'cured meat': 2 });
+    assert.equal(rt.Engine.activeModule, rt.Path);
+  } finally { await game.close(); }
+});
+
+test('outfitting shows stock left after packing, including zero, without deducting supplies', async () => {
+  for (const [locale, stockLabel] of [['zh-Hans', '库存剩余：'], ['en', 'Stock remaining: ']]) {
+    const game = host({ locale });
+    try {
+      const { runtime: rt, $ } = game;
+      rt.Engine.init();
+      rt.State.stores['cured meat'] = 5;
+      rt.State.outfit = { 'cured meat': 2 };
+      rt.Path.init();
+      rt.Engine.activeModule = rt.Path;
+      rt.Path.updateOutfitting();
+      const row = $('#outfit_row_cured-meat');
+      const list = $('#outfitList');
+      assert.equal(row.parent()[0], list[0]);
+      assert.equal(list.attr('tabindex'), '0', 'the scrolling list is keyboard reachable');
+      assert.equal(list.attr('aria-label'), message(locale, 'ui.native.outfit.supplies'));
+      assert.equal($('#embarkButton').parent()[0], $('#pathScroller')[0], 'departure stays outside the scrolling list');
+      const check = (packed, stock) => {
+        assert.equal(row.find('.row_val > span').text(), String(packed));
+        assert.equal(row.children('.outfitRemaining').text(), stockLabel + (stock - packed));
+        assert.equal(row.find('.tooltip .numAvailable').text(), String(stock - packed));
+        assert.equal(rt.State.stores['cured meat'], stock);
+      };
+      check(2, 5);
+      row.find('.upManyBtn').trigger('click');
+      check(5, 5);
+      assert.equal(row.find('.upBtn').hasClass('disabled'), true);
+      row.find('.dnBtn').trigger('click');
+      check(4, 5);
+      assert.equal(row.find('.upBtn').hasClass('disabled'), false);
+      row.find('.dnManyBtn').trigger('click');
+      check(0, 5);
+
+      rt.State.stores['cured meat'] = 6;
+      rt.$SM.fireUpdate('income');
+      check(0, 6);
+    } finally { await game.close(); }
+  }
+});
+
 test('English ignition and the B.W.O trade dialog keep their action keys while translating controls', async () => {
   const game = host({ locale: 'en' });
   try {
