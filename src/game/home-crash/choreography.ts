@@ -90,3 +90,14 @@ export function rotorAngles(time: number) {
   return { main: flying * 38 - 4.5 * Math.max(0, flying - HIT_TIME) ** 2 + inertia * 6.8,
     tail: flying * -56 - inertia * 5.7 };
 }
+
+// One localized ignition, then expanding flame, then a slower column of smoke.
+export function impactBurst(time: number) {
+  const age = Math.max(0, time - IMPACT_TIME);
+  return {
+    age,
+    flash: smooth(0, 0.034, age) * (1 - smooth(0.045, 0.22, age)),
+    flame: smooth(0.022, 0.13, age) * (1 - smooth(0.36, 0.95, age)),
+    smoke: smooth(0.09, 0.49, age) * (1 - smooth(1.67, SHOT_END - IMPACT_TIME - 0.07, age)),
+  };
+}

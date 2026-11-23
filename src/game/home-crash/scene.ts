@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createAtmosphere } from './atmosphere';
-import { BODY_EXIT_TIME, CITY_FRAME, IMPACT_TIME, SHOT_END, cityCrop, crashStage, flightPose, rotorAngles, smooth } from './choreography';
+import { BODY_EXIT_TIME, CITY_FRAME, IMPACT_TIME, SHOT_END, cityCrop, crashStage, flightPose, impactBurst, rotorAngles, smooth } from './choreography';
 import { createCityReflections } from './reflections';
 import { loadHelicopter } from './helicopter';
 import { createWebGLCrashRenderer, createWebGPUCrashRenderer, type CrashRenderer } from './renderer';
@@ -10,6 +10,7 @@ function releaseScene(scene: THREE.Scene) {
   const materials = new Set<THREE.Material>();
   const textures = new Set<THREE.Texture>();
   scene.traverse(object => {
+    if (object instanceof THREE.InstancedMesh) object.dispose();
     if (object instanceof THREE.Mesh || object instanceof THREE.Points) geometries.add(object.geometry);
     if (object instanceof THREE.Mesh || object instanceof THREE.Points || object instanceof THREE.Sprite) {
       for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
@@ -119,8 +120,8 @@ export async function playHomeCrash(layer: HTMLElement, onEnd: () => void, signa
     cockpitOffset.set(-1.48 * pose.towardLens, 0.06 * pose.towardLens, 0)
       .multiplyScalar(pose.scale).applyQuaternion(model.quaternion);
     model.position.set(pose.x - cockpitOffset.x, CITY_FRAME.height - pose.y - cockpitOffset.y, -75 - cockpitOffset.z);
-    const contactAge = time - IMPACT_TIME;
-    contactLight.intensity = smooth(0, 0.046, contactAge) * (1 - smooth(0.075, 0.29, contactAge)) * 1.85;
+    const burst = impactBurst(time);
+    contactLight.intensity = 3.2 * burst.flash + 1.38 * burst.flame;
     const rotors = rotorAngles(time);
     mainRotor.rotation.y = rotors.main;
     tailRotor.rotation.z = rotors.tail;

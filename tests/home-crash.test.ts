@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Box3, Mesh, Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { CITY_FRAME, BODY_EXIT_TIME, HIT_TIME, IMPACT_TIME, SHOT_END, cityCrop, crashStage, flightPose, rotorAngles } from '../src/game/home-crash/choreography';
+import { CITY_FRAME, BODY_EXIT_TIME, HIT_TIME, IMPACT_TIME, SHOT_END, cityCrop, crashStage, flightPose, impactBurst, rotorAngles } from '../src/game/home-crash/choreography';
 
 const asset = new URL('../public/survival/assets/home-crash/utility-helicopter.glb', import.meta.url);
 
@@ -120,4 +120,19 @@ test('rotors keep spinning through the approach and coast after impact', () => {
   const after = rotorAngles(IMPACT_TIME + 0.4);
   assert.ok(after.main > before.main && after.tail < before.tail);
   assert.ok(rotorAngles(IMPACT_TIME + 2).main - after.main < after.main - before.main);
+});
+
+
+test('the crash ignites once at impact and gives way to smoke before the cut', () => {
+  for (const time of [0, HIT_TIME, IMPACT_TIME - 0.01, IMPACT_TIME]) {
+    const { flash, flame, smoke } = impactBurst(time);
+    assert.deepEqual([flash, flame, smoke], [0, 0, 0]);
+  }
+  assert.ok(impactBurst(IMPACT_TIME + 0.04).flash > 0.9);
+  assert.equal(impactBurst(IMPACT_TIME + 0.23).flash, 0);
+  assert.ok(impactBurst(IMPACT_TIME + 0.23).flame > 0.9);
+  const aftermath = impactBurst(IMPACT_TIME + 1.0);
+  assert.equal(aftermath.flame, 0);
+  assert.ok(aftermath.smoke > 0.9);
+  assert.equal(impactBurst(SHOT_END - 0.05).smoke, 0);
 });

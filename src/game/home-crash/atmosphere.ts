@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CITY_FRAME, HIT_TIME, IMPACT_TIME, clamp01, flightPose, smooth, type CrashStage } from './choreography';
+import { CITY_FRAME, HIT_TIME, IMPACT_TIME, clamp01, flightPose, impactBurst, smooth, type CrashStage } from './choreography';
 
 function seededRandom(seed: number) {
   return () => {
@@ -8,7 +8,8 @@ function seededRandom(seed: number) {
   };
 }
 
-function cloudTexture(seed: number, light = false) {
+function cloudTexture(seed: number, kind: 'smoke' | 'light' | 'flame' | 'soot' = 'smoke') {
+  const light = kind === 'light';
   const size = 96;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -31,13 +32,28 @@ function cloudTexture(seed: number, light = false) {
     const noise = 0.57 * sample(octaves[0]!, x, y) + 0.28 * sample(octaves[1]!, x, y) + 0.15 * sample(octaves[2]!, x, y);
     const body = 1 - smooth(0.19, 1, distance + (light ? 0.23 : 0.61) * (0.5 - noise));
     const edge = 1 - smooth(0.76, 0.98, distance);
-    const opacity = body * edge * (light ? 0.52 + 0.47 * noise : 0.29 + 0.65 * noise);
     const p = (j * size + i) * 4;
-    image.data[p] = image.data[p + 1] = image.data[p + 2] = 255;
-    image.data[p + 3] = Math.round(opacity * 255);
+    if (kind === 'flame') {
+      // A hot, uneven core rather than a tint on a soft smoke texture.
+      const heat = smooth(0.35, 0.96, 1 - distance * 0.71 + (noise - 0.53) * 1.9);
+      image.data[p] = 180 + 75 * heat;
+      image.data[p + 1] = 37 + 191 * heat;
+      image.data[p + 2] = 8 + 127 * heat ** 2;
+      image.data[p + 3] = 255 * edge * smooth(0.04, 0.84, body * (0.62 + noise * 0.8));
+    } else if (kind === 'soot') {
+      const lobes = smooth(0.16, 0.87, body + (noise - 0.52) * 0.75);
+      const shade = 30 + 100 * smooth(0.29, 0.79, noise + (1 - lobes) * 0.16);
+      image.data[p] = image.data[p + 1] = image.data[p + 2] = shade;
+      image.data[p + 3] = 255 * edge * lobes;
+    } else {
+      image.data[p] = image.data[p + 1] = image.data[p + 2] = 255;
+      image.data[p + 3] = Math.round(255 * body * edge * (light ? 0.52 + 0.47 * noise : 0.29 + 0.65 * noise));
+    }
   }
   ctx.putImageData(image, 0, 0);
-  return new THREE.CanvasTexture(canvas);
+  const texture = new THREE.CanvasTexture(canvas);
+  if (kind === 'flame' || kind === 'soot') texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 const worldY = (y: number) => CITY_FRAME.height - y;
@@ -48,7 +64,9 @@ const dissipate = (age: number, enter: number, fade: number, end: number) =>
 export function createAtmosphere(scene: THREE.Scene) {
   const random = seededRandom(2166136261);
   const clouds = [cloudTexture(947), cloudTexture(1271), cloudTexture(6263)];
-  const fireMap = cloudTexture(3712, true);
+  const fireMap = cloudTexture(3712, 'light');
+  const flames = [171, 433, 917].map(seed => cloudTexture(seed, 'flame'));
+  const soot = [574, 2227, 4049].map(seed => cloudTexture(seed, 'soot'));
   function sprite(color: number, texture?: THREE.Texture, additive = false) {
     const object = new THREE.Sprite(new THREE.SpriteMaterial({ color, map: texture, transparent: true, opacity: 0,
       depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
@@ -64,22 +82,36 @@ export function createAtmosphere(scene: THREE.Scene) {
     object.material.rotation = angle;
   }
 
-  const trail = Array.from({ length: 34 }, (_, i) => ({
+  const trail = Array.from({ length: Math.ceil((IMPACT_TIME - HIT_TIME) / 0.063) }, (_, i) => ({
     object: sprite(i % 5 === 0 ? 0x555450 : 0x292c2d, clouds[i % 3]),
     start: HIT_TIME + 0.063 * i, turbulence: (random() - 0.5) * 45, turn: random() * 5,
-  })).filter(p => p.start < IMPACT_TIME);
+  }));
   const hitFlash = sprite(0xffb474, fireMap, true);
   const groundGlow = sprite(0xf58b49, fireMap, true);
   const groundMist = sprite(0x545a58, clouds[1]);
-  // Small, directional contacts only. The aircraft, not a particle cloud,
-  // provides the impact silhouette.
-  const sparks = Array.from({ length: 46 }, (_, i) => {
-    const air = i < 20;
-    const angle = air ? random() * Math.PI * 2 : (i % 2 ? 0.09 : Math.PI - 0.13) + (random() - 0.5) * 0.65;
-    const speed = (0.30 + random() * 0.70) * (air ? 230 : 585);
-    return { air, start: (air ? HIT_TIME : IMPACT_TIME) + random() * (air ? 0.083 : 0.16),
+  const core = sprite(0xffde9b, fireMap, true);
+  // Irregular lobes keep the burst from looking like a single expanding lens flare.
+  const flame = Array.from({ length: 13 }, (_, i) => ({
+    object: sprite(0xffffff, flames[i % 3]), hot: i % 2 === 0 ? sprite(0xffac38, fireMap, true) : undefined,
+    x: (random() - 0.48) * 2, y: random(), size: 0.68 + random() * 0.54, turn: random() * 6,
+  }));
+  const smoke = Array.from({ length: 25 }, (_, i) => {
+    const column = i < 17;
+    return {
+      column, object: sprite(column ? (i % 4 === 0 ? 0xb1a39e : 0x686268) : 0xb8a69a, soot[i % 3]),
+      x: (random() - 0.5) * 2, y: column ? (i + random()) / 17 : random(),
+      size: 0.65 + random() * 0.55, turn: random() * 6, lag: random() * 0.19,
+    };
+  });
+  const sparks = Array.from({ length: 97 }, (_, i) => {
+    const source = i < 20 ? 'air' : i < 40 ? 'ground' : 'burst';
+    const angle = source === 'ground'
+      ? (i % 2 ? 0.09 : Math.PI - 0.13) + (random() - 0.5) * 0.65
+      : random() * Math.PI * 2;
+    const speed = (0.30 + random() * 0.70) * (source === 'air' ? 230 : source === 'ground' ? 630 : 1620);
+    return { source, start: (source === 'air' ? HIT_TIME : IMPACT_TIME) + random() * (source === 'air' ? 0.083 : 0.12),
       vx: Math.cos(angle) * speed, vy: -Math.sin(angle) * speed,
-      life: (air ? 0.21 : 0.33) + random() * 0.29, heat: 0.6 + random() * 0.4 };
+      life: (source === 'air' ? 0.21 : source === 'ground' ? 0.33 : 0.52) + random() * 0.32, heat: 0.6 + random() * 0.4 };
   });
   const streaks = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.85,
@@ -89,6 +121,8 @@ export function createAtmosphere(scene: THREE.Scene) {
   scene.add(streaks);
   const transform = new THREE.Object3D();
   const color = new THREE.Color();
+  const liveColor = new THREE.Color(0xffffff);
+  const coolingColor = new THREE.Color(0x9d592d);
   let lastStage: CrashStage | undefined;
   let cachedTrail: ReturnType<typeof flightPose>[] = [];
   return (time: number, stage: CrashStage) => {
@@ -99,7 +133,11 @@ export function createAtmosphere(scene: THREE.Scene) {
     const unit = stage.unit;
     const hit = flightPose(stage, HIT_TIME);
     const hitX = hit.x + 16 * unit, hitY = hit.y - 9 * unit;
-    const impactAge = after(time, IMPACT_TIME);
+    const burst = impactBurst(time);
+    const impactAge = burst.age;
+    const impact = flightPose(stage, IMPACT_TIME);
+    const burstX = impact.x - Math.min(48 * unit, stage.width * 0.08);
+    const burstY = impact.y + 100 * unit;
     const hitAge = after(time, HIT_TIME);
     const floorX = stage.left + stage.width * 0.71;
     const floorY = stage.top + stage.height * (stage.compact ? 0.81 : 0.92);
@@ -117,17 +155,41 @@ export function createAtmosphere(scene: THREE.Scene) {
       dissipate(impactAge, 0.055, 0.135, 0.63) * 0.56, -0.17);
     paint(groundMist, floorX + 48 * unit, floorY - 8 * impactAge * unit, -370, 320 * unit, 80 * unit,
       dissipate(impactAge, 0.19, 0.73, 2.0) * 0.20, -0.11);
-    streaks.visible = time >= HIT_TIME && time <= IMPACT_TIME + 0.80;
+    const expansion = 1 - Math.exp(-6.2 * impactAge);
+    paint(core, burstX, burstY - 35 * unit, 235, (180 + 410 * expansion) * unit,
+      (150 + 320 * expansion) * unit, burst.flash);
+    const cool = smooth(0.27, 0.78, impactAge);
+    flame.forEach((p, i) => {
+      const x = burstX + p.x * (22 + 300 * expansion) * unit;
+      const y = burstY + (50 - p.y * (88 + 312 * expansion)) * unit;
+      const diameter = (105 + 263 * expansion) * p.size * unit;
+      p.object.material.color.copy(liveColor).lerp(coolingColor, cool);
+      paint(p.object, x, y, 140 + i * 4, diameter, diameter * 0.89, 0.91 * burst.flame, p.turn + impactAge);
+      if (p.hot) paint(p.hot, x + 10 * unit, y + diameter * 0.075, 142 + i * 4, diameter * 0.82, diameter * 0.73,
+        0.84 * burst.flame * (1 - 0.91 * cool), p.turn);
+    });
+    smoke.forEach((p, i) => {
+      const age = Math.max(0, impactAge - p.lag);
+      const spread = 1 - Math.exp(-age * (p.column ? 1.75 + p.y : 2.7));
+      const x = burstX + (p.x * (48 + (p.column ? 250 : 510) * spread) + 48 * age) * unit;
+      const y = burstY + (p.column ? -(15 + (105 + 580 * p.y) * spread) : 72 - p.y * 122 * spread) * unit;
+      const diameter = (140 + (p.column ? 370 : 320) * spread) * p.size * unit;
+      const z = p.column ? 124 + i * 1.8 + 125 * smooth(0.32, 0.83, age) : 190 + i;
+      paint(p.object, x, y, z, diameter, diameter * (p.column ? 0.87 : 0.42),
+        burst.smoke * smooth(0.03, 0.28, age) * (p.column ? 0.84 : 0.57), p.turn + age * (0.38 - p.x * 0.75));
+    });
+    streaks.visible = time >= HIT_TIME && time <= IMPACT_TIME + 0.97;
     if (!streaks.visible) return;
     sparks.forEach((spark, i) => {
       const age = after(time, spark.start);
       const cooling = time >= spark.start ? clamp01(1 - age / spark.life) : 0;
       const drag = (1 - Math.exp(-age * 4.8)) / 4.8;
-      const x = (spark.air ? hitX : floorX) + spark.vx * unit * drag;
-      const y = (spark.air ? hitY : floorY) + (spark.vy * drag + 114 * age ** 2) * unit;
-      transform.position.set(x, worldY(y), spark.air ? 74 : 290);
+      const air = spark.source === 'air', erupting = spark.source === 'burst';
+      const x = (air ? hitX : erupting ? burstX : floorX) + spark.vx * unit * drag;
+      const y = (air ? hitY : erupting ? burstY - 40 * unit : floorY) + (spark.vy * drag + 114 * age ** 2) * unit;
+      transform.position.set(x, worldY(y), air ? 74 : 290);
       transform.rotation.set(0, 0, Math.atan2(-spark.vy - 228 * age, spark.vx));
-      transform.scale.set((spark.air ? 7 : 16) * unit * cooling, 1.45 * unit * cooling, 1);
+      transform.scale.set((air ? 7 : erupting ? 33 : 16) * unit * cooling, (erupting ? 2.65 : 1.45) * unit * cooling, 1);
       transform.updateMatrix();
       streaks.setMatrixAt(i, transform.matrix);
       const heat = cooling * spark.heat;
