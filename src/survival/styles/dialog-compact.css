@@ -170,7 +170,7 @@
   overflow-wrap: anywhere;
 }
 
-.combat-attack-uses {
+.combat-item-count {
   font-size: .85em;
   font-variant-numeric: tabular-nums;
 }

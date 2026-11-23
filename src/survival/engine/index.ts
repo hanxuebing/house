@@ -2653,27 +2653,36 @@ var Events = {
         if (typeof weapon.damage == 'number' && weapon.damage > 0) {
             btn.addClass('weaponButton');
         }
-        Events.updateAttackButton(btn, weapon.cost);
+        Events.updateAttackButton(btn, weaponName);
         return btn;
     },
-    updateAttackButton: function (button: JQuery, cost?: ResourceMap) {
-        if (!cost) return;
+    showCombatItemCount: function (button: JQuery, amount: number) {
+        const count = Number.isFinite(amount) ? Math.max(0, amount) : 0;
+        let readout = button.children('.combat-item-count');
+        if (!readout.length) readout = $('<span>').addClass('combat-item-count').appendTo(button);
+        const label = _('ui.native.combat.usesRemaining', count);
+        if (readout.text() !== label) readout.text(label);
+    },
+    updateAttackButton: function (button: JQuery, weaponName: string) {
+        const weapon = World.Weapons[weaponName];
+        if (weapon.type === 'unarmed') return;
+        const cost: ResourceMap = weapon.cost ?? {};
         const uses = Object.entries(cost).map(([item, amount]) => {
             const carried = Path.outfit[item];
             return Number.isFinite(carried) ? Math.max(0, Math.floor(carried / amount)) : 0;
         });
-        if (uses.length === 0) return;
+        if (uses.length === 0) {
+            Events.showCombatItemCount(button, Path.outfit[weaponName]);
+            return;
+        }
         const remaining = Math.min(...uses);
-        let readout = button.children('.combat-attack-uses');
-        if (!readout.length) readout = $('<span>').addClass('combat-attack-uses').appendTo(button);
-        const label = _('ui.native.combat.usesRemaining', remaining);
-        if (readout.text() !== label) readout.text(label);
+        Events.showCombatItemCount(button, remaining);
         Button.setDisabled(button, remaining === 0);
     },
     updateAttackButtons: function () {
         $('#attackButtons > .button').each(function () {
             const weaponName = this.id.slice(7).replace(/-/g, ' ');
-            Events.updateAttackButton($(this), World.Weapons[weaponName].cost);
+            Events.updateAttackButton($(this), weaponName);
         });
     },
     drawFloatText: function (text?, parent?, cb?, effect?: 'hit' | 'heal') {
@@ -2689,9 +2698,15 @@ var Events = {
         const supplies: Record<string, string> = { eat: 'cured meat', meds: 'medicine', hypo: 'hypo' };
         const canHeal = World.health < World.getMaxHealth();
         healBtns.children('.button').each(function () {
+            const button = $(this);
             const supply = supplies[this.id];
-            const missingSupply = supply && !(Path.outfit?.[supply] > 0);
-            Button.setDisabled($(this), this.id !== 'shld' && (!canHeal || !!missingSupply));
+            const carried = Path.outfit?.[supply];
+            if (supply) Events.showCombatItemCount(button, carried);
+            // Boost and shield require the item but do not consume it.
+            if (this.id === 'use-stim') Events.showCombatItemCount(button, Path.outfit?.stim);
+            if (this.id === 'shld') Events.showCombatItemCount(button, $SM.get('stores["kinetic armour"]', true));
+            const missingSupply = supply && !(carried > 0);
+            Button.setDisabled(button, this.id !== 'shld' && (!canHeal || !!missingSupply));
         });
     },
     drawVictoryHealing: function () {
