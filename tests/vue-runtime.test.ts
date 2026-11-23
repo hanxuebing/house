@@ -1722,17 +1722,26 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       } finally { state.supplies = original; await settle(); }
     });
 
-    await t.test('survivor deltas float above the total and arrivals appear beside Field Log', async () => {
+    await t.test('survivor deltas float above the total, including repeated deltas of the same size', async () => {
       const count = get<HTMLElement>('camp-count');
       const fieldLogArrival = () => window.document.querySelector('.field-log-heading .field-log-arrivals');
       Object.defineProperty(count, 'getBoundingClientRect', { configurable: true, value: () => ({ left: 220, right: 290, top: 180, bottom: 195, width: 70, height: 15 }) });
       const floatingDelta = () => window.document.querySelector<HTMLElement>('body > .quantity-change');
+      const originalPopulation = state.population;
+      let population = 8;
       try {
-        for (const [amount, direction, text] of [[3, 'increase', '+3'], [-2, 'decrease', '-2']] as const) {
+        for (const [amount, direction, text] of [[3, 'increase', '+3'], [3, 'increase', '+3'], [-2, 'decrease', '-2'], [-2, 'decrease', '-2']] as const) {
+          const previousDelta = floatingDelta(), previousAnnouncement = count.nextElementSibling;
+          population += amount;
+          state.population = `幸存者 ${population} / 80`;
           state.populationChange = amount;
+          state.populationChangeRevision++;
           await settle();
           const delta = floatingDelta();
           assert.ok(delta);
+          assert.equal(count.textContent, state.population);
+          assert.notEqual(delta, previousDelta, 'each real change shows fresh feedback even if its sign and size repeat');
+          assert.notEqual(count.nextElementSibling, previousAnnouncement);
           assert.equal(delta.dataset.direction, direction);
           assert.equal(delta.textContent, text);
           assert.equal(delta.getAttribute('popover'), 'manual');
@@ -1742,7 +1751,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
           assert.equal(fieldLogArrival()?.textContent, amount > 0 ? text : undefined);
           assert.equal(fieldLogArrival()?.getAttribute('data-direction'), amount > 0 ? 'increase' : undefined);
         }
-      } finally { state.populationChange = 0; await settle(); }
+      } finally { state.population = originalPopulation; state.populationChange = 0; await settle(); }
       assert.equal(floatingDelta(), null);
       assert.equal(count.nextElementSibling, null);
       assert.equal(fieldLogArrival(), null);

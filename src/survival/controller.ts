@@ -109,8 +109,9 @@ export function createSurvivalController({
   }
 
   function showPopulationChange(delta: number): void {
-    clearPopulationChange();
+    view?.clearTimeout(populationChangeTimer);
     state.populationChange = delta;
+    state.populationChangeRevision++;
     populationChangeTimer = view?.setTimeout(clearPopulationChange, 2400);
   }
 
@@ -118,15 +119,13 @@ export function createSurvivalController({
     const actual = campPopulation(core?.State.game?.population);
     // The simulation already settled the deaths. The readout deducts them with the event recap.
     const population = campPopulation(actual + pendingCasualties());
-    if (population !== lastPopulation) {
+    const previous = lastPopulation;
+    if (population !== previous) {
       state.population = message(locale, 'ui.camp.population', population, 80);
-      if (lastPopulation !== undefined && !casualties) {
-        if (population > lastPopulation) showPopulationChange(population - lastPopulation);
-        else clearPopulationChange();
-      }
       lastPopulation = population;
     }
-    if (casualties) showPopulationChange(-casualties);
+    const delta = casualties ? -casualties : previous === undefined ? 0 : population - previous;
+    if (delta) showPopulationChange(delta);
   }
 
   function resetKeyCheck(): void {

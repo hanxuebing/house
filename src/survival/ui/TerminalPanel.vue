@@ -11,8 +11,9 @@ const props = defineProps<{ bridge: SurvivalUiController }>();
 const t = (id: MessageId) => message(props.bridge.state.locale, id);
 const campActions: QuickActionId[] = ['fire', 'gather', 'traps'];
 const populationChange = computed(() => props.bridge.state.populationChange);
+const populationChangeRevision = computed(() => props.bridge.state.populationChangeRevision);
 const populationCount = ref<HTMLElement>();
-watch(populationChange, (delta, _previous, onCleanup) => {
+watch([populationChange, populationChangeRevision], ([delta], _previous, onCleanup) => {
   if (!delta || !populationCount.value) return;
   const hide = showQuantityChange(populationCount.value, delta);
   if (hide) onCleanup(hide);
@@ -44,7 +45,7 @@ const taskUnlocks = computed(() => ({
         <span id="field-mode">{{ bridge.state.mode }}</span>
         <span class="camp-population" role="status">
           <span id="camp-count" ref="populationCount">{{ bridge.state.population }}</span>
-          <span v-if="populationChange" class="sr-only">{{ formatQuantityChange(populationChange) }}</span>
+          <span v-if="populationChange" :key="populationChangeRevision" class="sr-only">{{ formatQuantityChange(populationChange) }}</span>
         </span>
       </div>
     </div>

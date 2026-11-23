@@ -895,6 +895,30 @@ test('no-Key interactions settle locally, charge one real cost and verify discov
   } finally { globalThis.fetch = oldFetch; await f.dispose(); }
 });
 
+test('ordinary survivor changes report both signs and renew feedback for consecutive equal deltas', async () => {
+  const f = fixture();
+  try {
+    const { state } = f.controller;
+    let revision = state.populationChangeRevision;
+    assert.equal(state.populationChange, 0, 'the loaded population is not a new arrival');
+    for (const [population, delta] of [[3, 2], [5, 2], [3, -2], [1, -2]]) {
+      f.core.State.game!.population = population;
+      f.tick(1);
+      assert.equal(state.population, `幸存者 ${population} / 80`);
+      assert.equal(state.populationChange, delta);
+      assert.equal(state.populationChangeRevision, ++revision);
+      f.tick(1);
+      assert.equal(state.populationChangeRevision, revision, 'unchanged samples do not restart the feedback');
+    }
+    const loaded = structuredClone(f.core.State);
+    loaded.game!.population = 8;
+    f.core.replaceState(loaded);
+    f.tick(0);
+    assert.equal(state.population, '幸存者 8 / 80');
+    assert.equal(state.populationChange, 0, 'loading a different population does not report a change');
+  } finally { await f.dispose(); }
+});
+
 test('the survivor count deducts event casualties when their delta appears', async () => {
   let pending = 0;
   const f = fixture({ pendingCasualties: () => pending });
@@ -923,6 +947,9 @@ test('the survivor count deducts event casualties when their delta appears', asy
     reportCasualties(2);
     assert.equal(state.population, '幸存者 4 / 80');
     assert.equal(state.populationChange, -2, 'an arrival does not offset the casualty count');
+    const settledRevision = state.populationChangeRevision;
+    f.tick(1);
+    assert.equal(state.populationChangeRevision, settledRevision, 'the next sample must not report the casualties again');
 
     f.core.replaceState(structuredClone(f.core.State));
     f.tick(0);
