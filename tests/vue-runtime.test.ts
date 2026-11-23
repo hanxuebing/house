@@ -1809,6 +1809,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       waitingApp.mount('#app');
       await new Promise(resolve => setTimeout(resolve, 220));
       await settle();
+      assert.equal(window.document.title, '千钧一发');
       assert.match(window.document.getElementById('app')!.textContent!, /游戏已在另一个标签页运行/);
       assert.equal(window.document.getElementById('field-fire'), null);
       assert.deepEqual(phases, []);
@@ -1938,6 +1939,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       language.dispatchEvent(new window.Event('change'));
       await settle();
       assert.equal(get('game-home-title').textContent?.trim(), 'In the Nick of Time');
+      assert.equal(window.document.title, 'In the Nick of Time');
       assert.equal(get('game-home-title').querySelector('svg'), null);
       assert.match(get('startup-new-game').textContent!, /New game/);
       assert.equal(audio.getAttribute('aria-checked'), 'true');

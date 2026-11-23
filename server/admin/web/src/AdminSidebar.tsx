@@ -1,3 +1,4 @@
+import { term } from '@district17/survival-engine/startup';
 import { ArchiveIcon, ExitIcon, PersonIcon, ReaderIcon } from '@radix-ui/react-icons';
 import { Button } from '@radix-ui/themes';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -19,7 +20,7 @@ export function AdminSidebar() {
 
   return (
     <aside className="sidebar">
-      <div className="sidebar-brand">17 区<span>游戏管理</span></div>
+      <div className="sidebar-brand">{term('game.title')}<span>游戏管理</span></div>
       <nav aria-label="主导航" className="sidebar-nav">
         {sections.map(({ href, detail, label, Icon }) => (
           <Link key={href} to={href} aria-current={pathname === href ? 'page' : pathname === detail ? 'location' : undefined}>

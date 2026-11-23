@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import { LANGUAGE_STORAGE_KEY, publicationAvailable, readLocale, readSavedGame, SAVE_STORAGE_KEY } from '@district17/survival-engine/startup';
+import { LANGUAGE_STORAGE_KEY, publicationAvailable, readLocale, readSavedGame, SAVE_STORAGE_KEY, term } from '@district17/survival-engine/startup';
 import GameHome from './components/GameHome.vue';
 import StartupScreen from './components/StartupScreen.vue';
 import { prepareAssetLoading, preloadGameAssets } from './game/asset-cache';
@@ -46,6 +46,7 @@ const fail = () => {
 const setStartupLocale = (locale: string) => {
   startupLocale.value = locale;
   document.documentElement.lang = locale;
+  document.title = term('game.title', locale);
 };
 const changeHomeLocale = (locale: string) => {
   controller.value?.setStartupLocale(locale);
@@ -141,7 +142,7 @@ const reloadRestoredPage = (event: PageTransitionEvent) => {
 };
 
 onMounted(() => {
-  document.documentElement.lang = startupLocale.value;
+  setStartupLocale(startupLocale.value);
   window.addEventListener('pagehide', stop, { once: true });
   window.addEventListener('pageshow', reloadRestoredPage);
   const locks = window.navigator.locks;

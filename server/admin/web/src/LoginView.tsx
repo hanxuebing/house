@@ -1,4 +1,5 @@
 import type { SubmitEvent } from 'react';
+import { term } from '@district17/survival-engine/startup';
 import { Button, Card, Heading, Text, TextField } from '@radix-ui/themes';
 import { useNavigate } from 'react-router';
 import { formValues, post } from './api';
@@ -19,7 +20,7 @@ export function LoginView() {
   return (
     <main className="login-layout">
       <Card size="4" className="login-card">
-        <Heading as="h1" size="6">17 区管理登录</Heading>
+        <Heading as="h1" size="6">{term('game.title')} · 管理登录</Heading>
         <form className="form-stack" method="post" action="/admin/login" onSubmit={login}>
           <label><Text size="2" weight="medium">用户名</Text><TextField.Root name="name" autoComplete="username" required autoFocus /></label>
           <label><Text size="2" weight="medium">密码</Text><TextField.Root name="password" type="password" autoComplete="current-password" required /></label>
