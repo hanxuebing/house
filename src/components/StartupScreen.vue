@@ -1,19 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { startupMessage } from '@district17/survival-engine/startup';
 
 const props = defineProps<{
   locale: Parameters<typeof startupMessage>[0];
-  phase: 'starting' | 'waiting' | 'artwork' | 'failed' | 'menu' | 'confirm';
+  phase: 'starting' | 'waiting' | 'artwork' | 'failed';
   progress?: number;
-  hasSave: boolean;
-  chooseSound?: boolean;
-}>();
-const emit = defineEmits<{
-  continueGame: [sound?: boolean];
-  newGame: [];
-  confirmNewGame: [];
-  cancelNewGame: [];
 }>();
 
 const channels = [
@@ -23,11 +15,6 @@ const channels = [
 ];
 const selected = ref(0);
 const tuningRun = ref(0);
-const continueSound = ref(true);
-const continueButton = ref<HTMLButtonElement>();
-const newGameButton = ref<HTMLButtonElement>();
-const cancelButton = ref<HTMLButtonElement>();
-const choosingGame = computed(() => props.phase === 'menu' || props.phase === 'confirm');
 const channel = computed(() => channels[selected.value]!);
 const fillId = useId();
 const channelNumber = (index: number) => String(index + 1).padStart(2, '0');
@@ -54,23 +41,12 @@ const t = (id: Parameters<typeof startupMessage>[1]) => startupMessage(props.loc
 const titles = {
   starting: 'ui.startup.starting', artwork: 'ui.startup.loadingArtwork',
   waiting: 'ui.startup.waitingTitle', failed: 'ui.startup.failedTitle',
-  menu: 'ui.startup.menuTitle', confirm: 'ui.startup.confirmNewGame',
 } as const;
-
-watch(() => props.phase, (phase, previous) => {
-  if (phase === 'confirm') cancelButton.value?.focus();
-  if (phase === 'menu') {
-    const button = props.hasSave && previous !== 'confirm' ? continueButton : newGameButton;
-    button.value?.focus();
-  }
-}, { flush: 'post' });
 </script>
 
 <template>
-  <main class="startup-screen" :data-phase="phase" @keydown.stop @keyup.stop
-    @keydown.esc="phase === 'confirm' && emit('cancelNewGame')">
-    <section class="receiver" aria-labelledby="startup-title" :role="phase === 'confirm' ? 'alertdialog' : undefined"
-      :aria-modal="phase === 'confirm' ? true : undefined" :aria-describedby="phase === 'confirm' ? 'startup-confirm-warning' : undefined">
+  <main class="startup-screen" :data-phase="phase" @keydown.stop @keyup.stop>
+    <section class="receiver" aria-labelledby="startup-title">
       <div class="receiver-scope">
         <div class="receiver-readout">
           <span class="receiver-label">{{ t('ui.startup.frequency') }}</span>
@@ -101,7 +77,7 @@ watch(() => props.phase, (phase, previous) => {
           <div class="receiver-ticks"></div>
         </div>
       </div>
-      <div v-if="!choosingGame" class="receiver-controls">
+      <div class="receiver-controls">
         <div class="receiver-presets" role="group" :aria-label="t('ui.startup.frequency')">
           <button
             v-for="(preset, index) in channels"
@@ -123,26 +99,10 @@ watch(() => props.phase, (phase, previous) => {
         </button>
       </div>
       <div class="receiver-footer">
-        <div class="receiver-status" :role="phase === 'failed' ? 'alert' : choosingGame ? undefined : 'status'">
+        <div class="receiver-status" :role="phase === 'failed' ? 'alert' : 'status'">
           <h1 id="startup-title">{{ t(titles[phase]) }}</h1>
           <p v-if="phase === 'waiting'">{{ t('ui.startup.waitingBody') }}</p>
           <p v-if="phase === 'failed'">{{ t('ui.startup.failedBody') }}</p>
-          <p v-if="phase === 'confirm'" id="startup-confirm-warning">{{ t('ui.startup.abandonProgress') }}</p>
-        </div>
-        <label v-if="phase === 'menu' && chooseSound" class="receiver-sound">
-          <input v-model="continueSound" type="checkbox"> {{ t('ui.startup.continueWithSound') }}
-        </label>
-        <div v-if="phase === 'menu'" class="receiver-entry-actions">
-          <button id="startup-continue" ref="continueButton" type="button" :class="{ 'entry-primary': hasSave }" :disabled="!hasSave"
-            @click="emit('continueGame', chooseSound ? continueSound : undefined)">{{ t('ui.startup.continueGame') }}</button>
-          <button id="startup-new-game" ref="newGameButton" type="button" :class="{ 'entry-primary': !hasSave }"
-            @click="emit('newGame')">{{ t('ui.startup.newGame') }}</button>
-        </div>
-        <div v-else-if="phase === 'confirm'" class="receiver-entry-actions">
-          <button id="startup-confirm-new-game" class="entry-destructive" type="button"
-            @click="emit('confirmNewGame')">{{ t('ui.startup.confirm') }}</button>
-          <button id="startup-cancel-new-game" ref="cancelButton" type="button"
-            @click="emit('cancelNewGame')">{{ t('ui.startup.cancel') }}</button>
         </div>
         <span v-if="progressLabel && (phase === 'starting' || phase === 'artwork')" class="receiver-percent" aria-hidden="true">{{ progressLabel }}</span>
         <div v-if="phase === 'starting' || phase === 'artwork'" class="receiver-progress" :class="{ 'is-scanning': progress === undefined }">
@@ -408,19 +368,6 @@ watch(() => props.phase, (phase, previous) => {
   box-shadow: 0 0 .5rem #f1cb8960;
 }
 .receiver-status p { margin: .35rem 0 0 .93rem; color: var(--muted); font-size: .82rem; }
-.receiver-sound, .receiver-entry-actions { grid-column: 1 / -1; }
-.receiver-sound { display: flex; align-items: center; gap: .55rem; min-height: 2.25rem; font-size: .82rem; }
-.receiver-sound input { width: 1.1rem; height: 1.1rem; accent-color: var(--signal); }
-.receiver-entry-actions { display: flex; flex-wrap: wrap; gap: .55rem; padding-top: .2rem; }
-.receiver .receiver-entry-actions button {
-  flex: 1 1 9rem;
-  border-color: #54635a;
-  background: #2a352e;
-}
-.receiver .receiver-entry-actions button:hover:not(:disabled) { background: #394a40; }
-.receiver .receiver-entry-actions button:disabled { opacity: .48; cursor: default; }
-.receiver .receiver-entry-actions .entry-primary { border-color: #78b890; color: var(--signal); background: #263d30; }
-.receiver .receiver-entry-actions .entry-destructive { border-color: #826c48; color: var(--accent); }
 .receiver-percent { color: var(--signal); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .receiver-progress {
   --segment: .54rem;

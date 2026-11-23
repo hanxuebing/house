@@ -42,7 +42,7 @@ export function mountSurvival(controller: SurvivalController, onArtworkProgress?
   void import('../survival/render/camp-scene').then(({ createCamp }) => {
     if (lifecycle.isDisposed()) return;
     game = createCamp({
-      snapshot: controller.snapshot, locale: controller.state.locale,
+      snapshot: controller.snapshot, getLocale: () => controller.state.locale,
       onSelect: controller.selectResident, onError: controller.reportError,
       onProgress: onArtworkProgress, isPlaying: () => running, onFirstFrame: () => {
         game?.pause();

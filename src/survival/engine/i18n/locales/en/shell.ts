@@ -17,7 +17,7 @@ export default {
   "ui.startup.audioOn": "On",
   "ui.startup.audioOff": "Off",
   "ui.startup.menuTitle": "Enter game",
-  "ui.startup.continueGame": "Continue",
+  "ui.startup.continueGame": "Continue game",
   "ui.startup.continueWithSound": "Enable game audio when continuing",
   "ui.startup.newGame": "New game",
   "ui.startup.confirmNewGame": "Start a new game?",

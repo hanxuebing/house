@@ -107,7 +107,7 @@ test('typed scene retains approved plate colors, responsive fit, native selectio
  environment.eventHandlers.get('shutdown')();assert.equal(scene.crowd.records.size,0);assert.equal(reference.root,null);
 });
 
-test('English camp hover localizes the player, fireside woman, residents and memorial',()=>{
+test('camp hover uses the language chosen after the scene loaded',()=>{
  const {createCamp}=loadRenderer().load('camp-scene');
  const resident={id:1,category:'adult-male',variant:'a',appearance:'戴着旧帽子、肩膀宽厚的男人'};
  const state={fire:3,builder:1,population:1,roster:[resident],deaths:1,options:{ascii:true,motion:false}};

@@ -1749,7 +1749,12 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       const firstPlayKey = 'district17-first-play-complete-v1';
       const oldSave = '{"version":1.3,"stores":{"wood":42}}';
       let expectedSave: string | null = oldSave;
-      const launchState = Vue.reactive(createInitialUiState(false));
+      const soundKey = 'district17-sound-enabled-v1';
+      const languageKey = 'district17-survival-language';
+      window.localStorage.removeItem(soundKey);
+      const { createSurvivalController } = await import('../src/survival/controller');
+      const openController = (locale: string) => createSurvivalController({ locale, autoTick: false });
+      let bridge: ReturnType<typeof openController>;
       Object.defineProperty(window.navigator, 'locks', { configurable: true, value: {
         async request(name: string, options: { signal: AbortSignal }, play: () => Promise<void>) {
           assert.equal(name, storageKey);
@@ -1778,6 +1783,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
             },
             dispose() {
               assert.equal(lockHeld, true);
+              bridge.dispose();
               phases.push('dispose');
             },
           };
@@ -1786,12 +1792,13 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       const App = componentLoader(Vue, new Map([[path.join(root, 'src/game/session.ts'), {
         ...runtime, GameShell, ButtonHintLayer: Vue.defineComponent({ render: () => null }),
         createSurvivalController: ({ locale }: { locale: string }) => {
-          launchState.locale = locale;
-          return { state: launchState, requestSoundChoice() {}, setSoundEnabled(enabled: boolean) {
-            launchState.sound.enabled = enabled;
-            launchState.sound.promptPending = false;
+          bridge = openController(locale);
+          const setSoundEnabled = bridge.setSoundEnabled;
+          bridge.setSoundEnabled = enabled => {
+            setSoundEnabled(enabled);
             phases.push(enabled ? 'sound enabled' : 'sound disabled');
-          } };
+          };
+          return bridge;
         },
         createButtonHelpResolver: () => () => undefined,
       }], [path.join(root, 'src/game/asset-cache.ts'), {
@@ -1848,30 +1855,32 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       files.resolve();
       await settle();
       assert.deepEqual(phases, ['prepare']);
-      assert.equal(loader.getAttribute('data-phase'), 'menu');
-      assert.equal(window.document.querySelector('.first-play'), null, 'an older save bypasses the first-play page without a marker');
+      assert.equal(loader.isConnected, false, 'the loading screen is replaced, not reused as the menu');
+      const home = window.document.querySelector('.game-home')!;
+      assert.ok(home);
       assert.equal(window.document.activeElement?.id, 'startup-continue');
-      assert.equal(get<HTMLInputElement>('startup-continue').disabled, false);
-      assert.ok(loader.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked);
+      assert.equal(get<HTMLButtonElement>('startup-continue').disabled, false);
+      assert.equal(get('game-home-audio').getAttribute('aria-checked'), 'true');
       click('startup-new-game'); await settle();
-      assert.equal(loader.getAttribute('data-phase'), 'confirm');
+      assert.ok(home.querySelector('[role="alertdialog"]'));
       assert.equal(window.document.activeElement?.id, 'startup-cancel-new-game');
-      assert.match(loader.querySelector('#startup-confirm-warning')!.textContent!, /放弃当前进度/);
+      assert.match(home.querySelector('#startup-confirm-warning')!.textContent!, /放弃当前进度/);
       assert.equal(window.localStorage.getItem(storageKey), expectedSave);
-      click('startup-cancel-new-game'); await settle();
-      assert.equal(loader.getAttribute('data-phase'), 'menu');
+      get('startup-cancel-new-game').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle();
+      assert.equal(home.querySelector('[role="alertdialog"]'), null);
       assert.equal(window.document.activeElement?.id, 'startup-new-game');
       assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), true);
       assert.deepEqual(phases, ['prepare']);
       click('startup-continue');
-      assert.deepEqual(phases, ['prepare', 'continue', 'sound enabled'], 'the entry click starts the runtime and sound without deferring');
+      assert.deepEqual(phases, ['prepare', 'sound enabled', 'continue'], 'sound is set before the runtime starts within the entry click');
       await settle();
-      assert.equal(window.document.querySelector('.startup-screen'), null);
+      assert.equal(home.isConnected, false);
       assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), false);
       assert.equal(lockHeld, true);
       window.dispatchEvent(new window.Event('pagehide'));
       await released.promise;
-      assert.deepEqual(phases, ['prepare', 'continue', 'sound enabled', 'save', 'dispose']);
+      assert.deepEqual(phases, ['prepare', 'sound enabled', 'continue', 'save', 'dispose']);
 
       for (const saved of [oldSave, '{"previous":{"score":17}}']) {
         app?.unmount(); phases.length = 0;
@@ -1885,9 +1894,12 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         assert.equal(get<HTMLButtonElement>('startup-continue').disabled, !hasProgress);
         click('startup-new-game'); await settle();
         if (hasProgress) {
+          assert.ok(window.document.querySelector('.game-home [role="alertdialog"]'));
           assert.deepEqual(phases, ['prepare']);
           assert.equal(window.localStorage.getItem(storageKey), saved);
           click('startup-confirm-new-game');
+        } else {
+          assert.equal(window.document.querySelector('[role="alertdialog"]'), null);
         }
         assert.deepEqual(phases, ['prepare', 'new game']);
         window.dispatchEvent(new window.Event('pagehide'));
@@ -1899,68 +1911,79 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       expectedSave = null;
       window.localStorage.removeItem(storageKey);
       window.localStorage.removeItem(firstPlayKey);
+      window.localStorage.removeItem(soundKey);
       released = Promise.withResolvers<void>();
+      const firstVisitFiles = Promise.withResolvers<void>();
+      assetFiles = firstVisitFiles.promise;
       app = Vue.createApp(App); app.mount('#app');
       await settle();
-      assert.ok(window.document.querySelector('.first-play'));
+      assert.ok(window.document.querySelector('.startup-screen[data-phase="artwork"]'));
+      assert.equal(window.document.querySelector('.game-home'), null);
+      assert.deepEqual(phases, ['prepare']);
+      firstVisitFiles.resolve(); await settle();
+      assert.ok(window.document.querySelector('.game-home'));
       assert.equal(window.document.querySelector('.startup-screen'), null);
-      assert.equal(window.document.getElementById('field-fire'), null);
-      assert.deepEqual(phases, []);
-      const audio = get<HTMLButtonElement>('first-play-audio');
+      assert.equal(get<HTMLButtonElement>('startup-continue').disabled, true);
+      assert.equal(window.document.activeElement?.id, 'startup-new-game');
+      click('startup-continue');
+      assert.deepEqual(phases, ['prepare']);
+      const audio = get<HTMLButtonElement>('game-home-audio');
       assert.equal(audio.getAttribute('aria-checked'), 'false');
-      click('first-play-audio');
-      const language = get<HTMLSelectElement>('first-play-language');
+      click('game-home-audio');
+      const language = get<HTMLSelectElement>('game-home-language');
       language.value = 'en';
       language.dispatchEvent(new window.Event('change'));
       await settle();
-      assert.equal(get('first-play-title').textContent, 'Gao+Yuan Station, Line 12');
-      assert.match(get('first-play-start').textContent!, /Start game/);
+      assert.equal(get('game-home-title').textContent, 'Gao+Yuan Station, Line 12');
+      assert.match(get('startup-new-game').textContent!, /New game/);
       assert.equal(audio.getAttribute('aria-checked'), 'true');
+      assert.equal(bridge!.state.locale, 'en');
+      assert.equal(bridge!.state.sound.enabled, true, 'changing the language keeps the current sound choice');
       assert.equal(window.document.documentElement.lang, 'en');
-      assert.equal(window.localStorage.getItem('district17-survival-language'), 'en');
+      assert.equal(window.localStorage.getItem(languageKey), 'en');
+      assert.equal(window.localStorage.getItem(soundKey), 'true');
+      assert.equal(window.localStorage.getItem(storageKey), null);
       assert.equal(window.localStorage.getItem(firstPlayKey), null, 'changing the settings is not a first play');
       window.dispatchEvent(new window.Event('pagehide'));
       await released.promise;
-      assert.equal(window.localStorage.getItem(firstPlayKey), null, 'leaving the welcome page releases the lock without consuming it');
+      assert.deepEqual(phases, ['prepare', 'sound enabled', 'dispose'], 'leaving home never starts or saves a game');
 
-      app.unmount(); released = Promise.withResolvers<void>();
+      app.unmount(); phases.length = 0; released = Promise.withResolvers<void>();
       app = Vue.createApp(App); app.mount('#app'); await settle();
-      assert.match(get('first-play-start').textContent!, /Start game/);
-      click('first-play-audio');
-      await settle();
-      click('first-play-start');
-      await settle();
-      assert.equal(launchState.locale, 'en');
-      assert.deepEqual(phases, ['prepare', 'sound enabled', 'new game']);
-      assert.equal(window.document.querySelector('.first-play'), null);
+      assert.match(get('startup-new-game').textContent!, /New game/);
+      assert.equal(get('game-home-audio').getAttribute('aria-checked'), 'true');
+      click('game-home-audio'); await settle();
+      click('startup-new-game'); await settle();
+      assert.deepEqual(phases, ['prepare', 'sound disabled', 'new game']);
+      assert.equal(window.document.querySelector('.game-home'), null);
       assert.equal(window.localStorage.getItem(firstPlayKey), 'true');
       window.dispatchEvent(new window.Event('pagehide'));
       await released.promise;
 
       app.unmount(); phases.length = 0; released = Promise.withResolvers<void>();
       app = Vue.createApp(App); app.mount('#app'); await settle();
-      assert.equal(window.document.querySelector('.first-play'), null, 'the marker survives an absent game save');
+      assert.ok(window.document.querySelector('.game-home'), 'the marker does not bypass home when the save is absent');
       assert.equal(get<HTMLButtonElement>('startup-continue').disabled, true);
       assert.deepEqual(phases, ['prepare']);
       window.dispatchEvent(new window.Event('pagehide'));
       await released.promise;
 
       app.unmount(); phases.length = 0; released = Promise.withResolvers<void>();
-      window.localStorage.removeItem(firstPlayKey);
       const delayedFiles = Promise.withResolvers<void>();
       assetFiles = delayedFiles.promise;
       app = Vue.createApp(App); app.mount('#app'); await settle();
-      click('first-play-start'); await settle();
-      assert.deepEqual(phases, ['prepare']);
+      assert.ok(window.document.querySelector('.startup-screen'));
       window.localStorage.setItem(storageKey, oldSave);
       delayedFiles.resolve();
       await settle();
       assert.equal(get<HTMLButtonElement>('startup-continue').disabled, false);
+      assert.equal(get('game-home-audio').getAttribute('aria-checked'), 'false', 'a saved mute preference overrides the returning-player default');
       assert.equal(window.localStorage.getItem(storageKey), oldSave);
       assert.deepEqual(phases, ['prepare'], 'an arriving save is never replaced by automatic first play');
       window.dispatchEvent(new window.Event('pagehide'));
       await released.promise;
-      window.localStorage.removeItem('district17-survival-language');
+      window.localStorage.removeItem(languageKey);
+      window.localStorage.removeItem(soundKey);
     });
 
     assert.deepEqual(networkAttempts, []);

@@ -80,7 +80,7 @@ export class CampMemorials {
   readonly root: Phaser.GameObjects.Container;
   private markers: MemorialMarker[] = [];
   private hovered: MemorialMarker | null = null;
-  constructor(private scene: Phaser.Scene, private onHover: HoverCallback = defaultHover, private locale: Locale = 'zh-Hans') { this.root = scene.add.container(); }
+  constructor(private scene: Phaser.Scene, private onHover: HoverCallback = defaultHover, private getLocale: () => Locale = () => 'zh-Hans') { this.root = scene.add.container(); }
   static preload(scene: Phaser.Scene): void {
     scene.load.atlas(MEMORIAL_ATLAS, MEMORIAL_DIRECTORY + 'graves.webp', MEMORIAL_DIRECTORY + 'graves.json');
   }
@@ -130,7 +130,7 @@ export class CampMemorials {
       marker.on('pointerover', () => {
         if (!marker.visible || !marker.input?.enabled) return;
         this.hovered = marker;
-        this.onHover(message(this.locale, 'scene.hover.memorial'));
+        this.onHover(message(this.getLocale(), 'scene.hover.memorial'));
       }).on('pointerout', () => {
         if (this.hovered === marker) this.clearHover();
       });

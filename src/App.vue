@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { LANGUAGE_STORAGE_KEY, publicationAvailable, readLocale, readSavedGame, SAVE_STORAGE_KEY } from '@district17/survival-engine/startup';
-import FirstPlayScreen from './components/FirstPlayScreen.vue';
+import GameHome from './components/GameHome.vue';
 import StartupScreen from './components/StartupScreen.vue';
 import { prepareAssetLoading, preloadGameAssets } from './game/asset-cache';
 import { readPlayerProgress, startPlayerReporting } from './game/player-entry';
@@ -15,17 +15,15 @@ const controller = shallowRef<SurvivalController>();
 const session = shallowRef<typeof import('./game/session')>();
 const resolveButtonHelp = shallowRef<ReturnType<typeof createButtonHelpResolver>>();
 const startupLocale = ref(readLocale(window));
-const startup = ref<'welcome' | 'starting' | 'waiting' | 'artwork' | 'failed' | 'menu' | 'confirm' | 'playing'>('starting');
+const startup = ref<'starting' | 'waiting' | 'artwork' | 'failed' | 'menu' | 'confirm' | 'playing'>('starting');
 const progress = ref<number>();
 const hasSave = ref(false);
-const firstPlaySound = ref(false);
+const homeSound = ref(false);
 const lifetime = new AbortController();
 let waitNotice: number | undefined;
 let runtime: SurvivalRuntime | undefined;
 let playerReporting: ReturnType<typeof startPlayerReporting> | undefined;
 let gameplayMusic: ArrayBuffer | undefined;
-let startFirstPlay!: () => void;
-const firstPlayStarted = new Promise<void>(resolve => { startFirstPlay = resolve; });
 let releaseSession!: () => void;
 const sessionEnded = new Promise<void>(resolve => { releaseSession = resolve; });
 const stop = () => {
@@ -49,27 +47,28 @@ const setStartupLocale = (locale: string) => {
   startupLocale.value = locale;
   document.documentElement.lang = locale;
 };
-const changeFirstPlayLocale = (locale: string) => {
+const changeHomeLocale = (locale: string) => {
+  controller.value?.setStartupLocale(locale);
   setStartupLocale(locale);
   try { window.localStorage.setItem(LANGUAGE_STORAGE_KEY, locale); }
   catch { /* The selected language still applies to this session. */ }
 };
-const hasPlayedBefore = () => {
-  if (readSavedGame(window)) return true;
-  try { return window.localStorage.getItem(FIRST_PLAY_KEY) === 'true'; }
-  catch { return false; }
+const changeHomeSound = (enabled: boolean) => {
+  homeSound.value = enabled;
+  controller.value?.setSoundEnabled(enabled);
 };
-const enterGame = (newGame: boolean, sound?: boolean) => {
+const enterGame = (newGame: boolean) => {
   const bridge = controller.value;
   if (!runtime || !bridge || lifetime.signal.aborted) return;
   try {
+    if (bridge.state.sound.promptPending || bridge.state.sound.enabled !== homeSound.value) {
+      bridge.setSoundEnabled(homeSound.value);
+    }
     runtime.start(gameplayMusic, newGame);
     try { window.localStorage.setItem(FIRST_PLAY_KEY, 'true'); }
     catch { /* Existing saves can still identify a returning player. */ }
     gameplayMusic = undefined;
-    if (sound !== undefined && bridge.state.sound.promptPending) bridge.setSoundEnabled(sound);
     startup.value = 'playing';
-    bridge.requestSoundChoice();
     const native = runtime.getNative();
     if (publicationAvailable && native) {
       playerReporting = startPlayerReporting(newGame, bridge.state.locale, () => readPlayerProgress(native));
@@ -79,8 +78,8 @@ const enterGame = (newGame: boolean, sound?: boolean) => {
     fail();
   }
 };
-const continueGame = (sound?: boolean) => {
-  if (startup.value === 'menu' && hasSave.value) enterGame(false, sound);
+const continueGame = () => {
+  if (startup.value === 'menu' && hasSave.value) enterGame(false);
 };
 const requestNewGame = () => {
   if (startup.value !== 'menu') return;
@@ -98,14 +97,6 @@ const prepare = async () => {
   window.clearTimeout(waitNotice);
   try {
     setStartupLocale(readLocale(window));
-    // Check after acquiring the lock so a waiting tab sees the latest save.
-    const firstPlay = !hasPlayedBefore();
-    if (firstPlay) {
-      firstPlaySound.value = readSoundPreference(window) ?? false;
-      startup.value = 'welcome';
-      await Promise.race([firstPlayStarted, sessionEnded]);
-      if (lifetime.signal.aborted) return;
-    }
     startup.value = 'starting';
     const assets = await prepareAssetLoading(lifetime.signal);
     startup.value = 'artwork';
@@ -133,16 +124,12 @@ const prepare = async () => {
     ]);
     if (lifetime.signal.aborted) return;
     gameplayMusic = preloadedMusic;
+    // Read after loading so a waiting tab (or a browser without Web Locks) sees the latest save.
+    // The existing restart can leave a prestige-only record for the next run.
     const saved = readSavedGame(window);
-    // A browser without Web Locks can acquire a save from another tab during loading.
-    if (firstPlay && !saved) {
-      bridge.setSoundEnabled(firstPlaySound.value);
-      enterGame(true);
-    } else {
-      // The existing restart can leave a prestige-only record for the next run.
-      hasSave.value = !!saved && Object.keys(saved).some(key => key !== 'previous');
-      startup.value = 'menu';
-    }
+    hasSave.value = !!saved && Object.keys(saved).some(key => key !== 'previous');
+    homeSound.value = readSoundPreference(window) ?? hasSave.value;
+    startup.value = 'menu';
     await sessionEnded;
   } catch (error) {
     if (!lifetime.signal.aborted) console.error('Survival startup:', error);
@@ -178,9 +165,8 @@ onBeforeUnmount(() => {
     <component :is="session.GameShell" :bridge="controller" :starting="startup !== 'playing'" />
     <component :is="session.ButtonHintLayer" v-if="startup === 'playing' && resolveButtonHelp" :resolve="resolveButtonHelp" :locale="controller.state.locale" />
   </div>
-  <FirstPlayScreen v-if="startup === 'welcome'" :locale="startupLocale" v-model:sound="firstPlaySound"
-    @update:locale="changeFirstPlayLocale" @start="startFirstPlay" />
-  <StartupScreen v-else-if="startup !== 'playing'" :locale="startupLocale" :phase="startup" :progress="progress"
-    :has-save="hasSave" :choose-sound="hasSave && controller?.state.sound.promptPending"
+  <GameHome v-if="startup === 'menu' || startup === 'confirm'" :locale="startupLocale" :sound="homeSound"
+    :has-save="hasSave" :confirming="startup === 'confirm'" @update:locale="changeHomeLocale" @update:sound="changeHomeSound"
     @continue-game="continueGame" @new-game="requestNewGame" @confirm-new-game="confirmNewGame" @cancel-new-game="cancelNewGame" />
+  <StartupScreen v-else-if="startup !== 'playing'" :locale="startupLocale" :phase="startup" :progress="progress" />
 </template>
