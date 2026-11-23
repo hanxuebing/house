@@ -1,4 +1,5 @@
 export default {
+  "game.title": "千钧一发",
   "system.asi": "ASI",
   "place.southRidgeResearch": "国家算力总公司（南麓研究中心）",
   "place.southRidgeDataCenter": "中央数据中心",

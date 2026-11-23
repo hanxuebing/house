@@ -1,4 +1,5 @@
 export default {
+  "game.title": "In the Nick of Time",
   "system.asi": "ASI",
   "place.southRidgeResearch": "National Computing Corporation (South Ridge Research Center)",
   "place.southRidgeDataCenter": "central data center",

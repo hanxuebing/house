@@ -1858,6 +1858,9 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(loader.isConnected, false, 'the loading screen is replaced, not reused as the menu');
       const home = window.document.querySelector('.game-home')!;
       assert.ok(home);
+      const title = get('game-home-title');
+      assert.equal(title.textContent?.trim(), '千钧一发');
+      assert.ok(title.querySelector('svg[aria-hidden="true"]'));
       assert.equal(window.document.activeElement?.id, 'startup-continue');
       assert.equal(get<HTMLButtonElement>('startup-continue').disabled, false);
       assert.equal(get('game-home-audio').getAttribute('aria-checked'), 'true');
@@ -1934,7 +1937,8 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       language.value = 'en';
       language.dispatchEvent(new window.Event('change'));
       await settle();
-      assert.equal(get('game-home-title').textContent, 'Gao+Yuan Station, Line 12');
+      assert.equal(get('game-home-title').textContent?.trim(), 'In the Nick of Time');
+      assert.equal(get('game-home-title').querySelector('svg'), null);
       assert.match(get('startup-new-game').textContent!, /New game/);
       assert.equal(audio.getAttribute('aria-checked'), 'true');
       assert.equal(bridge!.state.locale, 'en');
