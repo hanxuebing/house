@@ -8,7 +8,7 @@ import {BACKGROUND_RESIDENT_LIMIT,backgroundResidentPose,backgroundPartner,isStr
 import {BuilderFigure,BUILDER_FIGURE_HEIGHT} from './builder-figure';
 import {backgroundResidentHeight} from '../domain/resident-depth';
 interface CrowdRecord { resident: Resident;group: Phaser.GameObjects.Container;sprite: Phaser.GameObjects.Sprite;underlay: Phaser.GameObjects.Sprite | null;referenceUnderlay: Phaser.GameObjects.Sprite | null;ground: Phaser.GameObjects.Rectangle;state: ResidentActivity | null;height: number;animationPrefix: string;builderFigure?: BuilderFigure;stageSlot?: number;activity?: string }
-export interface CrowdOptions { reduced?: boolean;locale?: Locale;onSelect?: (resident: Resident)=>void;onHover?: HoverCallback }
+export interface CrowdOptions { reduced?: boolean;locale?: Locale;getLocale?: ()=>Locale;onSelect?: (resident: Resident)=>void;onHover?: HoverCallback }
 const STRONG_WORKER = 'adult-male-strong';
 export const STRONG_WORKER_ATLAS = 'crowd-' + STRONG_WORKER;
 const STRONG_WORKER_FILE = '/survival/assets/crowd/strong-worker/' + STRONG_WORKER;
@@ -70,11 +70,12 @@ export class ShadowCrowd{
  private readonly textureKeys=new Map<string,string>();
  private readonly cleanedKeys=new Set<string>();
  private readonly ownedAnimations=new Set<string>();
- private readonly locale: Locale;
+ private readonly getLocale: ()=>Locale;
+ private get locale(): Locale { return this.getLocale(); }
  private workerTexture?: string;
  private linCenKnown = false;
  private linCenObservation?: { index: number; expiresAt: number };
- constructor(scene: Phaser.Scene,{reduced=false,locale='zh-Hans',onSelect=()=>{},onHover=defaultHover}: CrowdOptions={}){this.onHover=onHover;this.scene=scene;this.reduced=reduced;this.locale=locale;this.onSelect=onSelect;this.root=scene.add.container();this.records=new Map();this.seconds=0;}
+ constructor(scene: Phaser.Scene,{reduced=false,locale='zh-Hans',getLocale=()=>locale,onSelect=()=>{},onHover=defaultHover}: CrowdOptions={}){this.onHover=onHover;this.scene=scene;this.reduced=reduced;this.getLocale=getLocale;this.onSelect=onSelect;this.root=scene.add.container();this.records=new Map();this.seconds=0;}
  static preload(scene: Phaser.Scene): void{
   BuilderFigure.preload(scene);
   for(const category of CATEGORIES)for(const sheet of ['motion','activity'])scene.load.atlas('crowd-'+category+'-'+sheet,'/survival/assets/crowd/'+category+'-'+sheet+'.png','/survival/assets/crowd/'+category+'-'+sheet+'.json');

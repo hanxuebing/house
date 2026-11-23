@@ -36,6 +36,7 @@ function readJevKey(storage?: Storage): { key: string; connected: boolean } {
 export interface SurvivalController extends SurvivalUiController {
   connect(core: NativeRuntime, jquery: JQueryStatic, pendingCasualties?: () => number): void;
   requestSoundChoice(): void;
+  setStartupLocale(locale: string): void;
   setDeparturePhase(phase: DeparturePhase): void;
   reportCasualties(count: number): void;
   synchronize(): void;
@@ -58,7 +59,7 @@ export function createSurvivalController({
 } = {}): SurvivalController {
   const view = doc.defaultView;
   const state = reactive(createInitialUiState(jevAvailable, locale));
-  const itemHelpDescriptions = renderItemHelpDescriptions(locale);
+  let itemHelpDescriptions = renderItemHelpDescriptions(locale);
   const soundPreference = readSoundPreference(view);
   if (soundPreference !== undefined) {
     state.sound.enabled = soundPreference; state.sound.promptPending = false;
@@ -557,6 +558,20 @@ export function createSurvivalController({
       if (state.dialog === 'sound') closeDialog('sound');
     },
     saveProgress,
+    setStartupLocale(next) {
+      if (disposed || core || next === locale) return;
+      locale = next;
+      itemHelpDescriptions = renderItemHelpDescriptions(locale);
+      // The home can change languages after the scene has been prepared but before native init.
+      const initial = createInitialUiState(jevAvailable, locale);
+      initial.sound = state.sound;
+      initial.display = state.display;
+      if (state.error) initial.error = message(locale, 'ui.runtime.renderFailed');
+      initial.key.configured = state.key.configured;
+      initial.key.connected = state.key.connected;
+      Object.assign(state, initial);
+      if (jevAvailable) updateKeyStatus();
+    },
     setLocale(next) {
       if (next === locale) return true;
       if (!view || !saveProgress()) {

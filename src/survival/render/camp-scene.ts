@@ -13,7 +13,7 @@ import{installCanvasFireLight,installRadialFireLight,type RadialFireController}f
 import{FirstFireTransition}from'../domain/first-fire';
 import{FireHeatTransition}from'../domain/fire-heat';
 import type {Resident,SceneSnapshot,CampVisualState,WorldBackdrop} from '../domain/types';
-export interface CampOptions {snapshot: ()=>SceneSnapshot;locale?: Locale;onSelect?: (resident: Resident)=>void;onError?: (error: Error)=>void;onHover?: HoverCallback;parent?: string | HTMLElement;onProgress?: (progress: number)=>void;onFirstFrame?: ()=>void;isPlaying?: ()=>boolean;onBuilderAnchor?: (anchor: {x: number; y: number} | null)=>void;onWorldBackdrop?: (backdrop: WorldBackdrop | null)=>void}
+export interface CampOptions {snapshot: ()=>SceneSnapshot;locale?: Locale;getLocale?: ()=>Locale;onSelect?: (resident: Resident)=>void;onError?: (error: Error)=>void;onHover?: HoverCallback;parent?: string | HTMLElement;onProgress?: (progress: number)=>void;onFirstFrame?: ()=>void;isPlaying?: ()=>boolean;onBuilderAnchor?: (anchor: {x: number; y: number} | null)=>void;onWorldBackdrop?: (backdrop: WorldBackdrop | null)=>void}
 const P=Phaser;
 const URBAN='/survival/assets/urban-ruins';
 const PHOSPHOR='/survival/assets/phosphor-objects-v11';
@@ -30,7 +30,7 @@ const SHIP_BOARDING_ART='ship-boarding';
 const SHIP_BOARDING_ASCII_ART='ship-boarding-ascii';
 const REMOTE_ART=[...Object.values(CITY_ART),CITY_FALLBACK_ART,SHIP_BOARDING_ASCII_ART,SHIP_BOARDING_ART];
 
-export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=console.error,onHover,parent='port-scene',onProgress,onFirstFrame,isPlaying=()=>true,onBuilderAnchor,onWorldBackdrop}: CampOptions): Phaser.Game{
+export function createCamp({snapshot,locale='zh-Hans',getLocale=()=>locale,onSelect=()=>{},onError=console.error,onHover,parent='port-scene',onProgress,onFirstFrame,isPlaying=()=>true,onBuilderAnchor,onWorldBackdrop}: CampOptions): Phaser.Game{
  class Camp extends P.Scene{
   elapsed: number;lastSignature: string;lastAmbient: number;smokeAge: number;lastHeat: number;
   lastRemote?: string;lastDevice?: string;artKey='urban-ruins';referenceMode=false;
@@ -114,7 +114,7 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
     ground.fillStyle(0xa9e5f2,.15).fillRect(x+spread+5,y+5,4+i%5,2);
    }
    this.litWorld=this.add.container();
-   this.reference=new ReferenceScene(this,onHover,locale);
+   this.reference=new ReferenceScene(this,onHover,getLocale);
    if(this.reference.root)this.litWorld.add(this.reference.root);
    this.camp=this.add.container();this.litWorld.add(this.camp);
    this.homes=[[76,535,77,.27],[185,514,65,.23],[280,528,58,.19],[651,580,72,.2],[863,572,66,.17]].map(([x,y,h,a])=>this.prop(this.camp,'tarp-shelter',x,y,h,a).setTint(0xafe9f8).setVisible(false));
@@ -135,10 +135,10 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    this.deviceLights=this.add.graphics();this.camp.add(this.deviceLights);
    this.signalTrace=this.add.graphics();this.environment.add(this.signalTrace);
    this.dust=this.add.graphics();
-   this.crowd=new ShadowCrowd(this,{reduced:snapshot().options?.reduced,locale,onSelect,onHover});this.crowd.installAnimations();this.litWorld.add(this.crowd.root);
+   this.crowd=new ShadowCrowd(this,{reduced:snapshot().options?.reduced,getLocale,onSelect,onHover});this.crowd.installAnimations();this.litWorld.add(this.crowd.root);
    this.fireField=installRadialFireLight(this,this.litWorld);
    if(!this.fireField&&this.reference.ready)this.canvasFireLight=installCanvasFireLight(this,this.litWorld,CAMP_FRAME.scrollX);
-   this.memorials=new CampMemorials(this,onHover,locale);
+   this.memorials=new CampMemorials(this,onHover,getLocale);
    this.remote=this.add.container().setVisible(false);this.remoteScreen=this.add.graphics();this.remote.add(this.remoteScreen);
    this.remoteArtwork=this.add.image(CAMP_FRAME.scrollX+CAMP_FRAME.width/2,CAMP_FRAME.height/2,'__MISSING').setVisible(false);
    this.remote.add(this.remoteArtwork);
@@ -245,8 +245,8 @@ export function createCamp({snapshot,locale='zh-Hans',onSelect=()=>{},onError=co
    const signature=[view.population,view.builderLevel,campVisible,roster.map(r=>r.id).join(',')].join('|');
    if(signature!==this.lastSignature){
     const residents=roster.slice();
-    if(campVisible)residents.push({id:-1,category:'adult-male',variant:'b',appearance:message(locale,'scene.hover.player')});
-    if(view.builderPresent)residents.push({id:0,category:'adult-female',variant:'a',appearance:message(locale,'scene.hover.builderAppearance')});
+    if(campVisible)residents.push({id:-1,category:'adult-male',variant:'b',appearance:message(getLocale(),'scene.hover.player')});
+    if(view.builderPresent)residents.push({id:0,category:'adult-female',variant:'a',appearance:message(getLocale(),'scene.hover.builderAppearance')});
     this.crowd.sync(residents);this.lastSignature=signature;
    }
    this.crowd.reduced=!!state.options?.reduced;this.crowd.update(delta,view.motion,{
