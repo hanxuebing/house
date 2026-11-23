@@ -28,6 +28,11 @@
 	line-height: 0px; /* Hack to prevent the boldness from increasing the row's line-height. I hope it works in all browsers... */
 }
 
+/* Match Field Log warnings in the native map fallback. */
+#map .landmark[data-used-outpost] {
+	color: var(--attention-color) !important;
+}
+
 #bagspace-world {
 	border: 1px solid black;
 	height: 62px;

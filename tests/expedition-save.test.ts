@@ -49,6 +49,7 @@ test('saving and booting restores the complete expedition without paying twice o
     f.world.foodMove = 2; f.world.waterMove = 1; f.world.fightMove = 3;
     f.world.starvation = true; f.world.thirst = true; f.world.danger = true; f.world.seenAll = false;
     f.world.usedOutposts = { '35,35': true };
+    f.world.state!.mask![35][35] = true; f.world.state!.map![35][35] = f.world.TILE.OUTPOST;
     f.world.state!.mask![0][0] = true; f.world.state!.map![38][35] = 'H!'; f.world.state!.ironmine = true;
     f.core.Path.outfit = { 'cured meat': 14, medicine: 1, steel: 6 };
     f.core.Engine.saveGame();
@@ -61,6 +62,7 @@ test('saving and booting restores the complete expedition without paying twice o
     assert.equal(reloaded.world.foodMove, 2); assert.equal(reloaded.world.waterMove, 1); assert.equal(reloaded.world.fightMove, 3);
     assert.equal(reloaded.world.starvation, true); assert.equal(reloaded.world.thirst, true); assert.equal(reloaded.world.danger, true);
     assert.deepEqual(reloaded.world.usedOutposts, { '35,35': true });
+    assert.equal(reloaded.jquery('#map [data-used-outpost] .tooltip').text(), '临时补给点（已搜刮）');
     assert.equal(reloaded.world.state!.mask![0][0], true); assert.equal(reloaded.world.state!.map![38][35], 'H!');
     assert.equal(reloaded.world.state!.ironmine, true);
     assert.deepEqual(reloaded.core.Path.outfit, { 'cured meat': 14, medicine: 1, steel: 6 });

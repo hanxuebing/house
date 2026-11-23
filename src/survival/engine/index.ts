@@ -6685,7 +6685,10 @@ var World = {
                     ttClass += " bottom";
                 }
                 if (World.curPos[0] == i && World.curPos[1] == j) {
-                    mapString += '<span class="landmark">@<div class="tooltip ' + ttClass + '">' + _("ui.native.world.wanderer") + '</div></span>';
+                    const player = _("ui.native.world.wanderer");
+                    const used = World.state.map[i][j] === World.TILE.OUTPOST && World.outpostUsed(i, j);
+                    const label = used ? _("ui.map.hover", player, _("ui.map.outpost.used")) : player;
+                    mapString += '<span class="landmark">@<div class="tooltip ' + ttClass + '">' + label + '</div></span>';
                 }
                 else if (World.state.mask[i][j]) {
                     var c = World.state.map[i][j];
@@ -6694,8 +6697,10 @@ var World = {
                             mapString += '<span class="landmark">' + c + '<div class="tooltip' + ttClass + '">' + _('The&nbsp;Village') + '</div></span>';
                             break;
                         default:
-                            if (typeof World.LANDMARKS[c] != 'undefined' && (c != World.TILE.OUTPOST || !World.outpostUsed(i, j))) {
-                                mapString += '<span class="landmark">' + c + '<div class="tooltip' + ttClass + '">' + World.LANDMARKS[c].label + '</div></span>';
+                            if (typeof World.LANDMARKS[c] != 'undefined') {
+                                const used = c === World.TILE.OUTPOST && World.outpostUsed(i, j);
+                                const label = used ? _("ui.map.outpost.used") : World.LANDMARKS[c].label;
+                                mapString += '<span class="landmark"' + (used ? ' data-used-outpost' : '') + '>' + c + '<div class="tooltip' + ttClass + '">' + label + '</div></span>';
                             }
                             else {
                                 if (c.length > 1) {
@@ -6882,14 +6887,14 @@ var World = {
     outpostUsed: function (x?, y?) {
         x = typeof x == 'number' ? x : World.curPos[0];
         y = typeof y == 'number' ? y : World.curPos[1];
-        var used = World.usedOutposts[x + ',' + y];
-        return typeof used != 'undefined' && used === true;
+        return World.usedOutposts?.[x + ',' + y] === true;
     },
     useOutpost: function () {
         Notifications.notify(null, _("log.native.expedition.waterRefilled"));
         World.setWater(World.getMaxWater());
         // Mark this outpost as used
         World.usedOutposts[World.curPos[0] + ',' + World.curPos[1]] = true;
+        World.drawMap();
     },
     onArrival: function () {
         Engine.tabNavigation = false;

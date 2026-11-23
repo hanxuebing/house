@@ -93,3 +93,28 @@ test('recently scanned terrain is clearer, while landmarks and static mode remai
   assert.equal(glyphs.find(glyph => glyph.text === '#')!.alpha, 1);
   display.destroy();
 });
+
+test('depleted outpost glyphs use the Field Log warning color without tinting fresh ones', () => {
+  const glyphs: Array<{ text: string; color: unknown }> = [];
+  let color: unknown;
+  const context = new Proxy({} as CanvasRenderingContext2D, {
+    get: (_target, name) => (...args: unknown[]) => {
+      if (name === 'fillText') glyphs.push({ text: String(args[0]), color });
+    },
+    set: (_target, name, value) => { if (name === 'fillStyle') color = value; return true; },
+  });
+  const canvas = { width: 0, height: 0, getContext: () => context,
+    ownerDocument: { defaultView: { getComputedStyle: () => ({
+      getPropertyValue: (name: string) => name === '--attention-color' ? ' #e67c7c ' : '',
+    }) } },
+    getBoundingClientRect: () => ({ width: 960, height: 480 }),
+  } as unknown as HTMLCanvasElement;
+  const map = Array.from({ length: 61 }, () => Array.from({ length: 61 }, () => '.'));
+  map[31][30] = map[32][30] = map[33][30] = 'P';
+  const mask = map.map(column => column.map(() => true)); mask[33][30] = false;
+  const frame = createTerrainModel(map).sample(mask, [30, 30], x => x !== 31);
+  const display = new TerrainDisplay(canvas);
+  display.draw(frame, 0, { motion: false });
+  assert.deepEqual(glyphs.filter(glyph => glyph.text === 'P').map(glyph => glyph.color), ['#d2e7a8', '#e67c7c']);
+  display.destroy();
+});

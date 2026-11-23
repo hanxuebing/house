@@ -19,6 +19,7 @@ export default {
   'ui.map.positionLabel': '玩家当前位置',
   'ui.map.playerCaption': '@ {0} · {1}',
   'ui.map.unexplored': '未探索',
+  'ui.map.outpost.used': '{term:place.outpost}（已搜刮）',
   'ui.map.hover': '{0} · {1}',
   'ui.map.legend.title': '地标与地形',
   'ui.map.legend.slopes': '山脊 / 坡面',

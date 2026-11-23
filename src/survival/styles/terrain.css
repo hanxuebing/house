@@ -177,4 +177,7 @@
 }
 .terrain-player-label { color: #a6c4ae; font-size: 10px; }
 .terrain-player-place { font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
+.terrain-legend-entry[data-used-outpost] > dt,
+.terrain-hover-name[data-used-outpost],
+.terrain-player-place[data-used-outpost] { color: var(--attention-color); }
 .terrain-player-location .terrain-coordinates { color: #eff0c6; font: 600 12px/1.4 Consolas, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }

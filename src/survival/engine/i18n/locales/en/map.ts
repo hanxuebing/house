@@ -19,6 +19,7 @@ export default {
   'ui.map.positionLabel': 'Your current position',
   'ui.map.playerCaption': '@ {0} · {1}',
   'ui.map.unexplored': 'Unexplored',
+  'ui.map.outpost.used': '{term:place.outpost} (depleted)',
   'ui.map.hover': '{0} · {1}',
   'ui.map.legend.title': 'Landmarks and terrain',
   'ui.map.legend.slopes': 'Ridges / slopes',
