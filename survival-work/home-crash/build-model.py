@@ -359,6 +359,40 @@ for y in [-0.17, 0.17]:
     tube('Landing light lens', (-2.32, y, -0.265), (-2.33, y, -0.265), 0.046, lamp, sides=12)
 radome = hull_patch(1, 0)
 panel('Radome access seam', radome, 0.67, 0.705, 0.04, 0.96, belly, 0.005)
+
+# Fine geometry pass: shallow seams, fasteners, service wiring and flight hardware
+# are deliberately small enough to batch into the existing airframe draw.
+for side in [-1, 1]:
+    face = 3 if side == 1 else 9
+    cockpit = hull_patch(3, face)
+    cabin = hull_patch(4, face)
+
+    def detail_panel(name, project, u0, u1, v0, v1, mat, lift):
+        if side < 0:
+            v0, v1 = 1-v1, 1-v0
+        return panel(name, project, u0, u1, v0, v1, mat, lift)
+
+    # Break up the large painted side surfaces with structural panel joints.
+    for u in [0.31, 0.67]:
+        detail_panel('Fuselage vertical panel joint', cabin, u-0.006, u+0.006, 0.08, 0.91, belly, 0.014)
+    for u in [0.22, 0.77]:
+        detail_panel('Cabin inspection fastener row', cabin, u-0.012, u+0.012, 0.84, 0.875, primer, 0.018)
+    for u in [0.12, 0.90]:
+        detail_panel('Troop door hinge plate', cabin, u-0.018, u+0.018, 0.20, 0.34, anodized, 0.019)
+        detail_panel('Troop door hinge plate', cabin, u-0.018, u+0.018, 0.58, 0.72, anodized, 0.019)
+    detail_panel('Cargo door lower sill', cabin, 0.08, 0.95, 0.905, 0.935, anodized, 0.018)
+
+    # Narrow engine service cable and a pair of attachment clamps.
+    tube('Engine service cable', (-0.45, side*0.845, 0.94), (0.28, side*0.86, 0.98), 0.014, anodized, sides=6)
+
+    # Small pitot probe and protective strut under each nose cheek.
+    tube('Nose pitot probe', (-2.20, side*0.25, -0.12), (-2.63, side*0.27, -0.14), 0.018, metal, sides=6)
+    tube('Nose pitot support', (-2.22, side*0.25, -0.13), (-2.24, side*0.25, -0.28), 0.012, anodized, sides=6)
+
+# Tail fin braces catch highlights during the close pass.
+for side in [-1, 1]:
+    tube('Tail fin reinforcement brace', (3.16, side*0.07, 0.82), (3.72, side*0.075, 1.38), 0.020, anodized, sides=6)
+
 tube('Tail wheel trailing arm', (2.66, 0, 0.48), (3.06, 0, -0.04), 0.057, belly)
 tube('Tail wheel damper', (3.0, 0, 0.53), (3.06, 0, -0.02), 0.028, anodized)
 radial('Tail landing wheel', (3.05, 0, -0.04), (0, 1, 0),
@@ -378,6 +412,13 @@ tube('Rotor mast', (-0.18, 0, 0.93), (-0.18, 0, 1.24), 0.106, metal)
 main = pivot('MainRotor', (-0.18, 0, 1.23), root)
 tube('Machined rotor head', (0, 0, -0.073), (0, 0, 0.079), 0.184, metal, main, sides=12)
 tube('Rotor hub cap', (0, 0, 0.061), (0, 0, 0.108), 0.105, anodized, main, sides=10)
+
+# Six visible rotor-head bolts add scale without changing the rotor pivot names.
+for i in range(6):
+    angle = i * pi / 3
+    box('Rotor head bolt', (0, 0.135*cos(angle), 0.104 + 0.135*sin(angle)),
+        (0.038, 0.030, 0.030), metal, 0.006, main)
+
 for i in range(4):
     blade = pivot(f'Blade {i + 1}', (0, 0, 0), main)
     blade.rotation_euler.z = i * pi / 2

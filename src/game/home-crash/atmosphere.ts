@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CITY_FRAME, HIT_TIME, IMPACT_TIME, clamp01, flightPose, impactBurst, smooth, type CrashStage } from './choreography';
+import { CITY_FRAME, EXPLOSION_RADIUS_MULTIPLIER, HIT_TIME, IMPACT_TIME, clamp01, flightPose, impactBurst, smooth, type CrashStage } from './choreography';
 
 function seededRandom(seed: number) {
   return () => {
@@ -56,6 +56,30 @@ function cloudTexture(seed: number, kind: 'smoke' | 'light' | 'flame' | 'soot' =
   return texture;
 }
 
+
+function shockwaveTexture() {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (!context) return undefined;
+  const image = context.createImageData(size, size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const distance = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2);
+    const ring = Math.exp(-(((distance - 0.56) / 0.13) ** 2));
+    const edge = 1 - smooth(0.87, 1, distance);
+    const index = (y * size + x) * 4;
+    image.data[index] = 255;
+    image.data[index + 1] = 216;
+    image.data[index + 2] = 150;
+    image.data[index + 3] = Math.round(255 * ring * edge);
+  }
+  context.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 const worldY = (y: number) => CITY_FRAME.height - y;
 const after = (time: number, start: number) => Math.max(0, time - start);
 const dissipate = (age: number, enter: number, fade: number, end: number) =>
@@ -90,6 +114,7 @@ export function createAtmosphere(scene: THREE.Scene) {
   const groundGlow = sprite(0xf58b49, fireMap, true);
   const groundMist = sprite(0x545a58, clouds[1]);
   const core = sprite(0xffde9b, fireMap, true);
+  const shockwave = sprite(0xffbb66, shockwaveTexture(), true);
   // Irregular lobes keep the burst from looking like a single expanding lens flare.
   const flame = Array.from({ length: 13 }, (_, i) => ({
     object: sprite(0xffffff, flames[i % 3]), hot: i % 2 === 0 ? sprite(0xffac38, fireMap, true) : undefined,
@@ -108,10 +133,10 @@ export function createAtmosphere(scene: THREE.Scene) {
     const angle = source === 'ground'
       ? (i % 2 ? 0.09 : Math.PI - 0.13) + (random() - 0.5) * 0.65
       : random() * Math.PI * 2;
-    const speed = (0.30 + random() * 0.70) * (source === 'air' ? 230 : source === 'ground' ? 630 : 1620);
+    const speed = (0.30 + random() * 0.70) * (source === 'air' ? 230 : source === 'ground' ? 730 : 2180);
     return { source, start: (source === 'air' ? HIT_TIME : IMPACT_TIME) + random() * (source === 'air' ? 0.083 : 0.12),
       vx: Math.cos(angle) * speed, vy: -Math.sin(angle) * speed,
-      life: (source === 'air' ? 0.21 : source === 'ground' ? 0.33 : 0.52) + random() * 0.32, heat: 0.6 + random() * 0.4 };
+      life: (source === 'air' ? 0.21 : source === 'ground' ? 0.38 : 0.60) + random() * 0.32, heat: 0.6 + random() * 0.4 };
   });
   const streaks = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.85,
@@ -151,18 +176,21 @@ export function createAtmosphere(scene: THREE.Scene) {
         unit * (14 + 46 * life), alpha, p.turn + life * 0.6);
     });
 
-    paint(groundGlow, floorX, floorY, -450, 424 * unit, 72 * unit,
+    paint(groundGlow, floorX, floorY, -450, 580 * unit, 98 * unit,
       dissipate(impactAge, 0.055, 0.135, 0.63) * 0.56, -0.17);
-    paint(groundMist, floorX + 48 * unit, floorY - 8 * impactAge * unit, -370, 320 * unit, 80 * unit,
+    paint(groundMist, floorX + 58 * unit, floorY - 8 * impactAge * unit, -370, 480 * unit, 112 * unit,
       dissipate(impactAge, 0.19, 0.73, 2.0) * 0.20, -0.11);
-    const expansion = 1 - Math.exp(-6.2 * impactAge);
-    paint(core, burstX, burstY - 35 * unit, 235, (180 + 410 * expansion) * unit,
-      (150 + 320 * expansion) * unit, burst.flash);
+    const expansion = (1 - Math.exp(-6.2 * impactAge)) * EXPLOSION_RADIUS_MULTIPLIER;
+    const radius = EXPLOSION_RADIUS_MULTIPLIER * unit;
+    paint(shockwave, burstX, burstY + 42 * unit, 232, (280 + 720 * expansion) * unit,
+      (100 + 210 * expansion) * unit, dissipate(impactAge, 0.045, 0.11, 0.84) * 0.82, -0.08);
+    paint(core, burstX, burstY - 35 * unit, 235, (220 + 560 * expansion) * unit,
+      (180 + 440 * expansion) * unit, burst.flash);
     const cool = smooth(0.27, 0.78, impactAge);
     flame.forEach((p, i) => {
-      const x = burstX + p.x * (22 + 300 * expansion) * unit;
-      const y = burstY + (50 - p.y * (88 + 312 * expansion)) * unit;
-      const diameter = (105 + 263 * expansion) * p.size * unit;
+      const x = burstX + p.x * (28 + 390 * expansion) * radius;
+      const y = burstY + (50 - p.y * (104 + 405 * expansion)) * radius;
+      const diameter = (126 + 344 * expansion) * p.size * radius;
       p.object.material.color.copy(liveColor).lerp(coolingColor, cool);
       paint(p.object, x, y, 140 + i * 4, diameter, diameter * 0.89, 0.91 * burst.flame, p.turn + impactAge);
       if (p.hot) paint(p.hot, x + 10 * unit, y + diameter * 0.075, 142 + i * 4, diameter * 0.82, diameter * 0.73,
@@ -171,9 +199,9 @@ export function createAtmosphere(scene: THREE.Scene) {
     smoke.forEach((p, i) => {
       const age = Math.max(0, impactAge - p.lag);
       const spread = 1 - Math.exp(-age * (p.column ? 1.75 + p.y : 2.7));
-      const x = burstX + (p.x * (48 + (p.column ? 250 : 510) * spread) + 48 * age) * unit;
-      const y = burstY + (p.column ? -(15 + (105 + 580 * p.y) * spread) : 72 - p.y * 122 * spread) * unit;
-      const diameter = (140 + (p.column ? 370 : 320) * spread) * p.size * unit;
+      const x = burstX + (p.x * (64 + (p.column ? 340 : 700) * spread) + 48 * age) * radius;
+      const y = burstY + (p.column ? -(15 + (105 + 680 * p.y) * spread) : 72 - p.y * 166 * spread) * radius;
+      const diameter = (168 + (p.column ? 500 : 460) * spread) * p.size * radius;
       const z = p.column ? 124 + i * 1.8 + 125 * smooth(0.32, 0.83, age) : 190 + i;
       paint(p.object, x, y, z, diameter, diameter * (p.column ? 0.87 : 0.42),
         burst.smoke * smooth(0.03, 0.28, age) * (p.column ? 0.84 : 0.57), p.turn + age * (0.38 - p.x * 0.75));

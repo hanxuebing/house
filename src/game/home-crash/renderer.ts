@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { WebGLRenderer } from 'three';
 import type { Camera, Scene } from 'three';
 
@@ -7,6 +8,12 @@ export interface CrashRenderer {
   resize(): void;
   render(scene: Scene, camera: Camera): void;
   dispose(): void;
+}
+
+function configureRenderer(renderer: { outputColorSpace: string; toneMapping: THREE.ToneMapping; toneMappingExposure: number }) {
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
 }
 
 function newCanvas(layer: HTMLElement) {
@@ -37,6 +44,7 @@ export async function createWebGPUCrashRenderer(layer: HTMLElement, signal: Abor
     const gpuCanvas = canvas;
     gpuCanvas.dataset.renderer = 'webgpu';
     renderer.setClearColor(0x000000, 0);
+    configureRenderer(renderer);
     renderer.onDeviceLost = onFailure;
     renderer.onError = onFailure;
     return {
@@ -64,6 +72,7 @@ export function createWebGLCrashRenderer(layer: HTMLElement, onFailure: () => vo
     const renderer = new WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true });
     canvas.dataset.renderer = 'webgl2';
     renderer.setClearColor(0x000000, 0);
+    configureRenderer(renderer);
     canvas.addEventListener('webglcontextlost', onFailure);
     return {
       canvas, backend: 'webgl2',

@@ -47,15 +47,15 @@ export async function playHomeCrash(layer: HTMLElement, onFailure: () => void, s
   if (signal.aborted) { releaseScene(scene); renderer.dispose(); return; }
   const reflections = createCityReflections();
   scene.environment = reflections;
-  scene.environmentIntensity = 0.91;
+  scene.environmentIntensity = 1.08;
   scene.environmentRotation.y = 0.35;
   const camera = new THREE.OrthographicCamera(0, CITY_FRAME.width, CITY_FRAME.height, 0, 0.1, 7500);
   camera.position.z = 3200;
-  scene.add(new THREE.HemisphereLight(0xb9c8d5, 0x68756e, 1.45));
-  const sky = new THREE.DirectionalLight(0xc1cedc, 2.0);
+  scene.add(new THREE.HemisphereLight(0xc4d3df, 0x58635f, 1.6));
+  const sky = new THREE.DirectionalLight(0xcbd7e0, 2.25);
   sky.position.set(-260, 750, 460);
   scene.add(sky);
-  const city = new THREE.DirectionalLight(0xa38466, 0.6);
+  const city = new THREE.DirectionalLight(0xb18b68, 0.72);
   city.position.set(-100, -270, 350);
   scene.add(city);
 

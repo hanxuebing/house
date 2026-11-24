@@ -6,6 +6,8 @@ export const IMPACT_TIME = 3.46;
 export const SHOT_END = 6.3;
 export const REPLAY_PAUSE = 6;
 export const BODY_EXIT_TIME = 4.12;
+// The impact should read as a city-block-scale blast, not a small point fire.
+export const EXPLOSION_RADIUS_MULTIPLIER = 1.38;
 
 export function cityCrop(width: number, height: number, compact: boolean) {
   const scale = Math.max(width / CITY_FRAME.width, height / CITY_FRAME.height);
