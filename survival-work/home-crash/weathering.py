@@ -58,8 +58,8 @@ def build_atlas(surfaces):
         base_metal = shader.inputs['Metallic'].default_value
         broad, grain, flecks = field(5, 6), field(26, 29), field(73, 79)
         run = field(35, 4)
-        rgb = base * (1 + .32*broad + .12*grain + .042*flecks)[..., None]
-        rough = base_rough + .09*broad + .06*grain
+        rgb = base * (1 + .14*broad + .045*grain + .021*flecks)[..., None]
+        rough = base_rough + .055*broad + .024*grain
         metal = np.zeros_like(u) + base_metal
 
         if kind == 'alloy':
@@ -72,7 +72,7 @@ def build_atlas(surfaces):
         else:
             rim = np.minimum(np.minimum(u, 1-u), np.minimum(v, 1-v))
             border = 1 - smooth(.012, .12 if kind == 'cover' else .077, rim)
-            dirt = smooth(.12, .72, .58*broad + .44*run + .45*border) * .71
+            dirt = smooth(.12, .72, .58*broad + .44*run + .45*border) * .39
             rgb = mix(rgb, (.025, .025, .016), dirt)
             if kind == 'nacelle':
                 soot = smooth(.62, .96, u + .060*broad + .024*grain) * (.86 + .09*run)
@@ -80,10 +80,10 @@ def build_atlas(surfaces):
                 rough += .13*soot
             # Isolated shallow nicks expose warm primer, with cool bare alloy inside.
             erosion = .55*grain + .22*flecks + .22*broad + border * (.50 if kind == 'cover' else .37)
-            primer = smooth(.43, .58, erosion)
-            chip = smooth(.53, .67, erosion)
+            primer = smooth(.52, .72, erosion)
+            chip = smooth(.68, .82, erosion)
             rgb = mix(rgb, (.18, .131, .061), primer * .65)
-            rgb = mix(rgb, (.32, .34, .33), chip * .81)
+            rgb = mix(rgb, (.21, .22, .20), chip * .64)
             rough = rough * (1 - chip * .51) + .08*dirt
             metal = metal + (.79 - metal) * chip
             # Directional drag scratches, distinct from random paint flecks.
@@ -93,7 +93,7 @@ def build_atlas(surfaces):
                 along = (u - x) / length
                 transverse = np.abs(v - y - rng.uniform(-.45, .45)*(u-x))
                 scratch = (1 - smooth(.12, 1, np.abs(along))) * (1 - smooth(.0018, .008, transverse))
-                scratch *= (.43 + .20*flecks)
+                scratch *= (.28 + .14*flecks)
                 rgb = mix(rgb, (.28, .30, .29), scratch)
                 rough -= .19*scratch
                 metal += .46*scratch * (1 - metal)
@@ -102,9 +102,9 @@ def build_atlas(surfaces):
         pbr = np.stack([np.ones_like(u), rough, metal], axis=-1)
         row, col = divmod(index, COLS)
         region = (slice(row*TILE, (row+1)*TILE), slice(col*TILE, (col+1)*TILE))
-        for dest, values in [(color_atlas, srgb), (pbr_atlas, pbr)]:
-            # One percent or smaller steps survive filtering but don't bloat the PNG.
-            mapped = (np.round(np.clip(values, 0, 1) * 127) * 2).astype(np.uint8)
+        for dest, values, levels in [(color_atlas, srgb, 95), (pbr_atlas, pbr, 47)]:
+            # Fine albedo steps; coarser material channels filter smoothly between texels.
+            mapped = np.rint(np.rint(np.clip(values, 0, 1) * levels) * (255/levels)).astype(np.uint8)
             dest[region] = np.pad(mapped, ((PAD, PAD), (PAD, PAD), (0, 0)), mode='edge')
 
     def load(directory, name, rgb, space):

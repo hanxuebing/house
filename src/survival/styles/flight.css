@@ -88,7 +88,7 @@ body#survival-terminal > .orbital-epilogue {
   max-width: 42rem;
   margin: 0 auto;
   padding: clamp(13px, 2.8vw, 24px) clamp(12px, 2.8vw, 24px);
-  font: 400 clamp(15px, 2vw, 19px)/1.75 Georgia, "Songti SC", SimSun, serif;
+  font: 400 clamp(15px, 2vw, 19px)/1.75 var(--game-ui-font);
   overflow-wrap: anywhere;
 }
 .orbital-epilogue-captions p { margin: 0; }
@@ -108,7 +108,7 @@ body#survival-terminal > .orbital-epilogue {
   border-inline-start: 2px solid #729f99;
   background: #0b1719;
   color: #a9c0be;
-  font: 12px/1.5 Consolas, "Microsoft YaHei", monospace;
+  font: 12px/1.5 var(--game-ui-font);
   text-align: start;
   box-shadow: 0 4px 18px #02090a99;
   pointer-events: none;

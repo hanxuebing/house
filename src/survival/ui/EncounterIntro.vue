@@ -57,7 +57,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
   inset: auto 0 8%;
   margin: 0;
   color: #f7d4a2;
-  font: 600 23px/1.25 Consolas, 'Microsoft YaHei', monospace;
+  font: 600 23px/1.25 var(--game-ui-font);
   letter-spacing: .24em;
   text-align: center;
   text-shadow: 0 2px 9px #120801;

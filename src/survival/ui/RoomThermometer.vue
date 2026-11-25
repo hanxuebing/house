@@ -76,7 +76,7 @@ const marker = computed(() => props.reading.level === null ? null : ticks[props.
 }
 
 .thermometer-level { white-space: nowrap; font-weight: 400; }
-.thermometer-level b { color: var(--temperature-accent); font: 700 20px/1 Consolas, monospace; }
+.thermometer-level b { color: var(--temperature-accent); font: 700 20px/1 var(--game-ui-font); }
 .room-thermometer svg { display: block; width: 100%; height: 50px; }
 .thermometer-housing { fill: #040e0b; stroke: #547563; }
 .thermometer-channel { fill: #203b30; }
@@ -86,7 +86,7 @@ const marker = computed(() => props.reading.level === null ? null : ticks[props.
 }
 
 .thermometer-tick path { stroke: #60816f; }
-.thermometer-tick text { fill: #91ad99; font: 10px Consolas, monospace; }
+.thermometer-tick text { fill: #91ad99; font: 10px var(--game-ui-font); }
 .thermometer-tick.is-current path { stroke: var(--temperature-accent); stroke-width: 2; }
 .thermometer-tick.is-current text { fill: var(--temperature-accent); font-weight: 700; }
 

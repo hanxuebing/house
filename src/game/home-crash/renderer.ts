@@ -1,12 +1,22 @@
+import * as THREE from 'three';
 import { WebGLRenderer } from 'three';
 import type { Camera, Scene } from 'three';
+import { untilAbort, waitForWebGLFrame } from './gpu-ready';
 
 export interface CrashRenderer {
   readonly canvas: HTMLCanvasElement;
   readonly backend: 'webgpu' | 'webgl2';
   resize(): void;
   render(scene: Scene, camera: Camera): void;
+  waitForFrame(signal: AbortSignal): Promise<void>;
   dispose(): void;
+}
+
+function configureRenderer(renderer: Pick<WebGLRenderer, 'outputColorSpace' | 'toneMapping' | 'toneMappingExposure'> & { shadowMap: { enabled: boolean } }) {
+  renderer.shadowMap.enabled = true;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
 }
 
 function newCanvas(layer: HTMLElement) {
@@ -26,7 +36,7 @@ export async function createWebGPUCrashRenderer(layer: HTMLElement, signal: Abor
     canvas = newCanvas(layer);
     const renderer = new WebGPURenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
     const dispose = release = () => { void renderer.dispose().catch(() => {}); canvas?.remove(); };
-    await renderer.init();
+    await untilAbort(renderer.init(), signal);
     const backend = renderer.backend;
     // Use the already verified legacy renderer if Three initialized its own
     // WebGL backend instead. A canvas cannot change context type in place.
@@ -34,9 +44,12 @@ export async function createWebGPUCrashRenderer(layer: HTMLElement, signal: Abor
       dispose();
       return;
     }
+    // Three exposes the initialized device on WebGPUBackend, not on WebGPURenderer.
+    const { device } = backend as typeof backend & { device: { queue: { onSubmittedWorkDone(): Promise<void> } } };
     const gpuCanvas = canvas;
     gpuCanvas.dataset.renderer = 'webgpu';
     renderer.setClearColor(0x000000, 0);
+    configureRenderer(renderer);
     renderer.onDeviceLost = onFailure;
     renderer.onError = onFailure;
     return {
@@ -46,6 +59,7 @@ export async function createWebGPUCrashRenderer(layer: HTMLElement, signal: Abor
         renderer.setSize(gpuCanvas.clientWidth, gpuCanvas.clientHeight, false);
       },
       render: (scene, camera) => { renderer.render(scene, camera); },
+      waitForFrame: signal => untilAbort(device.queue.onSubmittedWorkDone(), signal),
       dispose() { renderer.onDeviceLost = renderer.onError = () => {}; dispose(); },
     };
   } catch {
@@ -64,6 +78,7 @@ export function createWebGLCrashRenderer(layer: HTMLElement, onFailure: () => vo
     const renderer = new WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true });
     canvas.dataset.renderer = 'webgl2';
     renderer.setClearColor(0x000000, 0);
+    configureRenderer(renderer);
     canvas.addEventListener('webglcontextlost', onFailure);
     return {
       canvas, backend: 'webgl2',
@@ -72,6 +87,7 @@ export function createWebGLCrashRenderer(layer: HTMLElement, onFailure: () => vo
         renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
       },
       render: (scene, camera) => { renderer.render(scene, camera); },
+      waitForFrame: signal => waitForWebGLFrame(gl, signal),
       dispose() {
         canvas.removeEventListener('webglcontextlost', onFailure);
         renderer.dispose();

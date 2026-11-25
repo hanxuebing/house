@@ -52,7 +52,7 @@ defineProps<{ reading: LevelReading; motion: boolean; locale: Locale }>();
 .gauge-caption, .gauge-level { color: #91ad99; font-size: 10px; }
 .gauge-reading { color: var(--fire-accent); font-size: 24px; line-height: 1.25; font-weight: 700; }
 .gauge-level { white-space: nowrap; font-weight: 400; }
-.gauge-level b { color: var(--fire-accent); font: 700 20px/1 Consolas, monospace; }
+.gauge-level b { color: var(--fire-accent); font: 700 20px/1 var(--game-ui-font); }
 .fire-gauge svg { display: block; width: 100%; height: 50px; }
 .firebox { fill: #060d09; stroke: #547563; }
 .firebox-grate, .meter-baseline { fill: none; stroke: #547563; }
@@ -64,7 +64,7 @@ defineProps<{ reading: LevelReading; motion: boolean; locale: Locale }>();
 }
 .flame-core { fill: #ffe0a8; }
 .meter-step rect { fill: #203b30; }
-.meter-step text { fill: #91ad99; font: 10px Consolas, monospace; }
+.meter-step text { fill: #91ad99; font: 10px var(--game-ui-font); }
 .meter-step.is-lit rect, .meter-step.is-lit text { fill: var(--fire-accent); }
 .fire-gauge[data-motion="true"] .flame { animation: flame-catch 600ms ease-out; }
 @keyframes flame-catch {

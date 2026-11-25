@@ -1,6 +1,6 @@
 /* District 17 terminal skin. Simulation, slider dimensions and map stay native. */
 :root{--ink:#080d0d;--panel:#0c1211;--line:#33473b;--cyan:#a1d0b0;--coral:#d6aa72;--paper:#d1d9cc;--muted:#8b9b8d;--amber:#e0bc7b;--aqua:#92c8ca}
-html,body{background:var(--ink);color:var(--paper);font-family:Consolas,'Microsoft YaHei',monospace;font-size:15px;line-height:1.7}
+html,body{background:var(--ink);color:var(--paper);font-family:var(--game-ui-font);font-size:15px;line-height:1.7}
 body{margin:0;padding:25px 26px 14px;background:radial-gradient(ellipse at 12% 0,#1b292155,transparent 55%),#080d0d}
 body::before{content:'';position:fixed;inset:0;z-index:100;pointer-events:none;opacity:.16;background:repeating-linear-gradient(0deg,transparent 0,transparent 3px,#0004 3px,#0004 4px)}
 .port-shell{max-width:1268px;margin:0 auto}

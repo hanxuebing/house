@@ -106,7 +106,7 @@ onBeforeUnmount(() => {
   padding: 1px 3px;
   color: #d6c391;
   background: #08130ce8;
-  font: 8px/1.2 Consolas, 'Microsoft YaHei', monospace;
+  font: 8px/1.2 var(--game-ui-font);
   letter-spacing: 1px;
 }
 .broadcast-copy { display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; padding-block: 2px; }
@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
   border: 0;
   background: transparent;
   color: #c2d2b6;
-  font: 11px/15px Consolas, 'Microsoft YaHei', monospace;
+  font: 11px/15px var(--game-ui-font);
   letter-spacing: .3px;
   text-shadow: none;
 }

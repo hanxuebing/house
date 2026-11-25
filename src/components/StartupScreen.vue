@@ -4,7 +4,7 @@ import { startupMessage } from '@district17/survival-engine/startup';
 
 const props = defineProps<{
   locale: Parameters<typeof startupMessage>[0];
-  phase: 'starting' | 'waiting' | 'artwork' | 'failed';
+  phase: 'starting' | 'waiting' | 'artwork' | 'graphics' | 'failed';
   progress?: number;
 }>();
 
@@ -39,7 +39,7 @@ const progressLabel = computed(() => props.progress === undefined ? '' :
   new Intl.NumberFormat(props.locale, { style: 'percent' }).format(props.progress));
 const t = (id: Parameters<typeof startupMessage>[1]) => startupMessage(props.locale, id);
 const titles = {
-  starting: 'ui.startup.starting', artwork: 'ui.startup.loadingArtwork',
+  starting: 'ui.startup.starting', artwork: 'ui.startup.loadingArtwork', graphics: 'ui.startup.preparingGraphics',
   waiting: 'ui.startup.waitingTitle', failed: 'ui.startup.failedTitle',
 } as const;
 </script>
@@ -104,8 +104,8 @@ const titles = {
           <p v-if="phase === 'waiting'">{{ t('ui.startup.waitingBody') }}</p>
           <p v-if="phase === 'failed'">{{ t('ui.startup.failedBody') }}</p>
         </div>
-        <span v-if="progressLabel && (phase === 'starting' || phase === 'artwork')" class="receiver-percent" aria-hidden="true">{{ progressLabel }}</span>
-        <div v-if="phase === 'starting' || phase === 'artwork'" class="receiver-progress" :class="{ 'is-scanning': progress === undefined }">
+        <span v-if="progressLabel && (phase === 'starting' || phase === 'artwork' || phase === 'graphics')" class="receiver-percent" aria-hidden="true">{{ progressLabel }}</span>
+        <div v-if="phase === 'starting' || phase === 'artwork' || phase === 'graphics'" class="receiver-progress" :class="{ 'is-scanning': progress === undefined }">
           <progress :value="progress" max="1" aria-labelledby="startup-title"></progress>
           <span class="receiver-progress-fill" :style="{ width: progress === undefined ? undefined : `${progress * 100}%` }" aria-hidden="true"></span>
         </div>
@@ -134,8 +134,10 @@ const titles = {
     repeating-linear-gradient(0deg, #9ab8a008 0 1px, transparent 1px 48px),
     #0b100e;
   color: var(--ink);
-  font: 15px/1.5 'IBM Plex Mono', Consolas, 'Microsoft YaHei', monospace;
+  font: 15px/1.5 var(--game-ui-font);
 }
+/* Wait for the release cache to be ready before triggering font requests. */
+.startup-screen:is([data-phase="starting"], [data-phase="waiting"]) { font-family: var(--game-ui-fallback); }
 .receiver {
   position: relative;
   box-sizing: border-box;

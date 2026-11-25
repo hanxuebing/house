@@ -18,7 +18,7 @@ body#survival-terminal{padding-left:18px;padding-right:18px}
 .study-console::before{content:'';position:absolute;inset:9px;pointer-events:none;background:linear-gradient(#b7e89a,#b7e89a) 0 0/12px 1px no-repeat,linear-gradient(#b7e89a,#b7e89a) 0 0/1px 12px no-repeat,linear-gradient(#b7e89a,#b7e89a) 100% 0/12px 1px no-repeat,linear-gradient(#b7e89a,#b7e89a) 100% 0/1px 12px no-repeat,linear-gradient(#8fc479,#8fc479) 0 100%/12px 1px no-repeat,linear-gradient(#8fc479,#8fc479) 0 100%/1px 12px no-repeat,linear-gradient(#8fc479,#8fc479) 100% 100%/12px 1px no-repeat,linear-gradient(#8fc479,#8fc479) 100% 100%/1px 12px no-repeat}
 .console-title{padding:4px 8px 11px;border-bottom:1px solid #5b8b55;margin-bottom:12px}
 .console-kicker{display:block;color:#8bb67c;font-size:9px;letter-spacing:1.6px;line-height:1.4;margin-bottom:7px}
-.console-title h2{font:700 clamp(25px,2.2vw,39px)/1.1 Consolas,monospace;letter-spacing:2.5px;margin:0 0 9px;color:#f0bd65;text-shadow:0 0 5px #d2983833,0 0 12px #bb72181c;white-space:nowrap}
+.console-title h2{font:700 clamp(25px,2.2vw,39px)/1.1 var(--game-ui-font);letter-spacing:2.5px;margin:0 0 9px;color:#f0bd65;text-shadow:0 0 5px #d2983833,0 0 12px #bb72181c;white-space:nowrap}
 .console-subline{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#97d49a;font-size:10px;letter-spacing:1.6px;line-height:1.5}
 .console-subline #camp-count{color:#b6d6a2;font-size:10px;letter-spacing:0;white-space:nowrap}
 .field-stocks{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:4px 8px 8px;border-bottom:1px solid #315534;margin-bottom:9px}

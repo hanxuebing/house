@@ -209,5 +209,5 @@ body#survival-terminal #chapter-reader { box-sizing: border-box; width: 860px; h
 .reader-document .reader-label { margin: 0 0 8px; color: #8aa180; font-size: 10px; letter-spacing: 2px; }
 .reader-document h3 { margin: 0 0 22px; color: #e2bc80; font-size: 21px; font-weight: 400; line-height: 1.5; }
 .reader-prose p { margin: 0 0 14px; color: #bfceb6; font-size: 14px; line-height: 2; overflow-wrap: anywhere; }
-.reader-cipher p { font-family: Consolas, "Microsoft YaHei", monospace; color: #a2c5b6; white-space: pre-wrap; }
+.reader-cipher p { font-family: var(--game-ui-font); color: #a2c5b6; white-space: pre-wrap; }
 </style>

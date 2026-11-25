@@ -123,7 +123,7 @@ const heading = computed(() => {
   align-items: center;
   gap: 8px;
   color: var(--station-muted);
-  font: 8px/10px Consolas, 'Microsoft YaHei', monospace;
+  font: 8px/10px var(--game-ui-font);
   letter-spacing: 1px;
   white-space: nowrap;
 }
@@ -163,7 +163,7 @@ const heading = computed(() => {
 }
 .station-number {
   position: relative;
-  font: 700 43px/.95 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif;
+  font: 700 43px/.95 var(--game-ui-font);
   letter-spacing: -3px;
   text-shadow: 0 0 10px #65d5d52b, 1px 0 #4aa9c144;
 }
@@ -181,7 +181,7 @@ const heading = computed(() => {
 .station-emblem .emblem-solid { fill: currentColor; }
 .station-destination { display: grid; flex: 1; min-width: 0; gap: 5px; }
 .station-name { display: block; font-size: 29px; line-height: 30px; font-weight: 600; letter-spacing: 3px; white-space: nowrap; }
-.station-plus { display: inline-block; margin: 0 2px 0 -1px; color: var(--station-cyan); font: 400 25px/1 Consolas, monospace; vertical-align: 1px; }
+.station-plus { display: inline-block; margin: 0 2px 0 -1px; color: var(--station-cyan); font: 400 25px/1 var(--game-ui-font); vertical-align: 1px; }
 .station-wordmark {
   position: relative;
   display: inline-block;
@@ -255,7 +255,7 @@ const heading = computed(() => {
 .claw-cuts { fill: #020503; stroke: #98483d; stroke-width: 1; stroke-linejoin: miter; paint-order: stroke fill; }
 .claw-fractures { stroke: #160b08; stroke-width: .8; }
 .claw-edges { stroke: #bf75606b; stroke-width: .45; }
-.station-roman { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--station-muted); font: 8px/9px Consolas, monospace; letter-spacing: 1.4px; white-space: nowrap; }
+.station-roman { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--station-muted); font: 8px/9px var(--game-ui-font); letter-spacing: 1.4px; white-space: nowrap; }
 .station-roman > span { color: var(--station-cyan); font-size: 11px; }
 .station-rule { display: flex; align-items: stretch; gap: 3px; pointer-events: none; }
 .station-rule > span { flex: 1; background: linear-gradient(90deg, var(--station-cyan) 0 26%, color-mix(in srgb, var(--station-blue) 24%, transparent) 26% 100%); }

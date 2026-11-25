@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3, Mesh, Texture, Vector3 } from 'three';
+import { Box3, Mesh, MeshStandardMaterial, Scene, Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadHelicopter } from '../src/game/home-crash/helicopter';
 import { CITY_FRAME, BODY_EXIT_TIME, HIT_TIME, IMPACT_TIME, REPLAY_PAUSE, SHOT_END, cityCrop, crashStage, flightPose, homeCrashCycle, impactBurst, rotorAngles } from '../src/game/home-crash/choreography';
 
 const asset = new URL('../public/survival/assets/home-crash/utility-helicopter.glb', import.meta.url);
@@ -148,4 +149,29 @@ test('the home shot holds on the empty city and replays from the opening', () =>
   assert.deepEqual(homeCrashCycle(period - 0.5), { time: SHOT_END, wait: 0.5 });
   assert.deepEqual(homeCrashCycle(period), { time: 0, wait: 0 });
   assert.deepEqual(homeCrashCycle(period * 2 + 2), { time: 2, wait: 0 });
+});
+
+test('the scene consumes preloaded model bytes once and preserves authored PBR layers', async t => {
+  const bytes = Uint8Array.from(await readFile(asset)).buffer;
+  t.mock.method(globalThis, 'fetch', () => assert.fail('no extra model request after preloading'));
+  const parse = GLTFLoader.prototype.parseAsync;
+  t.mock.method(GLTFLoader.prototype, 'parseAsync', function (this: GLTFLoader, data: ArrayBuffer, base: string) {
+    assert.equal(data, bytes);
+    this.register(() => ({ name: 'NodeTextureStub', loadTexture: async () => new Texture() }));
+    return parse.call(this, data, base);
+  });
+  const { model } = await loadHelicopter(new Scene(), new AbortController().signal, bytes);
+  const normals = new Set<Texture>();
+  model.traverse(mesh => {
+    if (!(mesh instanceof Mesh)) return;
+    assert.ok(mesh.castShadow && mesh.receiveShadow);
+    for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (!(mat instanceof MeshStandardMaterial)) continue;
+      if (mat.map) {
+        assert.ok(mat.roughnessMap && mat.metalnessMap && mat.normalMap);
+        normals.add(mat.normalMap);
+      } else assert.equal(mat.normalMap, null, 'glass and bare fittings do not inherit paint grain');
+    }
+  });
+  assert.equal(normals.size, 1);
 });

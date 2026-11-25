@@ -15,7 +15,7 @@
   border-left: 2px solid #a1b5a9;
   border-radius: 2px;
   box-shadow: 0 5px 18px #0004;
-  font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  font-family: var(--game-ui-font);
   font-size: 13px;
   font-weight: 400;
   line-height: 1.85;

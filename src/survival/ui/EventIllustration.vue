@@ -71,7 +71,7 @@ const particles = computed(() => Array.from({ length: artwork.value.atmosphere =
   linear-gradient(currentColor, currentColor) right bottom / 14px 1px no-repeat,
   linear-gradient(currentColor, currentColor) right bottom / 1px 8px no-repeat; color: #bdd4bd;
 }
-.illustration-label { position: absolute; z-index: 1; inset: 10px 20px auto; display: flex; align-items: center; gap: 6px; color: #d2ddc6; font: 9px/1.4 monospace; letter-spacing: 1px; text-shadow: 0 1px 3px #000, 1px 0 3px #000; }
+.illustration-label { position: absolute; z-index: 1; inset: 10px 20px auto; display: flex; align-items: center; gap: 6px; color: #d2ddc6; font: 9px/1.4 var(--game-ui-font); letter-spacing: 1px; text-shadow: 0 1px 3px #000, 1px 0 3px #000; }
 .record-dot { width: 4px; height: 4px; border-radius: 50%; background: #b2cf97; }
 .illustration-index { margin-left: auto; color: #aec2ae; font-size: 8px; letter-spacing: .8px; }
 .scene-ripple { position: absolute; left: 33%; top: 77%; width: 28%; height: 10%; border: 1px dotted #a4c7b8; border-radius: 50%; opacity: .12; }

@@ -3,8 +3,9 @@ import { computed, onMounted, ref, useId, watch } from 'vue';
 import { extraLanguages, startupMessage, term } from '@district17/survival-engine/startup';
 import HomeCrashOverlay from './HomeCrashOverlay.vue';
 
-const props = defineProps<{ locale: string; sound: boolean; hasSave: boolean; confirming: boolean }>();
+const props = defineProps<{ preparing: boolean; homeModel?: ArrayBuffer; locale: string; sound: boolean; hasSave: boolean; confirming: boolean }>();
 const emit = defineEmits<{
+  graphicsSettled: [];
   continueGame: [];
   newGame: [];
   confirmNewGame: [];
@@ -23,7 +24,9 @@ const newGameButton = ref<HTMLButtonElement>();
 const confirmButton = ref<HTMLButtonElement>();
 const cancelButton = ref<HTMLButtonElement>();
 
-onMounted(() => (props.hasSave ? continueButton : newGameButton).value?.focus());
+const focusEntry = () => (props.hasSave ? continueButton : newGameButton).value?.focus();
+onMounted(() => { if (!props.preparing) focusEntry(); });
+watch(() => props.preparing, preparing => { if (!preparing) focusEntry(); }, { flush: 'post' });
 watch(() => props.confirming, confirming => {
   (confirming ? cancelButton : newGameButton).value?.focus();
 }, { flush: 'post' });
@@ -38,14 +41,14 @@ const confirmKeys = (event: KeyboardEvent) => {
 </script>
 
 <template>
-  <main class="game-home" aria-labelledby="game-home-title" @keydown.stop="confirmKeys" @keyup.stop>
+  <main class="game-home" :class="{ 'game-home-preparing': preparing }" :inert="preparing" :aria-hidden="preparing || undefined" aria-labelledby="game-home-title" @keydown.stop="confirmKeys" @keyup.stop>
     <div class="game-home-art" aria-hidden="true">
-      <div class="game-home-city"><HomeCrashOverlay /></div>
+      <div class="game-home-city"><HomeCrashOverlay :model-bytes="homeModel" :preparing="preparing" @settled="emit('graphicsSettled')" /></div>
       <div class="game-home-mist"></div>
       <div class="game-home-sky-light"></div>
       <div class="game-home-rain"></div>
     </div>
-    <section class="game-home-menu">
+    <section v-if="!preparing" class="game-home-menu">
       <h1 id="game-home-title">
         <span :class="{ 'game-home-title-caption': showWordmark }">{{ title }}</span>
         <svg v-if="showWordmark" class="game-home-wordmark" viewBox="92 816 808 232" aria-hidden="true" focusable="false">
@@ -109,6 +112,9 @@ const confirmKeys = (event: KeyboardEvent) => {
 </template>
 
 <style scoped>
+/* Keep a full-size GPU surface behind the loader without exposing the menu. */
+.game-home-preparing { visibility: hidden; }
+.game-home-preparing .game-home-art > div { animation-play-state: paused; }
 .game-home {
   --ink: #f1efe4;
   --muted: #c1c9c4;
@@ -125,7 +131,7 @@ const confirmKeys = (event: KeyboardEvent) => {
   padding: clamp(1.25rem, 8vw, 8rem);
   background: #111c1e;
   color: var(--ink);
-  font: 15px/1.5 'IBM Plex Mono', Consolas, 'Microsoft YaHei', monospace;
+  font: 15px/1.5 var(--game-ui-font);
 }
 .game-home-art,
 .game-home-art > div,
@@ -177,7 +183,7 @@ const confirmKeys = (event: KeyboardEvent) => {
   margin: 0 0 clamp(1.35rem, 4vw, 2.5rem);
   position: relative;
   color: #ffeb16;
-  font: italic 900 clamp(2rem, 5.1vw, 4.5rem)/1.05 system-ui, 'Microsoft YaHei', sans-serif;
+  font: italic 900 clamp(2rem, 5.1vw, 4.5rem)/1.05 var(--game-ui-font);
   letter-spacing: -.04em;
   text-wrap: balance;
   text-shadow: .035em .04em #39d7e6, .06em .09em #102021, 0 4px 18px #080e0dcc;

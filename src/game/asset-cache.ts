@@ -1,3 +1,4 @@
+import { HELICOPTER_URL } from './home-crash/model-url';
 import { GAMEPLAY_MUSIC } from '../survival/background-music-track';
 
 async function startAssetCache(release: string, signal: AbortSignal): Promise<boolean> {
@@ -56,19 +57,30 @@ export async function prepareAssetLoading(signal: AbortSignal): Promise<StartupA
   }
   const options: RequestInit = managed ? { headers: { 'X-District17-Preload': release! } }
     : { cache: release ? 'no-cache' : 'default' };
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    files = files.filter(file => file !== HELICOPTER_URL);
+  }
   return { files, options };
 }
 
+interface StartupMedia {
+  gameplayMusic?: ArrayBuffer;
+  helicopter?: ArrayBuffer;
+}
+
 export async function preloadGameAssets({ files, options }: StartupAssets,
-  signal: AbortSignal, onProgress: (progress: number) => void): Promise<ArrayBuffer | undefined> {
+  signal: AbortSignal, onProgress: (progress: number) => void): Promise<StartupMedia> {
   let next = 0;
   let loaded = 0;
-  let gameplayMusic: ArrayBuffer | undefined;
+  const media: StartupMedia = {};
   const download = async (path: string) => {
-    const response = await fetch(path, { ...options, signal });
+    // Optional scenery gets one bounded head start, not two blocking retries.
+    const downloadSignal = path === HELICOPTER_URL ? AbortSignal.any([signal, AbortSignal.timeout(4000)]) : signal;
+    const response = await fetch(path, { ...options, signal: downloadSignal });
     if (!response.ok) throw new Error(`Asset failed to load (${response.status}): ${path}`);
     const data = await response.arrayBuffer();
-    if (path === GAMEPLAY_MUSIC.src) gameplayMusic = data;
+    if (path === GAMEPLAY_MUSIC.src) media.gameplayMusic = data;
+    if (path === HELICOPTER_URL) media.helicopter = data;
     if (path.startsWith('/survival/assets/combat-v1/')) {
       const image = new Image();
       image.src = path;
@@ -86,6 +98,7 @@ export async function preloadGameAssets({ files, options }: StartupAssets,
           break;
         } catch (error) {
           signal.throwIfAborted();
+          if (path === HELICOPTER_URL) break; // The menu can retry on demand without blocking entry.
           // Music can load on demand during play if both preload attempts fail.
           if (attempt === 2 && !path.startsWith('/survival/assets/audio/')) throw error;
         }
@@ -95,5 +108,5 @@ export async function preloadGameAssets({ files, options }: StartupAssets,
   };
   await Promise.all(Array.from({ length: Math.min(6, files.length) }, load));
   onProgress(1);
-  return gameplayMusic;
+  return media;
 }
