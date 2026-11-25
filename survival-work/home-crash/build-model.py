@@ -3,7 +3,7 @@
 Run: blender --background --factory-startup --python survival-work/home-crash/build-model.py
 Pass -- --preview to also render a three-quarter model preview in work/home-crash.
 """
-from math import cos, pi, sin, sqrt
+from math import ceil, cos, pi, sin, sqrt
 from pathlib import Path
 import sys
 
@@ -13,6 +13,7 @@ from mathutils import Vector
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from weathering import atlas_uv, build_atlas
+from loft_surface import LoftSurface, PROFILE
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / 'work' / 'home-crash'
@@ -34,12 +35,12 @@ def material(name, rgb, roughness=0.8, metallic=0.0):
     return mat
 
 
-paint = material('Matte olive-drab paint', (0.079, 0.091, 0.057), 0.79)
-edge = material('Sun-faded upper olive paint', (0.11, 0.125, 0.082), 0.72)
-belly = material('Dark underside and fairing joints', (0.039, 0.048, 0.034), 0.78)
+paint = material('Matte olive-drab paint', (0.068, 0.082, 0.061), 0.68)
+edge = material('Sun-faded upper olive paint', (0.073, 0.087, 0.065), 0.67)
+belly = material('Dark underside and fairing joints', (0.054, 0.066, 0.051), 0.73)
 service = material('Dark olive service covers', (0.051, 0.058, 0.041), 0.78)
-door = material('Worn olive door and hatch paint', (0.083, 0.093, 0.060), 0.76)
-nacelle = material('Soot-stained engine skin', (0.086, 0.095, 0.064), 0.76)
+door = material('Worn olive door and hatch paint', (0.067, 0.080, 0.061), 0.69)
+nacelle = material('Soot-stained engine skin', (0.066, 0.078, 0.057), 0.73)
 seals = material('Black gaskets and deep recesses', (0.009, 0.012, 0.012), 0.9)
 glass = material('Smoked laminated cockpit glazing', (0.014, 0.031, 0.042), 0.18, 0.23)
 shader = glass.node_tree.nodes.get('Principled BSDF')
@@ -151,67 +152,77 @@ def tube(name, a, b, r, mat, parent=root, sides=8):
     return obj
 
 
-PROFILE = [(-0.55, 0.95), (0.55, 0.95), (0.87, 0.70), (1, 0.30), (1, -0.35), (0.79, -0.74),
-           (0.45, -0.94), (-0.45, -0.94), (-0.79, -0.74), (-1, -0.35), (-1, 0.30), (-0.87, 0.70)]
-
-
-def loft(name, stations, materials, face_mat, offset_y=0, smooth_angle=0.61):
-    n = len(PROFILE)
-    pts = [Vector((x, offset_y + y * width, cz + z * height)) for x, cz, height, width in stations for y, z in PROFILE]
-    faces, surface = [tuple(range(n))], [0]
-    for s in range(len(stations) - 1):
+def loft(name, stations, materials, face_mat, offset_y=0, steps=None):
+    surface = LoftSurface(stations, offset_y)
+    # Spend sections on the radome and tail shoulder rather than subdividing the whole asset.
+    steps = steps or [2] * (len(stations)-1)
+    samples = [(i, k/count) for i,count in enumerate(steps) for k in range(count)] + [(len(steps)-1, 1)]
+    n = 2 * len(PROFILE)
+    pts = [surface.point(i, j//2, u, (j % 2)/2) for i,u in samples for j in range(n)]
+    faces = [tuple(range(n))]
+    indices = [0]
+    for row,(span,_) in enumerate(samples[:-1]):
         for j in range(n):
-            t = (j + 1) % n
-            faces.append((s*n + j, (s+1)*n + j, (s+1)*n + t, s*n + t))
-            surface.append(face_mat(s, j))
-    faces.append(tuple(reversed(range(len(pts)-n, len(pts)))))
-    surface.append(0)
+            k = (j+1) % n
+            faces.append((row*n+j, (row+1)*n+j, (row+1)*n+k, row*n+k))
+            indices.append(face_mat(span,j//2))
+    faces.append(tuple(reversed(range(len(pts)-n,len(pts)))))
     obj = mesh(name, pts, faces, materials)
-    for face, mat in zip(obj.data.polygons, surface):
-        face.material_index = mat
-        face.use_smooth = True
-    obj.data.set_sharp_from_angle(angle=smooth_angle)
+    for face, index in zip(obj.data.polygons, indices+[0]):
+        face.material_index = index
+        face.use_smooth = len(face.vertices) == 4
 
     def loft_uv(face, coords):
         if len(coords) != 4:
-            return [(0.5 + p.y * .27, 0.5 + (p.z - coords[0].z) * .35) for p in coords]
-        u, w = [(x - stations[0][0]) / (stations[-1][0] - stations[0][0]) for x in (coords[0].x, coords[1].x)]
-        # Offset the grain on adjacent strips; avoid lining up wear at every hull joint.
-        lower = ((face.index - 1) % n * .271) % .52
-        return [(u, lower), (w, lower), (w, lower + .41), (u, lower + .41)]
+            return [(.5+(p.y-offset_y)*.42, .5+(p.z-coords[0].z)*.42) for p in coords]
+        j = (face.index-1) % n
+        return [((p.x-stations[0][0])/(stations[-1][0]-stations[0][0]), (j+off)/n)
+                for p,off in zip(coords,(0,0,1,1))]
 
     finish_uv(obj, loft_uv)
-    return pts
+    return surface
 
 
 hull = loft('Fuselage / radome, cockpit and troop cabin', [
-    (-2.29, -0.24, 0.095, 0.24), (-2.22, -0.21, 0.16, 0.43),
-    (-1.98, -0.15, 0.26, 0.61), (-1.29, 0.09, 0.66, 0.79),
-    (-0.74, 0.075, 0.71, 0.83), (0.67, 0.04, 0.69, 0.85),
-    (1.26, 0.08, 0.57, 0.72), (1.68, 0.28, 0.29, 0.38),
-], [paint, edge, belly], lambda s, j: 1 if j in (0, 1, 11) else 2 if 4 <= j <= 8 else 0)
+    (-2.53, -0.155, 0.020, 0.045), (-2.41, -0.145, 0.205, 0.38),
+    (-2.07, -0.085, 0.35, 0.575), (-1.37, 0.105, 0.675, 0.73),
+    (-0.63, 0.08, 0.72, 0.79), (0.77, 0.065, 0.68, 0.79),
+    (1.40, 0.145, 0.52, 0.67), (1.98, 0.37, 0.28, 0.34),
+    (2.31, 0.50, 0.215, 0.23), (3.12, 0.69, 0.145, 0.155),
+    (3.99, 0.82, 0.105, 0.12), (4.17, 0.86, 0.07, 0.08),
+], [paint, edge, belly], lambda s, j: 1 if j in (0, 1, 11) else 2 if 4 <= j <= 8 else 0,
+    steps=[3, 3, 4, 3, 3, 3, 3, 2, 2, 2, 1])
 
-loft('Reinforced tapered tail boom', [(1.23, 0.39, 0.34, 0.45), (1.76, 0.47, 0.30, 0.32),
-     (2.16, 0.54, 0.23, 0.24), (3.12, 0.69, 0.145, 0.155), (3.99, 0.82, 0.105, 0.12),
-     (4.17, 0.86, 0.07, 0.08)], [paint, edge, belly], lambda s, j: 1 if j in (0, 1, 11) else 2 if 5 <= j <= 7 else 0)
 loft('Main gearbox cowling', [(-1.04, 0.72, 0.07, 0.27), (-0.65, 0.80, 0.21, 0.41),
      (0.43, 0.80, 0.20, 0.41), (0.96, 0.69, 0.14, 0.31)], [edge, paint], lambda s, j: 0 if j < 2 or j > 9 else 1)
 
 
-def hull_patch(span, face):
-    n = len(PROFILE)
-    j = (face + 1) % n
-    a, b, c, d = [hull[i] for i in [span*n+face, (span+1)*n+face, (span+1)*n+j, span*n+j]]
-    normal = (b - a).cross(d - a).normalized()
-    return lambda u, v, lift: a.lerp(b, u).lerp(d.lerp(c, u), v) + normal * lift
+hull_patch = hull.patch
 
 
 def polygon(name, project, points, mat, lift):
-    obj = mesh(name, [project(u, v, lift) for u, v in points], [tuple(range(len(points)))], [mat])
+    # Sample broad panes and gaskets on the *same* curved skin rather than
+    # bridging their corners with one flat face. Tiny latches stay single faces.
+    pts = list(map(Vector, points))
+    if len(pts) == 4:
+        a,b,c,d = pts
+        nu = max(1, ceil(4 * (b-a).length)); nv = max(1, ceil(4 * (d-a).length))
+        params = [a.lerp(b,i/nu).lerp(d.lerp(c,i/nu),j/nv) for j in range(nv+1) for i in range(nu+1)]
+        faces = [(k,k+1,k+nu+2,k+nu+1) for j in range(nv) for i in range(nu) for k in [j*(nu+1)+i]]
+    else:
+        # Clipped windscreen corner: project two concentric rings, not an n-gon.
+        center = sum(pts,Vector((0,0)))/len(pts)
+        rim = [p.lerp(pts[(i+1)%len(pts)],t/3) for i,p in enumerate(pts) for t in range(3)]
+        n = len(rim)
+        params = [center]+[center.lerp(p,.5) for p in rim]+rim
+        faces = [(0,1+i,1+(i+1)%n) for i in range(n)] + [
+            (1+i,1+i+n,1+(i+1)%n+n,1+(i+1)%n) for i in range(n)]
+    obj = mesh(name,[project(u,v,lift) for u,v in params],faces,[mat])
+    for face in obj.data.polygons:
+        face.use_smooth = True
     if mat.name in WEAR:
-        u0, v0 = (min(a) for a in zip(*points))
-        u1, v1 = (max(a) for a in zip(*points))
-        finish_uv(obj, lambda face, coords: [((u-u0)/(u1-u0), (v-v0)/(v1-v0)) for u, v in points])
+        u0,v0 = map(min,zip(*points)); u1,v1 = map(max,zip(*points))
+        finish_uv(obj, lambda face, _: [((params[i].x-u0)/(u1-u0), (params[i].y-v0)/(v1-v0)) for i in face.vertices])
     return obj
 
 
@@ -322,7 +333,8 @@ for side in [-1, 1]:
 
     # Wheeled sprung gear and cargo step, kept as independent parts in the source.
     wheel_y = side * 1.025
-    box('Main gear shoulder fairing', (-0.96, side*0.685, -0.42), (0.54, 0.34, 0.32), belly, 0.10)
+    loft('Main gear shoulder fairing', [(-1.32,-.36,.035,.04), (-1.12,-.40,.14,.145),
+         (-.88,-.41,.145,.17), (-.68,-.36,.045,.065)], [belly], lambda s,j: 0, offset_y=side*.64)
     tube('Main gear trailing arm', (-1.12, side*0.62, -0.45), (-0.80, wheel_y, -0.91), 0.063, anodized, sides=10)
     tube('Main oleo cylinder', (-0.70, side*0.67, -0.43), (-0.765, side*0.88, -0.73), 0.058, belly, sides=10)
     tube('Main oleo piston', (-0.76, side*0.85, -0.69), (-0.80, wheel_y, -0.91), 0.034, metal, sides=10)
@@ -349,14 +361,17 @@ for span, u0, u1 in [(3, 0.11, 0.91), (4, 0.07, 0.86)]:
             panel('Countersunk belly fastener', underside, u-0.012, u+0.012, v-0.017, v+0.017, anodized, 0.017)
     for v in [0.36, 0.64]:
         panel('Recessed belly cover latch', underside, u0+0.07, u0+0.16, v-0.045, v+0.045, seals, 0.015)
+for side in [-1, 1]:
     tube('Belly blade antenna', (-1.38, side*0.25, -0.49), (-1.21, side*0.27, -0.75), 0.022, anodized, sides=6)
-    box('Position lamp housing', (0.83, side*0.81, 0.17), (0.108, 0.071, 0.064), belly, 0.021)
-    box('Position lamp lens', (0.82, side*0.854, 0.17), (0.071, 0.031, 0.036), red if side < 0 else green, 0.012)
+    lamp_patch = hull_patch(5, 3 if side == 1 else 9)
+    box('Position lamp housing', lamp_patch(.21, .5, .014), (.108, .058, .064), belly, .018)
+    box('Position lamp lens', lamp_patch(.21, .5, .044), (.072, .028, .036), red if side < 0 else green, .012)
 
 # Two recessed lights and a dark radome seam make the nose read at lens distance.
-for y in [-0.17, 0.17]:
-    tube('Recessed landing light bezel', (-2.27, y, -0.265), (-2.32, y, -0.265), 0.062, anodized, sides=12)
-    tube('Landing light lens', (-2.32, y, -0.265), (-2.33, y, -0.265), 0.046, lamp, sides=12)
+for j in [4, 8]:
+    chin = hull_patch(0, j)
+    tube('Recessed landing light bezel', chin(.65,.5,-.015), chin(.65,.5,.018), .062, anodized, sides=12)
+    tube('Landing light lens', chin(.65,.5,.018), chin(.65,.5,.024), .048, lamp, sides=12)
 radome = hull_patch(1, 0)
 panel('Radome access seam', radome, 0.67, 0.705, 0.04, 0.96, belly, 0.005)
 
@@ -386,8 +401,10 @@ for side in [-1, 1]:
     tube('Engine service cable', (-0.45, side*0.845, 0.94), (0.28, side*0.86, 0.98), 0.014, anodized, sides=6)
 
     # Small pitot probe and protective strut under each nose cheek.
-    tube('Nose pitot probe', (-2.20, side*0.25, -0.12), (-2.63, side*0.27, -0.14), 0.018, metal, sides=6)
-    tube('Nose pitot support', (-2.22, side*0.25, -0.13), (-2.24, side*0.25, -0.28), 0.012, anodized, sides=6)
+    cheek = hull_patch(1, 2 if side == 1 else 10)(.52,.5,.0)
+    elbow = cheek + Vector((-.04, side*.055, .045))
+    tube('Nose pitot support', cheek, elbow, .019, anodized)
+    tube('Nose pitot probe', elbow, elbow+Vector((-.30, side*.015, .012)), .011, metal)
 
 # Tail fin braces catch highlights during the close pass.
 for side in [-1, 1]:
@@ -416,7 +433,7 @@ tube('Rotor hub cap', (0, 0, 0.061), (0, 0, 0.108), 0.105, anodized, main, sides
 # Six visible rotor-head bolts add scale without changing the rotor pivot names.
 for i in range(6):
     angle = i * pi / 3
-    box('Rotor head bolt', (0, 0.135*cos(angle), 0.104 + 0.135*sin(angle)),
+    box('Rotor head bolt', (.135*cos(angle), .135*sin(angle), .082),
         (0.038, 0.030, 0.030), metal, 0.006, main)
 
 for i in range(4):
@@ -424,11 +441,20 @@ for i in range(4):
     blade.rotation_euler.z = i * pi / 2
     box('Articulated blade grip', (0.28, 0, 0.0), (0.34, 0.16, 0.078), anodized, 0.017, blade)
     tube('Pitch link', (0.10, -0.08, 0.03), (0.57, -0.08, 0.039), 0.025, metal, blade, sides=6)
-    shape = [(0.39, -0.063), (3.21, -0.127), (3.54, -0.067), (3.4, 0.064), (0.41, 0.105)]
-    mesh('Tapered composite blade', [(x, y, z) for z in [-0.018, 0.019] for x, y in shape],
-               [(4,3,2,1,0), (5,6,7,8,9)] + [(j, (j+1)%5, (j+1)%5+5, j+5) for j in range(5)], [rotor_paint], blade)
-    if i % 2 == 0:
-        box('Faded blade tip', (3.28, -0.014, 0.019), (0.12, 0.134, 0.003), stripe, 0, blade)
+    # Rounded leading edge and a thin trailing edge instead of a flat plank.
+    # The outer span sweeps aft and twists slightly down towards the tip.
+    sections = [(.40,.00,.125,.019), (.82,.01,.20,.023), (3.23,.00,.205,.018),
+                (3.45,-.018,.19,.015), (3.68,-.085,.125,.010), (3.76,-.115,.065,.006)]
+    contour = [(-.5,0),(-.34,.83),(-.02,1),(.50,0),(-.08,-.43),(-.40,-.38)]
+    points = [(x, y+c*t, h*z - .012*(x-.4)*t) for x,y,c,h in sections for t,z in contour]
+    n = len(contour)
+    faces = [tuple(range(n))] + [(k+j,k+n+j,k+n+(j+1)%n,k+(j+1)%n)
+        for k in range(0,len(points)-n,n) for j in range(n)] + [tuple(reversed(range(len(points)-n,len(points))))]
+    leaf = mesh('Twisted composite blade', points, faces, [rotor_paint, stripe] if i%2 == 0 else [rotor_paint], blade)
+    for face in leaf.data.polygons[1:-1]:
+        face.use_smooth = True
+        if i%2 == 0 and (face.index-1)//n == 3:
+            face.material_index = 1
 
 tail = pivot('TailRotor', (3.86, 0.159, 0.98), root)
 tube('Tail hub', (0, -0.06, 0), (0, 0.06, 0), 0.072, metal, tail)
@@ -471,7 +497,7 @@ def export_model():
             obj.select_set(True)
         bpy.context.view_layer.objects.active = root
         bpy.ops.export_scene.gltf(filepath=str(ASSETS / 'utility-helicopter.glb'), export_format='GLB',
-                                 use_selection=True, export_animations=False)
+                                 use_selection=True, export_animations=False, export_shared_accessors=True)
     finally:
         for obj in batches:
             bpy.data.objects.remove(obj, do_unlink=True)
