@@ -85,7 +85,7 @@ const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.bui
 .inventory-groups { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); flex: 1; min-height: 0; gap: 18px; }
 .inventory-group { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .inventory-group h2 { display: flex; justify-content: space-between; margin: 0 0 5px; padding-bottom: 5px; border-bottom: 1px solid #315438; color: #b6d4ab; font-size: 11px; font-weight: 500; letter-spacing: 1px; }
-.inventory-group h2 > span:not(.inventory-heading-label) { color: #799573; font: 10px/1.5 Consolas, monospace; }
+.inventory-group h2 > span:not(.inventory-heading-label) { color: #799573; font: 10px/1.5 var(--game-ui-font); }
 .inventory-buildings { padding-left: 16px; border-left: 1px solid #374532; }
 .inventory-buildings h2 { color: #dfc394; border-color: #4b4934; }
 /* Entries keep equal-width columns and compact rows, even with few items. */
@@ -99,7 +99,7 @@ const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.bui
 .building-copy { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; letter-spacing: 0; }
 .building-stock { color: #dfc394; }
 .game-stage .field-stocks output,
-.building-stock output { flex-shrink: 0; white-space: nowrap; font: 12px/1.2 Consolas, monospace; }
+.building-stock output { flex-shrink: 0; white-space: nowrap; font: 12px/1.2 var(--game-ui-font); }
 .inventory-groups :deep(.inventory-icon) { width: 19px; height: 19px; flex-basis: 19px; }
 .inventory-materials :deep(.inventory-icon) { width: 17px; height: 17px; flex-basis: 17px; }
 .game-stage .field-stocks > div { padding-block: 1px; }
@@ -113,8 +113,8 @@ const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.bui
 .inventory-group h2 .inventory-heading-label { color: inherit; font: inherit; }
 .inventory-heading-meta, .inventory-pages { display: inline-flex; align-items: center; gap: 7px; }
 .inventory-pages { gap: 3px; }
-.inventory-pages button { display: grid; place-items: center; width: 19px; height: 19px; padding: 0; border: 1px solid #36533a; background: transparent; color: #adc69b; font: 17px/1 Consolas, monospace; cursor: pointer; }
+.inventory-pages button { display: grid; place-items: center; width: 19px; height: 19px; padding: 0; border: 1px solid #36533a; background: transparent; color: #adc69b; font: 17px/1 var(--game-ui-font); cursor: pointer; }
 .inventory-pages button:hover { color: #e6cf97; border-color: #8b9865; background: #172717; }
 .inventory-pages button:focus-visible { outline: 1px solid #d9bd7d; outline-offset: 1px; }
-.inventory-pages output { min-width: 4ch; text-align: center; color: #a5b99a; font: 10px/1 Consolas, monospace; font-variant-numeric: tabular-nums; }
+.inventory-pages output { min-width: 4ch; text-align: center; color: #a5b99a; font: 10px/1 var(--game-ui-font); font-variant-numeric: tabular-nums; }
 </style>

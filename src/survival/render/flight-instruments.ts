@@ -1,4 +1,5 @@
 import { message, type Locale } from '@district17/survival-engine';
+import { GAME_UI_FONT } from '../../game/ui-fonts';
 import { getFlightLayout, FLIGHT_WIDTH, type FlightFrame, type FlightLayout } from './flight-types';
 
 const amber = '#f4b96f';
@@ -7,7 +8,6 @@ const teal = '#84b9a6';
 const dim = '#48675f';
 const grid = '#273b33';
 const alert = '#ff8969';
-const font = 'Consolas, "Cascadia Mono", "Microsoft YaHei", monospace';
 const stages = [
   [0, 'troposphere'], [10, 'stratosphere'], [20, 'mesosphere'],
   [30, 'thermosphere'], [45, 'exosphere'], [60, 'space'],
@@ -17,7 +17,7 @@ function label(ctx: CanvasRenderingContext2D, value: string, x: number, y: numbe
   size: number, color = teal, align: CanvasTextAlign = 'left', maxWidth?: number): void {
   ctx.textAlign = align;
   ctx.textBaseline = 'alphabetic';
-  ctx.font = `${size}px ${font}`;
+  ctx.font = `${size}px ${GAME_UI_FONT}`;
   ctx.fillStyle = color;
   if (maxWidth === undefined) ctx.fillText(value, x, y);
   else ctx.fillText(value, x, y, maxWidth);

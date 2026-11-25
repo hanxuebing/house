@@ -4,6 +4,7 @@ import { LANGUAGE_STORAGE_KEY, publicationAvailable, readLocale, readSavedGame, 
 import GameHome from './components/GameHome.vue';
 import StartupScreen from './components/StartupScreen.vue';
 import { prepareAssetLoading, preloadGameAssets } from './game/asset-cache';
+import { preloadUiFonts } from './game/ui-fonts';
 import { readPlayerProgress, startPlayerReporting } from './game/player-entry';
 import type { SurvivalRuntime } from './game/runtime';
 import type { SurvivalController } from './survival/controller';
@@ -15,7 +16,7 @@ const controller = shallowRef<SurvivalController>();
 const session = shallowRef<typeof import('./game/session')>();
 const resolveButtonHelp = shallowRef<ReturnType<typeof createButtonHelpResolver>>();
 const startupLocale = ref(readLocale(window));
-const startup = ref<'starting' | 'waiting' | 'artwork' | 'failed' | 'menu' | 'confirm' | 'playing'>('starting');
+const startup = ref<'starting' | 'waiting' | 'artwork' | 'graphics' | 'failed' | 'menu' | 'confirm' | 'playing'>('starting');
 const progress = ref<number>();
 const hasSave = ref(false);
 const homeSound = ref(false);
@@ -24,6 +25,7 @@ let waitNotice: number | undefined;
 let runtime: SurvivalRuntime | undefined;
 let playerReporting: ReturnType<typeof startPlayerReporting> | undefined;
 let gameplayMusic: ArrayBuffer | undefined;
+const homeModel = shallowRef<ArrayBuffer>();
 let releaseSession!: () => void;
 const sessionEnded = new Promise<void>(resolve => { releaseSession = resolve; });
 const stop = () => {
@@ -31,6 +33,7 @@ const stop = () => {
   window.clearTimeout(waitNotice);
   lifetime.abort();
   gameplayMusic = undefined;
+  homeModel.value = undefined;
   playerReporting?.stop();
   // The autosave pagehide listener runs in the capture phase. Keep the lock
   // until it has flushed the save and the old simulation has been disposed.
@@ -69,6 +72,7 @@ const enterGame = (newGame: boolean) => {
     try { window.localStorage.setItem(FIRST_PLAY_KEY, 'true'); }
     catch { /* Existing saves can still identify a returning player. */ }
     gameplayMusic = undefined;
+    homeModel.value = undefined;
     startup.value = 'playing';
     const native = runtime.getNative();
     if (publicationAvailable && native) {
@@ -93,6 +97,18 @@ const confirmNewGame = () => {
 const cancelNewGame = () => {
   if (startup.value === 'confirm') startup.value = 'menu';
 };
+const finishLoading = () => {
+  if (lifetime.signal.aborted || startup.value !== 'graphics') return;
+  // The mounted scene now owns its resources (or has selected the static home).
+  homeModel.value = undefined;
+  progress.value = 1;
+  // Read after loading so a waiting tab (or a browser without Web Locks) sees the latest save.
+  // The existing restart can leave a prestige-only record for the next run.
+  const saved = readSavedGame(window);
+  hasSave.value = !!saved && Object.keys(saved).some(key => key !== 'previous');
+  homeSound.value = readSoundPreference(window) ?? hasSave.value;
+  startup.value = 'menu';
+};
 const prepare = async () => {
   if (lifetime.signal.aborted) return;
   window.clearTimeout(waitNotice);
@@ -101,10 +117,10 @@ const prepare = async () => {
     startup.value = 'starting';
     const assets = await prepareAssetLoading(lifetime.signal);
     startup.value = 'artwork';
-    const artworkProgress = { files: 0, scene: 0 };
+    const artworkProgress = { files: 0, scene: 0, fonts: 0 };
     const updateProgress = (part: keyof typeof artworkProgress, value: number) => {
       artworkProgress[part] = value;
-      progress.value = (artworkProgress.files + artworkProgress.scene) / 2;
+      progress.value = 0.4 * artworkProgress.files + 0.45 * artworkProgress.scene + 0.05 * artworkProgress.fonts;
     };
     const game = await import('./game/session');
     if (lifetime.signal.aborted) return;
@@ -120,17 +136,16 @@ const prepare = async () => {
     if (lifetime.signal.aborted) return;
     runtime = game.mountSurvival(bridge, value => updateProgress('scene', value),
       () => playerReporting?.recordExport(), action => playerReporting?.recordAction(action));
-    const [, preloadedMusic] = await Promise.all([
-      runtime.ready, preloadGameAssets(assets, lifetime.signal, value => updateProgress('files', value)),
+    const [, media] = await Promise.all([
+      runtime.ready,
+      preloadGameAssets(assets, lifetime.signal, value => updateProgress('files', value)),
+      preloadUiFonts(document.fonts, lifetime.signal, value => updateProgress('fonts', value)),
     ]);
     if (lifetime.signal.aborted) return;
-    gameplayMusic = preloadedMusic;
-    // Read after loading so a waiting tab (or a browser without Web Locks) sees the latest save.
-    // The existing restart can leave a prestige-only record for the next run.
-    const saved = readSavedGame(window);
-    hasSave.value = !!saved && Object.keys(saved).some(key => key !== 'previous');
-    homeSound.value = readSoundPreference(window) ?? hasSave.value;
-    startup.value = 'menu';
+    gameplayMusic = media.gameplayMusic;
+    homeModel.value = media.helicopter;
+    progress.value = 0.9;
+    startup.value = 'graphics';
     await sessionEnded;
   } catch (error) {
     if (!lifetime.signal.aborted) console.error('Survival startup:', error);
@@ -166,8 +181,9 @@ onBeforeUnmount(() => {
     <component :is="session.GameShell" :bridge="controller" :starting="startup !== 'playing'" />
     <component :is="session.ButtonHintLayer" v-if="startup === 'playing' && resolveButtonHelp" :resolve="resolveButtonHelp" :locale="controller.state.locale" />
   </div>
-  <GameHome v-if="startup === 'menu' || startup === 'confirm'" :locale="startupLocale" :sound="homeSound"
+  <GameHome v-if="startup === 'graphics' || startup === 'menu' || startup === 'confirm'"
+    :preparing="startup === 'graphics'" @graphics-settled="finishLoading" :locale="startupLocale" :sound="homeSound" :home-model="homeModel"
     :has-save="hasSave" :confirming="startup === 'confirm'" @update:locale="changeHomeLocale" @update:sound="changeHomeSound"
     @continue-game="continueGame" @new-game="requestNewGame" @confirm-new-game="confirmNewGame" @cancel-new-game="cancelNewGame" />
-  <StartupScreen v-else-if="startup !== 'playing'" :locale="startupLocale" :phase="startup" :progress="progress" />
+  <StartupScreen v-if="startup !== 'menu' && startup !== 'confirm' && startup !== 'playing'" :locale="startupLocale" :phase="startup" :progress="progress" />
 </template>

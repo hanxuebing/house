@@ -1,3 +1,4 @@
+import './styles/game-fonts.css';
 import { createApp } from 'vue';
 import App from './App.vue';
 import { loadPublishedContent, readLocale, term } from '@district17/survival-engine/startup';

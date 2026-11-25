@@ -1834,7 +1834,17 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
           };
         },
       };
-      const App = componentLoader(Vue, new Map([[path.join(root, 'src/game/session.ts'), {
+      const gpu = Promise.withResolvers<void>();
+      const gpuOverlay = Vue.defineComponent({
+        emits: ['settled'],
+        setup(_props, { emit }) {
+          Vue.onMounted(() => { void gpu.promise.then(() => emit('settled')); });
+          return () => Vue.h('div', { class: 'home-crash-layer' });
+        },
+      });
+      const App = componentLoader(Vue, new Map([[path.join(root, 'src/components/HomeCrashOverlay.vue'), {
+        __esModule: true, default: gpuOverlay,
+      }], [path.join(root, 'src/game/session.ts'), {
         ...runtime, GameShell, ButtonHintLayer: Vue.defineComponent({ render: () => null }),
         createSurvivalController: ({ locale }: { locale: string }) => {
           bridge = openController(locale);
@@ -1847,7 +1857,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         },
         createButtonHelpResolver: () => () => undefined,
       }], [path.join(root, 'src/game/asset-cache.ts'), {
-        prepareAssetLoading: async () => ({}), preloadGameAssets: () => assetFiles,
+        prepareAssetLoading: async () => ({}), preloadGameAssets: async () => { await assetFiles; return {}; },
       }]]))('src/App.vue');
       const waitingApp = Vue.createApp(App);
       app = waitingApp;
@@ -1866,7 +1876,7 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.ok(window.document.getElementById('field-fire'));
       const loader = window.document.querySelector('.startup-screen')!;
       assert.ok(loader);
-      assert.equal(loader.querySelector('#startup-title')?.textContent, '文件下载中。。。');
+      assert.equal(loader.querySelector('#startup-title')?.textContent, '正在加载资源和字体…');
       assert.equal(window.document.querySelector('.game-stage')!.parentElement!.hasAttribute('inert'), true);
       const [first, second, third, tune] = loader.querySelectorAll('button');
       assert.equal(loader.querySelectorAll('button').length, 4);
@@ -1900,6 +1910,15 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       assert.equal(window.document.querySelector('.startup-screen'), loader);
       files.resolve();
       await settle();
+      assert.equal(loader.getAttribute('data-phase'), 'graphics');
+      assert.equal(get('startup-title').textContent, '正在准备画面…');
+      assert.equal(loader.querySelector('progress')?.value, 0.9);
+      assert.equal(window.document.getElementById('startup-continue'), null);
+      const warmingHome = window.document.querySelector('.game-home')!;
+      assert.ok(warmingHome.hasAttribute('inert'));
+      gpu.resolve();
+      await settle();
+      assert.equal(window.document.querySelector('.game-home'), warmingHome, 'reveal the prewarmed home without remounting');
       assert.deepEqual(phases, ['prepare']);
       assert.equal(loader.isConnected, false, 'the loading screen is replaced, not reused as the menu');
       const home = window.document.querySelector('.game-home')!;

@@ -12,7 +12,7 @@
   border: 1px solid #69885b;
   border-left: 2px solid #e8c68e;
   box-shadow: 0 6px 22px #0009, 0 0 12px #6fb3a01a;
-  font-family: Consolas, 'Microsoft YaHei', monospace;
+  font-family: var(--game-ui-font);
   font-size: 12px;
   font-weight: normal;
   line-height: 1.65;
@@ -74,7 +74,7 @@
   padding: 7px 12px; border: 1px solid #45653f; border-top-color: #617b4d;
   background: #061009; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
 }
-.combat-action-help { margin: 0; color: #b5c9a9; font: 12px/19px Consolas, 'Microsoft YaHei', monospace; overflow-wrap: anywhere; }
+.combat-action-help { margin: 0; color: #b5c9a9; font: 12px/19px var(--game-ui-font); overflow-wrap: anywhere; }
 .combat-action-help strong { color: #e8c68e; font-weight: 600; }
 .combat-action-help__costs { color: #c7d6b5; font-variant-numeric: tabular-nums; }
 .combat-action-help__state { color: #d6bc8d; }

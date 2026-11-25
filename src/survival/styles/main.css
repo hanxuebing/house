@@ -2,7 +2,7 @@
 
 /* Fonts */
 body, .tooltip, select.menuBtn {
-	font-family: "Times New Roman", Times, serif;
+	font-family: var(--game-ui-font);
 	font-size: 16px;
 	font-weight: normal;
 	line-height: normal;
@@ -756,7 +756,7 @@ body.noMask #description {
 	position: absolute;
 	inset: 0;
 	color: #e7d4ac;
-	font: 700 12px/1 ui-monospace, Menlo, Consolas, monospace;
+	font: 700 12px/1 var(--game-ui-font);
 	text-shadow: 0 1px 3px #080604, 0 0 5px #080604;
 }
 

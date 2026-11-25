@@ -110,7 +110,7 @@
 #intel-dialog .intel-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 18px; margin: 12px 0; padding: 9px 12px 10px; border: 1px solid #354b33; }
 #intel-dialog .intel-filters legend { padding: 0 5px; color: var(--intel-muted); font-size: 11px; }
 #intel-dialog .intel-filters label { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: #bdcdb2; font-size: 12px; line-height: 22px; cursor: pointer; }
-#intel-dialog .intel-filters label > span { color: var(--intel-muted); font: 11px/1.5 Consolas, monospace; }
+#intel-dialog .intel-filters label > span { color: var(--intel-muted); font: 11px/1.5 var(--game-ui-font); }
 #intel-dialog .intel-filters .intel-unverified-filter { color: var(--intel-pending); }
 #intel-dialog .intel-filters input { width: 14px; height: 14px; margin: 0; accent-color: #c5b57f; cursor: pointer; }
 #intel-dialog .intel-filters input:focus-visible { outline: 2px solid var(--intel-accent); outline-offset: 3px; }

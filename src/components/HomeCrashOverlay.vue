@@ -1,58 +1,60 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import type { PreparedHomeCrash } from '../game/home-crash/scene';
 
+const props = defineProps<{ modelBytes?: ArrayBuffer; preparing: boolean }>();
+const emit = defineEmits<{ settled: [] }>();
 const layer = ref<HTMLElement>();
-const visible = ref(false);
+const lifetime = new AbortController();
 let motion: MediaQueryList | undefined;
 let attempted = false;
-let unmounted = false;
-let stop: (() => void) | undefined;
-const lifetime = new AbortController();
+let settled = false;
+let scene: PreparedHomeCrash | undefined;
+let deadline: number | undefined;
 
-function hide() {
-  if (attempted) lifetime.abort();
-  stop?.();
-  stop = undefined;
-  visible.value = false;
+function finish() {
+  window.clearTimeout(deadline);
+  if (settled) return;
+  settled = true;
+  emit('settled');
 }
-
+function stop() {
+  if (attempted) lifetime.abort();
+  scene?.dispose();
+  scene = undefined;
+  finish(); // No motion, timeout or unavailable GPU: the ordinary menu is still usable.
+}
 async function syncMotion() {
-  if (!motion?.matches) return hide();
+  if (!motion?.matches || !layer.value) return stop();
   if (attempted) return;
   attempted = true;
+  deadline = window.setTimeout(stop, 15_000);
   try {
-    // Let the normal home render first. The scene can never delay game entry.
-    const { playHomeCrash } = await import('../game/home-crash/scene');
-    if (unmounted || !motion.matches) return;
-    visible.value = true;
-    await nextTick();
-    if (unmounted || !motion.matches || !layer.value) return hide();
-    const dispose = await playHomeCrash(layer.value, hide, lifetime.signal);
-    if (lifetime.signal.aborted) dispose?.();
-    else if (dispose) stop = dispose;
-    else hide();
-  } catch {
-    // Both graphics backends or the optional effect bundle may be unavailable.
-    hide();
-  }
+    const { prepareHomeCrash } = await import('../game/home-crash/scene');
+    if (lifetime.signal.aborted) return;
+    const prepared = await prepareHomeCrash(layer.value, stop, lifetime.signal, props.modelBytes);
+    if (lifetime.signal.aborted) { prepared?.dispose(); return; }
+    scene = prepared;
+    if (!props.preparing) scene?.play(); // Motion may have been enabled after a static startup.
+  } catch { stop(); }
+  finally { finish(); }
 }
-
+watch(() => props.preparing, preparing => { if (!preparing) scene?.play(); }, { flush: 'post' });
 onMounted(() => {
   motion = window.matchMedia?.('(prefers-reduced-motion: no-preference)');
   motion?.addEventListener('change', syncMotion);
-  window.addEventListener('pagehide', hide);
+  window.addEventListener('pagehide', stop);
   void syncMotion();
 });
 onBeforeUnmount(() => {
-  unmounted = true;
   motion?.removeEventListener('change', syncMotion);
-  window.removeEventListener('pagehide', hide);
-  hide();
+  window.removeEventListener('pagehide', stop);
+  stop();
 });
 </script>
 
 <template>
-  <div v-if="visible" ref="layer" class="home-crash-layer" aria-hidden="true"></div>
+  <div ref="layer" class="home-crash-layer" aria-hidden="true"></div>
 </template>
 
 <style scoped>

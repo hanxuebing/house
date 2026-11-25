@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Plugin } from 'vite';
+import { HELICOPTER_URL } from '../src/game/home-crash/model-url.ts';
 
 const staticFile = /\.(?:css|gif|glb|ico|jpe?g|js|json|mjs|mp3|mp4|ogg|png|svg|ttf|wav|webm|webp|woff2?)$/i;
 const manifestPath = '/asset-cache-manifest.json';
@@ -10,6 +11,7 @@ const manifestPath = '/asset-cache-manifest.json';
 // browser media and styles that otherwise load when a feature is first opened.
 const browserArtwork = /^survival\/assets\/(?:combat-v1|event-scenes-v4|lin-cen|orbital-epilogue)\/[^/]+\.(?:jpe?g|png|webp)$/;
 const browserFiles = [
+  HELICOPTER_URL.slice(1),
   'survival/assets/audio/final-flight-v1.mp3',
   'survival/assets/audio/gameplay-bgm-wasteland-v2.mp3',
   'survival/assets/audio/lin-cen-dialog-v1.mp3',

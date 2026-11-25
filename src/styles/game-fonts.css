@@ -1,0 +1,71 @@
+/* Use accessible native faces first; the in-game fallbacks are self-hosted WOFF2. */
+@font-face {
+  font-family: Rajdhani;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Rajdhani Regular'), local('Rajdhani-Regular'), local('Rajdhani'),
+    url('/survival/assets/fonts/Rajdhani-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: Rajdhani;
+  font-weight: 500;
+  font-display: swap;
+  src: local('Rajdhani Medium'), local('Rajdhani-Medium'),
+    url('/survival/assets/fonts/Rajdhani-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: Rajdhani;
+  font-weight: 600;
+  font-display: swap;
+  src: local('Rajdhani SemiBold'), local('Rajdhani-SemiBold'),
+    url('/survival/assets/fonts/Rajdhani-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: Rajdhani;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Rajdhani Bold'), local('Rajdhani-Bold'),
+    url('/survival/assets/fonts/Rajdhani-700.woff2') format('woff2');
+}
+
+/* Static system installs need separate faces so their weights aren't mistaken for a variable font. */
+@font-face {
+  font-family: 'Source Han Serif Local';
+  font-weight: 400;
+  src: local('Source Han Serif SC'), local('Source Han Serif SC Regular'), local('SourceHanSerifSC-Regular'),
+    local('Source Han Serif CN'), local('Source Han Serif CN Regular'), local('SourceHanSerifCN-Regular');
+}
+@font-face {
+  font-family: 'Source Han Serif Local';
+  font-weight: 500;
+  src: local('Source Han Serif SC Medium'), local('SourceHanSerifSC-Medium'),
+    local('Source Han Serif CN Medium'), local('SourceHanSerifCN-Medium');
+}
+@font-face {
+  font-family: 'Source Han Serif Local';
+  font-weight: 600;
+  src: local('Source Han Serif SC SemiBold'), local('SourceHanSerifSC-SemiBold'),
+    local('Source Han Serif CN SemiBold'), local('SourceHanSerifCN-SemiBold');
+}
+@font-face {
+  font-family: 'Source Han Serif Local';
+  font-weight: 700;
+  src: local('Source Han Serif SC Bold'), local('SourceHanSerifSC-Bold'),
+    local('Source Han Serif CN Bold'), local('SourceHanSerifCN-Bold');
+}
+@font-face {
+  font-family: 'District 17 Source Han Serif';
+  font-weight: 200 900;
+  font-display: swap;
+  src: local('Source Han Serif SC VF'), local('SourceHanSerifSC-VF'), local('Source-Han-Serif-SC-VF'),
+    local('Source Han Serif CN VF'), local('SourceHanSerifCN-VF'), local('Source-Han-Serif-CN-VF'),
+    url('/survival/assets/fonts/SourceHanSerifCN-VF.woff2') format('woff2');
+}
+
+:root {
+  --game-ui-fallback: system-ui, 'Songti SC', SimSun, sans-serif;
+  --game-ui-font: Rajdhani, 'Source Han Serif Local', 'District 17 Source Han Serif', var(--game-ui-fallback);
+  font-family: var(--game-ui-font);
+}
+
+button, input, select, textarea { font-family: inherit; }

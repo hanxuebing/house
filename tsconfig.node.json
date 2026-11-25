@@ -13,6 +13,6 @@
     "composite": true,
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.node.tsbuildinfo"
   },
-  "include": ["server/**/*.ts", "server/**/*.mts", "scripts/asset-cache-build.ts", "vite.config.ts"],
+  "include": ["server/**/*.ts", "server/**/*.mts", "scripts/asset-cache-build.ts", "src/game/home-crash/model-url.ts", "vite.config.ts"],
   "exclude": ["server/admin/web"]
 }
