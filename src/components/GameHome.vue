@@ -14,7 +14,7 @@ const emit = defineEmits<{
   'update:sound': [enabled: boolean];
 }>();
 const t = (id: Parameters<typeof startupMessage>[1]) => startupMessage(props.locale, id);
-const title = computed(() => term('game.title', props.locale));
+const title = computed(() => term('game.title', 'zh-Hans'));
 const mark = `${useId()}-home-wordmark`;
 // The vector artwork is hand-lettered for this exact inscription; other text stays live.
 const showWordmark = computed(() => title.value === '千钧一发');
