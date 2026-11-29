@@ -49,7 +49,7 @@ const fail = () => {
 const setStartupLocale = (locale: string) => {
   startupLocale.value = locale;
   document.documentElement.lang = locale;
-  document.title = term('game.title', locale);
+  document.title = term('game.title', 'zh-Hans');
 };
 const changeHomeLocale = (locale: string) => {
   controller.value?.setStartupLocale(locale);
