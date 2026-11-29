@@ -2002,9 +2002,9 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       language.value = 'en';
       language.dispatchEvent(new window.Event('change'));
       await settle();
-      assert.equal(get('game-home-title').textContent?.trim(), 'In the Nick of Time');
-      assert.equal(window.document.title, 'In the Nick of Time');
-      assert.equal(get('game-home-title').querySelector('svg'), null);
+      assert.equal(get('game-home-title').textContent?.trim(), '千钧一发', 'the home title stays in Chinese');
+      assert.equal(window.document.title, '千钧一发', 'the browser title stays in Chinese');
+      assert.ok(get('game-home-title').querySelector('svg.game-home-wordmark[aria-hidden="true"]'));
       assert.match(get('startup-new-game').textContent!, /New game/);
       assert.equal(audio.getAttribute('aria-checked'), 'true');
       assert.equal(bridge!.state.locale, 'en');
