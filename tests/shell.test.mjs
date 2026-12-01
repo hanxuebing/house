@@ -24,6 +24,13 @@ test('terminal surfaces compile as typed Vue components with a single native sim
   assert.doesNotMatch(island, /display:\s*none/);
 });
 
+test('mobile viewport guard keeps Safari gestures outside the fixed game surface', () => {
+  const source = read('src/game/mobile-viewport.ts');
+  assert.match(source, /gesturestart/);
+  assert.match(source, /touches\.length > 1/);
+  assert.match(read('src/survival/render/camp-scene.ts'), /mode:P\.Scale\.NONE/);
+});
+
 test('Vue entry preserves the terminal body, native asset base and a single module startup', () => {
   assert.match(entry, /<base href="\/survival\/">/);
   assert.match(entry, /maximum-scale=1,user-scalable=no/);

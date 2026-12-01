@@ -38,6 +38,11 @@ async function startAssetCache(release: string, signal: AbortSignal): Promise<bo
 // Keep references to the decoded fight sheets for the first encounter.
 const combatImages: HTMLImageElement[] = [];
 
+function isAppleMobile(): boolean {
+  const platform = `${navigator.platform || ''} ${navigator.userAgent || ''}`;
+  return /iPhone|iPad|iPod/.test(platform) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(platform));
+}
+
 interface StartupAssets {
   files: string[];
   options: RequestInit;
@@ -82,6 +87,10 @@ export async function preloadGameAssets({ files, options }: StartupAssets,
     if (path === GAMEPLAY_MUSIC.src) media.gameplayMusic = data;
     if (path === HELICOPTER_URL) media.helicopter = data;
     if (path.startsWith('/survival/assets/combat-v1/')) {
+      // Safari can retain every decoded combat atlas for the whole session.
+      // Keep the cache warm but defer decoding on iPhone until the encounter
+      // actually opens; this avoids a large startup memory spike.
+      if (isAppleMobile()) return;
       const image = new Image();
       image.src = path;
       await image.decode();
