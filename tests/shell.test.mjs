@@ -26,6 +26,7 @@ test('terminal surfaces compile as typed Vue components with a single native sim
 
 test('Vue entry preserves the terminal body, native asset base and a single module startup', () => {
   assert.match(entry, /<base href="\/survival\/">/);
+  assert.match(entry, /maximum-scale=1,user-scalable=no/);
   assert.match(entry, /<body id="survival-terminal">/);
   assert.match(entry, /<div id="app"><\/div>/);
   assert.match(entry, /<script type="module" src="\/src\/main\.ts"><\/script>/);
