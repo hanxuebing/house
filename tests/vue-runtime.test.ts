@@ -267,6 +267,8 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       state.dialog = 'linCen';
       await settle();
       const marker = window.document.querySelector<HTMLButtonElement>('.lin-cen-marker')!;
+      const root = window.document.documentElement;
+      const rootBounds = root.getBoundingClientRect;
       const stageBounds = stage.getBoundingClientRect;
       const fullViewport = { ...visualViewport };
       stage.getBoundingClientRect = () => window.DOMRect.fromRect({ x: 0, y: 96, width: 1024, height: 576 });
@@ -285,10 +287,20 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         assert.equal(conversation.style.transform, 'none');
         assert.ok(parseFloat(conversation.style.top) > 380);
         assert.ok(parseFloat(conversation.style.left) >= 100);
+        const layoutPosition = [conversation.style.left, conversation.style.top, conversation.style.getPropertyValue('--lin-cen-tail')];
+        // Same pinch/pan, but client rects measured from the visual origin.
+        root.getBoundingClientRect = () => window.DOMRect.fromRect({ x: -100, y: -350 });
+        stage.getBoundingClientRect = () => window.DOMRect.fromRect({ x: -100, y: -254, width: 1024, height: 576 });
+        marker.getBoundingClientRect = () => window.DOMRect.fromRect({ x: 50, y: 0, width: 40, height: 30 });
+        visualViewport.dispatchEvent(new window.Event('scroll'));
+        await new Promise(resolve => window.requestAnimationFrame(resolve));
+        await Vue.nextTick();
+        assert.deepEqual([conversation.style.left, conversation.style.top, conversation.style.getPropertyValue('--lin-cen-tail')], layoutPosition);
         assert.equal(conversation.open, true);
         assert.equal(conversation.querySelector('.lin-cen-content p'), line);
       } finally {
         Object.assign(visualViewport, fullViewport);
+        root.getBoundingClientRect = rootBounds;
         stage.getBoundingClientRect = stageBounds;
         state.dialog = null;
         state.linCen.anchor = null;

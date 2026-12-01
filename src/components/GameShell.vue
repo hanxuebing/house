@@ -13,18 +13,48 @@ import IntelDialog from '../survival/ui/IntelDialog.vue';
 import RestartDialog from '../survival/ui/RestartDialog.vue';
 import SoundPrompt from '../survival/ui/SoundPrompt.vue';
 import { isSettingsDialog, type SurvivalUiController } from '../survival/ui/types';
+import { installMobileViewportGuard, viewportIsZoomed, viewportScale } from '../game/mobile-viewport';
 
 defineProps<{ bridge: SurvivalUiController; starting?: boolean }>();
 // Keep native 700px slider measurements and scale the entire design uniformly.
 const scale = ref(1);
+let resizeFrame: number | undefined;
+let orientationTimer: number | undefined;
 const fitViewport = () => {
-  scale.value = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+  // Ignore visualViewport resize events generated during iOS pinch handling.
+  // The game is a fixed 1600 × 900 surface and must not resize its canvases
+  // for an intermediate page-zoom sample.
+  if (viewportIsZoomed(window.visualViewport)) return;
+  const next = viewportScale(window.innerWidth, window.innerHeight);
+  if (Math.abs(scale.value - next) > 0.0005) scale.value = next;
 };
+const scheduleFit = () => {
+  if (resizeFrame !== undefined) return;
+  resizeFrame = window.requestAnimationFrame(() => {
+    resizeFrame = undefined;
+    fitViewport();
+  });
+};
+const scheduleOrientationFit = () => {
+  window.clearTimeout(orientationTimer);
+  orientationTimer = window.setTimeout(scheduleFit, 120);
+};
+let releaseViewportGuard: (() => void) | undefined;
 onMounted(() => {
+  releaseViewportGuard = installMobileViewportGuard(document);
   fitViewport();
-  window.addEventListener('resize', fitViewport);
+  window.addEventListener('resize', scheduleFit);
+  window.addEventListener('orientationchange', scheduleOrientationFit);
+  window.visualViewport?.addEventListener('resize', scheduleFit);
 });
-onBeforeUnmount(() => window.removeEventListener('resize', fitViewport));
+onBeforeUnmount(() => {
+  releaseViewportGuard?.();
+  window.removeEventListener('resize', scheduleFit);
+  window.removeEventListener('orientationchange', scheduleOrientationFit);
+  window.visualViewport?.removeEventListener('resize', scheduleFit);
+  window.clearTimeout(orientationTimer);
+  if (resizeFrame !== undefined) window.cancelAnimationFrame(resizeFrame);
+});
 </script>
 
 <template>
