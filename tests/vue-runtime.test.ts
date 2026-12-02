@@ -1661,6 +1661,26 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
       await settle();
     });
 
+    await t.test('single material or building stays within the maximum inventory grid', async () => {
+      const originalSupplies = state.supplies;
+      const originalBuildings = state.buildings;
+      try {
+        state.supplies = [{ key: 'wood', label: '废木材', quantity: '1' }];
+        state.buildings = [{ key: 'trap', label: '感应陷阱', quantity: '1', description: '' }];
+        await settle();
+        const materials = window.document.querySelector<HTMLElement>('.field-stocks')!;
+        const buildings = window.document.querySelector<HTMLElement>('.building-stocks')!;
+        assert.equal(materials.style.gridTemplateColumns, 'repeat(3, minmax(0, 1fr))');
+        assert.equal(materials.style.gridTemplateRows, 'repeat(6, minmax(20px, 1fr))');
+        assert.equal(buildings.style.gridTemplateColumns, 'repeat(3, minmax(0, 1fr))');
+        assert.equal(buildings.style.gridTemplateRows, 'repeat(6, minmax(20px, 1fr))');
+      } finally {
+        state.supplies = originalSupplies;
+        state.buildings = originalBuildings;
+        await settle();
+      }
+    });
+
     await t.test('camp inventory displays built counts against configured limits', async () => {
       state.buildings = [
         { key: 'trap', label: '感应陷阱', quantity: '3', maximum: '10', description: '' },
@@ -1729,8 +1749,8 @@ test('actual Vue terminal components preserve the interface and emit typed gamep
         state.supplies = state.supplies.slice(0, 4); await settle();
         assert.equal(window.document.querySelector('[aria-label="物资翻页"]'), null);
         assert.equal(grid.querySelectorAll('[data-resource]').length, 4);
-        assert.equal(grid.style.gridTemplateColumns, 'repeat(1, minmax(0, 1fr))');
-        assert.match(grid.style.gridTemplateRows, /repeat\(4, minmax\(20px, 1fr\)\)/);
+        assert.equal(grid.style.gridTemplateColumns, 'repeat(3, minmax(0, 1fr))');
+        assert.equal(grid.style.gridTemplateRows, 'repeat(6, minmax(20px, 1fr))');
       } finally { state.supplies = original; await settle(); }
     });
 
