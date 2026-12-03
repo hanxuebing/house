@@ -6,6 +6,8 @@ import QuantityCounter from './QuantityCounter.vue';
 import { formatQuantityChange } from './quantity-change';
 import type { SurvivalUiController } from './types';
 const props = defineProps<{ bridge: SurvivalUiController }>();
+const INVENTORY_COLUMNS = 3;
+const INVENTORY_ROWS = 6;
 const t = (id: MessageId, ...values: Array<string | number>) => message(props.bridge.state.locale, id, ...values);
 const intelPending = computed(() => props.bridge.state.intel.visible && props.bridge.state.workspaceModule === 'world'
   && props.bridge.state.intel.reports.some(report => !report.verified));
@@ -17,12 +19,12 @@ const visibleSupplies = computed(() => {
   // Balance the pages so one newly unlocked item does not get a page to itself.
   return supplies.slice(Math.floor(count * page / pages), Math.floor(count * (page + 1) / pages));
 });
-const materialColumns = computed(() => Math.max(1, Math.ceil(visibleSupplies.value.length / 6)));
-const materialRows = computed(() => Math.max(1, Math.ceil(visibleSupplies.value.length / materialColumns.value)));
+const materialColumns = computed(() => INVENTORY_COLUMNS);
+const materialRows = computed(() => INVENTORY_ROWS);
 watch(materialPages, pages => { materialPage.value = Math.min(materialPage.value, pages - 1); }, { flush: 'sync' });
 const changeMaterialPage = (direction: number) => { materialPage.value = (materialPage.value + direction + materialPages.value) % materialPages.value; };
-const buildingColumns = computed(() => Math.max(1, Math.ceil(props.bridge.state.buildings.length / 6)));
-const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.buildings.length / buildingColumns.value)));
+const buildingColumns = computed(() => INVENTORY_COLUMNS);
+const buildingRows = computed(() => INVENTORY_ROWS);
 </script>
 
 <template>
@@ -47,7 +49,7 @@ const buildingRows = computed(() => Math.max(1, Math.ceil(props.bridge.state.bui
         </section>
         <section class="inventory-group inventory-buildings" aria-labelledby="buildings-heading">
           <h2 id="buildings-heading">{{ t('ui.inventory.buildings') }} <span>{{ t('ui.inventory.types', bridge.state.buildings.length) }}</span></h2>
-          <div class="building-stocks tabular-nums" tabindex="0" role="region" :aria-label="t('ui.inventory.builtBuildings')" :style="{ gridTemplateColumns: `repeat(${buildingColumns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${buildingRows}, max-content)` }">
+          <div class="building-stocks tabular-nums" tabindex="0" role="region" :aria-label="t('ui.inventory.builtBuildings')" :style="{ gridTemplateColumns: `repeat(${buildingColumns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${buildingRows}, minmax(20px, 1fr))` }">
             <div v-for="building in bridge.state.buildings" :key="building.key" class="building-stock" :data-building="building.key" :data-inventory-hint="building.key" :data-inventory-label="building.label" :data-inventory-quantity="building.quantity" :data-inventory-maximum="building.maximum" :data-inventory-description="building.description" tabindex="0">
               <InventoryIcon :item="building.key" building />
               <div class="building-copy"><span>{{ building.label }}</span></div>

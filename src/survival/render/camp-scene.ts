@@ -262,5 +262,7 @@ export function createCamp({snapshot,locale='zh-Hans',getLocale=()=>locale,onSel
    }
   }
  }
- return new P.Game({type:P.AUTO,parent,width:CAMP_FRAME.width,height:CAMP_FRAME.height,backgroundColor:'#01040c',pixelArt:true,antialias:false,roundPixels:true,transparent:false,fps:{target:30},scale:{mode:P.Scale.FIT,autoCenter:P.Scale.CENTER_BOTH},scene:Camp,audio:{noAudio:true}});
+ return new P.Game({type:P.AUTO,parent,width:CAMP_FRAME.width,height:CAMP_FRAME.height,backgroundColor:'#01040c',pixelArt:true,antialias:false,roundPixels:true,transparent:false,fps:{target:30},// The stage is CSS-scaled by GameShell. Keeping Phaser's internal canvas fixed
+   // prevents iOS pinch/viewport resize bursts from reallocating the game surface.
+   scale:{mode:P.Scale.NONE,autoCenter:P.Scale.CENTER_BOTH},scene:Camp,audio:{noAudio:true}});
 }

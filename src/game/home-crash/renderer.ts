@@ -26,6 +26,27 @@ function newCanvas(layer: HTMLElement) {
   return canvas;
 }
 
+function openingPixelRatio(): number {
+  // The opening is decorative and rendered behind the menu. Keep iPhone/iPad
+  // buffers below the memory pressure threshold while retaining full DPR on
+  // ordinary desktop displays.
+  const platform = `${navigator.platform || ''} ${navigator.userAgent || ''}`;
+  const mobileApple = /iPhone|iPad|iPod/.test(platform) ||
+    (navigator.maxTouchPoints > 1 && /Macintosh/.test(platform));
+  return Math.min(window.devicePixelRatio || 1, mobileApple ? 1.25 : 1.5);
+}
+
+function resizeRenderer(renderer: { setPixelRatio: (ratio: number) => void; setSize: (width: number, height: number, updateStyle?: boolean) => void }, canvas: HTMLCanvasElement, state: { width: number; height: number; ratio: number }) {
+  const width = Math.max(1, Math.round(canvas.clientWidth));
+  const height = Math.max(1, Math.round(canvas.clientHeight));
+  const ratio = openingPixelRatio();
+  if (width === state.width && height === state.height && ratio === state.ratio) return false;
+  if (ratio !== state.ratio) renderer.setPixelRatio(ratio);
+  renderer.setSize(width, height, false);
+  state.width = width; state.height = height; state.ratio = ratio;
+  return true;
+}
+
 export async function createWebGPUCrashRenderer(layer: HTMLElement, signal: AbortSignal, onFailure: () => void): Promise<CrashRenderer | undefined> {
   if (!('gpu' in navigator) || !navigator.gpu || signal.aborted) return;
   let canvas: HTMLCanvasElement | undefined;
@@ -47,26 +68,16 @@ export async function createWebGPUCrashRenderer(layer: HTMLElement, signal: Abor
     // Three exposes the initialized device on WebGPUBackend, not on WebGPURenderer.
     const { device } = backend as typeof backend & { device: { queue: { onSubmittedWorkDone(): Promise<void> } } };
     const gpuCanvas = canvas;
+    const size = { width: 0, height: 0, ratio: 0 };
     gpuCanvas.dataset.renderer = 'webgpu';
     renderer.setClearColor(0x000000, 0);
     configureRenderer(renderer);
     renderer.onDeviceLost = onFailure;
     renderer.onError = onFailure;
-    let lastWidth = -1;
-    let lastHeight = -1;
-    let lastPixelRatio = -1;
     return {
       canvas: gpuCanvas, backend: 'webgpu',
       resize() {
-        const width = gpuCanvas.clientWidth;
-        const height = gpuCanvas.clientHeight;
-        const pixelRatio = Math.min(window.devicePixelRatio, 1.5);
-        if (width === lastWidth && height === lastHeight && pixelRatio === lastPixelRatio) return;
-        lastWidth = width;
-        lastHeight = height;
-        lastPixelRatio = pixelRatio;
-        renderer.setPixelRatio(pixelRatio);
-        renderer.setSize(width, height, false);
+        resizeRenderer(renderer, gpuCanvas, size);
       },
       render: (scene, camera) => { renderer.render(scene, camera); },
       waitForFrame: signal => untilAbort(device.queue.onSubmittedWorkDone(), signal),
@@ -86,25 +97,15 @@ export function createWebGLCrashRenderer(layer: HTMLElement, onFailure: () => vo
     if (!context) { canvas.remove(); return; }
     const gl = context;
     const renderer = new WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true });
+    const size = { width: 0, height: 0, ratio: 0 };
     canvas.dataset.renderer = 'webgl2';
     renderer.setClearColor(0x000000, 0);
     configureRenderer(renderer);
     canvas.addEventListener('webglcontextlost', onFailure);
-    let lastWidth = -1;
-    let lastHeight = -1;
-    let lastPixelRatio = -1;
     return {
       canvas, backend: 'webgl2',
       resize() {
-        const width = canvas.clientWidth;
-        const height = canvas.clientHeight;
-        const pixelRatio = Math.min(window.devicePixelRatio, 1.5);
-        if (width === lastWidth && height === lastHeight && pixelRatio === lastPixelRatio) return;
-        lastWidth = width;
-        lastHeight = height;
-        lastPixelRatio = pixelRatio;
-        renderer.setPixelRatio(pixelRatio);
-        renderer.setSize(width, height, false);
+        resizeRenderer(renderer, canvas, size);
       },
       render: (scene, camera) => { renderer.render(scene, camera); },
       waitForFrame: signal => waitForWebGLFrame(gl, signal),

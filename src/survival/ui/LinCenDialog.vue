@@ -40,11 +40,16 @@ function placeDialog() {
   const preferredWidth = 610, preferredHeight = 280 * scale;
   const margin = 12 * scale, gap = 15 * scale;
 
-  // Keep the bubble in the visible stage when there's room for it.
-  const stageLeft = Math.max(stage.left, viewportLeft);
-  const stageRight = Math.min(stage.right, viewportRight);
-  const stageTop = Math.max(stage.top, viewportTop);
-  const stageBottom = Math.min(stage.bottom, viewportBottom);
+  // A zoomed browser can report client rects from the visual rather than
+  // the layout viewport. Measure the layout origin in the same client space
+  // as the marker instead of adding the visual offset a second time on Chromium.
+  const root = document.documentElement.getBoundingClientRect();
+  const originX = root.left + window.scrollX;
+  const originY = root.top + window.scrollY;
+  const stageLeft = Math.max(stage.left - originX, viewportLeft);
+  const stageRight = Math.min(stage.right - originX, viewportRight);
+  const stageTop = Math.max(stage.top - originY, viewportTop);
+  const stageBottom = Math.min(stage.bottom - originY, viewportBottom);
   const fitsStageWidth = stageRight - stageLeft >= Math.min(preferredWidth * scale + 2 * margin, viewportWidth);
   const fitsStageHeight = stageBottom - stageTop >= Math.min(preferredHeight, viewportHeight);
   const leftEdge = fitsStageWidth ? stageLeft : viewportLeft;
@@ -52,8 +57,8 @@ function placeDialog() {
   const topEdge = fitsStageHeight ? stageTop : viewportTop;
   const bottomEdge = fitsStageHeight ? stageBottom : viewportBottom;
 
-  const x = bounds.left + bounds.width / 2;
-  const y = Math.max(topEdge, Math.min(bounds.bottom, bottomEdge));
+  const x = bounds.left - originX + bounds.width / 2;
+  const y = Math.max(topEdge, Math.min(bounds.bottom - originY, bottomEdge));
   const width = Math.min(preferredWidth, (rightEdge - leftEdge - 2 * margin) / scale);
   const left = Math.max(leftEdge + margin, Math.min(x - 80 * scale, rightEdge - width * scale - margin));
   const above = y - topEdge >= Math.min(preferredHeight, bottomEdge - y);
@@ -96,11 +101,13 @@ onMounted(() => {
   const orientationTarget: EventTarget = orientation ?? window;
   const orientationEvent = orientation ? 'change' : 'orientationchange';
   window.addEventListener('resize', schedulePlacement);
+  window.addEventListener('scroll', schedulePlacement);
   orientationTarget.addEventListener(orientationEvent, schedulePlacement);
   viewport?.addEventListener('resize', schedulePlacement);
   viewport?.addEventListener('scroll', schedulePlacement);
   stopTrackingViewport = () => {
     window.removeEventListener('resize', schedulePlacement);
+    window.removeEventListener('scroll', schedulePlacement);
     orientationTarget.removeEventListener(orientationEvent, schedulePlacement);
     viewport?.removeEventListener('resize', schedulePlacement);
     viewport?.removeEventListener('scroll', schedulePlacement);

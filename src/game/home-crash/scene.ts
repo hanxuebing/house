@@ -83,7 +83,7 @@ export async function prepareHomeCrash(layer: HTMLElement, onFailure: () => void
   const bladeBend = new THREE.Quaternion();
   const bendAxis = new THREE.Vector3(0, 0, 1);
   let stage = crashStage(cityCrop(1920, 819, false), false);
-  const resize = () => {
+  const resizeNow = () => {
     if (!renderer) return;
     const { clientWidth: width, clientHeight: height } = renderer.canvas;
     if (!width || !height) return;
@@ -95,6 +95,14 @@ export async function prepareHomeCrash(layer: HTMLElement, onFailure: () => void
     camera.updateProjectionMatrix();
     renderer.resize();
   };
+  let resizeFrame: number | undefined;
+  const resize = () => {
+    if (resizeFrame !== undefined) return;
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = undefined;
+      resizeNow();
+    });
+  };
   let frame: number | undefined;
   let wakeTimer: number | undefined;
   let start: number | undefined;
@@ -103,8 +111,9 @@ export async function prepareHomeCrash(layer: HTMLElement, onFailure: () => void
   let playing = false;
   const cancelScheduledDraw = () => {
     if (frame !== undefined) cancelAnimationFrame(frame);
+    if (resizeFrame !== undefined) cancelAnimationFrame(resizeFrame);
     if (wakeTimer !== undefined) window.clearTimeout(wakeTimer);
-    frame = wakeTimer = undefined;
+    frame = resizeFrame = wakeTimer = undefined;
   };
   const dispose = () => {
     if (disposed) return;
@@ -129,7 +138,7 @@ export async function prepareHomeCrash(layer: HTMLElement, onFailure: () => void
     renderer.dispose();
     renderer = createWebGLCrashRenderer(layer, notifyFailure);
     if (!renderer) return false;
-    resize();
+    resizeNow();
     return true;
   };
   const queueFrame = () => {
@@ -196,7 +205,7 @@ export async function prepareHomeCrash(layer: HTMLElement, onFailure: () => void
   // Render the opening pose on the very canvas the menu will reveal. A shader
   // compile alone doesn't upload vertex/index buffers or the embedded textures.
   try {
-    resize();
+    resizeNow();
     for (;;) {
       const active = renderer!;
       const attempt = AbortSignal.any([signal, backendFailure.signal]);
