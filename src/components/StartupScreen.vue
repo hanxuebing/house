@@ -126,6 +126,8 @@ const titles = {
   display: grid;
   place-items: safe center;
   overflow: auto;
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
   box-sizing: border-box;
   padding: clamp(.75rem, 4vw, 2rem);
   background:

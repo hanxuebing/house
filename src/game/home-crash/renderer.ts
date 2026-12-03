@@ -52,11 +52,21 @@ export async function createWebGPUCrashRenderer(layer: HTMLElement, signal: Abor
     configureRenderer(renderer);
     renderer.onDeviceLost = onFailure;
     renderer.onError = onFailure;
+    let lastWidth = -1;
+    let lastHeight = -1;
+    let lastPixelRatio = -1;
     return {
       canvas: gpuCanvas, backend: 'webgpu',
       resize() {
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-        renderer.setSize(gpuCanvas.clientWidth, gpuCanvas.clientHeight, false);
+        const width = gpuCanvas.clientWidth;
+        const height = gpuCanvas.clientHeight;
+        const pixelRatio = Math.min(window.devicePixelRatio, 1.5);
+        if (width === lastWidth && height === lastHeight && pixelRatio === lastPixelRatio) return;
+        lastWidth = width;
+        lastHeight = height;
+        lastPixelRatio = pixelRatio;
+        renderer.setPixelRatio(pixelRatio);
+        renderer.setSize(width, height, false);
       },
       render: (scene, camera) => { renderer.render(scene, camera); },
       waitForFrame: signal => untilAbort(device.queue.onSubmittedWorkDone(), signal),
@@ -80,11 +90,21 @@ export function createWebGLCrashRenderer(layer: HTMLElement, onFailure: () => vo
     renderer.setClearColor(0x000000, 0);
     configureRenderer(renderer);
     canvas.addEventListener('webglcontextlost', onFailure);
+    let lastWidth = -1;
+    let lastHeight = -1;
+    let lastPixelRatio = -1;
     return {
       canvas, backend: 'webgl2',
       resize() {
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-        renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+        const pixelRatio = Math.min(window.devicePixelRatio, 1.5);
+        if (width === lastWidth && height === lastHeight && pixelRatio === lastPixelRatio) return;
+        lastWidth = width;
+        lastHeight = height;
+        lastPixelRatio = pixelRatio;
+        renderer.setPixelRatio(pixelRatio);
+        renderer.setSize(width, height, false);
       },
       render: (scene, camera) => { renderer.render(scene, camera); },
       waitForFrame: signal => waitForWebGLFrame(gl, signal),

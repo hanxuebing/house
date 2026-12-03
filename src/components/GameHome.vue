@@ -126,6 +126,8 @@ const confirmKeys = (event: KeyboardEvent) => {
   display: grid;
   align-items: safe center;
   overflow: auto;
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
   isolation: isolate;
   box-sizing: border-box;
   padding: clamp(1.25rem, 8vw, 8rem);
