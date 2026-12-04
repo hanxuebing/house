@@ -1,6 +1,6 @@
 ---
 name: house-commit-push
-description: 在 district17-house 仓库收到独立的“开始”指令时，检查变更、验证、按功能提交并依次推送 dev 到 origin 和 geelib。
+description: 在 district17-house 仓库收到独立的“开始”指令时，检查变更、验证、按功能提交并推送 dev 到 origin。
 ---
 
 # 提交并推送 dev
@@ -13,8 +13,8 @@ description: 在 district17-house 仓库收到独立的“开始”指令时，�
 
 ## 执行
 
-1. **检查现场。** 用 `git status --short --branch`、暂存区与工作区的 diff 和近期提交识别变更。确认当前分支是 `dev`，上游是 `origin/dev`，两个推送命令各自只会更新目标远端的 `dev`。分支或远端配置不符、有未完成的合并或变基时，保留现场并说明原因。
+1. **检查现场。** 用 `git status --short --branch`、暂存区与工作区的 diff 和近期提交识别变更。确认当前分支是 `dev`，上游是 `origin/dev`，推送命令只会更新 `origin` 的 `dev`。分支或远端配置不符、有未完成的合并或变基时，保留现场并说明原因。
 2. **归组和验证。** 按行为和依赖划分提交，把相应测试和说明放进同一组。同一文件承载多个功能时按片段暂存。检查暂存和未暂存的 diff，排除密钥、生成产物和范围外的文件。有待提交或推送的代码时，运行 `pnpm test` 和 `pnpm typecheck`。测试需要访问本机回环地址时，用工具的审批机制运行。纯文档变更至少通过 diff 检查。验证失败时保留现场，说明失败原因，暂停推送。
 3. **逐组提交。** 用 `git diff --cached` 和 `git diff --cached --check` 核对每组，再创建符合仓库历史风格的中文 Conventional Commit。已有暂存内容也按实际意图归组，保留范围外的修改。工作区无新变更时，跳过创建提交，继续处理已有提交的推送。
-4. **按顺序推送。** 提交完成后执行 `git push && git push geelib`。第一条失败时暂停，第二条失败时保留第一条的结果。远端拒绝更新时保留本地提交和远端历史，报告失败的远端和原因。
-5. **核对结果。** 用 `git ls-remote --exit-code origin refs/heads/dev` 和 `git ls-remote --exit-code geelib refs/heads/dev` 对照本地 `HEAD`。汇报新增提交、验证结果、两个远端的状态和剩余变更。
+4. **推送到远端。** 提交完成后执行 `git push`。远端拒绝更新时保留本地提交和远端历史，报告失败原因。
+5. **核对结果。** 用 `git ls-remote --exit-code origin refs/heads/dev` 对照本地 `HEAD`。汇报新增提交、验证结果、远端状态和剩余变更。

@@ -5,6 +5,7 @@ import GameHome from './components/GameHome.vue';
 import StartupScreen from './components/StartupScreen.vue';
 import { prepareAssetLoading, preloadGameAssets } from './game/asset-cache';
 import { preloadUiFonts } from './game/ui-fonts';
+import { installViewportZoomGuard } from './game/viewport-guard';
 import { readPlayerProgress, startPlayerReporting } from './game/player-entry';
 import type { SurvivalRuntime } from './game/runtime';
 import type { SurvivalController } from './survival/controller';
@@ -24,6 +25,7 @@ const lifetime = new AbortController();
 let waitNotice: number | undefined;
 let runtime: SurvivalRuntime | undefined;
 let playerReporting: ReturnType<typeof startPlayerReporting> | undefined;
+let releaseZoomGuard: (() => void) | undefined;
 let gameplayMusic: ArrayBuffer | undefined;
 const homeModel = shallowRef<ArrayBuffer>();
 let releaseSession!: () => void;
@@ -158,6 +160,7 @@ const reloadRestoredPage = (event: PageTransitionEvent) => {
 
 onMounted(() => {
   setStartupLocale(startupLocale.value);
+  releaseZoomGuard = installViewportZoomGuard(document);
   window.addEventListener('pagehide', stop, { once: true });
   window.addEventListener('pageshow', reloadRestoredPage);
   const locks = window.navigator.locks;
@@ -170,6 +173,8 @@ onMounted(() => {
   void locks.request(SAVE_STORAGE_KEY, { signal: lifetime.signal }, prepare).catch(fail);
 });
 onBeforeUnmount(() => {
+  releaseZoomGuard?.();
+  releaseZoomGuard = undefined;
   window.removeEventListener('pagehide', stop);
   window.removeEventListener('pageshow', reloadRestoredPage);
   stop();
@@ -177,7 +182,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="session && controller" :inert="startup !== 'playing'">
+  <div
+    v-if="session && controller"
+    :inert="startup !== 'playing'"
+    :style="startup === 'graphics' || startup === 'menu' || startup === 'confirm' ? { visibility: 'hidden' } : undefined"
+  >
     <component :is="session.GameShell" :bridge="controller" :starting="startup !== 'playing'" />
     <component :is="session.ButtonHintLayer" v-if="startup === 'playing' && resolveButtonHelp" :resolve="resolveButtonHelp" :locale="controller.state.locale" />
   </div>
