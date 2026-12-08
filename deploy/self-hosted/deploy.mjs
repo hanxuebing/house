@@ -214,19 +214,41 @@ export async function deploy({ preview = false, forceBootstrap = false, target =
       return;
     }
 
+    const localStoreDir = join(repo, '.cache', 'pnpm-store');
+    const localCacheDir = join(repo, '.cache', 'pnpm');
+    const runPnpm = (commandArgs) => {
+      if (process.platform === 'win32') {
+        const quoted = commandArgs
+          .map((arg) => (/[\s"]/.test(arg) ? `"${arg.replaceAll('"', '\\"')}"` : arg))
+          .join(' ');
+        run(`pnpm ${quoted}`, [], { cwd: worktree, shell: true });
+      } else {
+        run('pnpm', commandArgs, { cwd: worktree });
+      }
+    };
+
+    const baseInstallArgs = ['install', '--frozen-lockfile'];
+    if (existsSync(localStoreDir)) baseInstallArgs.push('--store-dir', localStoreDir);
+    if (existsSync(localCacheDir)) baseInstallArgs.push('--cache-dir', localCacheDir);
+    if (existsSync(localStoreDir)) {
+      try {
+        runPnpm([...baseInstallArgs, '--offline']);
+      } catch {
+        runPnpm([...baseInstallArgs, '--prefer-offline']);
+      }
+    } else {
+      runPnpm(baseInstallArgs);
+    }
+
     const pnpmCommands =
       target === 'game'
-        ? ['install --frozen-lockfile', 'run test:shared', 'run test:game', 'run build:game']
+        ? [['run', 'test:shared'], ['run', 'test:game'], ['run', 'build:game']]
         : target === 'admin'
-          ? ['install --frozen-lockfile', 'run test:shared', 'run test:admin', 'run build:admin']
-          : ['install --frozen-lockfile', 'test', 'run build'];
+          ? [['run', 'test:shared'], ['run', 'test:admin'], ['run', 'build:admin']]
+          : [['test'], ['run', 'build']];
 
-    for (const command of pnpmCommands) {
-      if (process.platform === 'win32') {
-        run(`pnpm ${command}`, [], { cwd: worktree, shell: true });
-      } else {
-        run('pnpm', command.split(' '), { cwd: worktree });
-      }
+    for (const commandArgs of pnpmCommands) {
+      runPnpm(commandArgs);
     }
     if (deployAdmin) {
       run('go', ['test', '-tags=nomsgpack', './...'], {
@@ -309,7 +331,16 @@ export async function deploy({ preview = false, forceBootstrap = false, target =
     if (!keepWorktree && existsSync(worktree)) {
       try {
         if (realpathSync(worktree) !== worktree) throw new Error('Worktree path changed.');
-        run('git', ['worktree', 'remove', worktree]);
+        for (const rel of [
+          'node_modules',
+          'shared/survival-engine/node_modules',
+          'frontend/game/node_modules',
+          'frontend/admin/node_modules',
+          'backend/game/node_modules',
+        ]) {
+          rmSync(join(worktree, rel), { recursive: true, force: true });
+        }
+        run('git', ['worktree', 'remove', '--force', worktree]);
       } catch (error) {
         console.warn(`Temporary worktree retained at ${worktree}. ${error.message}`);
       }
