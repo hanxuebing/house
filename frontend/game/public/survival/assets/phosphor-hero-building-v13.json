@@ -1,0 +1,35 @@
+{
+  "frames": {
+    "ruin-block": {
+      "frame": {
+        "x": 66,
+        "y": 37,
+        "w": 1181,
+        "h": 1135
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 1181,
+        "h": 1135
+      },
+      "sourceSize": {
+        "w": 1181,
+        "h": 1135
+      }
+    }
+  },
+  "meta": {
+    "image": "phosphor-hero-building-v13.png",
+    "app": "District 17 read-only alpha index",
+    "scale": "1",
+    "size": {
+      "w": 1312,
+      "h": 1199
+    },
+    "sourceSha256": "3764410eaca7f994efa2e30c7da32931849730509e11134820060c5d4533f7f1",
+    "alphaIndex": "alpha >= 24 bounds + 6px safety padding; PNG pixels unchanged"
+  }
+}

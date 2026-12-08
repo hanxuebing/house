@@ -1,0 +1,335 @@
+{
+  "frames": {
+    "elder-male-a-work-0": {
+      "spriteSourceSize": {
+        "x": 19.0,
+        "y": 10.0,
+        "h": 236,
+        "w": 103
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 246.0,
+        "w": 141.0
+      },
+      "frame": {
+        "x": 127,
+        "y": 55,
+        "h": 236,
+        "w": 103
+      },
+      "rotated": false
+    },
+    "elder-male-a-work-1": {
+      "spriteSourceSize": {
+        "x": 19.0,
+        "y": 10.0,
+        "h": 236,
+        "w": 102
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 246.0,
+        "w": 141.0
+      },
+      "frame": {
+        "x": 424,
+        "y": 55,
+        "h": 236,
+        "w": 102
+      },
+      "rotated": false
+    },
+    "elder-male-a-work-2": {
+      "spriteSourceSize": {
+        "x": 18.0,
+        "y": 10.0,
+        "h": 236,
+        "w": 104
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 246.0,
+        "w": 141.0
+      },
+      "frame": {
+        "x": 723,
+        "y": 55,
+        "h": 236,
+        "w": 104
+      },
+      "rotated": false
+    },
+    "elder-male-a-work-3": {
+      "spriteSourceSize": {
+        "x": 19.0,
+        "y": 13.0,
+        "h": 233,
+        "w": 103
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 246.0,
+        "w": 141.0
+      },
+      "frame": {
+        "x": 1024,
+        "y": 58,
+        "h": 233,
+        "w": 103
+      },
+      "rotated": false
+    },
+    "elder-male-a-rest-0": {
+      "spriteSourceSize": {
+        "x": 0.0,
+        "y": 31.0,
+        "h": 215,
+        "w": 141
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 246.0,
+        "w": 141.0
+      },
+      "frame": {
+        "x": 109,
+        "y": 379,
+        "h": 215,
+        "w": 141
+      },
+      "rotated": false
+    },
+    "elder-male-a-rest-1": {
+      "spriteSourceSize": {
+        "x": 3.0,
+        "y": 25.0,
+        "h": 221,
+        "w": 134
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 246.0,
+        "w": 141.0
+      },
+      "frame": {
+        "x": 410,
+        "y": 373,
+        "h": 221,
+        "w": 134
+      },
+      "rotated": false
+    },
+    "elder-male-a-rest-2": {
+      "spriteSourceSize": {
+        "x": 2.0,
+        "y": 34.0,
+        "h": 212,
+        "w": 136
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 246.0,
+        "w": 141.0
+      },
+      "frame": {
+        "x": 709,
+        "y": 383,
+        "h": 212,
+        "w": 136
+      },
+      "rotated": false
+    },
+    "elder-male-a-rest-3": {
+      "spriteSourceSize": {
+        "x": 3.0,
+        "y": 33.0,
+        "h": 213,
+        "w": 135
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 246.0,
+        "w": 141.0
+      },
+      "frame": {
+        "x": 1010,
+        "y": 382,
+        "h": 213,
+        "w": 135
+      },
+      "rotated": false
+    },
+    "elder-male-b-work-0": {
+      "spriteSourceSize": {
+        "x": 18.0,
+        "y": 13.0,
+        "h": 242,
+        "w": 105
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 255.0,
+        "w": 142.0
+      },
+      "frame": {
+        "x": 125,
+        "y": 673,
+        "h": 242,
+        "w": 105
+      },
+      "rotated": false
+    },
+    "elder-male-b-work-1": {
+      "spriteSourceSize": {
+        "x": 22.0,
+        "y": 13.0,
+        "h": 242,
+        "w": 98
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 255.0,
+        "w": 142.0
+      },
+      "frame": {
+        "x": 427,
+        "y": 673,
+        "h": 242,
+        "w": 98
+      },
+      "rotated": false
+    },
+    "elder-male-b-work-2": {
+      "spriteSourceSize": {
+        "x": 17.0,
+        "y": 14.0,
+        "h": 241,
+        "w": 107
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 255.0,
+        "w": 142.0
+      },
+      "frame": {
+        "x": 723,
+        "y": 674,
+        "h": 241,
+        "w": 107
+      },
+      "rotated": false
+    },
+    "elder-male-b-work-3": {
+      "spriteSourceSize": {
+        "x": 21.0,
+        "y": 17.0,
+        "h": 238,
+        "w": 100
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 255.0,
+        "w": 142.0
+      },
+      "frame": {
+        "x": 1028,
+        "y": 677,
+        "h": 238,
+        "w": 100
+      },
+      "rotated": false
+    },
+    "elder-male-b-rest-0": {
+      "spriteSourceSize": {
+        "x": 2.0,
+        "y": 51.0,
+        "h": 204,
+        "w": 137
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 255.0,
+        "w": 142.0
+      },
+      "frame": {
+        "x": 109,
+        "y": 1006,
+        "h": 204,
+        "w": 137
+      },
+      "rotated": false
+    },
+    "elder-male-b-rest-1": {
+      "spriteSourceSize": {
+        "x": 7.0,
+        "y": 44.0,
+        "h": 211,
+        "w": 128
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 255.0,
+        "w": 142.0
+      },
+      "frame": {
+        "x": 414,
+        "y": 999,
+        "h": 211,
+        "w": 128
+      },
+      "rotated": false
+    },
+    "elder-male-b-rest-2": {
+      "spriteSourceSize": {
+        "x": 6.0,
+        "y": 54.0,
+        "h": 201,
+        "w": 130
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 255.0,
+        "w": 142.0
+      },
+      "frame": {
+        "x": 709,
+        "y": 1009,
+        "h": 201,
+        "w": 130
+      },
+      "rotated": false
+    },
+    "elder-male-b-rest-3": {
+      "spriteSourceSize": {
+        "x": 6.0,
+        "y": 50.0,
+        "h": 205,
+        "w": 130
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 255.0,
+        "w": 142.0
+      },
+      "frame": {
+        "x": 1011,
+        "y": 1005,
+        "h": 205,
+        "w": 130
+      },
+      "rotated": false
+    }
+  },
+  "meta": {
+    "version": "1",
+    "scale": "1",
+    "image": "elder-male-activity.png",
+    "app": "Ember anonymous crowd indexer",
+    "format": "RGBA8888",
+    "size": {
+      "h": 1254,
+      "w": 1254
+    }
+  }
+}

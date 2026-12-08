@@ -1,0 +1,17 @@
+{
+  "name": "@district17/game-server",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch index.ts --api-only",
+    "start": "tsx index.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --import tsx --test tests/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.12.2",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  }
+}

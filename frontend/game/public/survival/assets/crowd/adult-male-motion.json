@@ -1,0 +1,335 @@
+{
+  "frames": {
+    "adult-male-a-idle-0": {
+      "spriteSourceSize": {
+        "x": 29.0,
+        "y": 3.0,
+        "h": 252,
+        "w": 99
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 255.0,
+        "w": 158.0
+      },
+      "frame": {
+        "x": 128,
+        "y": 36,
+        "h": 252,
+        "w": 99
+      },
+      "rotated": false
+    },
+    "adult-male-a-idle-1": {
+      "spriteSourceSize": {
+        "x": 27.0,
+        "y": 3.0,
+        "h": 252,
+        "w": 103
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 255.0,
+        "w": 158.0
+      },
+      "frame": {
+        "x": 425,
+        "y": 36,
+        "h": 252,
+        "w": 103
+      },
+      "rotated": false
+    },
+    "adult-male-a-idle-2": {
+      "spriteSourceSize": {
+        "x": 26.0,
+        "y": 3.0,
+        "h": 252,
+        "w": 105
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 255.0,
+        "w": 158.0
+      },
+      "frame": {
+        "x": 724,
+        "y": 36,
+        "h": 252,
+        "w": 105
+      },
+      "rotated": false
+    },
+    "adult-male-a-idle-3": {
+      "spriteSourceSize": {
+        "x": 26.0,
+        "y": 7.0,
+        "h": 248,
+        "w": 105
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 255.0,
+        "w": 158.0
+      },
+      "frame": {
+        "x": 1023,
+        "y": 40,
+        "h": 248,
+        "w": 105
+      },
+      "rotated": false
+    },
+    "adult-male-a-walk-0": {
+      "spriteSourceSize": {
+        "x": 6.0,
+        "y": 3.0,
+        "h": 252,
+        "w": 145
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 255.0,
+        "w": 158.0
+      },
+      "frame": {
+        "x": 107,
+        "y": 349,
+        "h": 252,
+        "w": 145
+      },
+      "rotated": false
+    },
+    "adult-male-a-walk-1": {
+      "spriteSourceSize": {
+        "x": 33.0,
+        "y": 0.0,
+        "h": 255,
+        "w": 91
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 255.0,
+        "w": 158.0
+      },
+      "frame": {
+        "x": 434,
+        "y": 346,
+        "h": 255,
+        "w": 91
+      },
+      "rotated": false
+    },
+    "adult-male-a-walk-2": {
+      "spriteSourceSize": {
+        "x": 7.0,
+        "y": 5.0,
+        "h": 250,
+        "w": 144
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 255.0,
+        "w": 158.0
+      },
+      "frame": {
+        "x": 710,
+        "y": 351,
+        "h": 250,
+        "w": 144
+      },
+      "rotated": false
+    },
+    "adult-male-a-walk-3": {
+      "spriteSourceSize": {
+        "x": 34.0,
+        "y": 6.0,
+        "h": 249,
+        "w": 90
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 255.0,
+        "w": 158.0
+      },
+      "frame": {
+        "x": 1035,
+        "y": 352,
+        "h": 249,
+        "w": 90
+      },
+      "rotated": false
+    },
+    "adult-male-b-idle-0": {
+      "spriteSourceSize": {
+        "x": 46.0,
+        "y": 5.0,
+        "h": 252,
+        "w": 79
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 257.0,
+        "w": 171.0
+      },
+      "frame": {
+        "x": 136,
+        "y": 662,
+        "h": 252,
+        "w": 79
+      },
+      "rotated": false
+    },
+    "adult-male-b-idle-1": {
+      "spriteSourceSize": {
+        "x": 43.0,
+        "y": 1.0,
+        "h": 256,
+        "w": 84
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 257.0,
+        "w": 171.0
+      },
+      "frame": {
+        "x": 435,
+        "y": 658,
+        "h": 256,
+        "w": 84
+      },
+      "rotated": false
+    },
+    "adult-male-b-idle-2": {
+      "spriteSourceSize": {
+        "x": 43.0,
+        "y": 1.0,
+        "h": 256,
+        "w": 84
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 257.0,
+        "w": 171.0
+      },
+      "frame": {
+        "x": 735,
+        "y": 658,
+        "h": 256,
+        "w": 84
+      },
+      "rotated": false
+    },
+    "adult-male-b-idle-3": {
+      "spriteSourceSize": {
+        "x": 41.0,
+        "y": 5.0,
+        "h": 252,
+        "w": 89
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 257.0,
+        "w": 171.0
+      },
+      "frame": {
+        "x": 1032,
+        "y": 662,
+        "h": 252,
+        "w": 89
+      },
+      "rotated": false
+    },
+    "adult-male-b-walk-0": {
+      "spriteSourceSize": {
+        "x": 17.0,
+        "y": 3.0,
+        "h": 254,
+        "w": 137
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 257.0,
+        "w": 171.0
+      },
+      "frame": {
+        "x": 110,
+        "y": 976,
+        "h": 254,
+        "w": 137
+      },
+      "rotated": false
+    },
+    "adult-male-b-walk-1": {
+      "spriteSourceSize": {
+        "x": 45.0,
+        "y": 0.0,
+        "h": 257,
+        "w": 80
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 257.0,
+        "w": 171.0
+      },
+      "frame": {
+        "x": 434,
+        "y": 973,
+        "h": 257,
+        "w": 80
+      },
+      "rotated": false
+    },
+    "adult-male-b-walk-2": {
+      "spriteSourceSize": {
+        "x": 14.0,
+        "y": 3.0,
+        "h": 254,
+        "w": 143
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 257.0,
+        "w": 171.0
+      },
+      "frame": {
+        "x": 711,
+        "y": 976,
+        "h": 254,
+        "w": 143
+      },
+      "rotated": false
+    },
+    "adult-male-b-walk-3": {
+      "spriteSourceSize": {
+        "x": 44.0,
+        "y": 4.0,
+        "h": 253,
+        "w": 82
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 257.0,
+        "w": 171.0
+      },
+      "frame": {
+        "x": 1036,
+        "y": 977,
+        "h": 253,
+        "w": 82
+      },
+      "rotated": false
+    }
+  },
+  "meta": {
+    "version": "1",
+    "scale": "1",
+    "image": "adult-male-motion.png",
+    "app": "Ember anonymous crowd indexer",
+    "format": "RGBA8888",
+    "size": {
+      "h": 1254,
+      "w": 1254
+    }
+  }
+}

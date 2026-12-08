@@ -1,0 +1,23 @@
+{
+  "inherits": [],
+  "entries": [
+    {
+      "path": ".agents/skills"
+    },
+    {
+      "path": "shared/survival-engine/.agents/skills"
+    },
+    {
+      "path": "frontend/game/.agents/skills"
+    },
+    {
+      "path": "frontend/admin/.agents/skills"
+    },
+    {
+      "path": "backend/game/.agents/skills"
+    },
+    {
+      "path": "backend/admin/.agents/skills"
+    }
+  ]
+}

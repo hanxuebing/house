@@ -2,7 +2,7 @@ import { readdir, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
-const root = new URL('../src/survival/engine/dist/i18n/locales/', import.meta.url);
+const root = new URL('../shared/survival-engine/dist/i18n/locales/', import.meta.url);
 const entries = [];
 const seen = new Set();
 for (const file of (await readdir(new URL('zh-Hans/', root))).filter(file => file.endsWith('.js')).sort()) {

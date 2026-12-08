@@ -5,11 +5,16 @@ FROM ${NODE_IMAGE} AS build
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY src/survival/engine/package.json ./src/survival/engine/package.json
+COPY shared/survival-engine/package.json ./shared/survival-engine/package.json
+COPY frontend/game/package.json ./frontend/game/package.json
+COPY frontend/admin/package.json ./frontend/admin/package.json
+COPY backend/game/package.json ./backend/game/package.json
 RUN pnpm install --frozen-lockfile
 
-COPY . .
-RUN pnpm run build
+COPY shared/ ./shared/
+COPY frontend/game/ ./frontend/game/
+COPY backend/game/ ./backend/game/
+RUN pnpm run build:game
 
 FROM ${NODE_IMAGE} AS runtime
 
@@ -21,11 +26,11 @@ LABEL org.opencontainers.image.revision=$GIT_COMMIT
 # The server runs through tsx. Preserve its pnpm links and the engine workspace.
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/server ./server
-COPY --from=build /app/dist ./dist
-COPY --from=build /app/src/survival/engine/package.json ./src/survival/engine/package.json
-COPY --from=build /app/src/survival/engine/dist ./src/survival/engine/dist
+COPY --from=build /app/backend/game ./backend/game
+COPY --from=build /app/frontend/game/dist ./frontend/game/dist
+COPY --from=build /app/shared/survival-engine/package.json ./shared/survival-engine/package.json
+COPY --from=build /app/shared/survival-engine/dist ./shared/survival-engine/dist
 
 USER node
 EXPOSE 8080
-CMD ["node", "--import", "tsx", "server/index.ts"]
+CMD ["node", "--import", "tsx", "backend/game/index.ts"]

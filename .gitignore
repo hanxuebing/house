@@ -1,5 +1,6 @@
 node_modules/
 dist/
+**/dist/
 .cache/
 *.log
 *.tsbuildinfo
@@ -14,4 +15,4 @@ work/*.pid
 work/
 .planning/
 .wiscode/
-/server/admin/catalog.json
+/backend/admin/catalog.json

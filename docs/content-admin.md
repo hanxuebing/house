@@ -4,7 +4,7 @@
 
 一次改名从后台的「内容目录」开始。例如，搜索「废木材」，打开 `term:item.wood`，在「简体中文」或「English」卡片里修改并保存。接下来打开游戏的浏览器会读到新名称。引用 `{term:item.wood}` 的说明也会用新名称。每张语言卡片单独保存，可单独恢复默认。
 
-开发时从 [语言包分类说明](../src/survival/engine/i18n/README.md) 找源文，从 [数据库结构](../server/admin/schema.sql) 找持久化字段，从 [自托管部署说明](../deploy/self-hosted/README.md) 找运行和回滚命令。[本次交付记录](changes/content-admin/change-record.yaml) 给出实际验证范围。
+开发时从 [语言包分类说明](../shared/survival-engine/i18n/README.md) 找源文，从 [数据库结构](../backend/admin/schema.sql) 找持久化字段，从 [自托管部署说明](../deploy/self-hosted/README.md) 找运行和回滚命令。[本次交付记录](changes/content-admin/change-record.yaml) 给出实际验证范围。
 
 ## 目标架构与迁移范围
 
@@ -14,8 +14,8 @@
 
 | 入口 | 当前实现 | 目标与服务边界 |
 | --- | --- | --- |
-| `/`、游戏静态资源、`/api/health`、`/api/decision` | `server/index.ts`、`app.ts` 与 `legacy-api.mjs` | `server/game/` 下的 Go 游戏服务交付游戏构建产物，处理健康检查和 Jev 决策。后续独立玩法接口按消费方加入游戏服务 |
-| `/admin/` 及其页面 | `server/admin/web/` 中的 React、React Router、TypeScript、Radix UI 和 Vite 应用，由 Gin 提供页面和构建资源 | 在同一入口增加运行概况和服务配置页面 |
+| `/`、游戏静态资源、`/api/health`、`/api/decision` | `frontend/game/` 与 `backend/game/`（`index.ts`、`app.ts`、`legacy-api.mjs`） | `server/game/` 下的 Go 游戏服务交付游戏构建产物，处理健康检查和 Jev 决策。后续独立玩法接口按消费方加入游戏服务 |
+| `/admin/` 及其页面 | `frontend/admin/` 中的 React 19、React Router、TypeScript、Tailwind CSS v4、shadcn/ui 与 Vite 应用（支持多标签保活与白天/夜间切换），由 `backend/admin/` 的 Gin 提供页面和构建资源 | 在同一入口增加运行概况和服务配置页面 |
 | 管理读写 | Gin 提供 `/admin/api/v1/` 接口，覆盖登录、退出、内容、语言、玩家和用户 | 增加运行概况和已定义的服务配置接口 |
 | `GET /api/content`、`POST /api/player-entry` | Gin | 继续由 Gin 负责。新增公开配置或监控上报时，在网关和 Vite 逐条登记方法、路径和上游 |
 
@@ -27,19 +27,19 @@
 
 **前端监控。** 玩家记录回答“多少个浏览器新开或继续”。运行概况另行回答“这个版本是否正常工作”。建议第一批展示游戏健康探测结果和最后探测时间、已上报的启动耗时分段、内容读取成功与回退次数。健康检查成功仅说明游戏服务可达，Jev 上游状态由实际决策请求的聚合结果反映。浏览器只异步发送版本、预定义事件及耗时分段。Go 校验字段、限流并按日期与版本聚合，只读用户可查报表。遵循现有 DNT/GPC 选择，错误与耗时统计只代表已收到的样本。面板区分“无样本”“最近探测失败”和“零次错误”。监控写入失败不阻塞游戏和存档。指标是设计建议，现版只实现了下文的匿名进入记录。
 
-**构建与切换。** 后台镜像使用同一版本游戏镜像中的 Node 和依赖构建 React 后台，并从已编译的游戏引擎导出语言目录。后台运行镜像包含 Go 二进制、目录和后台静态资源。生产入口沿用 ASI 网关，按路径分发到游戏与后台。未来迁移 Go 游戏服务时，语言目录的导出将移到游戏构建阶段。
+**构建与切换。** 后台镜像通过 `backend/admin/Dockerfile` 独立多阶段构建（仅安装并编译 `shared/survival-engine` 与 `frontend/admin` 并构建 Go 二进制，无需依赖游戏镜像），游戏镜像通过 `deploy/self-hosted/Dockerfile` 独立构建。既支持通过 `deploy.mjs` 一键同时构建与发布两套服务，也支持通过 `deploy-game.mjs` 或 `deploy-admin.mjs` 单独构建与发布其中任意一套。生产入口沿用 ASI 网关，按路径分发到游戏与后台。
 
 ## 当前实现的模块与职责
 
 | 模块 | 负责的行为 |
 | --- | --- |
-| 引擎语言包、术语词典 | 随游戏发布的默认值、稳定 ID、旧来源键和词条引用 |
-| `scripts/export-content.mjs` | 读取同一游戏镜像编译好的语言包，展开生成的对话，校验重复 ID 和缺少英文，输出后台目录 |
-| `server/admin/catalog.go`、`http.go` 和 `web/` | 查找和展示条目，检查译文，保存差异，提供公开读取接口 |
+| `shared/survival-engine/` | 随游戏发布的默认值、稳定 ID、旧来源键、词条引用与后台玩家详情词条 |
+| `scripts/export-content.mjs` | 读取编译好的共用语言包，展开生成的对话，校验重复 ID 和缺少英文，输出后台目录 |
+| `backend/admin/catalog.go`、`http.go` 和 `frontend/admin/` | 查找和展示条目，检查译文，保存差异，提供公开读取接口 |
 | `i18n/publication.ts`、`messages.ts`、`terminology.ts` | 在启动时读取发布结果，为启动页、Vue 和原生引擎解析当前语言 |
-| `server/admin/users.go`、`main.go` | 创建和停用只读用户、校验口令、初始化数据库、运维口令轮换 |
-| `src/game/player-entry.ts`、`server/admin/players.go` | 成功进入后的异步上报、浏览器计数、分页查看 |
-| `server/index.ts`（Node 游戏服务）、浏览器存档 | 继续承担游戏资源、Jev 接口和本机进度读写 |
+| `backend/admin/users.go`、`main.go` | 创建和停用只读用户、校验口令、初始化数据库、运维口令轮换 |
+| `frontend/game/src/game/player-entry.ts`、`backend/admin/players.go` | 成功进入后的异步上报、浏览器计数、分页查看 |
+| `backend/game/index.ts`（Node 游戏服务）、浏览器存档 | 继续承担游戏资源、Jev 接口和本机进度读写 |
 
 前端业务接口共用 `src/game/api.ts` 的 Axios 1.21.1 实例，基址为同源 `/api/`。Jev Key 只进入对应的决策请求头。内容读取、玩家记录和决策分别使用自己的超时或取消信号。资源预加载和 Service Worker 沿用浏览器缓存协议。
 

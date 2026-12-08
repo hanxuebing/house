@@ -8,13 +8,17 @@
 
 ```powershell
 pnpm install
-pnpm dev
+pnpm dev          # 默认启动游戏全栈（shared + frontend/game + backend/game）
+pnpm dev:admin    # 单独启动遥测管理后台前端（frontend/admin，端口 5180）
+pnpm dev:all      # 同时启动游戏全栈与遥测管理后台前端
 ```
 
 开发入口为 `http://127.0.0.1:5173/`。该命令先编译核心包，再同时运行核心 TypeScript watch、Vite 和 4178 的 Jev 接口。修改核心会重新编译并整页刷新，避免重复创建原生订阅。
 
 ```powershell
-pnpm build
+pnpm build        # 全量构建（shared + 游戏前端 + 遥测后台前端）
+pnpm build:game   # 仅构建游戏前端
+pnpm build:admin  # 仅构建遥测后台前端并导出 catalog.json
 pnpm start
 ```
 
@@ -34,20 +38,14 @@ pnpm start
 
 | 目录 | 职责 |
 | --- | --- |
-| `src/survival/ui/` | Vue 3 + TS 组件，包含终端、行动、仪表、阶段故事、Key、居民与情报弹窗 |
-| `src/survival/controller.ts` | 类型化响应式状态、输入、交涉、工作区与生命周期协调 |
-| `src/survival/domain/` | 居民、路线、存档扩展、模型选择、本地反馈、字形和场景投影 |
-| `src/survival/render/` | Phaser 人物、场景、炉火、肖像、ASCII 与 CRT 后处理 |
-| `src/survival/engine/` | 完整原生规则及事件目录的 TypeScript 工作区包 |
-| `src/survival/styles/` | 已迁入构建流程的原生布局与终端皮肤 |
-| `src/styles/tailwind.css` | Tailwind CSS 4.3.4、终端色彩主题及工具类 |
-| `src/game/runtime.ts` | 唯一组合入口：构造核心、显式初始化、连接 Vue 与 Phaser |
-| `server/index.ts` | Node 游戏服务入口，提供静态资源与可选 Jev API |
-| `server/admin/` | Go + Gin 管理后台，含 HTML 模板、MySQL 表结构与后台镜像构建文件 |
-| `public/survival/assets/` | 保持原始字节的素材与方向稿分层 |
-| `public/survival/lib/` | 游戏运行和开发预览共用的 jQuery 库 |
+| `shared/survival-engine/` | 全项目共用核心包 `@district17/survival-engine`：原生规则、事件目录、共享名词词典、多语言文案与遥测玩家词条 |
+| `frontend/game/` | 游戏前端（Vue 3 + TS + Phaser + Three.js + Tailwind CSS v4）：`src/survival/`、`src/game/`、`public/survival/assets/` 及游戏测试 |
+| `frontend/admin/` | 遥测与内容管理后台前端（React 19 + TS + Tailwind CSS v4 + shadcn/ui）：多标签保活、白天/夜间模式切换及后台单测 |
+| `backend/game/` | Node 游戏服务入口（`index.ts`、`app.ts`、`legacy-api.mjs`），提供游戏静态资源与可选 Jev API |
+| `backend/admin/` | Go + Gin 遥测与内容管理后台服务，含 MySQL 表结构与独立多阶段镜像构建 `Dockerfile` |
+| `deploy/self-hosted/` | 自托管生产编排与发布脚本，支持一键全量部署（`deploy.mjs`）或分开脚本独立部署（`deploy-game.mjs`、`deploy-admin.mjs`） |
 
-核心通过 `@district17/survival-engine` 包导入，`build:engine` 真实编译全部规则并生成声明。Vue、领域逻辑和渲染使用严格类型检查。仅核心包保留原 JS 的省略参数、阶段性空值及动态状态路径兼容选项，细节见 `src/survival/engine/README.md`；没有使用 `@ts-nocheck` 或 `noCheck` 跳过逻辑。
+核心通过 `@district17/survival-engine` 包导入，`build:shared`（兼容别名 `build:engine`）真实编译全部规则并生成声明。Vue、领域逻辑和渲染使用严格类型检查。仅核心包保留原 JS 的省略参数、阶段性空值及动态状态路径兼容选项，细节见 `shared/survival-engine/README.md`；没有使用 `@ts-nocheck` 或 `noCheck` 跳过逻辑。
 
 原生地图、战斗、建造、分工、背包、制造和飞行的完整操作台仍保留 jQuery DOM 兼容接口；对应玩法实现已迁为 TS。第三方 jQuery 和三个插件仍使用原版本，不升级其运行行为。Vue 使用稳定的 DOM 岛承载这些节点，单独负责新增终端与弹窗。游戏按整页生命周期运行，刷新会恢复同一存档。
 
@@ -114,7 +112,7 @@ pnpm build
 
 ## 来源
 
-原生系统衍生自 A Dark Room，固定上游提交 `1fada4620b6c66bd07bf15a3f1eb8223df8bc1d7`。TypeScript 实现保留 MPL-2.0、原作者声明和源文件分段注释。Phaser、Vue、Tailwind 及其他依赖遵循各自许可证。见 [原作](https://github.com/doublespeakgames/adarkroom)、[许可证](src/survival/engine/LICENSE.md)、[迁移清单](src/survival/engine/source-receipt.json)、[方向稿切片](STUDY-CUTS.md)和[图层记录](STUDY-LAYERS.md)。完整的上游文件清单位于 Git 提交 `f259d9a` 的 `public/survival/UPSTREAM.json`。
+原生系统衍生自 A Dark Room，固定上游提交 `1fada4620b6c66bd07bf15a3f1eb8223df8bc1d7`。TypeScript 实现保留 MPL-2.0、原作者声明和源文件分段注释。Phaser、Vue、Tailwind 及其他依赖遵循各自许可证。见 [原作](https://github.com/doublespeakgames/adarkroom)、[许可证](shared/survival-engine/LICENSE.md)、[迁移清单](shared/survival-engine/source-receipt.json)、[方向稿切片](STUDY-CUTS.md)和[图层记录](STUDY-LAYERS.md)。完整的上游文件清单位于 Git 提交 `f259d9a` 的 `public/survival/UPSTREAM.json`。
 
 ## 内容与运营后台
 
