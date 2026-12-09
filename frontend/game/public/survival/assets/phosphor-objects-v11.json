@@ -1,0 +1,375 @@
+{
+  "meta": {
+    "image": "phosphor-objects-v11.png",
+    "sourceSha256": "28db940f88a6452731e9e67efb7f7082f1b525ff9c37876d4dfb72ab33ff3911",
+    "scale": "1",
+    "app": "Ember read-only alpha index",
+    "size": {
+      "w": 1261,
+      "h": 1247
+    },
+    "grid": {
+      "rowXCuts": [
+        [
+          0,
+          316,
+          631,
+          942,
+          1261
+        ],
+        [
+          0,
+          317,
+          622,
+          937,
+          1261
+        ],
+        [
+          0,
+          284,
+          641,
+          934,
+          1261
+        ],
+        [
+          0,
+          324,
+          608,
+          960,
+          1261
+        ]
+      ],
+      "cutBoundaryPixels": 0,
+      "alphaThreshold": 24,
+      "yCuts": [
+        0,
+        351,
+        628,
+        935,
+        1247
+      ]
+    }
+  },
+  "frames": {
+    "ruin-tower": {
+      "trimmed": true,
+      "rotated": false,
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 322,
+        "x": 0,
+        "w": 288
+      },
+      "sourceSize": {
+        "w": 288,
+        "h": 322
+      },
+      "frame": {
+        "y": 11,
+        "h": 322,
+        "x": 15,
+        "w": 288
+      }
+    },
+    "ruin-block": {
+      "trimmed": true,
+      "rotated": false,
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 273,
+        "x": 0,
+        "w": 289
+      },
+      "sourceSize": {
+        "w": 289,
+        "h": 273
+      },
+      "frame": {
+        "y": 56,
+        "h": 273,
+        "x": 329,
+        "w": 289
+      }
+    },
+    "ruin-hospital": {
+      "trimmed": true,
+      "rotated": false,
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 243,
+        "x": 0,
+        "w": 286
+      },
+      "sourceSize": {
+        "w": 286,
+        "h": 243
+      },
+      "frame": {
+        "y": 78,
+        "h": 243,
+        "x": 644,
+        "w": 286
+      }
+    },
+    "ruin-factory": {
+      "trimmed": true,
+      "rotated": false,
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 273,
+        "x": 0,
+        "w": 294
+      },
+      "sourceSize": {
+        "w": 294,
+        "h": 273
+      },
+      "frame": {
+        "y": 49,
+        "h": 273,
+        "x": 955,
+        "w": 294
+      }
+    },
+    "tarp-shelter": {
+      "trimmed": true,
+      "rotated": false,
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 205,
+        "x": 0,
+        "w": 294
+      },
+      "sourceSize": {
+        "w": 294,
+        "h": 205
+      },
+      "frame": {
+        "y": 401,
+        "h": 205,
+        "x": 12,
+        "w": 294
+      }
+    },
+    "broken-shop": {
+      "trimmed": true,
+      "rotated": false,
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 232,
+        "x": 0,
+        "w": 283
+      },
+      "sourceSize": {
+        "w": 283,
+        "h": 232
+      },
+      "frame": {
+        "y": 370,
+        "h": 232,
+        "x": 329,
+        "w": 283
+      }
+    },
+    "metro-entrance": {
+      "trimmed": true,
+      "rotated": false,
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 226,
+        "x": 0,
+        "w": 288
+      },
+      "sourceSize": {
+        "w": 288,
+        "h": 226
+      },
+      "frame": {
+        "y": 384,
+        "h": 226,
+        "x": 633,
+        "w": 288
+      }
+    },
+    "abandoned-bus": {
+      "trimmed": true,
+      "rotated": false,
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 175,
+        "x": 0,
+        "w": 294
+      },
+      "sourceSize": {
+        "w": 294,
+        "h": 175
+      },
+      "frame": {
+        "y": 414,
+        "h": 175,
+        "x": 954,
+        "w": 294
+      }
+    },
+    "barrel-stove": {
+      "trimmed": true,
+      "rotated": false,
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 270,
+        "x": 0,
+        "w": 166
+      },
+      "sourceSize": {
+        "w": 166,
+        "h": 270
+      },
+      "frame": {
+        "y": 654,
+        "h": 270,
+        "x": 70,
+        "w": 166
+      }
+    },
+    "generator": {
+      "trimmed": true,
+      "rotated": false,
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 208,
+        "x": 0,
+        "w": 277
+      },
+      "sourceSize": {
+        "w": 277,
+        "h": 208
+      },
+      "frame": {
+        "y": 703,
+        "h": 208,
+        "x": 332,
+        "w": 277
+      }
+    },
+    "radio": {
+      "trimmed": true,
+      "rotated": false,
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 258,
+        "x": 0,
+        "w": 230
+      },
+      "sourceSize": {
+        "w": 230,
+        "h": 258
+      },
+      "frame": {
+        "y": 656,
+        "h": 258,
+        "x": 673,
+        "w": 230
+      }
+    },
+    "water-filter": {
+      "trimmed": true,
+      "rotated": false,
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 264,
+        "x": 0,
+        "w": 261
+      },
+      "sourceSize": {
+        "w": 261,
+        "h": 264
+      },
+      "frame": {
+        "y": 646,
+        "h": 264,
+        "x": 966,
+        "w": 261
+      }
+    },
+    "supply-crates": {
+      "trimmed": true,
+      "rotated": false,
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 238,
+        "x": 0,
+        "w": 267
+      },
+      "sourceSize": {
+        "w": 267,
+        "h": 238
+      },
+      "frame": {
+        "y": 975,
+        "h": 238,
+        "x": 27,
+        "w": 267
+      }
+    },
+    "medical-case": {
+      "trimmed": true,
+      "rotated": false,
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 204,
+        "x": 0,
+        "w": 229
+      },
+      "sourceSize": {
+        "w": 229,
+        "h": 204
+      },
+      "frame": {
+        "y": 1002,
+        "h": 204,
+        "x": 354,
+        "w": 229
+      }
+    },
+    "camp-cot": {
+      "trimmed": true,
+      "rotated": false,
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 186,
+        "x": 0,
+        "w": 299
+      },
+      "sourceSize": {
+        "w": 299,
+        "h": 186
+      },
+      "frame": {
+        "y": 1021,
+        "h": 186,
+        "x": 634,
+        "w": 299
+      }
+    },
+    "broken-lamp": {
+      "trimmed": true,
+      "rotated": false,
+      "spriteSourceSize": {
+        "y": 0,
+        "h": 272,
+        "x": 0,
+        "w": 239
+      },
+      "sourceSize": {
+        "w": 239,
+        "h": 272
+      },
+      "frame": {
+        "y": 947,
+        "h": 272,
+        "x": 987,
+        "w": 239
+      }
+    }
+  }
+}

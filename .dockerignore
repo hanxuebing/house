@@ -1,5 +1,7 @@
 .git
 **/.git
+.agents
+**/.agents
 node_modules
 **/node_modules
 .next

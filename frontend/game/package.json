@@ -1,0 +1,32 @@
+{
+  "name": "@district17/game-web",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
+    "build": "node scripts/check-public.mjs && pnpm run typecheck && vite build",
+    "test": "node --import tsx --test tests/*.test.ts tests/*.test.mjs survival-work/tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@district17/survival-engine": "workspace:*",
+    "axios": "1.21.1",
+    "phaser": "4.2.1",
+    "three": "0.187.0",
+    "vue": "3.5.44"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.4",
+    "@types/jquery": "3.5.34",
+    "@types/node": "24.12.2",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-vue": "6.0.10",
+    "happy-dom": "21.0.4",
+    "tailwindcss": "4.3.4",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "8.3.5",
+    "vue-tsc": "3.3.14"
+  }
+}

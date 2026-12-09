@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as startup from '../src/survival/engine/dist/startup.js';
-import { createTranslator } from '../src/survival/engine/dist/translation.js';
-import { message, renderItemHelpDescriptions } from '../src/survival/engine/dist/i18n/messages.js';
-import { term } from '../src/survival/engine/dist/terminology.js';
+import * as startup from '../shared/survival-engine/dist/startup.js';
+import { createTranslator } from '../shared/survival-engine/dist/translation.js';
+import { message, renderItemHelpDescriptions } from '../shared/survival-engine/dist/i18n/messages.js';
+import { term } from '../shared/survival-engine/dist/terminology.js';
 
 test('a new visit loads managed terms, dialogue, item help and startup in a third language', async () => {
   const view = { location: { search: '?lang=fr' }, localStorage: { getItem: () => null } };

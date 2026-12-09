@@ -1,0 +1,13 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "../**/*.vue";
+
+/* Keep the native 700px exploration/combat layout out of global resets. */
+@theme {
+  --color-terminal: #01070d;
+  --color-phosphor: #a3e2b0;
+  --color-signal: #9ddde7;
+  --color-amber: #ffc772;
+  --font-terminal: "Courier New", monospace;
+}

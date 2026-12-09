@@ -1,0 +1,335 @@
+{
+  "frames": {
+    "girl-a-idle-0": {
+      "spriteSourceSize": {
+        "x": 22.0,
+        "y": 5.0,
+        "h": 230,
+        "w": 93
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 235.0,
+        "w": 138.0
+      },
+      "frame": {
+        "x": 122,
+        "y": 55,
+        "h": 230,
+        "w": 93
+      },
+      "rotated": false
+    },
+    "girl-a-idle-1": {
+      "spriteSourceSize": {
+        "x": 22.0,
+        "y": 4.0,
+        "h": 231,
+        "w": 94
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 235.0,
+        "w": 138.0
+      },
+      "frame": {
+        "x": 424,
+        "y": 54,
+        "h": 231,
+        "w": 94
+      },
+      "rotated": false
+    },
+    "girl-a-idle-2": {
+      "spriteSourceSize": {
+        "x": 23.0,
+        "y": 5.0,
+        "h": 230,
+        "w": 92
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 235.0,
+        "w": 138.0
+      },
+      "frame": {
+        "x": 727,
+        "y": 55,
+        "h": 230,
+        "w": 92
+      },
+      "rotated": false
+    },
+    "girl-a-idle-3": {
+      "spriteSourceSize": {
+        "x": 22.0,
+        "y": 9.0,
+        "h": 226,
+        "w": 94
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 235.0,
+        "w": 138.0
+      },
+      "frame": {
+        "x": 1029,
+        "y": 59,
+        "h": 226,
+        "w": 94
+      },
+      "rotated": false
+    },
+    "girl-a-walk-0": {
+      "spriteSourceSize": {
+        "x": 0.0,
+        "y": 7.0,
+        "h": 228,
+        "w": 138
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 235.0,
+        "w": 138.0
+      },
+      "frame": {
+        "x": 115,
+        "y": 369,
+        "h": 228,
+        "w": 138
+      },
+      "rotated": false
+    },
+    "girl-a-walk-1": {
+      "spriteSourceSize": {
+        "x": 22.0,
+        "y": 6.0,
+        "h": 229,
+        "w": 94
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 235.0,
+        "w": 138.0
+      },
+      "frame": {
+        "x": 428,
+        "y": 368,
+        "h": 229,
+        "w": 94
+      },
+      "rotated": false
+    },
+    "girl-a-walk-2": {
+      "spriteSourceSize": {
+        "x": 2.0,
+        "y": 7.0,
+        "h": 228,
+        "w": 133
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 235.0,
+        "w": 138.0
+      },
+      "frame": {
+        "x": 719,
+        "y": 369,
+        "h": 228,
+        "w": 133
+      },
+      "rotated": false
+    },
+    "girl-a-walk-3": {
+      "spriteSourceSize": {
+        "x": 21.0,
+        "y": 9.0,
+        "h": 226,
+        "w": 95
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 235.0,
+        "w": 138.0
+      },
+      "frame": {
+        "x": 1033,
+        "y": 371,
+        "h": 226,
+        "w": 95
+      },
+      "rotated": false
+    },
+    "girl-b-idle-0": {
+      "spriteSourceSize": {
+        "x": 27.0,
+        "y": 3.0,
+        "h": 242,
+        "w": 86
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 245.0,
+        "w": 140.0
+      },
+      "frame": {
+        "x": 127,
+        "y": 670,
+        "h": 242,
+        "w": 86
+      },
+      "rotated": false
+    },
+    "girl-b-idle-1": {
+      "spriteSourceSize": {
+        "x": 27.0,
+        "y": 0.0,
+        "h": 245,
+        "w": 85
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 245.0,
+        "w": 140.0
+      },
+      "frame": {
+        "x": 433,
+        "y": 667,
+        "h": 245,
+        "w": 85
+      },
+      "rotated": false
+    },
+    "girl-b-idle-2": {
+      "spriteSourceSize": {
+        "x": 27.0,
+        "y": 6.0,
+        "h": 239,
+        "w": 86
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 245.0,
+        "w": 140.0
+      },
+      "frame": {
+        "x": 733,
+        "y": 673,
+        "h": 239,
+        "w": 86
+      },
+      "rotated": false
+    },
+    "girl-b-idle-3": {
+      "spriteSourceSize": {
+        "x": 27.0,
+        "y": 8.0,
+        "h": 237,
+        "w": 85
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 245.0,
+        "w": 140.0
+      },
+      "frame": {
+        "x": 1037,
+        "y": 675,
+        "h": 237,
+        "w": 85
+      },
+      "rotated": false
+    },
+    "girl-b-walk-0": {
+      "spriteSourceSize": {
+        "x": 2.0,
+        "y": 4.0,
+        "h": 241,
+        "w": 136
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 245.0,
+        "w": 140.0
+      },
+      "frame": {
+        "x": 106,
+        "y": 988,
+        "h": 241,
+        "w": 136
+      },
+      "rotated": false
+    },
+    "girl-b-walk-1": {
+      "spriteSourceSize": {
+        "x": 29.0,
+        "y": 2.0,
+        "h": 243,
+        "w": 82
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 245.0,
+        "w": 140.0
+      },
+      "frame": {
+        "x": 435,
+        "y": 985,
+        "h": 243,
+        "w": 82
+      },
+      "rotated": false
+    },
+    "girl-b-walk-2": {
+      "spriteSourceSize": {
+        "x": 0.0,
+        "y": 5.0,
+        "h": 240,
+        "w": 140
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 245.0,
+        "w": 140.0
+      },
+      "frame": {
+        "x": 713,
+        "y": 989,
+        "h": 240,
+        "w": 140
+      },
+      "rotated": false
+    },
+    "girl-b-walk-3": {
+      "spriteSourceSize": {
+        "x": 29.0,
+        "y": 8.0,
+        "h": 237,
+        "w": 81
+      },
+      "trimmed": true,
+      "sourceSize": {
+        "h": 245.0,
+        "w": 140.0
+      },
+      "frame": {
+        "x": 1043,
+        "y": 991,
+        "h": 237,
+        "w": 81
+      },
+      "rotated": false
+    }
+  },
+  "meta": {
+    "version": "1",
+    "scale": "1",
+    "image": "girl-motion.png",
+    "app": "Ember anonymous crowd indexer",
+    "format": "RGBA8888",
+    "size": {
+      "h": 1254,
+      "w": 1254
+    }
+  }
+}

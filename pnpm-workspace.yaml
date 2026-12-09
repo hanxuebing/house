@@ -3,4 +3,6 @@ allowBuilds:
 storeDir: .cache/pnpm-store
 cacheDir: .cache/pnpm
 packages:
-  - src/survival/engine
+  - shared/*
+  - frontend/*
+  - backend/game

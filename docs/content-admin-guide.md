@@ -6,9 +6,9 @@
 
 | 浏览器访问哪个入口 | 当前由谁处理 | 去哪里读代码 |
 | --- | --- | --- |
-| 游戏首页、资源、`/api/health`、`/api/decision` | Vue 3 游戏 + Node 游戏服务。Jev 决策请求走游戏服务 | [游戏服务入口](../server/index.ts)、[静态资源处理](../server/app.ts)、[Jev 处理函数](../server/legacy-api.mjs) |
-| `/admin/`、内容编辑、玩家记录、用户管理 | React 和 Radix UI 渲染页面和表单，同源 Gin 接口验证会话及角色并访问 MySQL | [路由与权限](../server/admin/http.go)、[React 页面](../server/admin/web/src/)、[数据库表](../server/admin/schema.sql) |
-| `GET /api/content`、`POST /api/player-entry` | Gin 向游戏提供多语言配置，并接收匿名进入记录 | [内容读写](../server/admin/catalog.go)、[玩家记录](../server/admin/players.go) |
+| 游戏首页、资源、`/api/health`、`/api/decision` | Vue 3 游戏 + Node 游戏服务。Jev 决策请求走游戏服务 | [游戏服务入口](../backend/game/index.ts)、[静态资源处理](../backend/game/app.ts)、[Jev 处理函数](../backend/game/legacy-api.mjs) |
+| `/admin/`、内容编辑、玩家记录、用户管理 | React 19 和 shadcn/ui 渲染页面和表单（支持白天/夜间切换），同源 Gin 接口验证会话及角色并访问 MySQL | [路由与权限](../backend/admin/http.go)、[React 页面](../frontend/admin/src/)、[数据库表](../backend/admin/schema.sql) |
+| `GET /api/content`、`POST /api/player-entry` | Gin 向游戏提供多语言配置，并接收匿名进入记录 | [内容读写](../backend/admin/catalog.go)、[玩家记录](../backend/admin/players.go) |
 
 管理页面是独立构建的 React 应用，使用 React Router、TypeScript、Radix UI 与 Vite。游戏服务迁 Go、配置下发和监控见[目标架构](content-admin.md#目标架构与迁移范围)。
 
@@ -20,9 +20,8 @@
 
 ```powershell
 pnpm install --frozen-lockfile
-pnpm run admin:catalog
-pnpm run admin:build
-$env:CONTENT_CATALOG = (Resolve-Path .\server\admin\catalog.json).Path
+pnpm run build:admin
+$env:CONTENT_CATALOG = (Resolve-Path .\backend\admin\catalog.json).Path
 ```
 
 将下面的地址、开发库名、账号和两个文件路径换成你的本地值。口令文件放在仓库外，各存一行口令。首次启动会用初始管理员口令创建 `admin`，口令需为 12 至 72 个 UTF-8 字节。后续重启沿用数据库中的账号。
@@ -34,7 +33,7 @@ $env:MYSQL_USER = 'district17_dev'
 $env:MYSQL_PASSWORD_FILE = 'C:\district17-local\mysql-password.txt'
 $env:ADMIN_INITIAL_PASSWORD_FILE = 'C:\district17-local\admin-initial.txt'
 $env:PUBLIC_ORIGIN = 'http://127.0.0.1:5173'
-go -C server/admin run -tags=nomsgpack .
+go -C backend/admin run -tags=nomsgpack .
 ```
 
 **终端二启动游戏并启用后台代理。** Vite 会将后台请求转到本机 4180 端口，将 Jev 请求转到本机游戏 API。浏览器始终使用与 `PUBLIC_ORIGIN` 一致的地址，以便登录和保存。
@@ -53,8 +52,8 @@ pnpm dev
 1. 在本机后台用 `admin` 登录。搜索 `term:item.wood`，打开条目，记下 English 当前的值，以及它来自默认值还是已有的运营修改。
 2. 把英文临时改成 `Wood (local test)` 并保存。浏览器开发者工具的 Network 会显示 `POST /admin/api/v1/entry`。Go 根据内容 ID、语言和当前版本校验，再写入 MySQL 的 `translations` 表。同一物品的不同语言可以独立编辑。
 3. 打开内容接口，查找 `translations.en["term:item.wood"]`。看到刚保存的值，就说明服务端已完成发布。游戏在页面启动时读取一次快照，已打开的游戏继续使用进入时的那一版。
-4. 在同一站点把游戏切到 English，重新进入已有存档，在显示木材的界面核对名称和数量。新名称应出现，原有数量与进度应保留。前端按照稳定 ID 取显示文本，存档仍用 `wood` 记录资源。[游戏启动时读取配置](../src/main.ts) · [语言快照](../src/survival/engine/i18n/publication.ts)
-5. 练习结束后，原先使用默认值的条目点“恢复默认”，原先已有运营修改的条目填回步骤 1 记录的值。重新打开游戏核对。日常翻译编辑保存后即可生效；开发者在源码新增条目时，才需要重新生成目录并重启本地后台。[语言包分类](../src/survival/engine/i18n/README.md)
+4. 在同一站点把游戏切到 English，重新进入已有存档，在显示木材的界面核对名称和数量。新名称应出现，原有数量与进度应保留。前端按照稳定 ID 取显示文本，存档仍用 `wood` 记录资源。[游戏启动时读取配置](../frontend/game/src/main.ts) · [语言快照](../shared/survival-engine/i18n/publication.ts)
+5. 练习结束后，原先使用默认值的条目点“恢复默认”，原先已有运营修改的条目填回步骤 1 记录的值。重新打开游戏核对。日常翻译编辑保存后即可生效；开发者在源码新增条目时，才需要重新生成目录并重启本地后台。[语言包分类](../shared/survival-engine/i18n/README.md)
 
 可以再用两个标签页打开同一条英文译文。第一个保存后，第二个用旧版本保存应收到 409。这个练习可以看到 `revision` 如何防止后提交的人覆盖先前的修改。
 
@@ -64,18 +63,18 @@ pnpm dev
 
 | 想确认的行为 | 命令或操作 | 通过时的证据 |
 | --- | --- | --- |
-| 游戏能读取语言覆盖，既有存档和匿名上报行为正常 | 先执行 `pnpm run build:engine`，再执行 `node --import tsx --test tests/content-catalog.test.mjs tests/content-save.test.ts tests/player-entry.test.ts` | 测试实际运行，均通过 |
-| Go 能校验译文中的参数和术语占位符 | `go -C server/admin test -count=1 -tags=nomsgpack ./...` | Go 报告 `ok`。可再运行 `go -C server/admin vet -tags=nomsgpack ./...` 做静态检查 |
+| 游戏能读取语言覆盖，既有存档和匿名上报行为正常 | 先执行 `pnpm run build:shared`，再执行 `node --import tsx --test tests/content-catalog.test.mjs frontend/game/tests/content-save.test.ts frontend/game/tests/player-entry.test.ts` | 测试实际运行，均通过 |
+| Go 能校验译文中的参数和术语占位符 | `go -C backend/admin test -count=1 -tags=nomsgpack ./...` | Go 报告 `ok`。可再运行 `go -C backend/admin vet -tags=nomsgpack ./...` 做静态检查 |
 | 登录、只读权限、并发写入、撤销会话能与真实 MySQL 一起工作 | 使用下方的数据库测试命令 | 输出中出现并通过 `TestMySQLAdministration` |
 | 玩家真的能看见新名称 | 在浏览器完成上节练习，再用只读账号登录查看条目 | 重进游戏显示新名称，存档数量一致；只读账号可查且没有编辑入口 |
-| 游戏服务接口修改后兼容现有调用方 | 编译引擎后运行 `node --import tsx --test tests/server.test.ts` | 现有静态资源、健康和决策接口用例通过 |
-| 准备交付跨模块改动 | `pnpm test`，再运行 `pnpm run build` | 全套 JS/TS 测试通过，类型检查和生产构建成功，生成 `dist/` |
+| 游戏服务接口修改后兼容现有调用方 | 执行 `pnpm --filter @district17/game-server test` | 现有静态资源、健康和决策接口用例通过 |
+| 准备交付跨模块改动 | `pnpm test`，再运行 `pnpm run build` | 全套 JS/TS 测试通过，类型检查和生产构建成功，生成 `frontend/game/dist/` 与 `frontend/admin/dist/` |
 
-**真实数据库测试会创建表和数据。** 在单独的 PowerShell 窗口中，按上面的方式设置 `CONTENT_CATALOG`、`MYSQL_ADDRESS`、`MYSQL_USER` 和 `MYSQL_PASSWORD_FILE`。让测试账号可以访问一个新建的空库，库名以 `district17_test_` 开头，然后运行以下示例。每次重跑都需要空库，测试结束会保留数据供检查。[实库测试源码](../server/admin/integration_test.go)
+**真实数据库测试会创建表和数据。** 在单独的 PowerShell 窗口中，按上面的方式设置 `CONTENT_CATALOG`、`MYSQL_ADDRESS`、`MYSQL_USER` 和 `MYSQL_PASSWORD_FILE`。让测试账号可以访问一个新建的空库，库名以 `district17_test_` 开头，然后运行以下示例。每次重跑都需要空库，测试结束会保留数据供检查。[实库测试源码](../backend/admin/integration_test.go)
 
 ```powershell
 $env:MYSQL_DATABASE = 'district17_test_learning_01'
-go -C server/admin test -count=1 -tags="nomsgpack integration" -run TestMySQLAdministration -v ./...
+go -C backend/admin test -count=1 -tags="nomsgpack integration" -run TestMySQLAdministration -v ./...
 ```
 
 ## 从本机到 ASI
