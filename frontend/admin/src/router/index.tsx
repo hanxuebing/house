@@ -39,6 +39,9 @@ export const appRoutes: AppRouteConfig[] = [
 
 function ShellRouter() {
   const location = useLocation();
+  if (location.pathname === '/admin') {
+    return <Navigate to={`${pages.catalog}${location.search}`} replace />;
+  }
   const matched = findRouteByPath(appRoutes, location.pathname);
   if (!matched) {
     return <NotFoundPage />;
@@ -63,8 +66,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path={pages.login} element={<LoginPage />} />
-      <Route path="/admin" element={<Navigate to={pages.catalog} replace />} />
-      <Route path="/*" element={<ShellRouter />} />
+      <Route path="*" element={<ShellRouter />} />
     </Routes>
   );
 }
