@@ -7,6 +7,11 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { cn } from '@/lib/utils';
 import type { MenuItem } from '@/router/types';
 import { useLayoutStore } from '@/stores/layout-store';
+import { type ThemeMode, useThemeStore } from '@/stores/theme-store';
+
+export function isSemiDarkSidebar(mode: ThemeMode, semiDarkSidebar: boolean): boolean {
+  return mode === 'light' && semiDarkSidebar;
+}
 
 interface SidebarProps {
   items: MenuItem[];
@@ -196,7 +201,11 @@ export function Sidebar({ items, activeMenuPath }: SidebarProps) {
   const toggleSidebar = useLayoutStore((s) => s.toggleSidebar);
   const mobileOpen = useLayoutStore((s) => s.mobileSidebarOpen);
   const setMobileOpen = useLayoutStore((s) => s.setMobileSidebarOpen);
+  const mode = useThemeStore((s) => s.mode);
+  const semiDarkSidebar = useThemeStore((s) => s.semiDarkSidebar);
   const brandTitle = term('game.title');
+
+  const isSemiDark = isSemiDarkSidebar(mode, semiDarkSidebar);
 
   const handleNavigate = (path: string) => {
     void navigate(path);
@@ -209,6 +218,7 @@ export function Sidebar({ items, activeMenuPath }: SidebarProps) {
       <aside
         className={cn(
           'relative hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 md:flex',
+          isSemiDark && 'dark',
           collapsed ? 'w-16' : 'w-56',
         )}
       >
@@ -253,7 +263,12 @@ export function Sidebar({ items, activeMenuPath }: SidebarProps) {
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 flex w-60 flex-col border-r border-sidebar-border bg-sidebar shadow-xl">
+          <aside
+            className={cn(
+              'relative z-10 flex w-60 flex-col border-r border-sidebar-border bg-sidebar shadow-xl',
+              isSemiDark && 'dark',
+            )}
+          >
             <div className="flex h-12 items-center gap-2.5 border-b border-sidebar-border px-4">
               <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
                 <Layers className="h-4 w-4" />

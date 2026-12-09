@@ -4,6 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { AppProviders } from '../src/App';
+import { isSemiDarkSidebar } from '../src/layouts/sidebar';
 import { AppRoutes, appRoutes } from '../src/router';
 import { buildMenuTree, deriveBreadcrumbs, resolveActiveMenuPath } from '../src/router/menu';
 import { pages } from '../src/router/types';
@@ -16,13 +17,32 @@ import {
 } from '../src/stores/tabs-store';
 import { useThemeStore } from '../src/stores/theme-store';
 
-test('theme store supports only day/night light and dark modes without accent colors', () => {
+test('theme store supports day/night modes and semi-dark sidebar without accent colors', () => {
+  useThemeStore.setState({ mode: 'light', semiDarkSidebar: true });
   assert.equal(useThemeStore.getState().mode, 'light');
+  assert.equal(useThemeStore.getState().semiDarkSidebar, true);
   assert.equal('accent' in useThemeStore.getState(), false);
+
+  useThemeStore.getState().toggleSemiDarkSidebar();
+  assert.equal(useThemeStore.getState().semiDarkSidebar, false);
+
   useThemeStore.getState().toggleMode();
   assert.equal(useThemeStore.getState().mode, 'dark');
-  useThemeStore.getState().toggleMode();
+
+  // Enabling semi-dark sidebar from dark mode switches back to light content + dark sidebar
+  useThemeStore.getState().toggleSemiDarkSidebar();
   assert.equal(useThemeStore.getState().mode, 'light');
+  assert.equal(useThemeStore.getState().semiDarkSidebar, true);
+
+  // Even if semiDarkSidebar was already true before entering dark mode, clicking switches back to light + dark sidebar
+  useThemeStore.getState().toggleMode();
+  assert.equal(useThemeStore.getState().mode, 'dark');
+  assert.equal(isSemiDarkSidebar('dark', true), false);
+  useThemeStore.getState().toggleSemiDarkSidebar();
+  assert.equal(useThemeStore.getState().mode, 'light');
+  assert.equal(useThemeStore.getState().semiDarkSidebar, true);
+  assert.equal(isSemiDarkSidebar('light', true), true);
+  assert.equal(isSemiDarkSidebar('light', false), false);
 });
 
 test('menu tree hides detail pages while resolving active menu and breadcrumbs', () => {
@@ -78,6 +98,8 @@ test('app routes render admin shell on /admin/ and login page on /admin/login wi
       React.createElement(MemoryRouter, { initialEntries: ['/admin/'] }, React.createElement(AppRoutes)),
     ),
   );
+  assert.match(catalogHtml, /<aside class="[^"]*\bdark\b[^"]*"/);
+  assert.match(catalogHtml, /关闭半深色侧边栏/);
   assert.match(catalogHtml, /内容目录/);
   assert.match(catalogHtml, /玩家记录/);
   assert.match(catalogHtml, /用户管理/);
