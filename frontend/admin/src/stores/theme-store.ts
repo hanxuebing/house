@@ -5,8 +5,10 @@ export type ThemeMode = 'light' | 'dark';
 
 interface ThemeState {
   mode: ThemeMode;
+  semiDarkSidebar: boolean;
   setMode: (mode: ThemeMode) => void;
   toggleMode: () => void;
+  toggleSemiDarkSidebar: () => void;
 }
 
 export function applyThemeToDom(mode: ThemeMode) {
@@ -19,6 +21,7 @@ export const useThemeStore = create<ThemeState>()(
   persist(
     (set, get) => ({
       mode: 'light',
+      semiDarkSidebar: true,
       setMode: (mode) => {
         applyThemeToDom(mode);
         set({ mode });
@@ -27,6 +30,14 @@ export const useThemeStore = create<ThemeState>()(
         const next: ThemeMode = get().mode === 'dark' ? 'light' : 'dark';
         applyThemeToDom(next);
         set({ mode: next });
+      },
+      toggleSemiDarkSidebar: () => {
+        if (get().mode === 'dark') {
+          applyThemeToDom('light');
+          set({ mode: 'light', semiDarkSidebar: true });
+          return;
+        }
+        set({ semiDarkSidebar: !get().semiDarkSidebar });
       },
     }),
     {

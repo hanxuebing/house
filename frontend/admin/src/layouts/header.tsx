@@ -6,6 +6,7 @@ import {
   Menu,
   Minimize2,
   Moon,
+  PanelLeft,
   PanelLeftClose,
   PanelLeftOpen,
   RotateCw,
@@ -59,7 +60,9 @@ export function Header({ routes, menuItems }: HeaderProps) {
   const setMobileSidebarOpen = useLayoutStore((s) => s.setMobileSidebarOpen);
 
   const mode = useThemeStore((s) => s.mode);
+  const semiDarkSidebar = useThemeStore((s) => s.semiDarkSidebar);
   const toggleMode = useThemeStore((s) => s.toggleMode);
+  const toggleSemiDarkSidebar = useThemeStore((s) => s.toggleSemiDarkSidebar);
 
   const username = useAuthStore((s) => s.username);
   const role = useAuthStore((s) => s.role);
@@ -139,6 +142,8 @@ export function Header({ routes, menuItems }: HeaderProps) {
   const roleLabel = role === 'admin' ? '高级管理员' : role === 'viewer' ? '只读用户' : '已登录';
   const initials = displayName.slice(0, 2).toUpperCase();
   const modeActionLabel = mode === 'dark' ? '切换白天模式' : '切换夜间模式';
+  const isSemiDarkActive = mode === 'light' && semiDarkSidebar;
+  const semiDarkActionLabel = isSemiDarkActive ? '关闭半深色侧边栏' : '开启半深色侧边栏';
 
   return (
     <TooltipProvider delayDuration={150}>
@@ -242,6 +247,25 @@ export function Header({ routes, menuItems }: HeaderProps) {
               </Button>
             </TooltipTrigger>
             <TooltipContent>{isFullscreen ? '退出全屏' : '全屏'}</TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={semiDarkActionLabel}
+                aria-pressed={isSemiDarkActive}
+                onClick={toggleSemiDarkSidebar}
+                className={cn(
+                  'rounded-full',
+                  isSemiDarkActive && 'bg-accent text-foreground',
+                )}
+              >
+                <PanelLeft className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{semiDarkActionLabel}</TooltipContent>
           </Tooltip>
 
           <Tooltip>
