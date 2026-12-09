@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { appRoutes } from '../src/router';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
+import { AppProviders } from '../src/App';
+import { AppRoutes, appRoutes } from '../src/router';
 import { buildMenuTree, deriveBreadcrumbs, resolveActiveMenuPath } from '../src/router/menu';
 import { pages } from '../src/router/types';
 import {
@@ -64,4 +68,28 @@ test('tabs store retains query parameters when switching and closing detail tabs
   const onlyPinned = removeAllClosableTabs(tabs);
   assert.equal(onlyPinned.length, 1);
   assert.equal(onlyPinned[0]?.path, '/admin/?q=wood&page=2');
+});
+
+test('app routes render admin shell on /admin/ and login page on /admin/login without blank redirect loop', () => {
+  const catalogHtml = renderToStaticMarkup(
+    React.createElement(
+      AppProviders,
+      null,
+      React.createElement(MemoryRouter, { initialEntries: ['/admin/'] }, React.createElement(AppRoutes)),
+    ),
+  );
+  assert.match(catalogHtml, /内容目录/);
+  assert.match(catalogHtml, /玩家记录/);
+  assert.match(catalogHtml, /用户管理/);
+  assert.doesNotMatch(catalogHtml, /切换主题主色/);
+
+  const loginHtml = renderToStaticMarkup(
+    React.createElement(
+      AppProviders,
+      null,
+      React.createElement(MemoryRouter, { initialEntries: ['/admin/login'] }, React.createElement(AppRoutes)),
+    ),
+  );
+  assert.match(loginHtml, /管理登录/);
+  assert.doesNotMatch(loginHtml, /切换主题主色/);
 });
